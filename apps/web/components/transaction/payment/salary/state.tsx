@@ -46,8 +46,9 @@ export type SalaryEdit = {
   save: (input: Omit<EditSalaryIn, "transactionId">) => Promise<void>;
 };
 
-// an edit's stages: who's paid (locked), the amount and where from, the details; what it was paid for stays
-const EDIT_STEPS: SalaryStep[] = ["pay", "amount", "details"];
+// an edit's stages: the amount and where from (how it was paid and references only), the details; what it was paid
+// for and who was paid stay, shown in the summary
+const EDIT_STEPS: SalaryStep[] = ["amount", "details"];
 
 // everything the salary form holds and works out: what's typed, what the server says, and the moves between cards.
 // Made once in SalaryEntry; every card reads it with useSalaryEntry()
@@ -308,9 +309,9 @@ export function useSalaryEntryState({
       value > 0 && banksOk && splitOk && (kind !== "advance" || most === null || value <= most),
     details: day !== "",
   };
-  // opened for Salary or Advance (from a payment's Paid for), or an edit: straight to who's paid
+  // opened for Salary or Advance (from a payment's Paid for): straight to who's paid; an edit: straight to the amount
   const steps = isEdit ? EDIT_STEPS : STEPS;
-  const firstStep: SalaryStep = isEdit || start?.kind ? "pay" : "for";
+  const firstStep: SalaryStep = isEdit ? "amount" : start?.kind ? "pay" : "for";
   const [at, setAt] = useState<SalaryStep>(firstStep);
   const current = at;
   const index = steps.indexOf(current);
