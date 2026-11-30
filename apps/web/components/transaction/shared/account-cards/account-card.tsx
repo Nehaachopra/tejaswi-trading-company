@@ -44,7 +44,18 @@ export function AccountCard({
   // takes this card away (the only card is emptied instead)
   onRemove: () => void;
 }) {
-  const { labels, tried, places: all, setText, setMode, capAtHeld, qrItems, qrId, upiPart } = api;
+  const {
+    labels,
+    tried,
+    places: all,
+    setText,
+    setMode,
+    capAtHeld,
+    qrItems,
+    qrId,
+    upiPart,
+    locked,
+  } = api;
   // "Source", the same word in a payment and a receipt
   const tr = useTranslations("transactions.receipt");
   const { refs, setRefs, refLeft, setRefLeft } = api;
@@ -65,7 +76,7 @@ export function AccountCard({
   }));
   // a pick puts the cursor straight in its amount
   useEffect(() => {
-    if (pickedId) document.getElementById(`account-amount-${index}`)?.focus();
+    if (pickedId && !locked) document.getElementById(`account-amount-${index}`)?.focus();
   }, [pickedId, index]);
 
   const short = capAtHeld && !!picked && picked.held !== null && picked.amount > picked.held;
@@ -112,7 +123,7 @@ export function AccountCard({
     />
   );
   // this account's QR, by UPI
-  const ownQr = (picked && qrItems.find((q) => q.key === picked.id)) ?? null;
+  const ownQr = (picked && !locked && qrItems.find((q) => q.key === picked.id)) ?? null;
   const qrIdOf = picked ? qrId(picked.id) : { hideId: false };
 
   // the arrow that folds the card or opens it again
@@ -131,7 +142,7 @@ export function AccountCard({
     </button>
   );
   // the bin, once a place is picked: the card goes, and its amount and how it was paid with it
-  const remove = picked && (
+  const remove = picked && !locked && (
     <button
       type="button"
       aria-label={labels.removeAccount}
@@ -209,31 +220,41 @@ export function AccountCard({
           filled in the card) */}
       <div className={rows ? (picked?.sub ? pickRowTwo : pickRow) : "flex flex-col gap-2.5"}>
         <span className={rows ? undefined : "text-xs font-semibold"}>{tr("source")}</span>
-        <PlacePicker
-          quiet
-          bare={rows}
-          label={tr("source")}
-          hintPicked={!rows}
-          alignEnd={rows}
-          places={places}
-          value={pickedId}
-          invalid={tried && !picked}
-          onPick={(id) => {
-            // a pick starts afresh: no amount, no way it was paid, on the old place or the new one
-            for (const one of [pickedId, id]) {
-              if (!one) continue;
-              setText(one, "");
-              setMode(one, null);
-            }
-            setPickedId(id);
-          }}
-        />
+        {locked && picked ? (
+          // as saved: the place, plain
+          <span className="flex min-w-0 items-center justify-end gap-1 text-sm font-semibold">
+            <span className="min-w-0 truncate">{picked.name}</span>
+            {picked.sub && (
+              <span className="tabular shrink-0 font-normal opacity-70">{picked.sub}</span>
+            )}
+          </span>
+        ) : (
+          <PlacePicker
+            quiet
+            bare={rows}
+            label={tr("source")}
+            hintPicked={!rows}
+            alignEnd={rows}
+            places={places}
+            value={pickedId}
+            invalid={tried && !picked}
+            onPick={(id) => {
+              // a pick starts afresh: no amount, no way it was paid, on the old place or the new one
+              for (const one of [pickedId, id]) {
+                if (!one) continue;
+                setText(one, "");
+                setMode(one, null);
+              }
+              setPickedId(id);
+            }}
+          />
+        )}
       </div>
 
       {/* its amount, chestnut once there's one, red past what it holds; never past what's left (nor what it holds,
           money going out): typing past it cuts it there and says why */}
       {/* what it holds (the admin only), a row of its own */}
-      {rows && picked && picked.held !== null && !api.hideHeld && (
+      {rows && picked && picked.held !== null && !api.hideHeld && !locked && (
         <div className={fieldRow}>
           <span>{labels.balance}</span>
           <span className="tabular flex min-h-11 items-center justify-end px-3 text-base font-semibold">
@@ -241,7 +262,16 @@ export function AccountCard({
           </span>
         </div>
       )}
-      {picked && (
+      {/* as saved: the amount, plain */}
+      {picked && locked && (
+        <div className={rows ? fieldRow : "flex min-w-0 flex-col gap-2.5 text-xs font-semibold"}>
+          <span>{labels.accountAmount}</span>
+          <span className="tabular flex min-h-11 items-center justify-end px-3 font-heading text-xl font-bold">
+            {rupees(picked.amount)}
+          </span>
+        </div>
+      )}
+      {picked && !locked && (
         <label className={rows ? fieldRow : "flex min-w-0 flex-col gap-2.5 text-xs font-semibold"}>
           <span>{labels.accountAmount}</span>
           <span className={cn("relative block", picked.amount > 0 && !short && "text-ivory")}>
@@ -300,7 +330,7 @@ export function AccountCard({
       {/* its reference right under how it was paid (UPI: under the QR instead) */}
       {picked?.mode !== "upi" && refField}
       {/* by UPI: the UPI ID's box (or a note), then the QR with the ID above it and a pen to change it */}
-      {picked && picked.amount > 0 && picked.mode === "upi" && upiPart(picked)}
+      {picked && !locked && picked.amount > 0 && picked.mode === "upi" && upiPart(picked)}
       {ownQr && picked?.mode === "upi" && (
         <UpiQr
           key={`${ownQr.key}|${ownQr.upiIds.join()}`}

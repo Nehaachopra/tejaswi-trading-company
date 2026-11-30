@@ -119,13 +119,20 @@ export function AmountCard() {
                   aria-label={original.title}
                   className="ml-1 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
                 >
-                  <ChevronDown className={cn("size-4 transition-transform", originalOpen && "rotate-180")} aria-hidden />
+                  <ChevronDown
+                    className={cn("size-4 transition-transform", originalOpen && "rotate-180")}
+                    aria-hidden
+                  />
                 </button>
               </span>
-              <span className="shrink-0 whitespace-nowrap text-base font-bold">{rupees(original.amount)}</span>
+              <span className="shrink-0 whitespace-nowrap text-base font-bold">
+                {rupees(original.amount)}
+              </span>
             </div>
             {originalOpen && (
-              <div className="flex min-w-0 flex-col gap-2.5 rounded-control bg-chestnut/[0.04] p-3">{original.box}</div>
+              <div className="flex min-w-0 flex-col gap-2.5 rounded-control bg-chestnut/[0.04] p-3">
+                {original.box}
+              </div>
             )}
           </>
         )}
@@ -141,7 +148,10 @@ export function AmountCard() {
 
 // an advance's amount, never more than the place it's paid from holds
 function AdvanceAmount() {
-  const { tc, amount, setAmount, value, most, setCapped, capText, tried } = useSalaryEntry();
+  const { tc, amount, setAmount, value, most, setCapped, capText, tried, isEdit } =
+    useSalaryEntry();
+  // an edit: the amount as saved, fixed
+  if (isEdit) return <FixedBanner label={tc("q.amount")} amount={value} />;
   return (
     <>
       {/* the amount as a payment's: its name on the left, its box on the right with what's typed at its right end */}
@@ -189,7 +199,8 @@ function AdvanceAmount() {
 // a salary's Amount stage, on the shared one: To pay in the chestnut box, Left to pay with its slider and Auto pinned
 // under it while the cards below scroll, then a card per place
 function SalaryAmount() {
-  const { tpf, value, places, splitAuto, setSplitAuto, originalPaid, banks } = useSalaryEntry();
+  const { tpf, value, places, splitAuto, setSplitAuto, originalPaid, banks, isEdit } =
+    useSalaryEntry();
   const cards = { ...useSalaryCards(), meterOutside: true };
   const placed = Math.round(places.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
   const original = usePaidOn(originalPaid, banks);
@@ -204,7 +215,7 @@ function SalaryAmount() {
       placed={placed}
       leftLabel={tpf("leftToPay")}
       nothingLeftLabel={tpf("nothingLeft")}
-      leftSlot={<AutoSwitch stacked on={splitAuto} set={setSplitAuto} />}
+      leftSlot={!isEdit && <AutoSwitch stacked on={splitAuto} set={setSplitAuto} />}
       cards={cards}
     />
   );

@@ -5,7 +5,7 @@ import { type ReactNode } from "react";
 
 import { rupees } from "~/lib/format";
 
-import { TypedBanner } from "../shared/amount-banner";
+import { FixedBanner, TypedBanner } from "../shared/amount-banner";
 import { type AmountRow } from "../shared/amount-table";
 import { Figure, LeftRow, PaymentStage as SharedStage } from "../shared/payment-stage";
 import { AutoSwitch } from "../shared/split-grid";
@@ -47,6 +47,7 @@ export function InterestAmount({
     gridPlaces,
     gridAuto,
     setGridAuto,
+    editing,
   } = usePaymentEntry();
   const tl = useTranslations("transactions.loan");
   const cards = { ...usePaymentCards(), meterOutside: true };
@@ -55,29 +56,32 @@ export function InterestAmount({
   const interest = Math.round((total - (tax?.rcm?.gst ?? 0)) * 100) / 100;
   const monthsBad = tried && value === 0 && interestTyped === null;
 
-  // Months, then what stops it
-  const rows = (arrow: ReactNode) => (
-    <>
-      {/* in the Repay box's look: the chestnut frame, what's typed in ivory, an edit's arrow beside */}
-      <TypedBanner
-        slot={arrow}
-        id="months-field"
-        label={t("months")}
-        value={interestTyped !== null ? "" : interestMonths}
-        onChange={(v) => {
-          setInterestTyped(null);
-          setInterestMonths(atLeastOne(v));
-        }}
-        max={120}
-        invalid={monthsBad}
-        rupee={false}
-        decimals={0}
-        maxDigits={3}
-        placeholder="--"
-      />
-      {problems}
-    </>
-  );
+  // Months, then what stops it; an edit: the interest as saved, fixed
+  const rows = (arrow: ReactNode) =>
+    editing ? (
+      <FixedBanner label={t("interestDue")} amount={interest} />
+    ) : (
+      <>
+        {/* in the Repay box's look: the chestnut frame, what's typed in ivory, an edit's arrow beside */}
+        <TypedBanner
+          slot={arrow}
+          id="months-field"
+          label={t("months")}
+          value={interestTyped !== null ? "" : interestMonths}
+          onChange={(v) => {
+            setInterestTyped(null);
+            setInterestMonths(atLeastOne(v));
+          }}
+          max={120}
+          invalid={monthsBad}
+          rupee={false}
+          decimals={0}
+          maxDigits={3}
+          placeholder="--"
+        />
+        {problems}
+      </>
+    );
 
   // Interest / month: what's left on the loan at its rate a year, a twelfth of it; its arrow opens how it's worked out
   const rate = loan?.interestRate ?? 0;
@@ -98,7 +102,11 @@ export function InterestAmount({
       <Figure label={t("months")} amount={`× ${interestMonths || "0"}`} />
       <Figure label={t("interestDue")} amount={rupees(interest)} strong />
       {taken.map((r) => (
-        <Figure key={r.key} label={r.label} amount={r.amount === null ? "—" : `− ${rupees(r.amount)}`} />
+        <Figure
+          key={r.key}
+          label={r.label}
+          amount={r.amount === null ? "—" : `− ${rupees(r.amount)}`}
+        />
       ))}
       <LeftRow label={t("toPay")} amount={value} />
       {notes}
@@ -133,7 +141,7 @@ export function InterestAmount({
       placed={placed}
       leftLabel={t("leftToPay")}
       nothingLeftLabel={t("nothingLeft")}
-      leftSlot={<AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
+      leftSlot={!editing && <AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
       cards={cards}
     />
   );

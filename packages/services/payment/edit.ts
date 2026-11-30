@@ -213,6 +213,15 @@ export default class PaymentEditService {
         cashReference: now!.referenceNumber,
         remarks: payment.remarks,
       };
+      // the money stays as saved: the same amount from the same places (only how it was paid and the references change).
+      // A wrong amount is cancelled and entered again
+      const placesOf = (x: typeof before) =>
+        x.paidFrom
+          .map((b) => `${b.bankDetailsId}:${toPaise(b.amount)}`)
+          .sort()
+          .join();
+      if (toPaise(after.total) !== toPaise(before.total) || placesOf(after) !== placesOf(before))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The amount and where it was paid from stay as saved." });
       // the cash part, from the ledger (old payments' and new): what changed in it shows with Paid from
       const cashOut = (net: Map<string, number>) => -(net.get(cashId) ?? 0) / 100;
       const changes = [

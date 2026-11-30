@@ -43,6 +43,7 @@ export function TypedBanner({
   maxDigits = 13,
   placeholder = "0",
   slot,
+  locked = false,
 }: {
   id: string;
   label: string;
@@ -61,7 +62,19 @@ export function TypedBanner({
   placeholder?: string;
   // in the column beside: an arrow (an edited payment's Original payment), else empty
   slot?: ReactNode;
+  // as saved, not to be changed (an edited payment's): what was typed in the fixed look, nothing to tap
+  locked?: boolean;
 }) {
+  if (locked)
+    return (
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">{label}</span>
+        <span className="tabular flex min-h-14 w-[55%] shrink-0 items-center justify-end rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
+          {rupee ? rupees(Number(value) || 0) : value}
+        </span>
+        <span className={slotClass}>{slot}</span>
+      </div>
+    );
   return (
     // its name on the left, as any row's; the chestnut frame around the box only, as wide as the rows' figures (a tap
     // on the frame focuses the box); the column beside for an arrow

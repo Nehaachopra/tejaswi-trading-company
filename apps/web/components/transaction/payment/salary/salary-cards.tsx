@@ -29,6 +29,8 @@ export function useSalaryCards(): AccountCardsApi {
     setMode: (id, mode) => e.setBankModes((all) => ({ ...all, [id]: mode })),
     tried: e.tried,
     capAtHeld: true,
+    // an edit: the places and amounts as saved
+    locked: e.isEdit,
     // laid out as a payment's: every field a row, how it paid as rows, the place first when folded
     modeRows: true,
     placeFirst: true,

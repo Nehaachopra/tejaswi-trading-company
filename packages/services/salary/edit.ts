@@ -201,6 +201,22 @@ export default class SalaryEditService {
         remarks: s.remarks,
       };
 
+      // the money stays as saved: the same amount, advance set off and places (only how it was paid and the references
+      // change). A wrong amount is cancelled and entered again
+      const placesOf = (list: { bankDetailsId: string | null; paise: number }[]) =>
+        list
+          .filter((x) => x.paise > 0)
+          .map((x) => `${x.bankDetailsId ?? "cash"}:${x.paise}`)
+          .sort()
+          .join();
+      const savedPlaces = placesOf([
+        { bankDetailsId: null, paise: toPaise(before.paidFrom.cash) },
+        ...banks.map((b) => ({ bankDetailsId: b.bankDetailsId, paise: toPaise(b.amount) })),
+      ]);
+      const typedPlaces = placesOf(input.sources.map((x) => ({ bankDetailsId: x.bankDetailsId ?? null, paise: toPaise(x.amount) })));
+      if (amountPaise !== toPaise(s.amount) || advancePaise !== (kind === "salary" ? setOff : 0) || typedPlaces !== savedPlaces)
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The amount and where it was paid from stay as saved." });
+
       // taken away: its ledger effect (on its own day), the advance it set off and its bank rows
       await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(salaryAdvanceDeductionsTable).where(eq(salaryAdvanceDeductionsTable.paymentSalaryId, s.id));

@@ -39,7 +39,7 @@ export function DueAmount({
   // under the payment's breakup (no TDS declared, the tax not worked out)
   notes?: ReactNode;
 }) {
-  const { t, value, heldAdvance, dueShown, settlesTotal, total, tax, gridPlaces, gridAuto, setGridAuto } =
+  const { t, value, heldAdvance, dueShown, settlesTotal, total, tax, gridPlaces, gridAuto, setGridAuto, editing } =
     usePaymentEntry();
   // the cards, their meter outside them: Left to pay and its slider under To pay, pinned while the cards scroll, as a
   // purchase's
@@ -61,8 +61,9 @@ export function DueAmount({
         max={repay.max}
         onCapped={repay.onCapped}
         invalid={repay.invalid}
+        locked={editing}
       />
-      {problems}
+      {!editing && problems}
     </>
   );
 
@@ -119,7 +120,7 @@ export function DueAmount({
       leftLabel={t("leftToPay")}
       nothingLeftLabel={t("nothingLeft")}
       // Auto beside Left to pay: the word over its switch (it fills the cards from what each holds)
-      leftSlot={<AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
+      leftSlot={!editing && <AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
       cards={cards}
     />
   );

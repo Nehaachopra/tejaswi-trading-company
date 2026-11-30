@@ -35,6 +35,7 @@ export function SalaryTable() {
     setEditingId,
     refreshEmployees,
     tried,
+    isEdit,
   } = useSalaryEntry();
   // what cash and the bank accounts hold together, and whether the ticked salaries come to more (the admin only:
   // staff see no balances)
@@ -51,13 +52,15 @@ export function SalaryTable() {
           <thead>
             <tr className="border-b border-chestnut/20 text-xs font-semibold [&>th]:px-2 [&>th]:py-2 [&>th]:text-right">
               <th className="w-8 !text-left">
-                <input
-                  type="checkbox"
-                  checked={allOn}
-                  onChange={(e) => setAll(e.target.checked)}
-                  aria-label={t("table.all")}
-                  className="size-4.5 accent-chestnut"
-                />
+                {!isEdit && (
+                  <input
+                    type="checkbox"
+                    checked={allOn}
+                    onChange={(e) => setAll(e.target.checked)}
+                    aria-label={t("table.all")}
+                    className="size-4.5 accent-chestnut"
+                  />
+                )}
               </th>
               <th className="!text-left">{t("employee")}</th>
               <th>{inRupees(t("table.payPerMonth"))}</th>
@@ -109,15 +112,17 @@ export function SalaryTable() {
 
       {/* the phone: a card a row */}
       <div className="flex flex-col gap-2.5 sm:hidden">
-        <label className="flex items-center gap-2.5 text-sm font-semibold">
-          <input
-            type="checkbox"
-            checked={allOn}
-            onChange={(e) => setAll(e.target.checked)}
-            className="size-4.5 accent-chestnut"
-          />
-          {t("table.all")}
-        </label>
+        {!isEdit && (
+          <label className="flex items-center gap-2.5 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={allOn}
+              onChange={(e) => setAll(e.target.checked)}
+              className="size-4.5 accent-chestnut"
+            />
+            {t("table.all")}
+          </label>
+        )}
         {table.map((r) => (
           <div
             key={r.employee.employeeId}
@@ -185,7 +190,9 @@ function TotalRows({ held, short }: { held: number | null; short: boolean }) {
   return (
     <div className="tabular flex flex-col gap-2.5">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">{t("table.total")}</span>
+        <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">
+          {t("table.total")}
+        </span>
         <span className="flex min-h-14 w-[55%] shrink-0 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
           {rupees(value)}
         </span>
@@ -193,8 +200,12 @@ function TotalRows({ held, short }: { held: number | null; short: boolean }) {
       {held !== null && (
         <>
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm">{t("heldBar")}</span>
-            <span className="w-[55%] shrink-0 pr-4 text-right text-base font-semibold">{rupees(held)}</span>
+            <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm">
+              {t("heldBar")}
+            </span>
+            <span className="w-[55%] shrink-0 pr-4 text-right text-base font-semibold">
+              {rupees(held)}
+            </span>
           </div>
           {/* what's left after the salaries, under a line: green while there's enough, red (taken off) when short */}
           <div
@@ -203,16 +214,23 @@ function TotalRows({ held, short }: { held: number | null; short: boolean }) {
               short ? "text-danger" : "text-success",
             )}
           >
-            <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">{t("heldBalance")}</span>
+            <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">
+              {t("heldBalance")}
+            </span>
             <span className="w-[55%] shrink-0 pr-4 text-right text-base font-bold">
               {short ? "− " : ""}
               {rupees(Math.abs(Math.round((held - value) * 100) / 100))}
             </span>
           </div>
           {short && (
-            <p role="alert" className="ml-auto flex w-[55%] items-start gap-1.5 text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="ml-auto flex w-[55%] items-start gap-1.5 text-sm font-medium text-danger"
+            >
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>{t("heldShort", { amount: rupees(Math.round((value - held) * 100) / 100) })}</span>
+              <span>
+                {t("heldShort", { amount: rupees(Math.round((value - held) * 100) / 100) })}
+              </span>
             </p>
           )}
         </>
@@ -223,7 +241,9 @@ function TotalRows({ held, short }: { held: number | null; short: boolean }) {
 
 // ticked: paid in this save
 function Tick({ row }: { row: Row }) {
-  const { setRow } = useSalaryEntry();
+  const { setRow, isEdit } = useSalaryEntry();
+  // an edit: its one employee, paid as saved
+  if (isEdit) return null;
   return (
     <input
       type="checkbox"
@@ -255,8 +275,10 @@ function EditButton({ row }: { row: Row }) {
 
 // the months it pays: at least one, never more than are owed
 function Months({ row }: { row: Row }) {
-  const { setRow } = useSalaryEntry();
+  const { setRow, isEdit } = useSalaryEntry();
   const owed = row.employee.owed.length;
+  // an edit: the months as saved
+  if (isEdit) return <span className="block text-right font-semibold">{row.months}</span>;
   return (
     <NumberInput
       value={row.months}
@@ -291,8 +313,9 @@ function Advance({ row }: { row: Row }) {
 // taking the advance back, as the TDS row's switch: by the Advance name (a phone's row), at the start of its cell (the
 // table's), never beside the figure
 function TakeBack({ row }: { row: Row }) {
-  const { t, setRow } = useSalaryEntry();
-  if (row.employee.advanceLeft <= 0) return null;
+  const { t, setRow, isEdit } = useSalaryEntry();
+  // an edit: taken back or not as saved (the Advance cell's − says which)
+  if (row.employee.advanceLeft <= 0 || isEdit) return null;
   return (
     <Switch
       small

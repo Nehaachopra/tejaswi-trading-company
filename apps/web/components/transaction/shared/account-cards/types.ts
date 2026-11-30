@@ -37,6 +37,9 @@ export type AccountCardsApi = {
   // what each place holds isn't shown at all, neither beside the places nor as a Balance row (a receipt's: what's
   // there before money comes in only misleads)
   hideHeld?: boolean;
+  // the places and amounts as saved (an edited payment's): each place and its amount plain text, no bin, no Another
+  // account, no QR; how it was paid and its reference can still be changed
+  locked?: boolean;
   // one card only, no Another account (an advance to an employee, paid from one place)
   single?: boolean;
   // the form shows what's left to place itself, with Auto beside it (a purchase's, under To pay): no meter or Auto

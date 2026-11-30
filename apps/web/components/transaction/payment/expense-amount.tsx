@@ -40,7 +40,7 @@ export function ExpenseAmount({
   // under the breakup (no TDS declared, the tax not worked out)
   notes?: ReactNode;
 }) {
-  const { t, value, gridPlaces, gridAuto, setGridAuto } = usePaymentEntry();
+  const { t, value, gridPlaces, gridAuto, setGridAuto, editing } = usePaymentEntry();
   const cards = { ...usePaymentCards(), meterOutside: true };
   const original = useOriginalPayment();
   const placed = Math.round(gridPlaces.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
@@ -56,8 +56,8 @@ export function ExpenseAmount({
       leftSide={first ? [first.item] : []}
       amountBox={(arrow) => (
         <>
-          <TypedBanner {...input} slot={arrow} />
-          {problems}
+          <TypedBanner {...input} slot={arrow} locked={editing} />
+          {!editing && problems}
         </>
       )}
       original={original}
@@ -84,7 +84,7 @@ export function ExpenseAmount({
       placed={placed}
       leftLabel={t("leftToPay")}
       nothingLeftLabel={t("nothingLeft")}
-      leftSlot={<AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
+      leftSlot={!editing && <AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
       cards={cards}
     />
   );

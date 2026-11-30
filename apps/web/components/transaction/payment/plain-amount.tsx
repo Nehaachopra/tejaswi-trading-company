@@ -29,7 +29,7 @@ export function PlainAmount({
   // under it: what stops it (more than cash and the banks hold…)
   problems: ReactNode;
 }) {
-  const { t, value, to, gridPlaces, gridAuto, setGridAuto } = usePaymentEntry();
+  const { t, value, to, gridPlaces, gridAuto, setGridAuto, editing } = usePaymentEntry();
   const tpick = useTranslations("transactions.picker");
   // "Old due", as a sale's and a purchase's breakup start
   const tsale = useTranslations("transactions.sale");
@@ -77,8 +77,9 @@ export function PlainAmount({
             max={amount.max}
             onCapped={amount.onCapped}
             invalid={amount.invalid}
+            locked={editing}
           />
-          {problems}
+          {!editing && problems}
         </>
       )}
       original={original}
@@ -87,7 +88,7 @@ export function PlainAmount({
       placed={placed}
       leftLabel={t("leftToPay")}
       nothingLeftLabel={t("nothingLeft")}
-      leftSlot={<AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
+      leftSlot={!editing && <AutoSwitch stacked on={gridAuto} set={setGridAuto} />}
       cards={cards}
     />
   );
