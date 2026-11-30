@@ -222,6 +222,9 @@ export default class PaymentEditService {
           .join();
       if (toPaise(after.total) !== toPaise(before.total) || placesOf(after) !== placesOf(before))
         throw new TRPCError({ code: "BAD_REQUEST", message: "The amount and where it was paid from stay as saved." });
+      // and the TDS in it (worked out again on save: a PAN added to the party since would change it)
+      if (toPaise(after.tds) !== toPaise(before.tds))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The TDS on this payment stays as saved. Cancel it and enter it again." });
       // the cash part, from the ledger (old payments' and new): what changed in it shows with Paid from
       const cashOut = (net: Map<string, number>) => -(net.get(cashId) ?? 0) / 100;
       const changes = [

@@ -7,7 +7,8 @@ import { PlacePicker } from "../shared/place-picker";
 import { GstMode, BILL_RATES, BILL_NUMBER_MAX, input, chip } from "./shared";
 import { usePaymentEntry } from "./state";
 
-// an expense's GST: none, or on the bill (its GSTIN, number, date and rate)
+// an expense's GST: none, or on the bill (its GSTIN, number, date and rate). An edit: whether there's GST and its rate
+// stay as saved (they change the bill's figures); the GSTIN, number and date can be corrected
 export function GstCard() {
   const {
     t,
@@ -27,10 +28,15 @@ export function GstCard() {
     landlord,
     gstinOk,
     complete,
+    editing,
   } = usePaymentEntry();
   const modes: GstMode[] = ["none", "bill"];
   return (
     <>
+      {editing ? (
+        // as saved: plain
+        gstMode === "none" && <p className="text-sm font-semibold">{t("gstModes.none")}</p>
+      ) : (
       <div role="radiogroup" aria-label={t("steps.gst")} className="flex flex-wrap gap-2">
         {modes.map((m) => (
           <button
@@ -48,6 +54,7 @@ export function GstCard() {
           </button>
         ))}
       </div>
+      )}
       <Reveal show={gstMode === "bill"}>
         {/* GSTIN, then the bill's number and date side by side, then its rate as an accordion */}
         <div className="flex flex-col gap-3 sm:max-w-xl">
@@ -101,6 +108,9 @@ export function GstCard() {
               {t("gstRate")}
               <RequiredMark />
             </span>
+            {editing ? (
+              <span className="text-sm font-semibold">{billRate}%</span>
+            ) : (
             <PlacePicker
               label={t("gstRate")}
               places={BILL_RATES.map((r) => ({ id: String(r), name: `${r}%`, disabled: false }))}
@@ -108,6 +118,7 @@ export function GstCard() {
               onPick={(id) => setBillRate(Number(id) as (typeof BILL_RATES)[number])}
               invalid={tried && billRate === null}
             />
+            )}
           </div>
         </div>
       </Reveal>

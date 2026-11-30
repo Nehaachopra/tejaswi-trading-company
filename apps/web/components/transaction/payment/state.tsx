@@ -464,7 +464,8 @@ export function usePaymentEntryState({
   const tdsApplies = tdsInfo !== null || (!!tax?.applies && !skipped) || !!interestInfo?.applies;
   // the PAN box: only while TDS is actually taken on this payment and they've no PAN on record. Decided once the
   // amount has settled (and the server has answered), so it doesn't come and go on every key while the amount is typed
-  const panNeeded = asksPan && tdsApplies && tdsAmount > 0;
+  // (never in an edit: a PAN would change the TDS, and what was paid stays as saved)
+  const panNeeded = !editing && asksPan && tdsApplies && tdsAmount > 0;
   const [showPan, setShowPan] = useState(false);
   // (while the server is still working the TDS out for a new amount nothing has answered: the box stays as it was)
   const taxAnswered = tdsInfo !== null || tax !== null || interestInfo !== null;
