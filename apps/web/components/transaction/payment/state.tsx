@@ -1120,7 +1120,8 @@ export function usePaymentEntryState({
     ...(editing ? [] : (["kind"] as Step[])),
     "to",
     ...(headTds && !(editing && complete.payee) ? (["payee"] as Step[]) : []),
-    ...(asksGst ? (["gst"] as Step[]) : []),
+    // (not in an edit: the GST stays as saved)
+    ...(asksGst && !editing ? (["gst"] as Step[]) : []),
     ...(kind === "loanGiven" || oldLoanOn ? (["terms"] as Step[]) : []),
     "amount",
     "details",
