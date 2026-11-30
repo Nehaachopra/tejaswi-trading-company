@@ -10,6 +10,7 @@ import { type SalaryForEdit, useSalaryForEdit, useSaveSalaryEdit } from "~/provi
 import { EntryNote } from "../../../transaction/shared/entry-frame";
 import { SalaryEntryView } from "../../../transaction/payment/salary/form";
 import { SalaryEntryProvider, useSalaryEntryState } from "../../../transaction/payment/salary/state";
+import { salaryUnchanged } from "./unchanged";
 
 // /history/[id]/edit for a salary or an advance, from Edit payment on its screen (the admin's): the salary stages
 // themselves, opened on the saved one, as Edit payment is the payment form. What it was paid for and the employee stay;
@@ -56,6 +57,8 @@ function EditEntry({ saved, onDiscard }: { saved: SalaryForEdit; onDiscard: () =
       saving,
       done,
       save: async (input) => {
+        // nothing changed: back to its page, nothing saved
+        if (salaryUnchanged(saved, input)) return router.replace(`/history/${saved.transactionId}`);
         await saveEdit({ transactionId: saved.transactionId, ...input });
         router.replace(`/history/${saved.transactionId}/edit/done`);
       },

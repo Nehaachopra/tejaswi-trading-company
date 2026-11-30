@@ -10,6 +10,7 @@ import { type PaymentForEdit, usePaymentForEdit, useSavePaymentEdit } from "~/pr
 import { EntryNote } from "../../../transaction/shared/entry-frame";
 import { PaymentEntryView } from "../../../transaction/payment/form";
 import { PaymentEntryProvider, usePaymentEntryState } from "../../../transaction/payment/state";
+import { paymentUnchanged } from "./unchanged";
 
 // /history/[id]/edit for a payment, from Edit payment on its voucher (the admin's): the payment form itself, every
 // stage borrowed, opened on the saved payment. What it was paid for (and who was paid, under a head with TDS) stays;
@@ -60,6 +61,8 @@ function EditEntry({ saved, onDiscard }: { saved: PaymentForEdit; onDiscard: () 
       saving,
       done,
       save: async (payment) => {
+        // nothing changed: back to its page, nothing saved
+        if (paymentUnchanged(saved, payment)) return router.replace(`/history/${saved.transactionId}`);
         await saveEdit({ transactionId: saved.transactionId, payment });
         router.replace(`/history/${saved.transactionId}/edit/done`);
       },
