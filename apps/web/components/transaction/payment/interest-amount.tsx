@@ -117,6 +117,7 @@ export function InterestAmount({
       // then Months
       amountBox={rows}
       original={original}
+      headings
       second={{
         label: <span className="font-semibold">{t("toPay")}</span>,
         value: (

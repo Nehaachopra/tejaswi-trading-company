@@ -114,6 +114,7 @@ export function PaymentStage({
   ownBreakup,
   second,
   original,
+  headings = false,
   breakupLabel,
   leftSide = [],
   amountBox,
@@ -130,6 +131,8 @@ export function PaymentStage({
   ownBreakup?: ReactNode;
   second?: SecondBreakup;
   original?: { title: string; amount: number; box: ReactNode };
+  // on a computer, each breakup on the right under its own name (a phone shows it in ‹ Back already)
+  headings?: boolean;
   breakupLabel: string;
   // the rows of what's left on the left, each opening the breakup
   leftSide?: LeftItem[];
@@ -353,6 +356,17 @@ export function PaymentStage({
     </div>
   );
 
+  // a breakup on the right with its name over it, where asked for
+  const named = (title: string | undefined, box: ReactNode) =>
+    headings && title && box ? (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{title}</p>
+        {box}
+      </div>
+    ) : (
+      box
+    );
+
   // the breakup: its own rows, or a Breakup's
   const breakupBox = !breakup ? (
     <div id={breakupId} className="flex min-w-0 flex-col gap-2.5 rounded-control bg-chestnut/[0.04] p-3">
@@ -439,9 +453,9 @@ export function PaymentStage({
             </div>
             {((hasFirst && breakupOpen) || (secondBox && secondOpen) || (originalBox && originalOpen)) && (
               <div ref={breakupRef} className="absolute right-0 top-0 flex w-[calc(50%-1.5rem)] flex-col gap-3">
-                {hasFirst && breakupOpen && breakupBox}
-                {originalOpen && originalBox}
-                {secondOpen && secondBox}
+                {hasFirst && breakupOpen && named(breakupLabel, breakupBox)}
+                {originalOpen && named(original?.title, originalBox)}
+                {secondOpen && named(second?.title, secondBox)}
               </div>
             )}
           </>

@@ -82,6 +82,7 @@ export function PlainAmount({
         </>
       )}
       original={original}
+      headings
       amount={value}
       placed={placed}
       leftLabel={t("leftToPay")}

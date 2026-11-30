@@ -85,33 +85,24 @@ function useOnChange(effect: () => void, deps: unknown[]) {
   }, deps);
 }
 
-// what an edit starts from: the saved answers, in the form's own shapes
+// what an edit starts from: who was paid and the day, as saved. The amount and where it's paid from start empty, as
+// a new payment's (To pay and Left to pay at 0): the saved one shows above as Original payment
 function seedOf(e: PaymentEdit | undefined) {
   if (!e) return null;
   const s = e.saved;
-  const first = s.banks[0] ?? null;
-  const more = s.banks.slice(1);
-  const into: "cash" | "bank" | "both" = s.banks.length === 0 ? "cash" : s.cashAmount > 0 ? "both" : "bank";
-  // a GST bill's To pay is typed (what was handed over); otherwise the bill, TDS and all
-  const bill = s.gst ? s.amount : Math.round((s.amount + s.tdsAmount) * 100) / 100;
   return {
-    into,
-    bankId: first?.bankDetailsId ?? null,
-    bankMode: first?.mode ?? null,
-    firstAmount: first ? String(first.amount) : "",
-    cashPart: into === "both" ? String(s.cashAmount) : "",
-    moreParts: more.map((b) => ({ key: `acc-${b.bankDetailsId}`, bankId: b.bankDetailsId, amount: String(b.amount), mode: b.mode })),
-    gridTyped: {
-      cash: into === "cash" ? String(s.amount) : s.cashAmount > 0 ? String(s.cashAmount) : "",
-      ...Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, String(b.amount)])),
-    } as Record<string, string>,
-    gridModes: Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, b.mode])) as Record<string, BankMode | null>,
-    refs: Object.fromEntries(
-      s.banks.filter((b) => b.mode && b.referenceNumber).map((b) => [b.bankDetailsId, { mode: b.mode!, text: b.referenceNumber! }]),
-    ) as Record<string, { mode: BankMode; text: string }>,
-    amount: String(s.amount),
-    bill,
-    billText: String(bill),
+    into: null,
+    bankId: null,
+    bankMode: null,
+    firstAmount: "",
+    cashPart: "",
+    moreParts: [] as MorePart[],
+    gridTyped: {} as Record<string, string>,
+    gridModes: {} as Record<string, BankMode | null>,
+    refs: {} as Record<string, { mode: BankMode; text: string }>,
+    amount: "",
+    bill: null,
+    billText: "",
     to: s.to ? ({ kind: "ledger", ledger: s.to } as LedgerChoice) : null,
     payee: s.payee ? ({ kind: "ledger", ledger: s.payee } as LedgerChoice) : null,
     day: indiaDay(s.dateTime),
@@ -489,10 +480,7 @@ export function usePaymentEntryState({
   const [totalGoal, setTotalGoal] = useState<{ total: number; tries: number } | null>(null);
   const [interestMonths, setInterestMonths] = useState("12");
   // interest typed in, from a statement: it replaces what the months come to, until the months are changed
-  // (an edited interest payment starts with what was paid, as typed)
-  const [interestTyped, setInterestTyped] = useState<string | null>(
-    ed?.paidFor === "interestPaid" && seed ? String(seed.bill) : null,
-  );
+  const [interestTyped, setInterestTyped] = useState<string | null>(null);
   useOnChange(() => setInterestTyped(null), [loan?.id]);
   useEffect(() => {
     if (!totalGoal || (!interestInfo && !tdsInfo && !tax) || totalGoal.tries >= 6) return;

@@ -61,6 +61,7 @@ export function ExpenseAmount({
         </>
       )}
       original={original}
+      headings
       second={{
         label: <span className="font-semibold">{t("toPay")}</span>,
         value: (

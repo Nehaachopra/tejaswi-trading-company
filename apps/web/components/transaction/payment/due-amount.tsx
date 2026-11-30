@@ -102,6 +102,7 @@ export function DueAmount({
       leftSide={[{ key: "left", label: left.label, amount: left.amount }]}
       amountBox={repayRow}
       original={original}
+      headings
       second={{
         label: <span className="font-semibold">{t("toPay")}</span>,
         value: (
