@@ -11,7 +11,6 @@ import { TypedBanner } from "../shared/amount-banner";
 import { Figure, LeftRow, PaymentStage as SharedStage } from "../shared/payment-stage";
 import { AutoSwitch } from "../shared/split-grid";
 import { usePaymentCards } from "./paid-from";
-import { useOriginalPayment } from "./original-payment";
 import { usePaymentEntry } from "./state";
 
 // a loan given's Amount stage, on the shared one, as a supplier's: Loan due with its arrow (what they'll owe on their
@@ -30,6 +29,8 @@ export function PlainAmount({
   problems: ReactNode;
 }) {
   const { t, value, to, gridPlaces, gridAuto, setGridAuto, editing } = usePaymentEntry();
+  // an edit: what was handed over, Paid (it can't change); otherwise To pay
+  const payLabel = editing ? t("paidAmount") : t("toPay");
   const tpick = useTranslations("transactions.picker");
   // "Old due", as a sale's and a purchase's breakup start
   const tsale = useTranslations("transactions.sale");
@@ -40,7 +41,6 @@ export function PlainAmount({
     Math.round((loans ?? []).filter((d) => d.partyId === partyId).reduce((sum, d) => sum + d.left, 0) * 100) / 100;
   const after = Math.round((before + value) * 100) / 100;
   const cards = { ...usePaymentCards(), meterOutside: true };
-  const original = useOriginalPayment();
   const placed = Math.round(gridPlaces.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
   return (
     <SharedStage
@@ -58,15 +58,15 @@ export function PlainAmount({
       leftSide={[{ key: "loanDue", label: tpick("loanDue"), amount: after }]}
       // To pay: the amount itself (nothing taken off), so no arrow
       second={{
-        label: <span className="font-semibold">{t("toPay")}</span>,
+        label: <span className="font-semibold">{payLabel}</span>,
         value: (
           <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
             {rupees(value)}
           </span>
         ),
-        title: t("toPay"),
+        title: payLabel,
       }}
-      amountBox={(arrow) => (
+      amountBox={editing ? null : (arrow) => (
         <>
           <TypedBanner
             slot={arrow}
@@ -77,12 +77,11 @@ export function PlainAmount({
             max={amount.max}
             onCapped={amount.onCapped}
             invalid={amount.invalid}
-            locked={editing}
+           
           />
-          {!editing && problems}
+          {problems}
         </>
       )}
-      original={original}
       headings
       amount={value}
       placed={placed}

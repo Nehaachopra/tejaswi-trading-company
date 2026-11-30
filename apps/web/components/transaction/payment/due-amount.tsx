@@ -9,7 +9,6 @@ import { type AmountRow } from "../shared/amount-table";
 import { Figure, LeftRow, PaymentStage as SharedStage } from "../shared/payment-stage";
 import { AutoSwitch } from "../shared/split-grid";
 import { usePaymentCards } from "./paid-from";
-import { useOriginalPayment } from "./original-payment";
 import { usePaymentEntry } from "./state";
 
 // the Amount stage of a payment against a due (a supplier, a loan repaid), on the shared one. On the left: Due left (or Advance left) with its arrow, Repay typed (the
@@ -41,6 +40,8 @@ export function DueAmount({
 }) {
   const { t, value, heldAdvance, dueShown, settlesTotal, total, tax, gridPlaces, gridAuto, setGridAuto, editing } =
     usePaymentEntry();
+  // an edit: what was handed over, Paid (it can't change); otherwise To pay
+  const payLabel = editing ? t("paidAmount") : t("toPay");
   // the cards, their meter outside them: Left to pay and its slider under To pay, pinned while the cards scroll, as a
   // purchase's
   const cards = { ...usePaymentCards(), meterOutside: true };
@@ -49,7 +50,6 @@ export function DueAmount({
   const repaid = Math.round((total - (tax?.rcm?.gst ?? 0)) * 100) / 100;
 
   // Repay: typed, in sale's To receive box (the mic in the icon column), its problems under it
-  const original = useOriginalPayment();
   const repayRow = (arrow: ReactNode) => (
     <>
       <TypedBanner
@@ -61,9 +61,9 @@ export function DueAmount({
         max={repay.max}
         onCapped={repay.onCapped}
         invalid={repay.invalid}
-        locked={editing}
+       
       />
-      {!editing && problems}
+      {problems}
     </>
   );
 
@@ -88,7 +88,7 @@ export function DueAmount({
       {taken.map((r) => (
         <Figure key={r.key} label={r.label} amount={r.amount === null ? "—" : `− ${rupees(r.amount)}`} />
       ))}
-      <LeftRow label={t("toPay")} amount={value} />
+      <LeftRow label={payLabel} amount={value} />
       {notes}
     </>
   );
@@ -101,11 +101,10 @@ export function DueAmount({
       ownBreakup={dueRows}
       breakupLabel={t("duePart")}
       leftSide={[{ key: "left", label: left.label, amount: left.amount }]}
-      amountBox={repayRow}
-      original={original}
+      amountBox={editing ? null : repayRow}
       headings
       second={{
-        label: <span className="font-semibold">{t("toPay")}</span>,
+        label: <span className="font-semibold">{payLabel}</span>,
         value: (
           <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
             {rupees(value)}

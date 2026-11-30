@@ -1,7 +1,6 @@
 "use client";
 
-import { ChevronDown, IndianRupee } from "lucide-react";
-import { useState } from "react";
+import { IndianRupee } from "lucide-react";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
@@ -14,7 +13,6 @@ import { chip, input } from "../../shared/form-basics";
 import { PartyEditor } from "../../shared/party-editor";
 import { FixedBanner } from "../../shared/amount-banner";
 import { PaymentStage } from "../../shared/payment-stage";
-import { usePaidOn } from "../original-payment";
 import { AutoSwitch } from "../../shared/split-grid";
 import { SalaryCards, useSalaryCards } from "./salary-cards";
 import { SalaryTable } from "./salary-table";
@@ -89,10 +87,7 @@ export function PayCard() {
 // card per place, as a payment's). An advance: what they still owe, then the amount on the
 // left and where it's paid from on the right
 export function AmountCard() {
-  const { t, kind, employee, originalPaid, banks } = useSalaryEntry();
-  const original = usePaidOn(originalPaid, banks);
-  // an advance's Original payment: its ⌄ opens where it was paid from under it
-  const [originalOpen, setOriginalOpen] = useState(false);
+  const { t, kind, employee } = useSalaryEntry();
   if (kind === "salary") return <SalaryAmount />;
   return (
     <div className="flex flex-col gap-4">
@@ -106,36 +101,6 @@ export function AmountCard() {
             </span>
           </div>
         )}
-        {/* an edit: what was saved, its ⌄ opening where it was paid from */}
-        {original && (
-          <>
-            <div className="tabular flex items-center justify-between gap-3 text-sm">
-              <span className="flex min-w-0 items-center font-semibold">
-                {original.title}
-                <button
-                  type="button"
-                  onClick={() => setOriginalOpen((o) => !o)}
-                  aria-expanded={originalOpen}
-                  aria-label={original.title}
-                  className="ml-1 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
-                >
-                  <ChevronDown
-                    className={cn("size-4 transition-transform", originalOpen && "rotate-180")}
-                    aria-hidden
-                  />
-                </button>
-              </span>
-              <span className="shrink-0 whitespace-nowrap text-base font-bold">
-                {rupees(original.amount)}
-              </span>
-            </div>
-            {originalOpen && (
-              <div className="flex min-w-0 flex-col gap-2.5 rounded-control bg-chestnut/[0.04] p-3">
-                {original.box}
-              </div>
-            )}
-          </>
-        )}
         <AdvanceAmount />
       </div>
       {/* where it's paid from: one card, as a payment's, the meter over it; a faint line above */}
@@ -148,10 +113,10 @@ export function AmountCard() {
 
 // an advance's amount, never more than the place it's paid from holds
 function AdvanceAmount() {
-  const { tc, amount, setAmount, value, most, setCapped, capText, tried, isEdit } =
+  const { tc, tpf, amount, setAmount, value, most, setCapped, capText, tried, isEdit } =
     useSalaryEntry();
   // an edit: the amount as saved, fixed
-  if (isEdit) return <FixedBanner label={tc("q.amount")} amount={value} />;
+  if (isEdit) return <FixedBanner label={tpf("paidAmount")} amount={value} />;
   return (
     <>
       {/* the amount as a payment's: its name on the left, its box on the right with what's typed at its right end */}
@@ -199,18 +164,15 @@ function AdvanceAmount() {
 // a salary's Amount stage, on the shared one: To pay in the chestnut box, Left to pay with its slider and Auto pinned
 // under it while the cards below scroll, then a card per place
 function SalaryAmount() {
-  const { tpf, value, places, splitAuto, setSplitAuto, originalPaid, banks, isEdit } =
-    useSalaryEntry();
+  const { tpf, value, places, splitAuto, setSplitAuto, isEdit } = useSalaryEntry();
   const cards = { ...useSalaryCards(), meterOutside: true };
   const placed = Math.round(places.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
-  const original = usePaidOn(originalPaid, banks);
   return (
     <PaymentStage
       idPrefix="salary-payment"
-      original={original}
       breakup={null}
       breakupLabel=""
-      amountBox={<FixedBanner label={tpf("toPay")} amount={value} />}
+      amountBox={<FixedBanner label={isEdit ? tpf("paidAmount") : tpf("toPay")} amount={value} />}
       amount={value}
       placed={placed}
       leftLabel={tpf("leftToPay")}

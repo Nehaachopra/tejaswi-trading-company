@@ -72,7 +72,7 @@ export function AccountCards({ api }: { api: AccountCardsApi }) {
       {/* the meter above the cards: what's still left to place, filling as the cards take their parts, green with a
           tick once nothing is left. As wide as one card; it stays just under the header while the cards scroll, on the
           card's ivory, so it's always in view */}
-      {!api.meterOutside && (
+      {!api.meterOutside && !api.locked && (
         <Meter
           label={labels.barLeft}
           figure={left}

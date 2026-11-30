@@ -8,7 +8,6 @@ import { TypedBanner } from "../shared/amount-banner";
 import { Figure, type LeftItem, LeftRow, PaymentStage as SharedStage } from "../shared/payment-stage";
 import { AutoSwitch } from "../shared/split-grid";
 import { usePaymentCards } from "./paid-from";
-import { useOriginalPayment } from "./original-payment";
 import { usePaymentEntry } from "./state";
 
 // a row of To pay's breakup: its name, the figure (null: still being worked out), added (+), taken off (−) or neither,
@@ -41,8 +40,9 @@ export function ExpenseAmount({
   notes?: ReactNode;
 }) {
   const { t, value, gridPlaces, gridAuto, setGridAuto, editing } = usePaymentEntry();
+  // an edit: what was handed over, Paid (it can't change); otherwise To pay
+  const payLabel = editing ? t("paidAmount") : t("toPay");
   const cards = { ...usePaymentCards(), meterOutside: true };
-  const original = useOriginalPayment();
   const placed = Math.round(gridPlaces.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
   const figureOf = (r: PayRow) =>
     r.amount === null ? "—" : r.sign === "×" ? `× ${r.amount}` : `${r.sign ? `${r.sign} ` : ""}${rupees(r.amount)}`;
@@ -54,16 +54,15 @@ export function ExpenseAmount({
       ownBreakup={first?.box}
       breakupLabel={first?.label ?? ""}
       leftSide={first ? [first.item] : []}
-      amountBox={(arrow) => (
+      amountBox={editing ? null : (arrow) => (
         <>
-          <TypedBanner {...input} slot={arrow} locked={editing} />
-          {!editing && problems}
+          <TypedBanner {...input} slot={arrow} />
+          {problems}
         </>
       )}
-      original={original}
       headings
       second={{
-        label: <span className="font-semibold">{t("toPay")}</span>,
+        label: <span className="font-semibold">{payLabel}</span>,
         value: (
           <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
             {rupees(value)}
@@ -75,7 +74,7 @@ export function ExpenseAmount({
             {payRows.map((r) => (
               <Figure key={r.key} label={r.label} amount={figureOf(r)} strong={r.strong} />
             ))}
-            <LeftRow label={t("toPay")} amount={value} />
+            <LeftRow label={payLabel} amount={value} />
             {notes}
           </>
         ),

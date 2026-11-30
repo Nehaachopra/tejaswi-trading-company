@@ -5,12 +5,11 @@ import { type ReactNode } from "react";
 
 import { rupees } from "~/lib/format";
 
-import { FixedBanner, TypedBanner } from "../shared/amount-banner";
+import { TypedBanner } from "../shared/amount-banner";
 import { type AmountRow } from "../shared/amount-table";
 import { Figure, LeftRow, PaymentStage as SharedStage } from "../shared/payment-stage";
 import { AutoSwitch } from "../shared/split-grid";
 import { usePaymentCards } from "./paid-from";
-import { useOriginalPayment } from "./original-payment";
 import { usePaymentEntry } from "./state";
 
 // interest paid's Amount stage, on the shared one (as a supplier's). On the left: Interest / month with its arrow (how
@@ -49,19 +48,17 @@ export function InterestAmount({
     setGridAuto,
     editing,
   } = usePaymentEntry();
+  // an edit: what was handed over, Paid (it can't change); otherwise To pay
+  const payLabel = editing ? t("paidAmount") : t("toPay");
   const tl = useTranslations("transactions.loan");
   const cards = { ...usePaymentCards(), meterOutside: true };
-  const original = useOriginalPayment();
   const placed = Math.round(gridPlaces.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
   const interest = Math.round((total - (tax?.rcm?.gst ?? 0)) * 100) / 100;
   const monthsBad = tried && value === 0 && interestTyped === null;
 
-  // Months, then what stops it; an edit: the interest as saved, fixed
+  // Months, then what stops it
   const rows = (arrow: ReactNode) =>
-    editing ? (
-      <FixedBanner label={t("interestDue")} amount={interest} />
-    ) : (
-      <>
+    (<>
         {/* in the Repay box's look: the chestnut frame, what's typed in ivory, an edit's arrow beside */}
         <TypedBanner
           slot={arrow}
@@ -108,7 +105,7 @@ export function InterestAmount({
           amount={r.amount === null ? "—" : `− ${rupees(r.amount)}`}
         />
       ))}
-      <LeftRow label={t("toPay")} amount={value} />
+      <LeftRow label={payLabel} amount={value} />
       {notes}
     </>
   );
@@ -123,11 +120,10 @@ export function InterestAmount({
       breakupLabel={t("interestMonthly")}
       leftSide={[{ key: "monthly", label: t("interestMonthly"), amount: monthly }]}
       // then Months
-      amountBox={rows}
-      original={original}
+      amountBox={editing ? null : rows}
       headings
       second={{
-        label: <span className="font-semibold">{t("toPay")}</span>,
+        label: <span className="font-semibold">{payLabel}</span>,
         value: (
           <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
             {rupees(value)}

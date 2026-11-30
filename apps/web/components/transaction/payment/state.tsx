@@ -1821,8 +1821,6 @@ export function usePaymentEntryState({
     isAdmin,
     onDiscard,
     editing,
-    // an edit: what was handed over as first saved, and where from (its Amount stage's Original payment)
-    originalPaid: ed ? { amount: ed.amount, cashAmount: ed.cashAmount, banks: ed.banks } : null,
     dayMin,
     dayMax,
   };

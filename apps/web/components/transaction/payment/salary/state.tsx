@@ -590,8 +590,6 @@ export function useSalaryEntryState({
     steps,
     // an edit (History): its employee locked, its day kept in its own month
     isEdit,
-    // an edit: what was handed over as saved, and where from (the Amount stage's Original payment)
-    originalPaid: ed ? { amount: ed.amount, cashAmount: ed.cashAmount, banks: ed.banks } : null,
     // an edit: the days it can move to (its own month, never after today)
     dayMin: ed?.dayMin ?? null,
     dayMax: ed?.dayMax ?? null,
