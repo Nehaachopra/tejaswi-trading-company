@@ -1728,6 +1728,7 @@
         "barPaidLabel": "Paid",
         "leftToPay": "Left to pay",
         "originalPayment": "Original payment",
+        "originalTotal": "Total",
         "nothingLeft": "Nothing",
         "anotherAccount": "Another account",
         "capOnly": "Only {amount} can be paid.",

@@ -1728,6 +1728,7 @@
         "barPaidLabel": "दिया",
         "leftToPay": "देना बाकी",
         "originalPayment": "मूल भुगतान",
+        "originalTotal": "कुल",
         "nothingLeft": "कुछ नहीं",
         "anotherAccount": "दूसरा खाता",
         "capOnly": "केवल {amount} ही दिया जा सकता है।",

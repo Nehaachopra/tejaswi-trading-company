@@ -104,8 +104,8 @@ export type Breakup = {
 // `ownBreakup`: the breakup's rows in place of a Breakup's (a payment's due). `second`: a row under the amount's box with
 // its own arrow and its own breakup (a payment's To pay), under the first on a computer, slid to on a phone. No
 // `cards`: no Left to pay and no cards (the payment has its own below the stage)
-// no `box`: the row alone, its icon column left empty. `original`: an edited payment's Original payment, opened by an
-// arrow beside the amount's box (amountBox given as a function, taking that arrow), on the right like the others
+// no `box`: the row alone, its icon column left empty. `original`: an edit's Original payment, a row above the amount's
+// box with what was saved, its arrow opening where it was paid from on the right like the others
 export type SecondBreakup = { label: ReactNode; value: ReactNode; title: string; box?: ReactNode };
 export function PaymentStage({
   idPrefix,
@@ -129,7 +129,7 @@ export function PaymentStage({
   breakup: Breakup | null;
   ownBreakup?: ReactNode;
   second?: SecondBreakup;
-  original?: { title: string; box: ReactNode };
+  original?: { title: string; amount: number; box: ReactNode };
   breakupLabel: string;
   // the rows of what's left on the left, each opening the breakup
   leftSide?: LeftItem[];
@@ -235,7 +235,7 @@ export function PaymentStage({
     </div>
   );
 
-  // Original payment's arrow, beside the amount's box: as To pay's
+  // Original payment's row, above the amount's box: what was saved, its arrow as To pay's
   const originalId = `${breakupId}-original`;
   const originalShown = phone ? slid && slidTo === "original" : originalOpen;
   const originalButton = original && (
@@ -251,7 +251,19 @@ export function PaymentStage({
       <ChevronRight className={cn("size-5 transition-transform", !phone && originalOpen && "rotate-180")} aria-hidden />
     </button>
   );
-  const amountNode = typeof amountBox === "function" ? amountBox(originalButton) : amountBox;
+  const typedBox = typeof amountBox === "function" ? amountBox(null) : amountBox;
+  const amountNode = original ? (
+    <>
+      <Line
+        label={<span className="font-semibold">{original.title}</span>}
+        value={<span className={cn(figure, "font-bold")}>{rupees(original.amount)}</span>}
+        slot={originalButton}
+      />
+      {typedBox}
+    </>
+  ) : (
+    typedBox
+  );
 
   // no breakup (a walk-in sale): what comes first, the amount, then what's left to place and the cards
   if (!withBreakup)

@@ -1728,6 +1728,7 @@
         "barPaidLabel": "ಪಾವತಿಸಿದ್ದು",
         "leftToPay": "ಪಾವತಿಸಲು ಉಳಿದಿದೆ",
         "originalPayment": "ಮೂಲ ಪಾವತಿ",
+        "originalTotal": "ಒಟ್ಟು",
         "nothingLeft": "ಏನೂ ಇಲ್ಲ",
         "anotherAccount": "ಇನ್ನೊಂದು ಖಾತೆ",
         "capOnly": "{amount} ಮಾತ್ರ ಪಾವತಿಸಬಹುದು.",
