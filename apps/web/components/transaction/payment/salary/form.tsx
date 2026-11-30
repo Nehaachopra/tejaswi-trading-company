@@ -76,6 +76,7 @@ export function SalaryEntryView({ title }: { title?: string }) {
     stepName,
     missingOf,
     kind,
+    isEdit,
     summary,
     leaveDialog,
     show,
@@ -146,7 +147,8 @@ export function SalaryEntryView({ title }: { title?: string }) {
         key={current}
         id={current}
         name={stepName(current)}
-        hideName={current === "amount" && kind === "salary"}
+        // (an edit opens on it: its name shows)
+        hideName={current === "amount" && kind === "salary" && !isEdit}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf() : null}
