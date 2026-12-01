@@ -187,6 +187,8 @@ export const addOldDueInputModel = z
     dueOn: dayModel.nullable().default(null),
     interestRate: z.number().min(0).max(100).multipleOf(0.01).nullable().default(null),
     frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]).nullable().default(null),
+    // an EMI loan (a bank's or NBFC's we took): how many EMIs, no rate
+    emiCount: z.number().int().min(1).max(600).nullable().default(null),
     lenderType: lenderTypeModel.nullable().default(null),
     remarks: remarksModel,
   })
@@ -194,7 +196,9 @@ export const addOldDueInputModel = z
   .refine((d) => [d.partyLedgerId, d.newParty, d.lender].filter((v) => v !== null).length === 1, { message: "Pick the party, or add a new one.", path: ["partyLedgerId"] })
   .refine((d) => d.lender === null || d.kind === "loanTaken", { message: "A lender only gives a loan we took.", path: ["lender"] })
   .refine((d) => d.newParty === null || d.newParty.addresses.length > 0, { message: "A new party needs an address.", path: ["newParty"] })
-  .refine((d) => isLoan(d.kind) === (d.interestRate !== null && d.frequency !== null), { message: "A loan needs its interest, and only a loan has one.", path: ["interestRate"] })
+  // a loan has its interest (rate and how often), or (a bank's or NBFC's we took) its EMIs: how many, and the lender's EMI
+  .refine((d) => (d.emiCount !== null ? d.interestRate === null && d.frequency === null : isLoan(d.kind) === (d.interestRate !== null && d.frequency !== null)), { message: "A loan needs its interest, and only a loan has one.", path: ["interestRate"] })
+  .refine((d) => d.emiCount === null || (d.kind === "loanTaken" && d.lender !== null && d.lender.emiAmount !== null), { message: "An EMI loan is a bank's or NBFC's, with its EMI.", path: ["emiCount"] })
   .refine((d) => d.dueOn === null || d.dueOn >= d.dated, { message: "It can't be due before it was taken.", path: ["dueOn"] });
 
 export type AddOldDueInputModel = z.infer<typeof addOldDueInputModel>;

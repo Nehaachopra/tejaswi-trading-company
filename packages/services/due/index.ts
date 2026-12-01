@@ -421,8 +421,10 @@ export default class DueService {
         lender: lent?.due ?? null,
         transactionId: t.id,
         amount: input.amount,
-        dueOn: input.dueOn,
-        terms: isLoan(input.kind) ? { interestRate: input.interestRate!, frequency: input.frequency!, lenderType: input.lenderType } : null,
+        dueOn: input.emiCount === null ? input.dueOn : null,
+        // interest terms, or (a bank's or NBFC's) EMIs
+        terms: isLoan(input.kind) && input.emiCount === null ? { interestRate: input.interestRate!, frequency: input.frequency!, lenderType: input.lenderType } : null,
+        emiCount: input.emiCount,
       });
     });
     const [due] = await this.open(db, eq(duesTable.id, id));

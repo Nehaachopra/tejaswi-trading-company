@@ -4,7 +4,8 @@ import { IndianRupee } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-
+import { MicButton } from "~/components/ui/mic-button";
+import { wordsToNumber } from "~/lib/number-words";
 import { fieldClass } from "~/components/ui/card-form";
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -60,11 +61,16 @@ export function useOldLoan(given: boolean) {
   const [bankLender, setBankLender] = useState<LenderDraft>(emptyLender);
   const [terms, setTerms] = useState<LoanDraft>(emptyLoan);
   const [dueOn, setDueOn] = useState("");
+  // a bank's or NBFC's loan we took: paid back with interest and repayments, or a number of EMIs (its EMI amount kept
+  // with the lender, as the lender's loan has it)
+  const [repayment, setRepayment] = useState<"interest" | "emi">("interest");
+  const [emiCount, setEmiCount] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
 
   const phoneMatches = usePhoneMatches(newParty.phone, "customer");
   const matched = who?.kind === "party" && phoneMatches.length > 0 ? phoneMatches[0]! : null;
   const bank: BankLender | null = lender === "bank" || lender === "nbfc" ? lender : null;
+  const emiLoan = !given && bank !== null && repayment === "emi";
   // Paid to's part: the lender, and who
   const whoDone =
     lender !== null &&
@@ -75,7 +81,11 @@ export function useOldLoan(given: boolean) {
   const value = Number(amount.replace(/,/g, ""));
   const dueBad = dueOn !== "" && dueOn < dated;
   const termsDone =
-    value > 0 && dated !== "" && !Object.values(loanProblems(terms)).some(Boolean) && !dueBad;
+    value > 0 &&
+    dated !== "" &&
+    (emiLoan
+      ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
+      : !Object.values(loanProblems(terms)).some(Boolean) && !dueBad);
 
   // what comes under the source (who, a lender, the amount and terms): cleared when the source changes
   const resetBelow = () => {
@@ -86,6 +96,8 @@ export function useOldLoan(given: boolean) {
     setDated(indiaDay(new Date()));
     setTerms(emptyLoan());
     setDueOn("");
+    setRepayment("interest");
+    setEmiCount("");
     setFailed(null);
   };
   // a fresh form, each time + Old loan is tapped
@@ -98,6 +110,8 @@ export function useOldLoan(given: boolean) {
     setBankLender(emptyLender());
     setTerms(emptyLoan());
     setDueOn("");
+    setRepayment("interest");
+    setEmiCount("");
     setFailed(null);
   };
 
@@ -110,11 +124,14 @@ export function useOldLoan(given: boolean) {
         kind: given ? "loanGiven" : "loanTaken",
         partyLedgerId: !bank && who?.kind === "ledger" ? who.ledger.id : null,
         newParty: !bank && who?.kind === "party" ? partyInput(newParty) : null,
-        lender: bank ? lenderInput(bankLender, bank) : null,
+        // (its EMI only on an EMI loan)
+        lender: bank ? { ...lenderInput(bankLender, bank), emiAmount: emiLoan ? Number(bankLender.emi) : null } : null,
         amount: value,
         dated,
-        dueOn: dueOn || null,
-        ...loanInput(terms),
+        // an EMI loan: its EMIs, no rate or due date
+        ...(emiLoan
+          ? { dueOn: null, interestRate: null, frequency: null, emiCount: Number(emiCount) }
+          : { dueOn: dueOn || null, ...loanInput(terms), emiCount: null }),
         lenderType: given ? null : lender,
         remarks: "",
       });
@@ -148,6 +165,11 @@ export function useOldLoan(given: boolean) {
     dueOn,
     setDueOn,
     dueBad,
+    repayment,
+    setRepayment,
+    emiCount,
+    setEmiCount,
+    emiLoan,
     whoDone,
     termsDone,
     failed,
@@ -324,6 +346,194 @@ export function OldLoanWho({
 
 // Loan terms' part: how much and when, the rate and how often, the due date (a bank's last EMI); its Next adds it
 export function OldLoanTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
+  // a loan we took: as a loan received's terms
+  if (!loan.given) return <TakenTerms loan={loan} tried={tried} />;
+  return <GivenTerms loan={loan} tried={tried} />;
+}
+
+// a heading inside the card, as the card's own
+const HEADING = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
+
+// an old loan we took, as a loan received's Loan terms: a bank's or NBFC's first says how it's paid back (Loan type:
+// interest and repayments, or EMIs) over a Loan terms heading; then how much is left and when it was taken, then its
+// interest (the rate, how often, Due back by) or its EMIs (the EMI, how many). Every box has its button beside it (a
+// mic, or the app's calendar); its Next adds it
+function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
+  const t = useTranslations("transactions.chat");
+  const tr = useTranslations("transactions.receipt.form");
+  const {
+    bank,
+    amount,
+    setAmount,
+    value,
+    dated,
+    setDated,
+    terms,
+    setTerms,
+    dueOn,
+    setDueOn,
+    dueBad,
+    repayment,
+    setRepayment,
+    emiCount,
+    setEmiCount,
+    bankLender,
+    setBankLender,
+    failed,
+  } = loan;
+  const noEmi = tried && !(Number(bankLender.emi) > 0);
+  const noCount = tried && !(Number(emiCount) > 0);
+  // a box and the mic beside it, taking a number said
+  const withMic = (box: React.ReactNode, set: (n: number) => void) => (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="relative block min-w-0 flex-1">{box}</span>
+      <MicButton
+        throughPauses
+        onText={(said) => {
+          const n = wordsToNumber(said);
+          if (n !== null && n > 0) set(n);
+        }}
+      />
+    </span>
+  );
+  const rupee = <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />;
+  return (
+    <div className="flex flex-col gap-4">
+      {/* a bank's or NBFC's: how it's paid back, under its Loan type heading, then the Loan terms heading */}
+      {bank && (
+        <>
+          <h3 className={HEADING}>{tr("loanType")}</h3>
+          <div role="radiogroup" aria-label={tr("loanType")} className="flex flex-wrap gap-2">
+            {(["interest", "emi"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={repayment === r}
+                onClick={() => setRepayment(r)}
+                className={chip(repayment === r)}
+              >
+                {tr(`repayments.${r}`)}
+              </button>
+            ))}
+          </div>
+          <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>
+        </>
+      )}
+
+      {/* how much is left on it, and when it was taken */}
+      <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+        <label className={fieldRow}>
+          <span>
+            {t("q.amount")}
+            <RequiredMark />
+          </span>
+          {withMic(
+            <>
+              {rupee}
+              <NumberInput
+                value={amount}
+                onChange={setAmount}
+                decimals={2}
+                maxDigits={13}
+                placeholder="0"
+                aria-invalid={(tried && value === 0) || undefined}
+                className={cn(input(tried && value === 0), "tabular pl-9 text-right")}
+              />
+            </>,
+            (n) => setAmount(String(n)),
+          )}
+        </label>
+        <label className={fieldRow}>
+          <span>
+            {t("oldLoanTaken")}
+            <RequiredMark />
+          </span>
+          <DateInput
+            value={dated}
+            max={indiaDay(new Date())}
+            onChange={setDated}
+            calendar
+            calendarBeside
+            calendarLabel={t("oldLoanTaken")}
+            aria-invalid={(tried && dated === "") || undefined}
+            className={input(tried && dated === "")}
+          />
+        </label>
+      </div>
+
+      {bank && repayment === "emi" ? (
+        // EMIs: the EMI and how many
+        <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+          <label className={fieldRow}>
+            <span>
+              {tr("emiAmount")}
+              <RequiredMark />
+            </span>
+            {withMic(
+              <>
+                {rupee}
+                <NumberInput
+                  value={bankLender.emi}
+                  onChange={(emi) => setBankLender((d) => ({ ...d, emi }))}
+                  decimals={2}
+                  maxDigits={13}
+                  placeholder="0"
+                  aria-invalid={noEmi || undefined}
+                  className={cn(input(noEmi), "tabular pl-9 text-right")}
+                />
+              </>,
+              (n) => setBankLender((d) => ({ ...d, emi: String(n) })),
+            )}
+          </label>
+          <label className={fieldRow}>
+            <span>
+              {tr("emiCount")}
+              <RequiredMark />
+            </span>
+            {withMic(
+              <NumberInput
+                value={emiCount}
+                onChange={setEmiCount}
+                maxDigits={3}
+                max={600}
+                placeholder="0"
+                aria-invalid={noCount || undefined}
+                className={cn(input(noCount), "tabular text-right")}
+              />,
+              (n) => Number.isInteger(n) && n <= 600 && setEmiCount(String(n)),
+            )}
+          </label>
+        </div>
+      ) : (
+        <>
+          <LoanTerms draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+          {/* Due back by on the left, the day on the app's calendar on the right (its × takes it off) */}
+          <div className="grid gap-x-6 sm:grid-cols-2">
+            <label className={fieldRow}>
+              <span>{t("q.dueOn")}</span>
+              <DateInput
+                value={dueOn}
+                min={dated}
+                onChange={setDueOn}
+                calendar
+                calendarBeside
+                clearLabel={tr("clearDueOn")}
+                calendarLabel={t("q.dueOn")}
+                aria-invalid={dueBad || undefined}
+                className={input(dueBad)}
+              />
+            </label>
+          </div>
+        </>
+      )}
+      {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
+    </div>
+  );
+}
+
+// an old loan we gave: how much and when, its interest, and when it's due back
+function GivenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
   const t = useTranslations("transactions.chat");
   const {
     given,

@@ -146,6 +146,8 @@ export function PaymentEntryView({ title }: { title?: string }) {
     gridShort,
     showPan,
     editing,
+    addingOldLoan,
+    oldLoan,
   } = usePaymentEntry();
   const heading = title ?? tp("title");
   // the balances first, so cash and bank show what they hold from the start
@@ -230,7 +232,8 @@ export function PaymentEntryView({ title }: { title?: string }) {
         id={current}
         name={stepName(current)}
         // the Amount card with a PAN to give names its own parts: PAN on top, then Amount
-        hideName={current === "amount" && showPan}
+        // (an old bank or NBFC loan's terms: Loan type is the card's first heading, its own name kept for screen readers)
+        hideName={(current === "amount" && showPan) || (current === "terms" && addingOldLoan && oldLoan.bank !== null)}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={changeOf(current)}
         // the amount card names only what's missing: the amount, where it's paid from, or else what's red
