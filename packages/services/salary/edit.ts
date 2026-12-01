@@ -196,7 +196,7 @@ export default class SalaryEditService {
         date: indiaDay(t.dateTime),
         total: Number(s.amount),
         advance: setOff / 100,
-        paidFrom: { cash: Math.max(0, toPaise(s.amount) - banks.reduce((sum, b) => sum + toPaise(b.amount), 0)) / 100, banks: banks.map((b) => ({ bankDetailsId: b.bankDetailsId, amount: Number(b.amount), mode: MODE_OF[b.mode] ?? null, referenceNumber: b.referenceNumber })) },
+        paidFrom: { cash: Math.max(0, toPaise(s.amount) - banks.reduce((sum, b) => sum + toPaise(b.amount), 0)) / 100, banks: banks.map((b) => ({ bankDetailsId: b.bankDetailsId, amount: Number(b.amount), mode: MODE_OF[b.mode] ?? null, referenceNumber: b.referenceNumber, name: b.bankNameSnapshot, last4: b.bankAccountLast4Snapshot })) },
         cashReference: s.referenceNumber,
         remarks: s.remarks,
       };
@@ -281,7 +281,7 @@ export default class SalaryEditService {
         advance: advancePaise / 100,
         paidFrom: {
           cash: parts.filter((p) => !p.bank).reduce((sum, p) => sum + p.paise, 0) / 100,
-          banks: parts.filter((p) => p.bank).map((p) => ({ bankDetailsId: p.bank!.id, amount: p.paise / 100, mode: p.mode, referenceNumber: p.referenceNumber })),
+          banks: parts.filter((p) => p.bank).map((p) => ({ bankDetailsId: p.bank!.id, amount: p.paise / 100, mode: p.mode, referenceNumber: p.referenceNumber, name: p.bank!.bankName.slice(0, 100), last4: p.bank!.accountNumber.slice(-4) })),
         },
         cashReference: cash ? input.referenceNumber : null,
         remarks: input.remarks,

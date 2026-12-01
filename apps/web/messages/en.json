@@ -1300,7 +1300,7 @@
       "loading": "Loading…",
       "loadError": "Couldn't load the voucher. Check your connection and try again.",
       "back": "Back",
-      "download": "Download PDF",
+      "download": "Download voucher",
       "cancelled": "Cancelled",
       "from": "Received from",
       "amount": "Amount (₹)",
@@ -1308,6 +1308,7 @@
       "mode": "Mode",
       "cash": "Cash",
       "reference": "Reference / UTR",
+      "referenceShort": "Reference",
       "remarks": "Remarks",
       "for": "Received for",
       "particulars": {
@@ -1577,6 +1578,7 @@
           "supplier": "Due repayment",
           "loan": "Loan given @ {rate}% a year, interest paid {frequency}",
           "loanPlain": "Loan given",
+          "dueBy": "due by {date}",
           "loanRepaid": "Loan repaid",
           "interest": "Interest paid",
           "refund": "Refund paid",
@@ -1658,8 +1660,8 @@
         "months": "Months",
         "tooMuch": "Cash and the bank accounts together hold at most {amount}.",
         "interestDue": "Interest",
-        "loanLeft": "Loan left",
         "interestMonthly": "Interest / month",
+        "loanLeft": "Loan left",
         "rentDue": "Total rent",
         "rentPerMonth": "Rent per month",
         "godown": "Godown",
@@ -3109,8 +3111,20 @@
       "title": "Edits",
       "fields": {
         "date": "Date",
-        "total": "Total"
-      }
+        "total": "Total",
+        "paidTo": "Paid to",
+        "payee": "Payee",
+        "interestRate": "Interest rate",
+        "frequency": "Interest paid",
+        "dueOn": "Due date",
+        "tds": "TDS",
+        "cashReference": "Cash reference",
+        "remarks": "Remarks",
+        "advance": "Set off from advance"
+      },
+      "none": "None",
+      "bankMode": "{account} mode",
+      "bankReference": "{account} reference"
     },
     "pendingReturn": "Pending return",
     "replacements": "Replacements",
@@ -3175,7 +3189,7 @@
         "loadFailed": "Couldn't load the payment. Check the connection and try again.",
         "save": "Save changes",
         "saving": "Saving…",
-        "done": "Payment edited",
+        "done": "Payment edited successfully",
         "number": "Transaction ID",
         "amount": "Amount",
         "viewPayment": "View payment"

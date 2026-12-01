@@ -62,8 +62,8 @@ export function DetailsCard() {
   );
 }
 
-// the day (today to start with; never after it), then Save with the amount on it, and why a save failed. An edit
-// (History) keeps the day in its own month, picked on the app's calendar, and saves its changes
+// the day (today to start with; never after it, picked on the app's calendar), then Save with the amount on it, and
+// why a save failed. An edit (History) keeps the day in its own month and saves its changes
 export function SaveBlock() {
   const { t, tc, kind, day, setDay, tried, value, saving, creating, save, saveError, isEdit: editing, dayMin, dayMax } =
     useSalaryEntry();
@@ -83,7 +83,7 @@ export function SaveBlock() {
           value={day}
           min={first || undefined}
           max={last}
-          calendar={editing}
+          calendar
           // a day typed outside what it can be is left as it was
           onChange={(d) => setDay(d !== "" && (d > last || (first !== "" && d < first)) ? day : d)}
           calendarLabel={tc("q.date")}

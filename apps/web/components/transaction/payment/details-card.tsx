@@ -42,8 +42,8 @@ export function DetailsCard() {
   );
 }
 
-// the day, then Save with the amount on it, and why a save failed. An edit (History) keeps the day in its own month,
-// picked on the app's calendar, and saves its changes
+// the day (picked on the app's calendar), then Save with the amount on it, and why a save failed. An edit (History)
+// keeps the day in its own month and saves its changes
 export function SaveBlock() {
   const { tc, tp, creating, day, setDay, dayMin, dayMax, editing, saveError, tried, total, saving, save } =
     usePaymentEntry();
@@ -59,7 +59,7 @@ export function SaveBlock() {
           value={day}
           min={dayMin || undefined}
           max={dayMax}
-          calendar={editing}
+          calendar
           // a day typed outside what the picker offers is left as it was
           onChange={(d) => setDay(d !== "" && (d > dayMax || d < dayMin) ? day : d)}
           calendarLabel={tc("q.date")}

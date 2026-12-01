@@ -3,30 +3,90 @@
 import { Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { rupees } from "~/lib/format";
+import { useBankName } from "~/lib/bank-names";
+import { rupees, titleCase } from "~/lib/format";
 import type { HistoryTransaction } from "~/providers/history";
 
 // what the log shows of an edit: the date and the total, in this order
 const SHOWN = ["date", "total"] as const;
 
+// one row of an edit: what changed, from what to what (`group`: a heading over the rows under it)
+type Row = { key: string; label: string; old: string; now: string } | { key: string; group: string };
+
+// a bank account as a payment's edit log keeps it (older logs have no name or last 4 digits)
+type LoggedBank = { bankDetailsId: string; amount: number; mode: string | null; referenceNumber: string | null; name?: string; last4?: string };
+type LoggedPaidFrom = { cash: number; banks: LoggedBank[] };
+
 // under a document (not printed): its edits, newest first, as History's rows: when and by whom, then the date and the
-// total when they changed, the old one struck off and the new one beside it
-export function EditLog({ edits }: { edits: HistoryTransaction["edits"] }) {
+// total when they changed, the old one struck off and the new one beside it. `detailed` (a payment): every change
+// it keeps, each bank account's mode and reference, the cash reference, remarks, payee and a loan given's terms too
+export function EditLog({ edits, detailed = false }: { edits: HistoryTransaction["edits"]; detailed?: boolean }) {
   const t = useTranslations("history.editLog");
+  const tv = useTranslations("transactions.voucher");
+  const tf = useTranslations("transactions.loan.frequencies");
+  const bankName = useBankName();
   const locale = useLocale();
   if (edits.length === 0) return null;
 
   const when = (at: Date | string) =>
     new Date(at).toLocaleString(`${locale}-IN`, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-  // a date in words, a total in rupees
-  const show = (field: (typeof SHOWN)[number], v: unknown) =>
-    field === "date"
-      ? typeof v === "string"
-        ? new Date(`${v}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
-        : ""
-      : typeof v === "number"
-        ? rupees(v)
-        : "";
+  // a day in words, a sum in rupees, anything empty as a dash
+  const day = (v: unknown) =>
+    typeof v === "string"
+      ? new Date(`${v}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+      : "";
+  const money = (v: unknown) => (typeof v === "number" ? rupees(v) : "");
+  const plain = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : typeof v === "number" ? String(v) : "—");
+  const mode = (v: string | null | undefined) => (v ? tv(`modes.${v}` as never) : "—");
+
+  // a payment's Paid from: cash's part, then each bank account's part, mode and reference, where they changed
+  const paidFromRows = (key: string, old: LoggedPaidFrom, now: LoggedPaidFrom): Row[] => {
+    const rows: Row[] = [];
+    if (old.cash !== now.cash) rows.push({ key: `${key}-cash`, label: tv("cash"), old: old.cash ? rupees(old.cash) : "—", now: now.cash ? rupees(now.cash) : "—" });
+    const ids = [...new Set([...old.banks, ...now.banks].map((b) => b.bankDetailsId))];
+    for (const id of ids) {
+      const was = old.banks.find((b) => b.bankDetailsId === id);
+      const is = now.banks.find((b) => b.bankDetailsId === id);
+      const named = is ?? was!;
+      const account = named.name ? `${bankName(named.name)}${named.last4 ? ` •••• ${named.last4}` : ""}` : tv("bank");
+      if (was?.amount !== is?.amount)
+        rows.push({ key: `${key}-${id}-amount`, label: account, old: was ? rupees(was.amount) : "—", now: is ? rupees(is.amount) : "—" });
+      // (an account in both: its mode and reference)
+      if (was && is && was.mode !== is.mode) rows.push({ key: `${key}-${id}-mode`, label: t("bankMode", { account }), old: mode(was.mode), now: mode(is.mode) });
+      if (was && is && (was.referenceNumber ?? "") !== (is.referenceNumber ?? ""))
+        rows.push({ key: `${key}-${id}-ref`, label: t("bankReference", { account }), old: plain(was.referenceNumber), now: plain(is.referenceNumber) });
+    }
+    return rows.length > 0 ? [{ key: `${key}-group`, group: tv("receivedIn") }, ...rows] : [];
+  };
+
+  // each change of an edit as its rows, in the order the payment form asks them
+  const rowsOf = (changes: HistoryTransaction["edits"][number]["changes"], key: string): Row[] => {
+    const c = (field: string) => changes.find((x) => x.field === field);
+    if (!detailed)
+      return SHOWN.flatMap((field) => {
+        const x = c(field);
+        return x ? [{ key: `${key}-${field}`, label: t(`fields.${field}`), old: field === "date" ? day(x.old) : money(x.old), now: field === "date" ? day(x.new) : money(x.new) }] : [];
+      });
+    const rows: Row[] = [];
+    const add = (field: string, show: (v: unknown) => string) => {
+      const x = c(field);
+      if (x) rows.push({ key: `${key}-${field}`, label: t(`fields.${field}`), old: show(x.old), now: show(x.new) });
+    };
+    add("date", day);
+    add("paidTo", (v) => (typeof v === "string" ? titleCase(v) : "—"));
+    add("payee", (v) => (typeof v === "string" ? titleCase(v) : "—"));
+    add("interestRate", (v) => (typeof v === "number" ? `${v}%` : "—"));
+    add("frequency", (v) => (typeof v === "string" ? tf(v as never) : "—"));
+    add("dueOn", (v) => (typeof v === "string" ? day(v) : t("none")));
+    add("total", money);
+    add("tds", money);
+    add("advance", money);
+    const from = c("paidFrom");
+    if (from) rows.push(...paidFromRows(`${key}-from`, from.old as LoggedPaidFrom, from.new as LoggedPaidFrom));
+    add("cashReference", plain);
+    add("remarks", plain);
+    return rows;
+  };
 
   return (
     // at most this tall, its rows scrolling inside with the heading held at the top while they're in view
@@ -45,21 +105,30 @@ export function EditLog({ edits }: { edits: HistoryTransaction["edits"] }) {
               </span>
               <span className="text-xs font-normal text-chestnut/70">{e.byName}</span>
             </p>
-            {/* the date and the total, when they changed: the old one struck off, then the new */}
+            {/* what changed: the old one struck off, then the new */}
             <dl className="tabular flex flex-col gap-1 text-sm">
-              {SHOWN.map((field) => {
-                const c = e.changes.find((x) => x.field === field);
-                if (!c) return null;
-                return (
-                  <div key={field} className="flex items-baseline justify-between gap-3">
-                    <dt className="min-w-0 truncate text-chestnut/70">{t(`fields.${field}`)}</dt>
-                    <dd className="flex shrink-0 items-baseline gap-2 font-semibold">
-                      <s className="font-normal opacity-60">{show(field, c.old)}</s>
-                      {show(field, c.new)}
+              {rowsOf(e.changes, String(i)).map((row) =>
+                "group" in row ? (
+                  <p key={row.key} className="mt-1 text-xs font-semibold text-chestnut/60">
+                    {row.group}
+                  </p>
+                ) : (
+                  <div key={row.key} className="flex items-baseline justify-between gap-3">
+                    {/* (a payment's longer values wrap; the date and total stay on one line) */}
+                    <dt className={detailed ? "min-w-0 text-chestnut/70" : "min-w-0 truncate text-chestnut/70"}>{row.label}</dt>
+                    <dd
+                      className={
+                        detailed
+                          ? "flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-right font-semibold"
+                          : "flex shrink-0 items-baseline gap-2 font-semibold"
+                      }
+                    >
+                      <s className={detailed ? "break-all font-normal opacity-60" : "font-normal opacity-60"}>{row.old}</s>
+                      <span className={detailed ? "break-all" : undefined}>{row.now}</span>
                     </dd>
                   </div>
-                );
-              })}
+                ),
+              )}
             </dl>
           </li>
         ))}

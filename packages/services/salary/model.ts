@@ -142,7 +142,9 @@ export const salaryVoucherModel = z.object({
   advanceTaken: z.number(),
   amount: z.number(),
   cashAmount: z.number(),
-  banks: z.array(z.object({ name: z.string(), last4: z.string(), mode: z.enum(["upi", "imps", "neftRtgs", "cheque"]).nullable(), amount: z.number() })),
+  banks: z.array(z.object({ name: z.string(), last4: z.string(), mode: z.enum(["upi", "imps", "neftRtgs", "cheque"]).nullable(), referenceNumber: z.string().nullable(), amount: z.number() })),
+  // the cash part's bill or voucher number
+  cashReferenceNumber: z.string().nullable(),
   remarks: z.string().nullable(),
   // who saved it, for Paid by
   createdByName: z.string(),

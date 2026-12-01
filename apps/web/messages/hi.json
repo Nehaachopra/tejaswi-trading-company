@@ -1300,7 +1300,7 @@
       "loading": "लोड हो रहा है…",
       "loadError": "वाउचर लोड नहीं हुआ। कनेक्शन जाँचें और फिर कोशिश करें।",
       "back": "वापस",
-      "download": "PDF डाउनलोड करें",
+      "download": "वाउचर डाउनलोड करें",
       "cancelled": "रद्द",
       "from": "किससे मिला",
       "amount": "राशि (₹)",
@@ -1308,6 +1308,7 @@
       "mode": "माध्यम",
       "cash": "नकद",
       "reference": "रेफ़रेंस / UTR",
+      "referenceShort": "रेफ़रेंस",
       "remarks": "टिप्पणी",
       "for": "किसलिए मिला",
       "particulars": {
@@ -1577,6 +1578,7 @@
           "supplier": "बकाया भुगतान",
           "loan": "कर्ज़ दिया @ {rate}% सालाना, ब्याज {frequency}",
           "loanPlain": "कर्ज़ दिया",
+          "dueBy": "{date} तक लौटाना",
           "loanRepaid": "कर्ज़ चुकाया",
           "interest": "ब्याज दिया",
           "refund": "रिफ़ंड दिया",
@@ -1658,8 +1660,8 @@
         "months": "महीने",
         "tooMuch": "नकद और सभी बैंक खातों में मिलाकर अधिकतम {amount} है।",
         "interestDue": "ब्याज",
-        "loanLeft": "बाकी ऋण",
         "interestMonthly": "ब्याज / माह",
+        "loanLeft": "बाकी ऋण",
         "rentDue": "कुल किराया",
         "rentPerMonth": "मासिक किराया",
         "godown": "गोदाम",
@@ -3109,8 +3111,20 @@
       "title": "बदलाव",
       "fields": {
         "date": "तारीख़",
-        "total": "कुल"
-      }
+        "total": "कुल",
+        "paidTo": "किसे दिया",
+        "payee": "पाने वाला",
+        "interestRate": "ब्याज दर",
+        "frequency": "ब्याज भुगतान",
+        "dueOn": "लौटाने की तारीख़",
+        "tds": "TDS",
+        "cashReference": "नकद रेफ़रेंस",
+        "remarks": "टिप्पणी",
+        "advance": "अग्रिम से समायोजित"
+      },
+      "none": "कोई नहीं",
+      "bankMode": "{account} का तरीका",
+      "bankReference": "{account} का रेफ़रेंस"
     },
     "pendingReturn": "वापसी बाकी",
     "replacements": "बदले में आया माल",
@@ -3175,7 +3189,7 @@
         "loadFailed": "भुगतान लोड नहीं हो सका। कनेक्शन जाँचें और फिर कोशिश करें।",
         "save": "बदलाव सेव करें",
         "saving": "सेव हो रहा है…",
-        "done": "भुगतान बदला गया",
+        "done": "भुगतान सफलतापूर्वक बदला गया",
         "number": "ट्रांज़ैक्शन ID",
         "amount": "राशि",
         "viewPayment": "भुगतान देखें"

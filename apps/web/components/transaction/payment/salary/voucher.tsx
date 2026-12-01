@@ -20,7 +20,7 @@ import { band, cell, dated, Detail, money, pill } from "../../done/voucher";
 
 // /history/[id] for a salary or an advance: laid out as a payment's voucher in History, with no Paid to. Paid for, the
 // day and the remarks, with Paid from under them; then the table (Sl, the employee, their transaction ID, the amount), and the amount with any advance taken back off it. Back to History and the download at the
-// top; no edit
+// top
 // (`record`: opened from History, its screen look; none: the voucher page from the success card, shown as printed)
 export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; record?: HistoryTransaction; isAdmin?: boolean }) {
   const t = useTranslations("transactions.voucher");
@@ -55,14 +55,18 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
           { key: "advance", label: ts("lessAdvance"), value: `− ₹${money(v.advanceTaken)}` },
         ]
       : [];
-  // where it was paid from: cash (when any), then each bank account, with a Total row once there's more than one
+  // where it was paid from: cash (when any), then each bank account, each with its reference, and a Total row once
+  // there's more than one
   const sources = [
-    ...(v.cashAmount > 0 || v.banks.length === 0 ? [{ key: "cash", name: t("cash"), mode: "—", account: "—", amount: v.cashAmount }] : []),
+    ...(v.cashAmount > 0 || v.banks.length === 0
+      ? [{ key: "cash", name: t("cash"), mode: "—", account: "—", reference: v.cashReferenceNumber, amount: v.cashAmount }]
+      : []),
     ...v.banks.map((b, i) => ({
       key: `bank-${i}`,
       name: bankName(b.name),
       mode: b.mode ? t(`modes.${b.mode}`) : "—",
       account: `•••• ${b.last4}`,
+      reference: b.referenceNumber,
       amount: b.amount,
     })),
   ];
@@ -77,18 +81,22 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
         <table className="tabular w-full border-collapse text-left">
           <thead>
             <tr>
+              {/* the account sits under the bank's name, so the table fits without scrolling */}
               <th className={thCell}>{t("source")}</th>
-              <th className={thCell}>{t("account")}</th>
               <th className={thCell}>{t("mode")}</th>
+              <th className={thCell}>{t("referenceShort")}</th>
               <th className={cn(thCell, "text-right")}>{t("amount")}</th>
             </tr>
           </thead>
           <tbody>
             {sources.map((row, i) => (
               <tr key={row.key} className={cn(i < sources.length - 1 && "border-b border-chestnut/40")}>
-                <td className={td}>{row.name}</td>
-                <td className={cn(td, "whitespace-nowrap")}>{row.account}</td>
+                <td className={td}>
+                  {row.name}
+                  {row.account !== "—" && <span className="block whitespace-nowrap text-xs opacity-80">{row.account}</span>}
+                </td>
                 <td className={td}>{row.mode}</td>
+                <td className={cn(td, "break-all")}>{row.reference ?? "—"}</td>
                 <td className={cn(td, "text-right")}>{money(row.amount)}</td>
               </tr>
             ))}
@@ -264,7 +272,7 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
       </article>
 
       {/* and its edits */}
-      {record && <EditLog edits={record.edits} />}
+      {record && <EditLog edits={record.edits} detailed />}
     </main>
   );
 }

@@ -121,9 +121,10 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
   const cashPart =
     r.settledIn === "cash" ? r.amount : r.settledIn === "cashAndBank" ? (r.cashAmount ?? 0) : 0;
   const bankAll = r.bankAmount ?? (r.settledIn === "bank" ? r.amount : 0);
-  const found: { key: string; name: string; mode: string; account: string; amount: number }[] = [
+  // (each with its reference: the cash part's bill or voucher number, each bank account's own)
+  const found: { key: string; name: string; mode: string; account: string; reference: string | null; amount: number }[] = [
     ...(r.settledIn !== "bank"
-      ? [{ key: "cash", name: t("cash"), mode: "—", account: "—", amount: cashPart }]
+      ? [{ key: "cash", name: t("cash"), mode: "—", account: "—", reference: r.cashReferenceNumber ?? null, amount: cashPart }]
       : []),
     ...(r.bank
       ? [
@@ -132,6 +133,7 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
             name: bankName(r.bank.name),
             mode: r.bankMode ? t(`modes.${r.bankMode}`) : "—",
             account: `•••• ${r.bank.last4}`,
+            reference: r.referenceNumber ?? null,
             amount: Math.round((bankAll - moreSum) * 100) / 100,
           },
         ]
@@ -141,6 +143,7 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
       name: bankName(m.name),
       mode: t(`modes.${m.mode}`),
       account: `•••• ${m.last4}`,
+      reference: m.referenceNumber ?? null,
       amount: m.amount,
     })),
   ];
@@ -148,7 +151,7 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
   const rows =
     found.length > 0
       ? found
-      : [{ key: "bank", name: t("bank"), mode: "—", account: "—", amount: r.amount }];
+      : [{ key: "bank", name: t("bank"), mode: "—", account: "—", reference: null, amount: r.amount }];
   const thCell = cn(cell, "border-b border-r font-semibold last:border-r-0");
   const td = cn(cell, "border-r last:border-r-0");
   return (
@@ -159,11 +162,12 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
           <thead>
             <tr>
               <th className={thCell}>{t("source")}</th>
-              {/* a payment: the account first, then how it was paid */}
+              {/* a payment: how it was paid, then its reference (the account sits under the bank's name, so the
+                  table fits without scrolling) */}
               {payment ? (
                 <>
-                  <th className={thCell}>{t("account")}</th>
                   <th className={thCell}>{t("mode")}</th>
+                  <th className={thCell}>{t("referenceShort")}</th>
                 </>
               ) : (
                 <>
@@ -177,14 +181,18 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
           <tbody>
             {rows.map((row, i) => (
               <tr key={row.key} className={cn(i < rows.length - 1 && "border-b border-chestnut/40")}>
-                <td className={td}>{row.name}</td>
                 {payment ? (
                   <>
-                    <td className={cn(td, "whitespace-nowrap")}>{row.account}</td>
+                    <td className={td}>
+                      {row.name}
+                      {row.account !== "—" && <span className="block whitespace-nowrap text-xs opacity-80">{row.account}</span>}
+                    </td>
                     <td className={td}>{row.mode}</td>
+                    <td className={cn(td, "break-all")}>{row.reference ?? "—"}</td>
                   </>
                 ) : (
                   <>
+                    <td className={td}>{row.name}</td>
                     <td className={td}>{row.mode}</td>
                     <td className={cn(td, "whitespace-nowrap")}>{row.account}</td>
                   </>
@@ -250,8 +258,11 @@ function useParticulars() {
       ];
     }
     switch (r.kind) {
-      case "loanGiven":
-        return [[loan(tp), r.amount]];
+      // a loan given: its terms, then its due date when it has one ("…, due by 31-03-2027")
+      case "loanGiven": {
+        const dueOn = r.loan && "dueOn" in r.loan ? r.loan.dueOn : null;
+        return [[dueOn ? `${loan(tp)}, ${tp("dueBy", { date: dated(`${dueOn}T12:00:00+05:30`) })}` : loan(tp), r.amount]];
+      }
       case "loanRepaid":
         return [[tp("loanRepaid"), r.amount]];
       case "interestPaid":
@@ -785,7 +796,7 @@ export function ReceiptVoucher({
       </article>
 
       {/* and its edits */}
-      {record && <EditLog edits={record.edits} />}
+      {record && <EditLog edits={record.edits} detailed={isPayment} />}
     </main>
   );
 }

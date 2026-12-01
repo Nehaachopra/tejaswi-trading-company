@@ -376,7 +376,7 @@ export const paymentModel = z.object({
     })
     .nullable(),
   // a loan given: its interest
-  loan: z.object({ interestRate: z.number(), frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]) }).nullable(),
+  loan: z.object({ interestRate: z.number(), frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]), dueOn: z.string().nullable() }).nullable(),
   // our own details the voucher is headed with
   company: z.object({
     name: z.string(),

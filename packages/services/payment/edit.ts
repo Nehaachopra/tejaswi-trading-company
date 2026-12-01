@@ -5,6 +5,7 @@ import {
   duesTable,
   ledgerEntriesTable,
   ledgersTable,
+  partiesTable,
   paymentsTable,
   transactionBankDetailsTable,
   transactionEditLogsTable,
@@ -90,6 +91,27 @@ export default class PaymentEditService {
       .innerJoin(transactionsTable, eq(transactionsTable.id, dueSettlementsTable.transactionId))
       .where(and(eq(dueSettlementsTable.dueId, due.id), ne(dueSettlementsTable.transactionId, transactionId), eq(transactionsTable.status, "active")));
     return { due, returned: toPaise(back?.paise ?? "0") };
+  }
+
+  // a loan given's terms as the edit log keeps them: its rate, how often interest is paid and its due date
+  private async termsOf(q: Tx, transactionId: string) {
+    const [due] = await q
+      .select({ interestRate: duesTable.interestRate, frequency: duesTable.frequency, dueOn: duesTable.dueOn })
+      .from(duesTable)
+      .where(eq(duesTable.transactionId, transactionId));
+    return {
+      interestRate: due?.interestRate == null ? null : Number(due.interestRate),
+      frequency: due?.frequency ?? null,
+      dueOn: due?.dueOn ?? null,
+    };
+  }
+
+  // who an expense's TDS was taken from (its payee or the landlord), by name
+  private async payeeOf(q: Tx, p: typeof paymentsTable.$inferSelect) {
+    const id = p.payeeLandlordId ?? p.payeePartyId;
+    if (!id) return null;
+    const [party] = await q.select({ name: partiesTable.name }).from(partiesTable).where(eq(partiesTable.id, id));
+    return party?.name ?? null;
   }
 
   // the payment as the edit form opens it
@@ -180,9 +202,11 @@ export default class PaymentEditService {
         paidTo: p.paidToNameSnapshot,
         total: Number(p.amount),
         tds: p.tdsAmount === null ? 0 : Number(p.tdsAmount),
-        paidFrom: banks.map((b) => ({ bankDetailsId: b.bankDetailsId, amount: Number(b.amount), mode: MODE_OF[b.mode] ?? null, referenceNumber: b.referenceNumber })),
+        paidFrom: banks.map((b) => ({ bankDetailsId: b.bankDetailsId, amount: Number(b.amount), mode: MODE_OF[b.mode] ?? null, referenceNumber: b.referenceNumber, name: b.bankNameSnapshot, last4: b.bankAccountLast4Snapshot })),
         cashReference: p.referenceNumber,
         remarks: t.remarks,
+        payee: await this.payeeOf(tx, p),
+        loan: kind === "loanGiven" ? await this.termsOf(tx, t.id) : null,
       };
       const cashId = await this.accounts.ledgerId(tx, "cash");
 
@@ -209,9 +233,11 @@ export default class PaymentEditService {
         paidTo: now!.paidToNameSnapshot,
         total: Number(now!.amount),
         tds: now!.tdsAmount === null ? 0 : Number(now!.tdsAmount),
-        paidFrom: nowBanks.map((b) => ({ bankDetailsId: b.bankDetailsId, amount: Number(b.amount), mode: MODE_OF[b.mode] ?? null, referenceNumber: b.referenceNumber })),
+        paidFrom: nowBanks.map((b) => ({ bankDetailsId: b.bankDetailsId, amount: Number(b.amount), mode: MODE_OF[b.mode] ?? null, referenceNumber: b.referenceNumber, name: b.bankNameSnapshot, last4: b.bankAccountLast4Snapshot })),
         cashReference: now!.referenceNumber,
         remarks: payment.remarks,
+        payee: await this.payeeOf(tx, now!),
+        loan: kind === "loanGiven" ? await this.termsOf(tx, t.id) : null,
       };
       // the money stays as saved: the same amount from the same places (only how it was paid and the references change).
       // A wrong amount is cancelled and entered again
@@ -235,6 +261,11 @@ export default class PaymentEditService {
         { field: "cashReference", old: before.cashReference, new: after.cashReference },
         { field: "tds", old: before.tds, new: after.tds },
         { field: "remarks", old: before.remarks, new: after.remarks },
+        { field: "payee", old: before.payee, new: after.payee },
+        // a loan given's terms, each on its own
+        { field: "interestRate", old: before.loan?.interestRate ?? null, new: after.loan?.interestRate ?? null },
+        { field: "frequency", old: before.loan?.frequency ?? null, new: after.loan?.frequency ?? null },
+        { field: "dueOn", old: before.loan?.dueOn ?? null, new: after.loan?.dueOn ?? null },
       ].filter((c) => JSON.stringify(c.old) !== JSON.stringify(c.new));
       // nothing changed: no edit is recorded
       if (changes.length > 0) await tx.insert(transactionEditLogsTable).values({ transactionId: t.id, editedById: actor.id, editedByName: actor.name.slice(0, 30), changes });
