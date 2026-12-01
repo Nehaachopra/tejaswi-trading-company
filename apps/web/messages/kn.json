@@ -1789,7 +1789,13 @@
       "heading": "ಸಾಲದಾತ",
       "save": "ಉಳಿಸಿ",
       "nameMissing": "ಬ್ಯಾಂಕ್ ಆರಿಸಿ.",
-      "bankTaken": "{name} ಈಗಾಗಲೇ ಸೇರಿಸಲಾಗಿದೆ. ಶಾಖೆ ನಮೂದಿಸಿ."
+      "bankTaken": "{name}, {branch} ಈಗಾಗಲೇ ಸೇರಿಸಲಾಗಿದೆ.",
+      "pickBranch": "ಶಾಖೆ ಆರಿಸಿ",
+      "searchBranch": "ಶಾಖೆ ಅಥವಾ ಊರು ಹುಡುಕಿ",
+      "noBranch": "ಯಾವ ಶಾಖೆಯೂ ಸಿಗಲಿಲ್ಲ.",
+      "typeBranch": "ಶಾಖೆ ಅಥವಾ ಊರಿನ 2 ಅಕ್ಷರ ಬರೆಯಿರಿ.",
+      "branchRequired": "ಶಾಖೆ",
+      "branchMissing": "ಶಾಖೆ ಆರಿಸಿ."
     },
     "deposit": {
       "title": "ಠೇವಣಿ",

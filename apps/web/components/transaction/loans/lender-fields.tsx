@@ -21,7 +21,7 @@ import { fieldRow } from "../shared/form-basics";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import { useBankDirectory } from "~/providers/accounts";
+import { useBankBranches, useBankDirectory } from "~/providers/accounts";
 import { useLenderActions, useLenders } from "~/providers/entities";
 import type { RouterOutputs } from "@repo/trpc/client";
 
@@ -109,6 +109,57 @@ export function BankNamePick({
       searchable
       searchLabel={t("searchBank")}
       onTyped={(typed) => onChange(typed.slice(0, NAME_MAX))}
+      typedLabel={(text) => tf("useTyped", { text })}
+    />
+  );
+}
+
+// a bank's branch, from the branches the directory has for it, searched as typed (by branch or city); one it doesn't
+// list can be typed into the search and used as it is
+function BranchPick({
+  bank,
+  value,
+  onChange,
+  invalid,
+}: {
+  bank: string;
+  value: string;
+  onChange: (branch: string) => void;
+  invalid: boolean;
+}) {
+  const t = useTranslations("transactions.lender");
+  const tf = useTranslations("accounts.party.form");
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
+  // searched once typing pauses
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const found = useBankBranches({ bank, search }, bank.trim() !== "" && search.length >= 2);
+  // each branch once, by name, with its town on the right
+  const options = [
+    ...new Map(
+      (found.branches ?? []).map((b) => {
+        const name = titleCase(b.branch.toLowerCase()).slice(0, BRANCH_MAX);
+        return [name, { id: name, name, hint: b.city ? titleCase(b.city.toLowerCase()) : undefined }] as const;
+      }),
+    ).values(),
+  ];
+  return (
+    <PickMenu
+      label={t("branch")}
+      current={value || t("pickBranch")}
+      options={options}
+      picked={options.find((o) => o.name.toLowerCase() === value.toLowerCase())?.id ?? ""}
+      onPick={(name) => onChange(name)}
+      invalid={invalid}
+      matchWidth
+      searchable
+      searchLabel={t("searchBranch")}
+      noMatch={search.length >= 2 ? t("noBranch") : t("typeBranch")}
+      onSearch={setTyped}
+      onTyped={(text) => onChange(text.slice(0, BRANCH_MAX))}
       typedLabel={(text) => tf("useTyped", { text })}
     />
   );
@@ -233,8 +284,9 @@ export function LenderEdit({
   );
 }
 
-// a new bank lender, step by step: its name (from the bank list, or typed) and branch side by side, then Save adds it
-// as a lender (it then shows as picked). Save with no name marks it red with a line under the button
+// a new bank lender, step by step: its name (from the bank list, or typed) and branch (both asked for) side by side,
+// then Save adds it as a lender (it then shows as picked). Save with one missing, or a branch already added, marks it
+// red with a line under the button
 function NewBankLender({
   draft,
   onChange,
@@ -250,16 +302,19 @@ function NewBankLender({
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState(false);
   const noName = tried && draft.name.trim() === "";
-  // the same bank already added with no branch or this branch: its branch is asked for, to tell them apart
+  // the branch is asked for too (a bank has many)
+  const noBranch = tried && draft.branch.trim() === "";
+  // this branch of the bank already added
   const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
   const taken =
     draft.name.trim() !== "" &&
-    (lenders.lenders ?? []).some((l) => l.type === "bank" && same(l.name, draft.name) && (draft.branch.trim() === "" || same(l.branch, draft.branch)));
+    draft.branch.trim() !== "" &&
+    (lenders.lenders ?? []).some((l) => l.type === "bank" && same(l.name, draft.name) && same(l.branch, draft.branch));
   const showTaken = tried && taken;
 
   async function save() {
     setTried(true);
-    if (draft.name.trim() === "" || taken) return;
+    if (draft.name.trim() === "" || draft.branch.trim() === "" || taken) return;
     setFailed(false);
     try {
       const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
@@ -278,17 +333,19 @@ function NewBankLender({
             {t("name")}
             <RequiredMark />
           </span>
-          <BankNamePick value={draft.name} onChange={(name) => onChange({ name })} invalid={noName} />
+          {/* (another bank: its branch picked again) */}
+          <BankNamePick
+            value={draft.name}
+            onChange={(name) => onChange(name === draft.name ? { name } : { name, branch: "" })}
+            invalid={noName}
+          />
         </label>
         <label className={fieldRow}>
-          <span>{t("branch")}</span>
-          <input
-            value={draft.branch}
-            maxLength={BRANCH_MAX}
-            onChange={(e) => onChange({ branch: e.target.value })}
-            aria-invalid={showTaken || undefined}
-            className={input(showTaken)}
-          />
+          <span>
+            {t("branchRequired")}
+            <RequiredMark />
+          </span>
+          <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch || showTaken} />
         </label>
       </div>
       <div className="flex flex-col items-end gap-1.5">
@@ -301,7 +358,8 @@ function NewBankLender({
           {t("save")}
         </button>
         {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
-        {showTaken && <FieldMessage className="mt-0">{t("bankTaken", { name: draft.name.trim() })}</FieldMessage>}
+        {!noName && noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
+        {showTaken && <FieldMessage className="mt-0">{t("bankTaken", { name: draft.name.trim(), branch: draft.branch.trim() })}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
       </div>
     </div>

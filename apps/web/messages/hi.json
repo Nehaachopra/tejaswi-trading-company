@@ -1789,7 +1789,13 @@
       "heading": "ऋणदाता",
       "save": "सेव करें",
       "nameMissing": "बैंक चुनें।",
-      "bankTaken": "{name} पहले से जोड़ा गया है। शाखा लिखें।"
+      "bankTaken": "{name}, {branch} पहले से जोड़ा गया है।",
+      "pickBranch": "शाखा चुनें",
+      "searchBranch": "शाखा या शहर खोजें",
+      "noBranch": "कोई शाखा नहीं मिली।",
+      "typeBranch": "शाखा या शहर के 2 अक्षर लिखें।",
+      "branchRequired": "शाखा",
+      "branchMissing": "शाखा चुनें।"
     },
     "deposit": {
       "title": "जमा",

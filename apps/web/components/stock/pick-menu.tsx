@@ -36,6 +36,7 @@ export function PickMenu<T extends string | null>({
   addLabel,
   onAdd,
   valueEnd = false,
+  onSearch,
 }: {
   label: string;
   current: string;
@@ -75,6 +76,8 @@ export function PickMenu<T extends string | null>({
   onAdd?: () => void;
   // the picked value at the right end, beside the ▾ (rows with every value on the right)
   valueEnd?: boolean;
+  // told what's typed in the search (a list fetched as it's searched: a bank's branches)
+  onSearch?: (text: string) => void;
 }) {
   const tc = useTranslations("common");
   const [search, setSearch] = useState("");
@@ -128,7 +131,10 @@ export function PickMenu<T extends string | null>({
                 type="search"
                 value={search}
                 maxLength={60}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  onSearch?.(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   // Enter picks the only match
                   if (e.key === "Enter" && shown.length === 1) {
