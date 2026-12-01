@@ -1,6 +1,5 @@
 "use client";
 
-
 import { ArrowLeft, CircleAlert, Download, Flag, Mail, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -109,8 +108,7 @@ export function Detail({ label, value, nowrap = false }: { label: string; value:
 }
 
 // where the money went out from or came into: a row per place (cash, each bank account, its account under its name)
-// with its mode, reference and
-// amount, and a Total row once there's more than one
+// with its mode, reference and amount, and a Total row once there's more than one
 function Sources({ r, label }: { r: Voucher; label: string }) {
   // bank names in the language picked
   const bankName = useBankName();
