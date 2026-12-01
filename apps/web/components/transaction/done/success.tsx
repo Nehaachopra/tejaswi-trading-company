@@ -21,6 +21,7 @@ import {
 } from "~/providers/saved";
 
 import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
+import { FlowParts } from "../shared/fold-group";
 
 // /transaction/receipt/[id], /transaction/payment/[id] and /transaction/deposit/[id], where a saved receipt, payment or
 // deposit lands (and a voucher returns to): that it worked, its number and voucher (a deposit has none), and the way to
@@ -166,6 +167,14 @@ export function ReceiptSuccess({
       : null;
   // a customer's receipt: what came in (cash and bank together)
   const fromCustomer = flow === "receipt" && receiptGet.saved?.receivedFor === "customer" ? receiptGet.saved : null;
+  // what was handed over (paid, or received from a customer), and with more than was owed, its parts as the voucher
+  // has them: towards the due (its TDS taken out, so the parts add up to what was handed over) and the advance
+  const handedOf = (label: string, r: { amount: number; tdsAmount: number | null; split: { due: number; advance: number } | null }) => {
+    const due = r.split ? Math.max(0, Math.round((r.split.due - (r.tdsAmount ?? 0)) * 100) / 100) : 0;
+    return { label, amount: r.amount, parts: r.split ? { due, advance: Math.round((r.amount - due) * 100) / 100 } : null };
+  };
+  const handed =
+    handedKey && paid ? handedOf(ownPayment(handedKey), paid) : fromCustomer ? handedOf(tf("received"), fromCustomer) : null;
   // a salary or an advance: what was paid (every employee's together when many were paid)
   const salaryPaid = isSalary && salaryGet.saved
     ? {
@@ -253,44 +262,22 @@ export function ReceiptSuccess({
             </div>
           )}
 
-          {/* a supplier, a loan repaid or its interest: what was paid */}
-          {handedKey && paid && (
-            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
-              <p className="flex items-baseline justify-between gap-4 py-3">
-                <span className="text-sm font-semibold">{ownPayment(handedKey)}</span>
-                <span className="font-heading text-xl font-bold">{rupees(paid.amount)}</span>
+          {/* a supplier, a loan repaid or its interest: what was paid; a customer: what came in. More than was owed:
+              under it, a flow into what went towards the due and what's an advance */}
+          {handed && (
+            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 pb-2 text-left">
+              <p className="flex items-baseline justify-between gap-4 pb-1 pt-3">
+                <span className="text-sm font-semibold">{handed.label}</span>
+                <span className="font-heading text-xl font-bold">{rupees(handed.amount)}</span>
               </p>
-            </div>
-          )}
-
-          {/* a customer: what came in, as a supplier's payment shows what was paid */}
-          {fromCustomer && (
-            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
-              <p className="flex items-baseline justify-between gap-4 py-3">
-                <span className="text-sm font-semibold">{tf("received")}</span>
-                <span className="font-heading text-xl font-bold">{rupees(fromCustomer.amount)}</span>
-              </p>
-            </div>
-          )}
-
-          {/* more than was owed (a customer paying us, a supplier we paid): what settled the due and what's an advance,
-              a row each in one box */}
-          {receipt.data?.split && (
-            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
-              {receipt.data.split.due > 0 && (
-                <p className="flex items-baseline justify-between gap-4 border-b border-chestnut/15 py-3">
-                  <span className="text-sm font-semibold">{tf("due")}</span>
-                  <span className="font-heading text-xl font-bold">
-                    {rupees(receipt.data.split.due)}
-                  </span>
-                </p>
+              {handed.parts && (
+                <FlowParts
+                  parts={[
+                    ...(handed.parts.due > 0 ? [{ key: "due", label: tf("due"), amount: handed.parts.due }] : []),
+                    { key: "advance", label: tf("advancePart"), amount: handed.parts.advance },
+                  ]}
+                />
               )}
-              <p className="flex items-baseline justify-between gap-4 py-3">
-                <span className="text-sm font-semibold">{tf("advancePart")}</span>
-                <span className="font-heading text-xl font-bold">
-                  {rupees(receipt.data.split.advance)}
-                </span>
-              </p>
             </div>
           )}
 
