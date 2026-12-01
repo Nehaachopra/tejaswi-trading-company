@@ -320,7 +320,7 @@ export function LenderFields({
   ) : (
     <div className="flex flex-col gap-2">
       {/* step by step: Lender over the search and the list */}
-      {stepwise && <p className="text-sm font-semibold">{t("heading")}</p>}
+      {stepwise && <h3 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{t("heading")}</h3>}
       <label className={cn(PICK_SEARCH, fieldClass(tried))}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
