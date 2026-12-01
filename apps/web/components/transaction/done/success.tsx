@@ -273,7 +273,7 @@ export function ReceiptSuccess({
               {handed.parts && (
                 <FlowParts
                   parts={[
-                    ...(handed.parts.due > 0 ? [{ key: "due", label: tf("due"), amount: handed.parts.due }] : []),
+                    { key: "due", label: tf("due"), amount: handed.parts.due },
                     { key: "advance", label: tf("advancePart"), amount: handed.parts.advance },
                   ]}
                 />
