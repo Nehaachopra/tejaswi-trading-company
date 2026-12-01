@@ -1213,7 +1213,8 @@
         "newTransaction": "New transaction",
         "loading": "Loading…",
         "loadError": "Couldn't load the receipt. Check your connection and try again.",
-        "balance": "{where} balance"
+        "balance": "{where} balance",
+        "loanTaken": "Loan received"
       },
       "party": "Party",
       "finder": {
@@ -1554,7 +1555,7 @@
         "loanRepaid": "Loan repaid",
         "interestPaid": "Interest paid",
         "loanAmount": "Loan amount",
-        "title": "Payment successfully created",
+        "title": "Paid successfully",
         "loadError": "Couldn't load the payment. Check your connection and try again."
       },
       "voucher": {
@@ -1979,7 +1980,7 @@
         "failed": "Couldn't save the payment. Try again."
       },
       "success": {
-        "title": "Payment successfully created",
+        "title": "Paid successfully",
         "loading": "Loading the payment…",
         "loadError": "Couldn't load the payment. Check your connection and try again.",
         "salaryPaid": "Salary paid",
