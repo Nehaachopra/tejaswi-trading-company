@@ -1788,7 +1788,8 @@
       "done": "हो गया",
       "heading": "ऋणदाता",
       "save": "सेव करें",
-      "nameMissing": "बैंक चुनें।"
+      "nameMissing": "बैंक चुनें।",
+      "bankTaken": "{name} पहले से जोड़ा गया है। शाखा लिखें।"
     },
     "deposit": {
       "title": "जमा",

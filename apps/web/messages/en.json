@@ -1788,7 +1788,8 @@
       "done": "Done",
       "heading": "Lender",
       "save": "Save",
-      "nameMissing": "Pick the bank."
+      "nameMissing": "Pick the bank.",
+      "bankTaken": "{name} is already added. Enter the branch."
     },
     "deposit": {
       "title": "Deposit",

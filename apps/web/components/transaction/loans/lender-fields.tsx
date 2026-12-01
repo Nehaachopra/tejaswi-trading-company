@@ -246,13 +246,20 @@ function NewBankLender({
 }) {
   const t = useTranslations("transactions.lender");
   const { create, refreshLenders } = useLenderActions();
+  const lenders = useLenders(false);
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState(false);
   const noName = tried && draft.name.trim() === "";
+  // the same bank already added with no branch or this branch: its branch is asked for, to tell them apart
+  const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+  const taken =
+    draft.name.trim() !== "" &&
+    (lenders.lenders ?? []).some((l) => l.type === "bank" && same(l.name, draft.name) && (draft.branch.trim() === "" || same(l.branch, draft.branch)));
+  const showTaken = tried && taken;
 
   async function save() {
     setTried(true);
-    if (draft.name.trim() === "") return;
+    if (draft.name.trim() === "" || taken) return;
     setFailed(false);
     try {
       const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
@@ -279,7 +286,8 @@ function NewBankLender({
             value={draft.branch}
             maxLength={BRANCH_MAX}
             onChange={(e) => onChange({ branch: e.target.value })}
-            className={input(false)}
+            aria-invalid={showTaken || undefined}
+            className={input(showTaken)}
           />
         </label>
       </div>
@@ -293,6 +301,7 @@ function NewBankLender({
           {t("save")}
         </button>
         {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
+        {showTaken && <FieldMessage className="mt-0">{t("bankTaken", { name: draft.name.trim() })}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
       </div>
     </div>
