@@ -334,10 +334,13 @@ function NewBankLender({
   draft,
   onChange,
   onSaved,
+  onCancel,
 }: {
   draft: LenderDraft;
   onChange: (patch: Partial<LenderDraft>) => void;
   onSaved: (lender: Lender) => void;
+  // back to the search, nothing added
+  onCancel: () => void;
 }) {
   const t = useTranslations("transactions.lender");
   const { create, refreshLenders } = useLenderActions();
@@ -394,14 +397,24 @@ function NewBankLender({
         )}
       </div>
       <div className="flex flex-col items-end gap-1.5">
-        <button
-          type="button"
-          onClick={() => void save()}
-          aria-busy={create.isPending}
-          className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
-        >
-          {t("save")}
-        </button>
+        {/* Cancel, then Save */}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
+          >
+            {t("cancel")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void save()}
+            aria-busy={create.isPending}
+            className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
+          >
+            {t("save")}
+          </button>
+        </div>
         {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
         {!noName && noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
@@ -417,10 +430,13 @@ function NewNbfcLender({
   draft,
   onChange,
   onSaved,
+  onCancel,
 }: {
   draft: LenderDraft;
   onChange: (patch: Partial<LenderDraft>) => void;
   onSaved: (lender: Lender) => void;
+  // back to the search, nothing added
+  onCancel: () => void;
 }) {
   const t = useTranslations("transactions.lender");
   const { create, refreshLenders } = useLenderActions();
@@ -490,14 +506,24 @@ function NewNbfcLender({
         </label>
       </div>
       <div className="flex flex-col items-end gap-1.5">
-        <button
-          type="button"
-          onClick={() => void save()}
-          aria-busy={create.isPending}
-          className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
-        >
-          {t("save")}
-        </button>
+        {/* Cancel, then Save */}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
+          >
+            {t("cancel")}
+          </button>
+          <button
+            type="button"
+            onClick={() => void save()}
+            aria-busy={create.isPending}
+            className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
+          >
+            {t("save")}
+          </button>
+        </div>
         {noName && <FieldMessage className="mt-0">{t("nbfcNameMissing")}</FieldMessage>}
         {!noName && tried && panBad(draft) && <FieldMessage className="mt-0">{t("panBad")}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
@@ -649,6 +675,7 @@ export function LenderFields({
         <NewBankLender
           draft={draft}
           onChange={onChange}
+          onCancel={() => onChange({ adding: false, named: false, name: "", branch: "", pan: "" })}
           onSaved={(saved) => onChange({ picked: saved, adding: false, named: undefined, name: "", branch: "", pan: "" })}
         />
       )}
@@ -658,6 +685,7 @@ export function LenderFields({
         <NewNbfcLender
           draft={draft}
           onChange={onChange}
+          onCancel={() => onChange({ adding: false, named: false, name: "", branch: "", pan: "" })}
           onSaved={(saved) => onChange({ picked: saved, adding: false, named: undefined, name: "", branch: "", pan: "" })}
         />
       )}

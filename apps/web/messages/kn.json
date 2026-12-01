@@ -1797,7 +1797,9 @@
       "branchMissing": "ಶಾಖೆ ಆರಿಸಿ.",
       "location": "ಸ್ಥಳ (ಐಚ್ಛಿಕ)",
       "nbfcNameMissing": "ಸಾಲದಾತರ ಹೆಸರು ನಮೂದಿಸಿ.",
-      "panBad": "PAN ಹೀಗಿರುತ್ತದೆ: ABCDE1234F."
+      "panBad": "PAN ಹೀಗಿರುತ್ತದೆ: ABCDE1234F.",
+      "cancel": "ರದ್ದು",
+      "fillMarked": "ಕೆಂಪು ಗುರುತಿನವನ್ನು ತುಂಬಿ."
     },
     "deposit": {
       "title": "ಠೇವಣಿ",

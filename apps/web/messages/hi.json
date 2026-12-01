@@ -1797,7 +1797,9 @@
       "branchMissing": "शाखा चुनें।",
       "location": "स्थान (वैकल्पिक)",
       "nbfcNameMissing": "ऋणदाता का नाम लिखें।",
-      "panBad": "PAN ऐसा दिखता है: ABCDE1234F।"
+      "panBad": "PAN ऐसा दिखता है: ABCDE1234F।",
+      "cancel": "रद्द करें",
+      "fillMarked": "लाल निशान वाले खाने भरें।"
     },
     "deposit": {
       "title": "जमा",

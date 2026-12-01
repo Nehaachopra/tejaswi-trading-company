@@ -1797,7 +1797,9 @@
       "branchMissing": "Pick the branch.",
       "location": "Location (optional)",
       "nbfcNameMissing": "Enter the lender's name.",
-      "panBad": "A PAN looks like ABCDE1234F."
+      "panBad": "A PAN looks like ABCDE1234F.",
+      "cancel": "Cancel",
+      "fillMarked": "Fill in what's marked in red."
     },
     "deposit": {
       "title": "Deposit",

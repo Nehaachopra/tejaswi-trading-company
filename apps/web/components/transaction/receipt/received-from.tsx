@@ -22,11 +22,14 @@ import { cn } from "~/lib/utils";
 
 import { indiaDay } from "../../account/balance";
 import {
+  draftInput as partyInput,
+  draftOk as partyOk,
   draftUntouched,
   emptyDraft as emptyParty,
   PartyFields,
   type PartyDraft,
 } from "../../account/party/party-fields";
+import { useSaveNewParty } from "~/providers/accounts";
 import { PartyEdit } from "../../account/party/party-sheet";
 import { emptyLender, LenderEdit, LenderFields } from "../loans/lender-fields";
 import { OldLoanWho } from "../loans/old-loan-form";
@@ -366,7 +369,63 @@ export function FromPicker() {
           pickMatch={(m) => setFrom({ kind: "ledger", ledger: m })}
         />
       )}
+      {/* a loan received from someone new: Save adds them now (then they're picked), Cancel lets go */}
+      {from?.kind === "party" && kind === "loanTaken" && <NewLenderSave />}
     </>
+  );
+}
+
+// Save and Cancel under a new individual lender's details: Save adds them as a party and picks them (as one picked
+// from the list), Cancel goes back to the search. Something missing marks it red with a line under the buttons
+function NewLenderSave() {
+  const { newParty, setNewParty, setFrom, matched, setTried, movesOn } = useReceiptEntry();
+  const tlend = useTranslations("transactions.lender");
+  const { saveParty, savingParty } = useSaveNewParty();
+  const [missing, setMissing] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function save() {
+    setTried(true);
+    const ok = !matched && partyOk(newParty, true);
+    setMissing(!ok);
+    if (!ok) return;
+    setFailed(false);
+    try {
+      const ledger = await saveParty(partyInput(newParty), { purpose: "receipt", receiptKind: "loanTaken", paymentKind: null, payee: null });
+      if (!ledger) return setFailed(true);
+      setNewParty(emptyParty());
+      setFrom({ kind: "ledger", ledger });
+      movesOn();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <button
+          type="button"
+          onClick={() => {
+            setNewParty(emptyParty());
+            setFrom(null);
+          }}
+          className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
+        >
+          {tlend("cancel")}
+        </button>
+        <button
+          type="button"
+          onClick={() => void save()}
+          aria-busy={savingParty}
+          className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
+        >
+          {tlend("save")}
+        </button>
+      </div>
+      {missing && <FieldMessage className="mt-0">{tlend("fillMarked")}</FieldMessage>}
+      {failed && <FieldMessage className="mt-0">{tlend("saveFailed")}</FieldMessage>}
+    </div>
   );
 }
 

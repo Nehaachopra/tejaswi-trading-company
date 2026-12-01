@@ -158,6 +158,23 @@ export function useSavedPlaces() {
 }
 
 // a party's saves: add, details, make active or inactive
+// a new party saved straight from a form (a loan received's individual lender): made, the accounts read again, then
+// its own ledger as the form's search would show it, to pick it
+export function useSaveNewParty() {
+  const utils = trpc.useUtils();
+  const create = trpc.accounts.party.create.useMutation();
+  const refreshAccounts = useRefreshAccounts();
+  return {
+    saveParty: async (details: In["party"]["create"], pickFor: Omit<In["ledger"]["pickable"], "partyId" | "search">) => {
+      const party = await create.mutateAsync(details);
+      refreshAccounts();
+      const [ledger] = await utils.accounts.ledger.pickable.fetch({ ...pickFor, partyId: party.id });
+      return ledger ?? null;
+    },
+    savingParty: create.isPending,
+  };
+}
+
 export function usePartyActions() {
   const utils = trpc.useUtils();
   return {
