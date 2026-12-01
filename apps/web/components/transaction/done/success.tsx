@@ -169,12 +169,21 @@ export function ReceiptSuccess({
   const fromCustomer = flow === "receipt" && receiptGet.saved?.receivedFor === "customer" ? receiptGet.saved : null;
   // what was handed over (paid, or received from a customer), and with more than was owed, its parts as the voucher
   // has them: towards the due (its TDS taken out, so the parts add up to what was handed over) and the advance
-  const handedOf = (label: string, r: { amount: number; tdsAmount: number | null; split: { due: number; advance: number } | null }) => {
-    const due = r.split ? Math.max(0, Math.round((r.split.due - (r.tdsAmount ?? 0)) * 100) / 100) : 0;
-    return { label, amount: r.amount, parts: r.split ? { due, advance: Math.round((r.amount - due) * 100) / 100 } : null };
+  // (a supplier's or customer's always shows both parts: nothing past the due is an advance of 0)
+  const handedOf = (
+    label: string,
+    r: { amount: number; tdsAmount: number | null; split: { due: number; advance: number } | null },
+    withParts: boolean,
+  ) => {
+    const due = r.split ? Math.max(0, Math.round((r.split.due - (r.tdsAmount ?? 0)) * 100) / 100) : r.amount;
+    return { label, amount: r.amount, parts: withParts ? { due, advance: Math.round((r.amount - due) * 100) / 100 } : null };
   };
   const handed =
-    handedKey && paid ? handedOf(ownPayment(handedKey), paid) : fromCustomer ? handedOf(tf("received"), fromCustomer) : null;
+    handedKey && paid
+      ? handedOf(ownPayment(handedKey), paid, paid.paidFor === "supplier")
+      : fromCustomer
+        ? handedOf(tf("received"), fromCustomer, true)
+        : null;
   // a salary or an advance: what was paid (every employee's together when many were paid)
   const salaryPaid = isSalary && salaryGet.saved
     ? {
