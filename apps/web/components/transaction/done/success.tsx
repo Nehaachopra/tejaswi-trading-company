@@ -164,6 +164,8 @@ export function ReceiptSuccess({
     isPayment && paid && (paid.paidFor === "supplier" || paid.paidFor === "loanRepaid" || paid.paidFor === "interestPaid")
       ? ({ supplier: "supplierPaid", loanRepaid: "loanRepaid", interestPaid: "interestPaid" } as const)[paid.paidFor]
       : null;
+  // a customer's receipt: what came in (cash and bank together)
+  const fromCustomer = flow === "receipt" && receiptGet.saved?.receivedFor === "customer" ? receiptGet.saved : null;
   // a salary or an advance: what was paid (every employee's together when many were paid)
   const salaryPaid = isSalary && salaryGet.saved
     ? {
@@ -257,6 +259,16 @@ export function ReceiptSuccess({
               <p className="flex items-baseline justify-between gap-4 py-3">
                 <span className="text-sm font-semibold">{ownPayment(handedKey)}</span>
                 <span className="font-heading text-xl font-bold">{rupees(paid.amount)}</span>
+              </p>
+            </div>
+          )}
+
+          {/* a customer: what came in, as a supplier's payment shows what was paid */}
+          {fromCustomer && (
+            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
+              <p className="flex items-baseline justify-between gap-4 py-3">
+                <span className="text-sm font-semibold">{tf("received")}</span>
+                <span className="font-heading text-xl font-bold">{rupees(fromCustomer.amount)}</span>
               </p>
             </div>
           )}
