@@ -1205,7 +1205,7 @@
       "back": "Back",
       "loanTerms": "Loan terms",
       "success": {
-        "title": "Receipt successfully created",
+        "title": "Received successfully",
         "number": "Transaction ID",
         "voucher": "Voucher",
         "journal": "Journal entry",
