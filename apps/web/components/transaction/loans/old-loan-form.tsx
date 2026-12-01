@@ -21,7 +21,10 @@ import {
   type PartyDraft,
   SECTION_TITLE,
 } from "../../account/party/party-fields";
-import { type LedgerChoice, type Pickable } from "../pickers/ledger-picker";
+import { type LedgerChoice, LedgerSearch, type Pickable } from "../pickers/ledger-picker";
+import { chip } from "../receipt/shared";
+import { PartyEditor } from "../shared/party-editor";
+import { NewPartySave } from "./new-party-save";
 import {
   type BankLender,
   emptyLender,
@@ -33,9 +36,8 @@ import {
 import { emptyLoan, type LoanDraft, loanInput, loanProblems, LoanTerms } from "./loan-terms";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { PartySearchView } from "../shared/customer-stage";
-import { fieldRow, pickRow } from "../shared/form-basics";
+import { fieldRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
-import { PlacePicker } from "../shared/place-picker";
 
 const LENDERS = ["bank", "nbfc", "individual"] as const;
 type Lender = (typeof LENDERS)[number];
@@ -163,6 +165,7 @@ export function OldLoanWho({
   tried,
   newPartyDetails,
   onChange,
+  markTried,
 }: {
   loan: OldLoan;
   tried: boolean;
@@ -175,6 +178,8 @@ export function OldLoanWho({
   ) => React.ReactNode;
   // Change on "Old loan": back to the open loans
   onChange: () => void;
+  // the form's red marks turned on (a new individual's Save)
+  markTried: () => void;
 }) {
   const t = useTranslations("transactions.chat");
   const tl = useTranslations("transactions.loan");
@@ -193,46 +198,48 @@ export function OldLoanWho({
     newParty,
     matched,
   } = loan;
+  // the picked individual's details being changed right here
+  const [editingWho, setEditingWho] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       {/* as a new party: "Old loan" on top, Change goes back to the open loans */}
       <PickedCard oneLine onChange={onChange}>
         <span className="min-w-0 flex-1 truncate font-semibold">{t("oldLoan")}</span>
       </PickedCard>
-      {/* first, for a loan we took, the kind of lender: it decides the TDS, and the rest of the form follows it */}
+      {/* first, for a loan we took, the kind of lender as buttons (as a loan received's Received from): it decides the
+          TDS, and the rest of the form follows it */}
       {!given && (
-        // as an accordion: all three open until one is picked, then closed to the pick
-        <div className="grid gap-x-6 sm:grid-cols-2">
-          <div className={pickRow}>
-            <span>
-              {tl("source")}
-              <RequiredMark />
-            </span>
-            <PlacePicker
-              label={tl("source")}
-              places={LENDERS.map((l) => ({ id: l, name: tl(`lenders.${l}`), disabled: false }))}
-              value={lender}
-              onPick={(l) => {
-                // another source: everything under it starts again (no leftovers from the one before)
-                if (l !== lender) resetBelow();
+        <div role="radiogroup" aria-label={tl("lender")} className="flex flex-wrap gap-2">
+          {LENDERS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              role="radio"
+              aria-checked={lender === l}
+              onClick={() => {
+                if (l === lender) return;
+                // another lender: everything under it starts again (no leftovers from the one before)
+                resetBelow();
+                setEditingWho(false);
                 setLender(l);
                 // a bank's interest is usually monthly; it can still be changed
-                if (l !== "individual")
-                  setTerms((d) => ({ ...d, frequency: d.frequency ?? "monthly" }));
+                if (l !== "individual") setTerms((d) => ({ ...d, frequency: d.frequency ?? "monthly" }));
               }}
-              invalid={tried && lender === null}
-            />
-          </div>
+              className={chip(lender === l)}
+            >
+              {tl(`lenders.${l}`)}
+            </button>
+          ))}
         </div>
       )}
       {tried && lender === null && (
         <FieldMessage className="mt-0">{t("oldLoanLender")}</FieldMessage>
       )}
 
-      {/* the lender (or who it was given to) as a heading, then its search, list and new lender under it */}
-      {lender !== null && <h3 className={SECTION_TITLE}>{given ? t("oldLoanTo") : tl("lenderPart")}</h3>}
+      {/* a loan we gave: who it was given to as a heading over its search */}
+      {given && <h3 className={SECTION_TITLE}>{t("oldLoanTo")}</h3>}
 
-      {/* a bank or NBFC: its lender and loan account */}
+      {/* a bank or NBFC: as a loan received's (its LENDER heading, a new one saved with Save, then its loan account) */}
       {bank && (
         <LenderFields
           key={bank}
@@ -240,11 +247,54 @@ export function OldLoanWho({
           draft={bankLender}
           onChange={(patch) => setBankLender((d) => ({ ...d, ...patch }))}
           tried={tried}
+          stepwise
         />
       )}
 
-      {/* an individual: an existing party or someone new */}
-      {lender === "individual" && (
+      {/* an individual we took it from: as a loan received's, the search (Edit on the one picked), someone new with
+          Cancel and Save */}
+      {!given && lender === "individual" && (
+        <>
+          <LedgerSearch
+            purpose="receipt"
+            receiptKind="loanTaken"
+            value={who}
+            onChange={(c) => {
+              setWho(c);
+              setEditingWho(false);
+              if (c?.kind === "party") setNewParty(emptyParty());
+            }}
+            canAdd
+            addParty
+            onEdit={who?.kind === "ledger" && who.ledger.party ? () => setEditingWho((on) => !on) : undefined}
+            placeholder={t("hints.from")}
+          />
+          {editingWho && who?.kind === "ledger" && who.ledger.party && (
+            <PartyEditor
+              rows
+              ledger={who.ledger}
+              setLedger={(ledger) => setWho({ kind: "ledger", ledger })}
+              close={() => setEditingWho(false)}
+            />
+          )}
+          {who?.kind === "party" && (
+            <>
+              {newPartyDetails(newParty, setNewParty, matched, (m) => setWho({ kind: "ledger", ledger: m }))}
+              <NewPartySave
+                draft={newParty}
+                setDraft={setNewParty}
+                matched={matched}
+                markTried={markTried}
+                onSaved={(ledger) => setWho({ kind: "ledger", ledger })}
+                onCancel={() => setWho(null)}
+              />
+            </>
+          )}
+        </>
+      )}
+
+      {/* a loan we gave: an existing party or someone new */}
+      {given && (
         // as a new supplier's Paid to: the search, then "New party" with Change over their details
         <PartySearchView
           search={{

@@ -65,6 +65,7 @@ export function LoanCards() {
     movesOn,
     oldLoan,
     tried,
+    setTried,
     editing,
   } = usePaymentEntry();
   // the picked loan's terms being changed right here, from now on (the admin only)
@@ -80,6 +81,7 @@ export function LoanCards() {
           <NewPartyDetails draft={draft} setDraft={setDraft} match={match} pickMatch={pickMatch} />
         )}
         onChange={() => setAddingOldLoan(false)}
+        markTried={() => setTried(true)}
       />
     );
   }
