@@ -185,8 +185,8 @@ export function useReceiptEntryState({
   const [addingOldLoan, setAddingOldLoan] = useState(false);
   const [addedLoanId, setAddedLoanId] = useState<string | null>(null);
 
-  // what's typed, worked out
-  const value = Number(amount) || 0;
+  // what's typed, worked out (a customer's: Receive, before any TDS they deducted; see `value` below)
+  const typed = Number(amount) || 0;
   const bank = banks?.find((b) => b.id === bankId);
   const cashHeld = sources?.cash ?? null;
   const bankHeld = (id: string) => sources?.banks.find((b) => b.id === id)?.available ?? null;
@@ -225,7 +225,14 @@ export function useReceiptEntryState({
     (kind === "interestReceived" && loan !== null && !loan.lenderId);
   const tdsValue = Number(tdsRate) || 0;
   const tdsBad = tdsCan && tdsOnIt && !(tdsValue > 0 && tdsValue < 100);
-  const tdsAmount = tdsCan && tdsOnIt && !tdsBad ? tdsOn(value, tdsValue) : 0;
+  const tdsTaken = tdsCan && tdsOnIt && !tdsBad;
+  // what comes into cash or the bank. A customer's Receive is typed before TDS: To receive is what's left once the TDS
+  // they deducted comes off it. Anyone else's typed figure is what came in
+  const receiveTyped = kind === "customer";
+  const value =
+    receiveTyped && tdsTaken ? Math.round(typed * (1 - tdsValue / 100) * 100) / 100 : typed;
+  // the TDS, as the server works it out from what came in
+  const tdsAmount = tdsTaken ? tdsOn(value, tdsValue) : 0;
   useEffect(() => {
     setTdsOnIt(false);
     setTdsRate(kind ? (TDS_RATE[kind] ?? "") : "");
@@ -279,13 +286,6 @@ export function useReceiptEntryState({
     setAmount(String(unpaid));
     autoFilled.current = true;
   }, [unpaidOf, unpaid]);
-  // a customer's due filled in and TDS deducted from it: what came in is the due less the TDS, so together they settle it
-  useEffect(() => {
-    if (!autoFilled.current || customerDue === null) return;
-    const rate = tdsCan && tdsOnIt && tdsValue > 0 && tdsValue < 100 ? tdsValue : 0;
-    setAmount(String(Math.round(customerDue * (1 - rate / 100) * 100) / 100));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the TDS changes
-  }, [tdsOnIt, tdsValue]);
   // what's typed or spoken replaces a figure that was filled in
   const typeAmount = (raw: string) => {
     autoFilled.current = false;
@@ -1022,6 +1022,8 @@ export function useReceiptEntryState({
     setAddedLoanId,
     // worked out
     value,
+    // a customer's Receive as typed (before TDS)
+    typed,
     bank,
     cashHeld,
     bankHeld,

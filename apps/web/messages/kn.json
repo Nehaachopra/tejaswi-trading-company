@@ -1289,7 +1289,12 @@
         "scrapPrice": "GST ಮೊದಲು ಬೆಲೆ",
         "scrapGst": "GST {rate}%",
         "dueLeft": "ಉಳಿದ ಬಾಕಿ",
-        "advanceLeft": "ಉಳಿದ ಮುಂಗಡ"
+        "advanceLeft": "ಉಳಿದ ಮುಂಗಡ",
+        "receive": "ಪಡೆಯಿರಿ",
+        "received": "ಪಡೆದದ್ದು",
+        "toReceive": "ಪಡೆಯಬೇಕಾದದ್ದು",
+        "dueBreakup": "ಬಾಕಿ ವಿವರ",
+        "toReceiveBreakup": "ಪಡೆಯಬೇಕಾದ ಮೊತ್ತದ ವಿವರ"
       }
     },
     "voucher": {

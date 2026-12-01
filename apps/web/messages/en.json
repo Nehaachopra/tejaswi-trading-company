@@ -1289,7 +1289,12 @@
         "scrapPrice": "Price before GST",
         "scrapGst": "GST {rate}%",
         "dueLeft": "Due left",
-        "advanceLeft": "Advance left"
+        "advanceLeft": "Advance left",
+        "receive": "Receive",
+        "received": "Received",
+        "toReceive": "To receive",
+        "dueBreakup": "Due breakup",
+        "toReceiveBreakup": "To receive breakup"
       }
     },
     "voucher": {

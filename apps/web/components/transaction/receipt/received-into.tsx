@@ -27,7 +27,7 @@ export function ReceivedInto() {
 
 // the bank cards with a receipt's words and parts, laid out as a payment's (every field a row): no cap at what a place
 // holds and no balances shown (money comes in), no Auto, our UPI ID
-function useReceiptCards(): AccountCardsApi {
+export function useReceiptCards(): AccountCardsApi {
   const e = useReceiptEntry();
   const { t, tc, tpf } = e;
   const kept = useOurUpiKept();

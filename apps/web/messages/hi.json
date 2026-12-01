@@ -1289,7 +1289,12 @@
         "scrapPrice": "GST से पहले कीमत",
         "scrapGst": "GST {rate}%",
         "dueLeft": "बाकी बकाया",
-        "advanceLeft": "बचा एडवांस"
+        "advanceLeft": "बचा एडवांस",
+        "receive": "प्राप्त करें",
+        "received": "प्राप्त",
+        "toReceive": "मिलना है",
+        "dueBreakup": "बकाया का ब्योरा",
+        "toReceiveBreakup": "मिलने वाली राशि का ब्योरा"
       }
     },
     "voucher": {

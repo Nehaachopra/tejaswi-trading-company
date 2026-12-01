@@ -24,6 +24,7 @@ import {
   SummaryLines,
 } from "../shared/entry-frame";
 import { AmountCard } from "./amount-card";
+import { CustomerAmount } from "./customer-amount";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { BuyerPicker, FromPicker, LoanCards, LoanTakenFrom } from "./received-from";
 import { chip, input, KINDS, type Step } from "./shared";
@@ -187,7 +188,8 @@ function CardBody({ step }: { step: Step }) {
     // how much, any TDS they deducted, and where it came into
     case "amount":
     case "into":
-      return <AmountCard />;
+      // a customer's: laid out as a payment's against a due
+      return kind === "customer" ? <CustomerAmount /> : <AmountCard />;
     // each reference and the remarks
     case "details":
       return <DetailsCard />;
