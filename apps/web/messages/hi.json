@@ -1215,7 +1215,8 @@
         "loadError": "रसीद लोड नहीं हुई। कनेक्शन जाँचें और फिर कोशिश करें।",
         "balance": "{where} बैलेंस",
         "loanTaken": "कर्ज़ मिला",
-        "loanReturned": "कर्ज़ चुकाया"
+        "loanReturned": "कर्ज़ चुकाया",
+        "interestReceived": "ब्याज मिला"
       },
       "party": "पार्टी",
       "finder": {

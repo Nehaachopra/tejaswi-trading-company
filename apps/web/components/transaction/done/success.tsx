@@ -181,6 +181,8 @@ export function ReceiptSuccess({
   // a loan received, or a loan repaid to us: its amount, as a loan repaid's row
   const loanTaken = flow === "receipt" && receiptGet.saved?.receivedFor === "loanTaken" ? receiptGet.saved : null;
   const loanBack = flow === "receipt" && receiptGet.saved?.receivedFor === "loanReturned" ? receiptGet.saved : null;
+  // interest received: what came in, as interest paid's row
+  const interestIn = flow === "receipt" && receiptGet.saved?.receivedFor === "interestReceived" ? receiptGet.saved : null;
   const handed =
     handedKey && paid
       ? handedOf(ownPayment(handedKey), paid, paid.paidFor === "supplier")
@@ -190,7 +192,9 @@ export function ReceiptSuccess({
           ? handedOf(base("loanTaken"), loanTaken, false)
           : loanBack
             ? handedOf(base("loanReturned"), loanBack, false)
-            : null;
+            : interestIn
+              ? handedOf(base("interestReceived"), interestIn, false)
+              : null;
   // a salary or an advance: what was paid (every employee's together when many were paid)
   const salaryPaid = isSalary && salaryGet.saved
     ? {

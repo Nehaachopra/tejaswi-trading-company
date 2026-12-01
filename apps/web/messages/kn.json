@@ -1215,7 +1215,8 @@
         "loadError": "ರಸೀದಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
         "balance": "{where} ಬಾಕಿ",
         "loanTaken": "ಸಾಲ ಪಡೆದದ್ದು",
-        "loanReturned": "ಸಾಲ ಮರುಪಾವತಿ"
+        "loanReturned": "ಸಾಲ ಮರುಪಾವತಿ",
+        "interestReceived": "ಬಡ್ಡಿ ಬಂದಿದೆ"
       },
       "party": "ಪಾರ್ಟಿ",
       "finder": {

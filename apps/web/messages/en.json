@@ -1215,7 +1215,8 @@
         "loadError": "Couldn't load the receipt. Check your connection and try again.",
         "balance": "{where} balance",
         "loanTaken": "Loan received",
-        "loanReturned": "Loan repaid"
+        "loanReturned": "Loan repaid",
+        "interestReceived": "Interest received"
       },
       "party": "Party",
       "finder": {
