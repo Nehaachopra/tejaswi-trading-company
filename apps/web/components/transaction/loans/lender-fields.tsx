@@ -148,7 +148,7 @@ function BranchPick({
   ];
   return (
     <PickMenu
-      label={t("branch")}
+      label={t("branchRequired")}
       current={value || t("pickBranch")}
       options={options}
       picked={options.find((o) => o.name.toLowerCase() === value.toLowerCase())?.id ?? ""}
@@ -170,10 +170,13 @@ export function LenderEdit({
   lenderId,
   onSaved,
   onCancel,
+  bankBranch = false,
 }: {
   lenderId: string;
   onSaved: (lender: { name: string; branch: string | null }) => void;
   onCancel: () => void;
+  // a bank's branch asked for and picked from its branches (a loan received)
+  bankBranch?: boolean;
 }) {
   const t = useTranslations("transactions.lender");
   const tc = useTranslations("transactions.chat");
@@ -183,14 +186,18 @@ export function LenderEdit({
   const lender = lenders.lenders?.find((l) => l.id === lenderId);
   const [edits, setEdits] = useState<{ name?: string; branch?: string; pan?: string }>({});
   const [failed, setFailed] = useState(false);
+  const [tried, setTried] = useState(false);
   if (!lender) return null;
   const name = edits.name ?? lender.name;
   const branch = edits.branch ?? lender.branch ?? "";
   const pan = edits.pan ?? lender.pan ?? "";
   const panWrong = pan !== "" && !PAN_RE.test(pan);
+  const needsBranch = bankBranch && lender.type === "bank";
+  const noBranch = needsBranch && tried && branch.trim() === "";
 
   async function save() {
-    if (name.trim() === "" || panWrong) return;
+    setTried(true);
+    if (name.trim() === "" || panWrong || (needsBranch && branch.trim() === "")) return;
     setFailed(false);
     try {
       const saved = await update.mutateAsync({
@@ -217,7 +224,8 @@ export function LenderEdit({
           {lender.type === "bank" ? (
             <BankNamePick
               value={name}
-              onChange={(v) => setEdits((e) => ({ ...e, name: v }))}
+              // (another bank: its branch picked again, where it's asked for)
+              onChange={(v) => setEdits((e) => ({ ...e, name: v, ...(needsBranch && v !== name ? { branch: "" } : {}) }))}
               invalid={name.trim() === ""}
             />
           ) : (
@@ -231,13 +239,25 @@ export function LenderEdit({
           )}
         </label>
         <label className={fieldRow}>
-          <span>{t("branch")}</span>
-          <input
-            value={branch}
-            maxLength={BRANCH_MAX}
-            onChange={(e) => setEdits((all) => ({ ...all, branch: e.target.value }))}
-            className={input(false)}
-          />
+          {needsBranch ? (
+            <>
+              <span>
+                {t("branchRequired")}
+                <RequiredMark />
+              </span>
+              <BranchPick bank={name} value={branch} onChange={(v) => setEdits((all) => ({ ...all, branch: v }))} invalid={noBranch} />
+            </>
+          ) : (
+            <>
+              <span>{t("branch")}</span>
+              <input
+                value={branch}
+                maxLength={BRANCH_MAX}
+                onChange={(e) => setEdits((all) => ({ ...all, branch: e.target.value }))}
+                className={input(false)}
+              />
+            </>
+          )}
         </label>
       </div>
       {lender.type === "nbfc" && (
@@ -261,6 +281,7 @@ export function LenderEdit({
         </div>
       )}
       {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
+      {noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <button
           type="button"
@@ -501,6 +522,7 @@ export function LenderFields({
       {/* a picked lender's details, changed right here (step by step) */}
       {stepwise && draft.picked && editingPicked && (
         <LenderEdit
+          bankBranch
           lenderId={draft.picked.id}
           onCancel={() => setEditingPicked(false)}
           onSaved={(saved) => {
