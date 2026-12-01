@@ -146,8 +146,6 @@ export function PaymentEntryView({ title }: { title?: string }) {
     gridShort,
     showPan,
     editing,
-    addingOldLoan,
-    oldLoan,
   } = usePaymentEntry();
   const heading = title ?? tp("title");
   // the balances first, so cash and bank show what they hold from the start
