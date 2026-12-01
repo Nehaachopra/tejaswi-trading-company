@@ -104,6 +104,18 @@ export default class DueService {
     return due!.id;
   }
 
+  // the bank or NBFC behind a loan (one it made, or one it's on), for a voucher's Received from / Paid to: its name,
+  // branch and the loan's account there; none for a party's loan
+  async lenderOf(q: Tx | typeof db, on: { dueId: string } | { madeBy: string }) {
+    const [row] = await q
+      .select({ name: lendersTable.name, branch: lendersTable.branch, loanAccountNumber: duesTable.loanAccountNumber })
+      .from(duesTable)
+      .innerJoin(lendersTable, eq(lendersTable.id, duesTable.lenderId))
+      .where("dueId" in on ? eq(duesTable.id, on.dueId) : eq(duesTable.transactionId, on.madeBy))
+      .limit(1);
+    return row ?? null;
+  }
+
   // a loan given's due written again by an edit of the payment that made it: the same row (what came back on it, and
   // interest named on it, stay with it), with who it's with, the amount and the terms as now saved
   async rewriteGivenIn(tx: Tx, dueId: string, input: { party: Party; amount: number; dueOn: string | null; terms: Omit<LoanTermsInputModel, "dueOn"> }) {

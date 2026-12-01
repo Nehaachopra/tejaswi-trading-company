@@ -722,6 +722,10 @@ export default class PaymentService {
     // what came from the bank accounts, and the rest from cash
     const bankAmount = [b, ...more].reduce((sum, x) => (x ? sum + toPaise(Number(x.amount)) : sum), 0) / 100;
     const [loan] = await db.select({ interestRate: duesTable.interestRate, frequency: duesTable.frequency, dueOn: duesTable.dueOn }).from(duesTable).where(eq(duesTable.transactionId, p.transactionId));
+    // a bank's or NBFC's loan repaid, or its interest: the lender behind the loan it's on
+    const [settledDue] = await db.select({ dueId: dueSettlementsTable.dueId }).from(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, p.transactionId)).limit(1);
+    const onDue = p.interestOnDueId ?? settledDue?.dueId ?? null;
+    const lenderPaid = onDue ? await this.dues.lenderOf(db, { dueId: onDue }) : null;
     // a supplier's payment: what it settled of what we owed them, the rest an advance (only when there is one)
     const [settled] = await db.select({ amount: sql<string>`coalesce(sum(${dueSettlementsTable.amount}), 0)` }).from(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, p.transactionId));
     const duePart = Number(settled?.amount ?? 0);
@@ -761,6 +765,7 @@ export default class PaymentService {
           }
         : null,
       loan: loan?.interestRate != null && loan.frequency ? { interestRate: Number(loan.interestRate), frequency: loan.frequency, dueOn: loan.dueOn } : null,
+      lender: lenderPaid,
       company: t.companySnapshot ?? (await this.settings.get("company")),
       settledIn: SETTLED_OF[p.settledIn]!,
       cashAmount: (toPaise(Number(p.amount)) - toPaise(bankAmount)) / 100,

@@ -267,7 +267,10 @@ export default class ReceiptService {
     const settles = Math.round((Number(r.amount) + Number(r.tdsAmount ?? 0)) * 100) / 100;
     const duePart = Number(settled?.amount ?? 0);
     const advancePart = Math.round((settles - duePart) * 100) / 100;
+    // a loan received from a bank or NBFC: the lender behind the loan it made
+    const lender = KIND_OF[r.receivedFor] === "loanTaken" ? await this.dues.lenderOf(db, { madeBy: r.transactionId }) : null;
     return {
+      lender,
       transactionId: r.transactionId,
       assignedId: t.assignedId,
       dateTime: t.dateTime,

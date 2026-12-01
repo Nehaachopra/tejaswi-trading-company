@@ -377,6 +377,8 @@ export const paymentModel = z.object({
     .nullable(),
   // a loan given: its interest
   loan: z.object({ interestRate: z.number(), frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]), dueOn: z.string().nullable() }).nullable(),
+  // a bank's or NBFC's loan: the lender's name, branch and the loan's account there (none for a party's)
+  lender: z.object({ name: z.string(), branch: z.string().nullable(), loanAccountNumber: z.string().nullable() }).nullable(),
   // our own details the voucher is headed with
   company: z.object({
     name: z.string(),

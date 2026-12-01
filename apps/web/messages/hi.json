@@ -1370,7 +1370,8 @@
       "source": "स्रोत",
       "total": "कुल",
       "lessTds": "घटाएँ काटा गया TDS {rate}%",
-      "amountIn": "प्राप्त राशि"
+      "amountIn": "प्राप्त राशि",
+      "loanAccount": "ऋण खाता"
     },
     "loan": {
       "rate": "ब्याज % / साल",

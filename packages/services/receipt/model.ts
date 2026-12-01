@@ -224,6 +224,8 @@ export const receiptModel = z.object({
     .nullable(),
   // a loan received: its interest
   loan: z.object({ interestRate: z.number(), frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]) }).nullable(),
+  // a bank's or NBFC's loan: the lender's name, branch and the loan's account there (none for a party's)
+  lender: z.object({ name: z.string(), branch: z.string().nullable(), loanAccountNumber: z.string().nullable() }).nullable(),
   // our own details the voucher is headed with, as they were when it was saved
   company: z.object({
     name: z.string(),

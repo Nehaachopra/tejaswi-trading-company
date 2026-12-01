@@ -349,8 +349,10 @@ export function ReceiptVoucher({
 
   const r = isPayment ? fromPayment(receipt.saved as Payment) : fromReceipt(receipt.saved as Receipt);
   const p = r.party;
-  // who it was paid to or received from: their full name, never the short name
-  const fromName = p ? titleCase(p.name.toLowerCase()) : titleCase(r.counterName);
+  // who it was paid to or received from: their full name, never the short name (a bank's or NBFC's loan: the lender)
+  const fromName = p ? titleCase(p.name.toLowerCase()) : r.lender ? r.lender.name : titleCase(r.counterName);
+  // whether there's anyone to show: a party, or a bank's or NBFC's loan's lender
+  const who = !!p || !!r.lender;
   const tds = r.tdsAmount ?? 0;
   const round = (n: number) => Math.round(n * 100) / 100;
   // what it comes to before anything is taken off: the bill with its GST (reverse charge, a supplier's bill, the
@@ -425,6 +427,18 @@ export function ReceiptVoucher({
   // who it was with: GSTIN or unregistered (reverse charge), the address, PAN, GSTIN and phone, a line each
   const partyLines = (
     <div className={cn(cell, "flex flex-col gap-0.5 break-words")}>
+      {/* a bank's or NBFC's loan: its branch, then the loan's account there */}
+      {!p && r.lender?.branch && (
+        <span className="flex items-start gap-1.5">
+          <Flag className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {r.lender.branch}
+        </span>
+      )}
+      {!p && r.lender?.loanAccountNumber && (
+        <span>
+          {base("loanAccount")} : {r.lender.loanAccountNumber}
+        </span>
+      )}
       {r.rcm && !p?.address?.gstin && <span>{r.rcm.supplierGstin ? `GSTIN : ${r.rcm.supplierGstin}` : ownWords("unregistered")}</span>}
       {p?.address && (
         <>
@@ -541,7 +555,7 @@ export function ReceiptVoucher({
               and remarks (when typed), with where it was paid from or received in under them */}
           {h && (
             <div className="grid border-b border-chestnut/40 print:hidden sm:grid-cols-2">
-              {p ? (
+              {who ? (
                 <div className="flex min-w-0 flex-col border-b border-chestnut/40 sm:border-b-0 sm:border-r">
                   <p className={cn(band, "break-words")}>
                     {t("from")}: {fromName}
@@ -627,7 +641,7 @@ export function ReceiptVoucher({
 
           {/* who it was paid to or received from, the full width (from History: printed only); a payment with no party
               (an expense to a head, a tax) has none */}
-          {(p || !isPayment) && (
+          {(who || !isPayment) && (
             <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40", h && "hidden print:flex")}>
               <p className={cn(band, "break-words")}>
                 {t("from")}: {fromName}
