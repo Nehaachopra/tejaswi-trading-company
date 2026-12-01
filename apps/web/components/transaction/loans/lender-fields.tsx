@@ -326,7 +326,7 @@ function AccountField({ value, onChange, invalid }: { value: string; onChange: (
   );
 }
 
-// a new bank lender, step by step: its name (from the bank list, or typed) and branch (both asked for) side by side,
+// a new bank lender, step by step: its name (from the bank list, or typed), then once it's picked its branch beside it,
 // then Save adds it as a lender (it then shows as picked). Save with one missing, or a branch already added, marks it
 // red with a line under the button
 function NewBankLender({
@@ -382,13 +382,16 @@ function NewBankLender({
             invalid={noName}
           />
         </label>
-        <label className={fieldRow}>
-          <span>
-            {t("branchRequired")}
-            <RequiredMark />
-          </span>
-          <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch || showTaken} />
-        </label>
+        {/* the branch, once the bank is picked */}
+        {draft.name.trim() !== "" && (
+          <label className={fieldRow}>
+            <span>
+              {t("branchRequired")}
+              <RequiredMark />
+            </span>
+            <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch || showTaken} />
+          </label>
+        )}
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <button
