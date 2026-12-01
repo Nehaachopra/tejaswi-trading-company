@@ -55,7 +55,8 @@ export function useOldLoan(given: boolean) {
   const [who, setWho] = useState<LedgerChoice>(null);
   const [newParty, setNewParty] = useState<PartyDraft>(() => emptyParty());
   const [amount, setAmount] = useState("");
-  const [dated, setDated] = useState(() => indiaDay(new Date()));
+  // when it was taken or given: picked, never filled in
+  const [dated, setDated] = useState("");
   // a loan we gave is always to a person
   const [lender, setLender] = useState<Lender | null>(given ? "individual" : null);
   const [bankLender, setBankLender] = useState<LenderDraft>(emptyLender);
@@ -93,7 +94,7 @@ export function useOldLoan(given: boolean) {
     setNewParty(emptyParty());
     setBankLender(emptyLender());
     setAmount("");
-    setDated(indiaDay(new Date()));
+    setDated("");
     setTerms(emptyLoan());
     setDueOn("");
     setRepayment("interest");
@@ -105,7 +106,7 @@ export function useOldLoan(given: boolean) {
     setWho(null);
     setNewParty(emptyParty());
     setAmount("");
-    setDated(indiaDay(new Date()));
+    setDated("");
     setLender(given ? "individual" : null);
     setBankLender(emptyLender());
     setTerms(emptyLoan());
@@ -346,21 +347,20 @@ export function OldLoanWho({
 
 // Loan terms' part: how much and when, the rate and how often, the due date (a bank's last EMI); its Next adds it
 export function OldLoanTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
-  // a loan we took: as a loan received's terms
-  if (!loan.given) return <TakenTerms loan={loan} tried={tried} />;
-  return <GivenTerms loan={loan} tried={tried} />;
+  return <TermsParts loan={loan} tried={tried} />;
 }
 
 // a heading inside the card, as the card's own
 const HEADING = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
 
-// an old loan we took, as a loan received's Loan terms: how much is left and when it was taken; then a bank's or NBFC's
+// an old loan, as a loan received's Loan terms: how much is left and when it was taken (or given); then a bank's or NBFC's
 // says how it's paid back (Loan type: interest and repayments, or EMIs) over a Loan terms heading; then its interest (the rate, how often, Due back by) or its EMIs (the EMI, how many). Every box has its button beside it (a
 // mic, or the app's calendar); its Next adds it
-function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
+function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
   const t = useTranslations("transactions.chat");
   const tr = useTranslations("transactions.receipt.form");
   const {
+    given,
     bank,
     amount,
     setAmount,
@@ -423,7 +423,7 @@ function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
         </label>
         <label className={fieldRow}>
           <span>
-            {t("oldLoanTaken")}
+            {t(given ? "oldLoanGiven" : "oldLoanTaken")}
             <RequiredMark />
           </span>
           <DateInput
@@ -432,7 +432,7 @@ function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
             onChange={setDated}
             calendar
             calendarBeside
-            calendarLabel={t("oldLoanTaken")}
+            calendarLabel={t(given ? "oldLoanGiven" : "oldLoanTaken")}
             aria-invalid={(tried && dated === "") || undefined}
             className={input(tried && dated === "")}
           />
@@ -531,89 +531,3 @@ function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
   );
 }
 
-// an old loan we gave: how much and when, its interest, and when it's due back
-function GivenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
-  const t = useTranslations("transactions.chat");
-  const {
-    given,
-    bank,
-    amount,
-    setAmount,
-    value,
-    dated,
-    setDated,
-    terms,
-    setTerms,
-    dueOn,
-    setDueOn,
-    dueBad,
-    failed,
-  } = loan;
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <label className={fieldRow}>
-          <span>
-            {t("q.amount")}
-            <RequiredMark />
-          </span>
-          <span className={cn("relative block", value > 0 && "text-ivory")}>
-            <IndianRupee
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
-              aria-hidden
-            />
-            <NumberInput
-              value={amount}
-              onChange={setAmount}
-              decimals={2}
-              maxDigits={13}
-              placeholder="0"
-              aria-invalid={(tried && value === 0) || undefined}
-              className={cn(
-                input(tried && value === 0),
-                "pl-9 font-semibold",
-                value > 0 && "bg-chestnut text-ivory caret-ivory",
-              )}
-            />
-          </span>
-        </label>
-      </div>
-
-      <LoanTerms
-        draft={terms}
-        onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))}
-        tried={tried}
-      />
-
-      {/* when it was taken (or given), and when it's due back, side by side */}
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <label className={fieldRow}>
-          <span>
-            {t(given ? "oldLoanGiven" : "oldLoanTaken")}
-            <RequiredMark />
-          </span>
-          <DateInput
-            value={dated}
-            max={indiaDay(new Date())}
-            onChange={setDated}
-            calendarLabel={t(given ? "oldLoanGiven" : "oldLoanTaken")}
-            className={cn(input(tried && dated === ""), "text-sm font-medium")}
-          />
-        </label>
-        <label className={fieldRow}>
-          <span>{t(bank ? "oldLoanLastEmi" : "q.dueOn")}</span>
-          <DateInput
-            value={dueOn}
-            min={dated}
-            onChange={setDueOn}
-            calendarLabel={t(bank ? "oldLoanLastEmi" : "q.dueOn")}
-            aria-invalid={dueBad || undefined}
-            placeholder="—"
-            className={cn(input(dueBad), "text-sm font-medium")}
-          />
-        </label>
-      </div>
-      {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
-    </div>
-  );
-}
