@@ -1,6 +1,5 @@
 "use client";
 
-import { Fragment } from "react";
 
 import { ArrowLeft, CircleAlert, Download, Flag, Mail, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
@@ -109,13 +108,13 @@ export function Detail({ label, value, nowrap = false }: { label: string; value:
   );
 }
 
-// where the money went out from or came into: a row per place (cash, each bank account) with its mode, account and
+// where the money went out from or came into: a row per place (cash, each bank account, its account under its name)
+// with its mode, reference and
 // amount, and a Total row once there's more than one
 function Sources({ r, label }: { r: Voucher; label: string }) {
   // bank names in the language picked
   const bankName = useBankName();
   const t = useTranslations("transactions.voucher");
-  const payment = r.flow === "payment";
   const more = r.moreBankParts ?? [];
   const moreSum = more.reduce((sum, m) => sum + m.amount, 0);
   const cashPart =
@@ -162,41 +161,22 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
           <thead>
             <tr>
               <th className={thCell}>{t("source")}</th>
-              {/* a payment: how it was paid, then its reference (the account sits under the bank's name, so the
-                  table fits without scrolling) */}
-              {payment ? (
-                <>
-                  <th className={thCell}>{t("mode")}</th>
-                  <th className={thCell}>{t("referenceShort")}</th>
-                </>
-              ) : (
-                <>
-                  <th className={thCell}>{t("mode")}</th>
-                  <th className={thCell}>{t("account")}</th>
-                </>
-              )}
+              {/* how it was paid or came in, then its reference (the account sits under the bank's name, so the table
+                  fits without scrolling) */}
+              <th className={thCell}>{t("mode")}</th>
+              <th className={thCell}>{t("referenceShort")}</th>
               <th className={cn(thCell, "text-right")}>{t("amount")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, i) => (
               <tr key={row.key} className={cn(i < rows.length - 1 && "border-b border-chestnut/40")}>
-                {payment ? (
-                  <>
-                    <td className={td}>
-                      {row.name}
-                      {row.account !== "—" && <span className="block whitespace-nowrap text-xs opacity-80">{row.account}</span>}
-                    </td>
-                    <td className={td}>{row.mode}</td>
-                    <td className={cn(td, "break-all")}>{row.reference ?? "—"}</td>
-                  </>
-                ) : (
-                  <>
-                    <td className={td}>{row.name}</td>
-                    <td className={td}>{row.mode}</td>
-                    <td className={cn(td, "whitespace-nowrap")}>{row.account}</td>
-                  </>
-                )}
+                <td className={td}>
+                  {row.name}
+                  {row.account !== "—" && <span className="block whitespace-nowrap text-xs opacity-80">{row.account}</span>}
+                </td>
+                <td className={td}>{row.mode}</td>
+                <td className={cn(td, "break-all")}>{row.reference ?? "—"}</td>
                 <td className={cn(td, "text-right")}>{money(row.amount)}</td>
               </tr>
             ))}
@@ -562,7 +542,7 @@ export function ReceiptVoucher({
           {/* on the screen (History): who it was with (only when there was a party), beside what it was for, its ID, day
               and remarks (when typed), with where it was paid from or received in under them */}
           {h && (
-            <div className={cn("grid border-b border-chestnut/40 print:hidden", (p || isPayment) && "sm:grid-cols-2")}>
+            <div className="grid border-b border-chestnut/40 print:hidden sm:grid-cols-2">
               {p ? (
                 <div className="flex min-w-0 flex-col border-b border-chestnut/40 sm:border-b-0 sm:border-r">
                   <p className={cn(band, "break-words")}>
@@ -571,19 +551,19 @@ export function ReceiptVoucher({
                   {partyLines}
                 </div>
               ) : (
-                // a payment with no party (an expense to a head, a tax): Paid to's half left blank, so every payment
-                // keeps the same two halves
-                isPayment && <div aria-hidden className="hidden sm:block sm:border-r sm:border-chestnut/40" />
+                // no party (an expense to a head, a tax, other income): its half left blank, so every voucher keeps the
+                // same two halves
+                <div aria-hidden className="hidden sm:block sm:border-r sm:border-chestnut/40" />
               )}
               <div className="flex min-w-0 flex-col">
-                <div className={cn("grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 [&>*:nth-last-child(-n+2)]:border-b-0", isPayment && "border-b border-chestnut/40")}>
+                <div className={cn("grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 [&>*:nth-last-child(-n+2)]:border-b-0 border-b border-chestnut/40")}>
                   <Detail label={t("for")} value={<span className="font-bold">{tk(r.kind as never)}</span>} />
                   <Detail label={th("receipt.transactionId")} value={<span className="font-bold">{r.assignedId}</span>} />
                   <Detail label={t("dated")} value={dated(r.dateTime)} />
                   {r.remarks && <Detail label={t("remarks")} value={r.remarks} />}
                 </div>
-                {/* a payment: where it was paid from, under its details */}
-                {isPayment && <Sources r={r} label={t("receivedIn")} />}
+                {/* where it was paid from or received in, under its details */}
+                <Sources r={r} label={t("receivedIn")} />
               </div>
             </div>
           )}
@@ -626,27 +606,6 @@ export function ReceiptVoucher({
                     r.bankMode ? t(`modes.${r.bankMode}`) : t("bank"),
                   )}
                 />
-                {/* a receipt's reference: the bank's, or else the cash part's bill or voucher number (payments take none) */}
-                {!isPayment && (
-                  <>
-                    <Detail
-                      label={t("reference")}
-                      value={r.referenceNumber ?? r.cashReferenceNumber}
-                    />
-                    <Detail
-                      label={t("dated")}
-                      value={(r.referenceNumber ?? r.cashReferenceNumber) ? dated(r.dateTime) : null}
-                    />
-                  </>
-                )}
-                {/* each more account's reference, on a receipt */}
-                {!isPayment &&
-                  (r.moreBankParts ?? []).map((m) => (
-                    <Fragment key={m.bankDetailsId}>
-                      <Detail label={t("reference")} value={m.referenceNumber} />
-                      <Detail label={t("dated")} value={m.referenceNumber ? dated(r.dateTime) : null} />
-                    </Fragment>
-                  ))}
                 {/* reverse charge: this is also our self-invoice */}
                 {r.rcm && (
                   <>
@@ -661,12 +620,10 @@ export function ReceiptVoucher({
                 )}
               </div>
               <Remarks label={t("remarks")} text={r.remarks} />
-              {/* a payment: where it was paid from, under the remarks */}
-              {isPayment && (
-                <div className="border-t border-chestnut/40">
-                  <Sources r={r} label={t("receivedIn")} />
-                </div>
-              )}
+              {/* where it was paid from or received in (each with its reference), under the remarks */}
+              <div className="border-t border-chestnut/40">
+                <Sources r={r} label={t("receivedIn")} />
+              </div>
             </div>
           </div>
 
@@ -737,14 +694,8 @@ export function ReceiptVoucher({
             </table>
           </div>
 
-          {/* where it was received in, beside the breakup (above it on a phone); a payment shows where it was paid from
-              under its details instead, so its breakup sits alone on the right */}
-          <div className={cn("border-t border-chestnut/40", isPayment ? "grid sm:flex sm:justify-end" : "grid sm:grid-cols-[1fr_auto]")}>
-            {!isPayment && (
-              <div className="min-w-0 border-b border-chestnut/40 sm:border-b-0 sm:border-r">
-                <Sources r={r} label={t("receivedIn")} />
-              </div>
-            )}
+          {/* the breakup alone on the right (where the money went or came in sits under the details) */}
+          <div className="grid border-t border-chestnut/40 sm:flex sm:justify-end">
             <Breakup
               rows={breakup}
               // every payment: Amount paid, on the screen and printed
