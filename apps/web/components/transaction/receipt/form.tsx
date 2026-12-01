@@ -6,7 +6,9 @@ import { useState } from "react";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { DateInput } from "~/components/ui/date-input";
 import { NumberInput } from "~/components/ui/number-input";
+import { MicButton } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
+import { wordsToNumber } from "~/lib/number-words";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { ReceiptProvider } from "~/providers/receipt";
@@ -334,16 +336,26 @@ function TermsCard() {
               {t("emiAmount")}
               <RequiredMark />
             </span>
-            <span className="relative block">
-              <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
-              <NumberInput
-                value={bankLender.emi}
-                onChange={(emi) => setBankLender((d) => ({ ...d, emi }))}
-                decimals={2}
-                maxDigits={13}
-                placeholder="0"
-                aria-invalid={noEmi || undefined}
-                className={cn(input(noEmi), "tabular pl-9 text-right")}
+            {/* the box, the mic beside it */}
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="relative block min-w-0 flex-1">
+                <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+                <NumberInput
+                  value={bankLender.emi}
+                  onChange={(emi) => setBankLender((d) => ({ ...d, emi }))}
+                  decimals={2}
+                  maxDigits={13}
+                  placeholder="0"
+                  aria-invalid={noEmi || undefined}
+                  className={cn(input(noEmi), "tabular pl-9 text-right")}
+                />
+              </span>
+              <MicButton
+                throughPauses
+                onText={(said) => {
+                  const n = wordsToNumber(said);
+                  if (n !== null && n > 0) setBankLender((d) => ({ ...d, emi: String(n) }));
+                }}
               />
             </span>
           </label>
@@ -352,15 +364,24 @@ function TermsCard() {
               {t("emiCount")}
               <RequiredMark />
             </span>
-            <NumberInput
-              value={emiCount}
-              onChange={setEmiCount}
-              maxDigits={3}
-              max={600}
-              placeholder="0"
-              aria-invalid={noCount || undefined}
-              className={cn(input(noCount), "tabular text-right")}
-            />
+            <span className="flex min-w-0 items-center gap-2">
+              <NumberInput
+                value={emiCount}
+                onChange={setEmiCount}
+                maxDigits={3}
+                max={600}
+                placeholder="0"
+                aria-invalid={noCount || undefined}
+                className={cn(input(noCount), "tabular min-w-0 flex-1 text-right")}
+              />
+              <MicButton
+                throughPauses
+                onText={(said) => {
+                  const n = wordsToNumber(said);
+                  if (n !== null && Number.isInteger(n) && n > 0 && n <= 600) setEmiCount(String(n));
+                }}
+              />
+            </span>
           </label>
         </div>
       ) : (
@@ -375,6 +396,7 @@ function TermsCard() {
                 min={day}
                 onChange={setDueOn}
                 calendar
+                calendarBeside
                 calendarLabel={tc("q.dueOn")}
                 aria-invalid={dueBad || undefined}
                 className={input(dueBad)}

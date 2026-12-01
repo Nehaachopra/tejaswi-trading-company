@@ -14,7 +14,8 @@ export function dayInWords(day: string, locale: string) {
 // a date field that reads "30 October 2026" instead of the browser's own digits; the browser's date picker sits
 // invisibly over it, so a tap or click opens it. The value in and out is "yyyy-mm-dd". With `calendarLabel` a calendar
 // button beside it opens the picker too. With `calendar` the app's own Calendar opens under the field instead of the
-// browser's picker
+// browser's picker; with `calendarBeside` too, its calendar mark is a button beside the field (where a mic sits beside
+// other boxes) instead of inside it
 export function DateInput({
   value,
   onChange,
@@ -22,16 +23,29 @@ export function DateInput({
   placeholder,
   calendarLabel,
   calendar = false,
+  calendarBeside = false,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
   value: string;
   onChange: (day: string) => void;
   calendarLabel?: string;
   calendar?: boolean;
+  calendarBeside?: boolean;
 }) {
   const locale = useLocale();
   const picker = useRef<HTMLInputElement>(null);
-  if (calendar) return <CalendarField value={value} onChange={onChange} className={className} placeholder={placeholder} calendarLabel={calendarLabel} {...rest} />;
+  if (calendar)
+    return (
+      <CalendarField
+        value={value}
+        onChange={onChange}
+        className={className}
+        placeholder={placeholder}
+        calendarLabel={calendarLabel}
+        beside={calendarBeside}
+        {...rest}
+      />
+    );
   const field = (
     <span className={`relative flex items-center ${className ?? ""}`}>
       <span className={value ? "" : "text-chestnut/50"}>{value ? dayInWords(value, locale) : placeholder}</span>
@@ -87,11 +101,14 @@ function CalendarField({
   max,
   id,
   disabled,
+  beside = false,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
   value: string;
   onChange: (day: string) => void;
   calendarLabel?: string;
+  // the calendar mark as its own button beside the field
+  beside?: boolean;
 }) {
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -115,7 +132,7 @@ function CalendarField({
     };
   }, [open]);
   return (
-    <span ref={box} className="relative block">
+    <span ref={box} className={beside ? "relative flex min-w-0 items-center gap-2" : "relative block"}>
       <button
         ref={button}
         type="button"
@@ -124,11 +141,24 @@ function CalendarField({
         aria-expanded={open}
         aria-invalid={rest["aria-invalid"]}
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center justify-between gap-3 text-left ${className ?? ""}`}
+        className={`flex items-center justify-between gap-3 text-left ${beside ? "min-w-0 flex-1" : ""} ${className ?? ""}`}
       >
         <span className={value ? "" : "text-chestnut/50"}>{value ? dayInWords(value, locale) : placeholder}</span>
-        <CalendarIcon className="size-5 shrink-0" aria-hidden />
+        {!beside && <CalendarIcon className="size-5 shrink-0" aria-hidden />}
       </button>
+      {/* beside: the calendar mark as a round button, as a mic beside a box */}
+      {beside && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen((o) => !o)}
+          aria-label={calendarLabel}
+          aria-expanded={open}
+          className="grid size-9 shrink-0 place-items-center rounded-full text-chestnut transition-colors hover:bg-chestnut/10"
+        >
+          <CalendarIcon className="size-5" aria-hidden />
+        </button>
+      )}
       {open && (
         <span className="absolute left-0 top-full z-30 mt-2 block w-full max-w-80">
           <Calendar
