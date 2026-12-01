@@ -1784,7 +1784,9 @@
       "emi": "EMI (optional)",
       "pickBank": "Pick the bank",
       "searchBank": "Search bank",
-      "saveFailed": "Couldn't save the lender. Try again."
+      "saveFailed": "Couldn't save the lender. Try again.",
+      "done": "Done",
+      "heading": "Lender"
     },
     "deposit": {
       "title": "Deposit",

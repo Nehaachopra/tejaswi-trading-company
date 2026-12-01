@@ -286,6 +286,7 @@ export function LoanTakenFrom() {
           draft={bankLender}
           onChange={(patch) => setBankLender((d) => ({ ...d, ...patch }))}
           tried={tried}
+          stepwise
         />
       )}
       {lender === "individual" && <FromPicker />}

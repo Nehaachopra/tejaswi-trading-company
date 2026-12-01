@@ -2,7 +2,7 @@
 
 import { MapPin, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { fieldClass } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -46,6 +46,8 @@ export type LenderDraft = {
   pan: string;
   account: string;
   emi: string;
+  // step by step (a loan received): a new lender is named first (false), then shows as picked (true)
+  named?: boolean;
 };
 
 export const emptyLender = (): LenderDraft => ({
@@ -65,7 +67,7 @@ const panBad = (d: LenderDraft) => d.pan !== "" && !PAN_RE.test(d.pan);
 
 // someone is named, and nothing typed for them is wrong
 export const lenderChosen = (d: LenderDraft) =>
-  d.picked !== null || (d.adding && d.name.trim() !== "" && !panBad(d));
+  d.picked !== null || (d.adding && d.named !== false && d.name.trim() !== "" && !panBad(d));
 
 export const lenderOk = (d: LenderDraft) => lenderChosen(d) && ACCOUNT_RE.test(d.account);
 
@@ -238,15 +240,31 @@ export function LenderFields({
   draft,
   onChange,
   tried,
+  stepwise = false,
 }: {
   type: BankLender;
   draft: LenderDraft;
   onChange: (patch: Partial<LenderDraft>) => void;
   tried: boolean;
+  // a loan received: a new lender asks only its name, then shows as picked (a bank once picked from the list, an
+  // NBFC once its name stops being typed), with Edit details for its branch (and PAN); the loan's account number and
+  // EMI come only once there's a lender. A picked lender's Edit details changes it right here
+  stepwise?: boolean;
 }) {
   const t = useTranslations("transactions.lender");
   const lenders = useLenders(false);
   const [search, setSearch] = useState("");
+  // step by step: the picked lender's details being changed, or the new lender's being typed again
+  const [editingPicked, setEditingPicked] = useState(false);
+  const [editingNew, setEditingNew] = useState(false);
+  const naming = stepwise && draft.adding && !draft.picked && draft.named === false;
+  // an NBFC's name, typed: it shows as picked once the typing stops
+  useEffect(() => {
+    if (!naming || type !== "nbfc" || draft.name.trim() === "") return;
+    const timer = setTimeout(() => onChange({ named: true }), 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the name changes
+  }, [naming, type, draft.name]);
   const needle = search.trim().toLowerCase();
   const shown = (lenders.lenders ?? []).filter(
     (l) => l.type === type && (needle === "" || lenderLabel(l).toLowerCase().includes(needle)),
@@ -257,7 +275,13 @@ export function LenderFields({
   // who: picked, being added ("New lender"), or being searched for
   const whoPart = draft.picked ? (
     // as a picked party shows: the name, then the branch under it with its pin
-    <PickedCard onChange={() => onChange({ picked: null })}>
+    <PickedCard
+      onEdit={stepwise ? () => setEditingPicked((on) => !on) : undefined}
+      onChange={() => {
+        setEditingPicked(false);
+        onChange({ picked: null });
+      }}
+    >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="min-w-0 truncate font-heading text-base font-bold">
           {draft.picked.name}
@@ -270,12 +294,33 @@ export function LenderFields({
         )}
       </span>
     </PickedCard>
+  ) : stepwise && draft.adding && draft.named ? (
+    // a new lender, named: shown as a picked one, Edit details opening its name, branch (and PAN) again
+    <PickedCard
+      onEdit={() => setEditingNew((on) => !on)}
+      onChange={() => {
+        setEditingNew(false);
+        onChange({ adding: false, named: false, name: "", branch: "", pan: "" });
+      }}
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="min-w-0 truncate font-heading text-base font-bold">{draft.name}</span>
+        {draft.branch && (
+          <span className="flex items-center gap-1 text-xs">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">{draft.branch}</span>
+          </span>
+        )}
+      </span>
+    </PickedCard>
   ) : draft.adding ? (
-    <PickedCard oneLine onChange={() => onChange({ adding: false, name: "", branch: "", pan: "" })}>
+    <PickedCard oneLine onChange={() => onChange({ adding: false, name: "", branch: "", pan: "", ...(stepwise ? { named: false } : {}) })}>
       <span className="min-w-0 flex-1 truncate font-semibold">{t("new")}</span>
     </PickedCard>
   ) : (
     <div className="flex flex-col gap-2">
+      {/* step by step: Lender over the search and the list */}
+      {stepwise && <p className="text-sm font-semibold">{t("heading")}</p>}
       <label className={cn(PICK_SEARCH, fieldClass(tried))}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
@@ -306,7 +351,7 @@ export function LenderFields({
         <div className={PICK_NEW}>
           <button
             type="button"
-            onClick={() => onChange({ adding: true, name: search.trim() })}
+            onClick={() => onChange({ adding: true, name: search.trim(), ...(stepwise ? { named: false } : {}) })}
             className={ADD_ON_IVORY}
           >
             <Plus className="size-4" aria-hidden /> {t("new")}
@@ -320,8 +365,44 @@ export function LenderFields({
     <div className="flex flex-col gap-4">
       {whoPart}
 
-      {/* a new lender: its name and branch (an NBFC's PAN too) */}
-      {draft.adding && !draft.picked && (
+      {/* a picked lender's details, changed right here (step by step) */}
+      {stepwise && draft.picked && editingPicked && (
+        <LenderEdit
+          lenderId={draft.picked.id}
+          onCancel={() => setEditingPicked(false)}
+          onSaved={(saved) => {
+            setEditingPicked(false);
+            onChange({ picked: { ...draft.picked!, name: saved.name, branch: saved.branch } });
+          }}
+        />
+      )}
+
+      {/* a new lender being named (step by step): only its name; a bank's picked from the list shows as picked */}
+      {naming && (
+        <label className={fieldRow}>
+          <span>
+            {t("name")}
+            <RequiredMark />
+          </span>
+          {type === "bank" ? (
+            <BankNamePick value={draft.name} onChange={(name) => onChange({ name, named: name.trim() !== "" })} invalid={noName} />
+          ) : (
+            <input
+              autoFocus
+              value={draft.name}
+              maxLength={NAME_MAX}
+              onChange={(e) => onChange({ name: e.target.value })}
+              placeholder={t("namePlaceholder")}
+              aria-invalid={noName || undefined}
+              className={input(noName)}
+            />
+          )}
+        </label>
+      )}
+
+      {/* a new lender: its name and branch (an NBFC's PAN too); step by step, only from its Edit details, closed by
+          Done */}
+      {draft.adding && !draft.picked && (!stepwise || (draft.named && editingNew)) && (
         <div className="flex flex-col gap-3">
           <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
             <label className={fieldRow}>
@@ -377,12 +458,22 @@ export function LenderFields({
               </label>
             </div>
           )}
+          {stepwise && (
+            <div className="flex flex-col sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => draft.name.trim() !== "" && !panBad(draft) && setEditingNew(false)}
+                className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
+              >
+                {t("done")}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* the loan's account there, once it's known who */}
-      {/* the loan's account number, then the EMI under it */}
-      {(draft.picked || draft.adding) && (
+      {/* the loan's account number, then the EMI under it, once it's known who */}
+      {(draft.picked || (draft.adding && (!stepwise || draft.named))) && (
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 sm:*:col-start-1">
           <label className={fieldRow}>
             <span>
