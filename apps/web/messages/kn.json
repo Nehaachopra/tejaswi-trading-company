@@ -1294,7 +1294,15 @@
         "received": "ಪಡೆದದ್ದು",
         "toReceive": "ಪಡೆಯಬೇಕಾದದ್ದು",
         "dueBreakup": "ಬಾಕಿ ವಿವರ",
-        "toReceiveBreakup": "ಪಡೆಯಬೇಕಾದ ಮೊತ್ತದ ವಿವರ"
+        "toReceiveBreakup": "ಪಡೆಯಬೇಕಾದ ಮೊತ್ತದ ವಿವರ",
+        "loanType": "ಸಾಲದ ಬಗೆ",
+        "loanTermsHeading": "ಸಾಲದ ಷರತ್ತುಗಳು",
+        "repayments": {
+          "interest": "ಬಡ್ಡಿ ಮತ್ತು ಮರುಪಾವತಿ",
+          "emi": "EMI"
+        },
+        "emiAmount": "EMI ಮೊತ್ತ",
+        "emiCount": "EMI ಗಳ ಸಂಖ್ಯೆ"
       }
     },
     "voucher": {

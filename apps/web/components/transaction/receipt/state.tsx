@@ -105,6 +105,10 @@ export function useReceiptEntryState({
   const [loan, setLoan] = useState<Loan | null>(null);
   const [terms, setTerms] = useState<LoanDraft>(emptyLoan);
   const [dueOn, setDueOn] = useState("");
+  // a bank's or NBFC's loan: paid back with interest and repayments, or a number of EMIs (its EMI amount kept with the
+  // lender, as the lender's loan has it)
+  const [repayment, setRepayment] = useState<"interest" | "emi">("interest");
+  const [emiCount, setEmiCount] = useState("");
   const [amount, setAmount] = useState("");
   const [tdsOnIt, setTdsOnIt] = useState(false);
   const [tdsRate, setTdsRate] = useState("");
@@ -210,6 +214,8 @@ export function useReceiptEntryState({
   // a loan we took from a bank or NBFC: the lender's details instead of a party's, and only into a bank account
   const bankLoan: BankLender | null =
     kind === "loanTaken" && (lender === "bank" || lender === "nbfc") ? lender : null;
+  // a bank's or NBFC's loan paid back in EMIs
+  const emiLoan = bankLoan !== null && repayment === "emi";
   useEffect(() => {
     if (bankLoan && (into === "cash" || into === "both")) setInto(null);
   }, [bankLoan, into]);
@@ -501,7 +507,9 @@ export function useReceiptEntryState({
     // an old loan being added: its amount, date and terms; a loan taken: its terms
     terms: oldLoanOn
       ? oldLoan.termsDone
-      : !Object.values(loanProblems(terms)).some(Boolean) && !(dueOn !== "" && dueOn < day),
+      : emiLoan
+        ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
+        : !Object.values(loanProblems(terms)).some(Boolean) && !(dueOn !== "" && dueOn < day),
     amount: value > 0 && !loanOver && !tdsBad && intoDone && gridOk && refAccounts.every(refOk),
     into: intoDone && gridOk,
     details: day !== "",
@@ -846,9 +854,12 @@ export function useReceiptEntryState({
         newParty: viaLedger && from?.kind === "party" ? partyInput(newParty) : null,
         loan:
           kind === "loanTaken"
-            ? { ...loanInput(terms), lenderType: lender, dueOn: dueOn || null }
+            ? emiLoan
+              ? { interestRate: null, frequency: null, emiCount: Number(emiCount), lenderType: lender, dueOn: null }
+              : { ...loanInput(terms), emiCount: null, lenderType: lender, dueOn: dueOn || null }
             : null,
-        lender: bankLoan ? lenderInput(bankLender, bankLoan) : null,
+        // (its EMI only on an EMI loan)
+        lender: bankLoan ? { ...lenderInput(bankLender, bankLoan), emiAmount: emiLoan ? Number(bankLender.emi) : null } : null,
         amount: value,
         settledIn: into === "both" ? "cashAndBank" : into!,
         cashAmount: into === "both" ? cashValue : null,
@@ -958,6 +969,11 @@ export function useReceiptEntryState({
     loan,
     setLoan,
     terms,
+    repayment,
+    setRepayment,
+    emiCount,
+    setEmiCount,
+    emiLoan,
     setTerms,
     dueOn,
     setDueOn,

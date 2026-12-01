@@ -1,10 +1,14 @@
 "use client";
 
+import { IndianRupee } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { DateInput } from "~/components/ui/date-input";
+import { NumberInput } from "~/components/ui/number-input";
+import { RequiredMark } from "~/components/ui/required-mark";
 import { rupees } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import { ReceiptProvider } from "~/providers/receipt";
 
 import {
@@ -13,6 +17,7 @@ import {
 } from "../../account/party/party-fields";
 import { emptyLender } from "../loans/lender-fields";
 import { LoanTerms } from "../loans/loan-terms";
+import { fieldRow } from "../shared/form-basics";
 import { OldLoanTerms } from "../loans/old-loan-form";
 import {
   EntryNote,
@@ -85,6 +90,8 @@ function ReceiptEntryView() {
     next,
     advance,
     askingAdvance,
+    bankLoan,
+    addingOldLoan,
   } = useReceiptEntry();
 
   // the bank accounts and balances first, so where it came into shows what each holds from the start
@@ -153,6 +160,8 @@ function ReceiptEntryView() {
         key={current}
         id={current}
         name={stepName(current)}
+        // a bank's or NBFC's loan terms: Loan type is the card's first heading, its own name kept for screen readers
+        hideName={current === "terms" && bankLoan !== null && !addingOldLoan}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={changeOf(current)}
         missing={tried && !complete[current] ? missingOf(current) : null}
@@ -266,26 +275,114 @@ function KindChips() {
 
 // a loan we took: its interest, how often it's paid, and when it's due back (if ever)
 function TermsCard() {
-  const { tc, terms, setTerms, dueOn, setDueOn, day, tried, loanOf, addingOldLoan, oldLoan } = useReceiptEntry();
+  const {
+    t,
+    tc,
+    terms,
+    setTerms,
+    dueOn,
+    setDueOn,
+    day,
+    tried,
+    loanOf,
+    addingOldLoan,
+    oldLoan,
+    bankLoan,
+    repayment,
+    setRepayment,
+    emiCount,
+    setEmiCount,
+    bankLender,
+    setBankLender,
+  } = useReceiptEntry();
   // an old loan being added: its amount, date and terms
   if (loanOf && addingOldLoan) return <OldLoanTerms loan={oldLoan} tried={tried} />;
+  const dueBad = dueOn !== "" && dueOn < day;
+  const noEmi = tried && !(Number(bankLender.emi) > 0);
+  const noCount = tried && !(Number(emiCount) > 0);
+  // a heading inside the card, as the card's own
+  const heading = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
   return (
     <>
-      <LoanTerms
-        draft={terms}
-        onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))}
-        tried={tried}
-      />
-      <label className="flex flex-col gap-2.5 text-xs font-semibold sm:w-72">
-        {tc("q.dueOn")}
-        <DateInput
-          value={dueOn}
-          min={day}
-          onChange={setDueOn}
-          calendarLabel={tc("q.dueOn")}
-          className={input(dueOn !== "" && dueOn < day)}
-        />
-      </label>
+      {/* a bank's or NBFC's loan: how it's paid back, under its Loan type heading */}
+      {bankLoan && (
+        <>
+          <h3 className={heading}>{t("loanType")}</h3>
+          <div role="radiogroup" aria-label={t("loanType")} className="flex flex-wrap gap-2">
+            {(["interest", "emi"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={repayment === r}
+                onClick={() => setRepayment(r)}
+                className={chip(repayment === r)}
+              >
+                {t(`repayments.${r}`)}
+              </button>
+            ))}
+          </div>
+          <h3 className={heading}>{t("loanTermsHeading")}</h3>
+        </>
+      )}
+
+      {bankLoan && repayment === "emi" ? (
+        // EMIs: the EMI and how many, a row each
+        <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+          <label className={fieldRow}>
+            <span>
+              {t("emiAmount")}
+              <RequiredMark />
+            </span>
+            <span className="relative block">
+              <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+              <NumberInput
+                value={bankLender.emi}
+                onChange={(emi) => setBankLender((d) => ({ ...d, emi }))}
+                decimals={2}
+                maxDigits={13}
+                placeholder="0"
+                aria-invalid={noEmi || undefined}
+                className={cn(input(noEmi), "tabular pl-9 text-right")}
+              />
+            </span>
+          </label>
+          <label className={fieldRow}>
+            <span>
+              {t("emiCount")}
+              <RequiredMark />
+            </span>
+            <NumberInput
+              value={emiCount}
+              onChange={setEmiCount}
+              maxDigits={3}
+              max={600}
+              placeholder="0"
+              aria-invalid={noCount || undefined}
+              className={cn(input(noCount), "tabular text-right")}
+            />
+          </label>
+        </div>
+      ) : (
+        <>
+          <LoanTerms draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+          {/* Due back by on the left, the day on the app's calendar on the right */}
+          <div className="grid gap-x-6 sm:grid-cols-2">
+            <label className={fieldRow}>
+              <span>{tc("q.dueOn")}</span>
+              <DateInput
+                value={dueOn}
+                min={day}
+                onChange={setDueOn}
+                calendar
+                calendarLabel={tc("q.dueOn")}
+                aria-invalid={dueBad || undefined}
+                className={input(dueBad)}
+              />
+            </label>
+          </div>
+        </>
+      )}
     </>
   );
 }

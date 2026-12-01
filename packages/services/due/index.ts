@@ -77,7 +77,10 @@ export default class DueService {
   }
 
   // inside a save: a new due on a party or lender, made by that transaction
-  async createIn(tx: Tx, input: { kind: DueKind; party: Party | null; lender?: DueLender | null; transactionId: string; amount: number; dueOn: string | null; terms: Omit<LoanTermsInputModel, "dueOn"> | null }) {
+  // (an EMI loan, a bank's or NBFC's: `emiCount` EMIs of the lender's EMI amount, and no interest terms)
+  async createIn(tx: Tx, input: { kind: DueKind; party: Party | null; lender?: DueLender | null; transactionId: string; amount: number; dueOn: string | null; terms: Omit<LoanTermsInputModel, "dueOn"> | null; emiCount?: number | null }) {
+    const loan = input.kind === "loanGiven" || input.kind === "loanTaken";
+    const emi = loan && (input.emiCount ?? null) !== null;
     const [due] = await tx
       .insert(duesTable)
       .values({
@@ -91,8 +94,10 @@ export default class DueService {
         transactionId: input.transactionId,
         amount: fromPaise(toPaise(input.amount)),
         dueOn: input.dueOn,
-        interestRate: input.terms ? input.terms.interestRate.toFixed(2) : null,
-        frequency: input.terms?.frequency ?? null,
+        repayment: !loan ? null : emi ? "emi" : "interest",
+        emiCount: emi ? input.emiCount! : null,
+        interestRate: input.terms && !emi ? input.terms.interestRate.toFixed(2) : null,
+        frequency: !emi ? (input.terms?.frequency ?? null) : null,
         lenderType: input.kind === "loanTaken" ? (input.lender?.type ?? input.terms?.lenderType ?? null) : null,
       })
       .returning({ id: duesTable.id });

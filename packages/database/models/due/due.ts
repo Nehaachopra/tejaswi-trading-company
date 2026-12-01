@@ -1,7 +1,7 @@
 // due.ts
 
 import { sql } from "drizzle-orm";
-import { check, date, index, pgEnum, pgTable, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { check, date, index, integer, pgEnum, pgTable, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 import { money, percent, timestamps } from "../../utils/common/column-type";
 
@@ -15,6 +15,10 @@ export const dueKindEnum = pgEnum("due_kind", ["debtor", "creditor", "loan_given
 
 // how often a loan's interest is paid
 export const loanFrequencyEnum = pgEnum("loan_frequency", ["monthly", "quarterly", "half_yearly", "yearly"]);
+
+// how a loan is paid back: interest at its rate with repayments as they come, or a set number of EMIs (a bank's or
+// NBFC's only; no rate is asked, many don't say)
+export const loanRepaymentEnum = pgEnum("loan_repayment", ["interest", "emi"]);
 
 // one amount owed, to or by a party: made by the transaction that created it (a sale or purchase on credit, the receipt
 // a loan came in with, the payment it went out with) or, for one from before the app, by an "old due" transaction
@@ -48,7 +52,10 @@ export const duesTable = pgTable(
     // when it should be paid by; past it, the due shows as overdue
     dueOn: date("due_on"),
 
-    // a loan only: % a year (0 = interest-free) and how often the interest is paid
+    // a loan only: how it's paid back (none on loans from before this was asked: interest)
+    repayment: loanRepaymentEnum("repayment"),
+
+    // an interest loan: % a year (0 = interest-free) and how often the interest is paid
     interestRate: percent("interest_rate"),
 
     frequency: loanFrequencyEnum("frequency"),
@@ -60,6 +67,9 @@ export const duesTable = pgTable(
     loanAccountNumber: varchar("loan_account_number", { length: 30 }),
 
     emiAmount: money("emi_amount"),
+
+    // an EMI loan: how many EMIs pay it back
+    emiCount: integer("emi_count"),
 
     ...timestamps,
   },
@@ -80,10 +90,21 @@ export const duesTable = pgTable(
 
     check("dues_lender_on_loan_taken", sql`${table.lenderType} IS NULL OR ${table.kind} = 'loan_taken'`),
 
+    // a loan has its terms: an interest loan its rate and how often, an EMI loan its EMI and how many
     check(
       "dues_loan_terms",
-      sql`(${table.kind} IN ('loan_given', 'loan_taken')) = (${table.interestRate} IS NOT NULL AND ${table.frequency} IS NOT NULL)`,
+      sql`(${table.kind} IN ('loan_given', 'loan_taken')) = ((${table.interestRate} IS NOT NULL AND ${table.frequency} IS NOT NULL) OR (${table.repayment} = 'emi' AND ${table.emiAmount} IS NOT NULL AND ${table.emiCount} IS NOT NULL))`,
     ),
+
+    // an EMI loan has no rate or interest frequency, and at least one EMI; a count only on an EMI loan
+    check(
+      "dues_emi_repayment",
+      sql`${table.repayment} IS DISTINCT FROM 'emi' OR (${table.interestRate} IS NULL AND ${table.frequency} IS NULL AND ${table.emiCount} > 0)`,
+    ),
+
+    check("dues_emi_count_on_emi", sql`${table.emiCount} IS NULL OR ${table.repayment} = 'emi'`),
+
+    check("dues_repayment_on_loan", sql`${table.repayment} IS NULL OR ${table.kind} IN ('loan_given', 'loan_taken')`),
 
     check("dues_interest_rate_valid", sql`${table.interestRate} IS NULL OR (${table.interestRate} >= 0 AND ${table.interestRate} <= 100)`),
   ],

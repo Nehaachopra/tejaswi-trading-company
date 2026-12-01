@@ -1294,7 +1294,15 @@
         "received": "Received",
         "toReceive": "To receive",
         "dueBreakup": "Due breakup",
-        "toReceiveBreakup": "To receive breakup"
+        "toReceiveBreakup": "To receive breakup",
+        "loanType": "Loan type",
+        "loanTermsHeading": "Loan terms",
+        "repayments": {
+          "interest": "Interest and repayments",
+          "emi": "EMI"
+        },
+        "emiAmount": "EMI amount",
+        "emiCount": "Number of EMIs"
       }
     },
     "voucher": {
@@ -1360,7 +1368,7 @@
       "amountIn": "Amount received"
     },
     "loan": {
-      "rate": "Interest % / year",
+      "rate": "Interest % per year",
       "lender": "Who gave the loan",
       "lenderPart": "Lender",
       "editTerms": "Edit terms",

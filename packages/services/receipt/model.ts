@@ -44,6 +44,18 @@ const referenceModel = z
   .nullable()
   .default(null);
 
+// a loan received's terms: interest (its rate and how often, as any loan's) or EMIs (how many; no rate asked)
+export const receiptLoanTermsModel = loanTermsInputModel
+  .extend({
+    interestRate: loanTermsInputModel.shape.interestRate.nullable().default(null),
+    frequency: loanTermsInputModel.shape.frequency.nullable().default(null),
+    emiCount: z.number().int().min(1).max(600).nullable().default(null),
+  })
+  .refine((l) => (l.emiCount !== null ? l.interestRate === null && l.frequency === null : l.interestRate !== null && l.frequency !== null), {
+    message: "Fill in the loan's interest, or its EMIs.",
+    path: ["interestRate"],
+  });
+
 // money received: what it was for, from a ledger of that kind (or a new one made in the same save, its place set by
 // the kind), into cash, one bank account or both (cashAmount is the cash part), split over more accounts if it came
 // into several, each with how it came in and its reference; on any date. A loan given back or the interest on one names the loan
@@ -61,7 +73,7 @@ export const createReceiptInputModel = z
     // someone not in the app yet (an old customer paying, someone lending or repaying), made as a party in the same
     // save with the type picked for them. Every loan received also gives its terms
     newParty: createPartyInputModel.nullable().default(null),
-    loan: loanTermsInputModel.nullable().default(null),
+    loan: receiptLoanTermsModel.nullable().default(null),
     // a loan from a bank or NBFC comes from a lender, never a party
     lender: lenderLoanInputModel.nullable().default(null),
     amount: amountModel,
@@ -119,6 +131,8 @@ export const createReceiptInputModel = z
   .refine((r) => r.loan === null || r.loan.lenderType !== null, { message: "A loan received says who gave it.", path: ["loan"] })
   .refine((r) => r.lender === null || r.receivedFor === "loanTaken", { message: "A lender only gives a loan we took.", path: ["lender"] })
   .refine((r) => (r.receivedFor === "loanTaken") === (r.loan !== null), { message: "A loan received needs its terms.", path: ["loan"] })
+  // an EMI loan: a bank's or NBFC's, with its EMI amount
+  .refine((r) => r.loan?.emiCount == null || (r.lender !== null && r.lender.emiAmount !== null), { message: "An EMI loan is a bank's or NBFC's, with its EMI.", path: ["loan"] })
   .refine((r) => r.newLedger === null || !!NEW_LEDGER_FOR[r.receivedFor], { message: "That comes from a party, not a new ledger.", path: ["newLedger"] })
   .refine((r) => r.settledIn === "cash" || r.bankDetailsId !== null, { message: "Pick the bank account.", path: ["bankDetailsId"] })
   .refine((r) => (r.settledIn === "cash") === (r.bankMode === null), { message: "Pick how it came in.", path: ["bankMode"] })

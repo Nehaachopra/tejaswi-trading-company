@@ -207,8 +207,10 @@ export default class ReceiptService {
         if (!party && !lent) throw new TRPCError({ code: "BAD_REQUEST", message: "A loan comes from a party." });
         // a person lending to us is a lender (their ledger moves to Lenders unless they're a customer or supplier)
         if (party) await this.parties.addRoleIn(tx, party.id, "lender");
-        const { dueOn, ...terms } = input.loan;
-        await this.dues.createIn(tx, { kind: "loanTaken", party, lender: lent?.due ?? null, transactionId: t.id, amount: input.amount, dueOn, terms });
+        // interest terms, or (a bank's or NBFC's) EMIs
+        const { dueOn, emiCount, interestRate, frequency, lenderType } = input.loan;
+        const terms = emiCount === null ? { interestRate: interestRate!, frequency: frequency!, lenderType } : null;
+        await this.dues.createIn(tx, { kind: "loanTaken", party, lender: lent?.due ?? null, transactionId: t.id, amount: input.amount, dueOn: emiCount === null ? dueOn : null, terms, emiCount });
       }
       return { t };
     });

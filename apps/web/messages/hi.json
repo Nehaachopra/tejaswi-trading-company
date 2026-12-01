@@ -1294,7 +1294,15 @@
         "received": "प्राप्त",
         "toReceive": "मिलना है",
         "dueBreakup": "बकाया का ब्योरा",
-        "toReceiveBreakup": "मिलने वाली राशि का ब्योरा"
+        "toReceiveBreakup": "मिलने वाली राशि का ब्योरा",
+        "loanType": "ऋण का प्रकार",
+        "loanTermsHeading": "ऋण की शर्तें",
+        "repayments": {
+          "interest": "ब्याज और भुगतान",
+          "emi": "EMI"
+        },
+        "emiAmount": "EMI राशि",
+        "emiCount": "EMI की संख्या"
       }
     },
     "voucher": {
