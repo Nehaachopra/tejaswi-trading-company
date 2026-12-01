@@ -174,48 +174,45 @@ export function PaymentStage({
     watch.observe(panel);
     return () => watch.disconnect();
   }, [phone, slid, withBreakup]);
-  // a computer's breakup lies over the right half: the stage is kept at least as tall as it, and the account cards start
-  // below it (pushed down by what the amounts and Left to pay fall short of it)
+  // on a computer the breakups lie over the right half, each starting level with its own row's arrow: the second
+  // breakup at the second row, which moves down to meet it when the first breakup runs past where it would sit. The
+  // stage is kept at least as tall as the breakups, and the account cards start below them (pushed down by what the
+  // amounts and Left to pay fall short of them). All worked out at once from where things sit without the pushes, so
+  // one push can't be counted twice
   const amountsRef = useRef<HTMLDivElement>(null);
   const breakupRef = useRef<HTMLDivElement>(null);
-  // on a computer each breakup starts level with its own row's arrow: the second breakup at the second row, and when
-  // the first breakup runs past where that row would sit, the row moves down to meet its breakup (`secondPush`)
+  const stickyRef = useRef<HTMLDivElement>(null);
   const secondRowRef = useRef<HTMLDivElement>(null);
   const firstBoxRef = useRef<HTMLDivElement>(null);
-  const [secondAt, setSecondAt] = useState({ top: 0, push: 0, firstH: 0 });
+  const secondBoxRef = useRef<HTMLDivElement>(null);
+  const [beside, setBeside] = useState({ breakup: 0, push: 0, rowPush: 0, secondTop: 0, firstH: 0 });
   useLayoutEffect(() => {
     if (phone) return;
     const fit = () => {
       const row = secondRowRef.current;
-      if (!row) return;
-      setSecondAt((was) => {
-        // where the row sits without the push, and where the first breakup (and a gap) ends
-        const natural = row.offsetTop - was.push;
-        const firstH = firstBoxRef.current?.offsetHeight ?? 0;
-        const firstEnd = firstH ? firstH + 12 : 0;
-        const push = secondOpen ? Math.max(0, firstEnd - natural) : 0;
-        const top = natural + push;
-        return was.top === top && was.push === push && was.firstH === firstH ? was : { top, push, firstH };
-      });
+      // the second row's push as it stands, taken back out of what's measured
+      const rowPushNow = row ? parseFloat(row.style.marginTop) || 0 : 0;
+      const firstH = firstBoxRef.current?.offsetHeight ?? 0;
+      const secondH = secondBoxRef.current?.offsetHeight ?? 0;
+      // the second row: where it sits on its own, and how far down it goes to meet its breakup (below the first and a gap)
+      const rowTop = row ? row.offsetTop - rowPushNow : 0;
+      const rowPush = row && secondH ? Math.max(0, (firstH ? firstH + 12 : 0) - rowTop) : 0;
+      const secondTop = rowTop + rowPush;
+      // the breakups' height: down to the end of the second (level with its row), or the first alone
+      const breakupH = secondH ? secondTop + secondH : firstH;
+      // where the cards' line falls on its own: the amounts (with the row's push), a gap, Left to pay, a gap, its own 6px
+      const amountsH = (amountsRef.current?.offsetHeight ?? 0) - rowPushNow + rowPush;
+      const natural = amountsH + 10 + (stickyRef.current?.offsetHeight ?? 0) + 10 + 6;
+      const push = breakupH ? Math.max(0, breakupH + 16 - natural) : 0;
+      setBeside((was) =>
+        was.breakup === breakupH && was.push === push && was.rowPush === rowPush && was.secondTop === secondTop && was.firstH === firstH
+          ? was
+          : { breakup: breakupH, push, rowPush, secondTop, firstH },
+      );
     };
     fit();
     const watch = new ResizeObserver(fit);
-    for (const el of [amountsRef.current, firstBoxRef.current]) if (el) watch.observe(el);
-    return () => watch.disconnect();
-  }, [phone, breakupOpen, secondOpen, filled]);
-  const stickyRef = useRef<HTMLDivElement>(null);
-  const [beside, setBeside] = useState({ breakup: 0, push: 0 });
-  useLayoutEffect(() => {
-    if (phone) return;
-    const fit = () => {
-      const breakupH = breakupRef.current?.offsetHeight ?? 0;
-      // where the cards' line falls on its own: the amounts, a gap, Left to pay, a gap, its own 6px
-      const natural = (amountsRef.current?.offsetHeight ?? 0) + 10 + (stickyRef.current?.offsetHeight ?? 0) + 10 + 6;
-      setBeside({ breakup: breakupH, push: breakupH ? Math.max(0, breakupH + 16 - natural) : 0 });
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    for (const el of [amountsRef.current, breakupRef.current, stickyRef.current]) if (el) watch.observe(el);
+    for (const el of [amountsRef.current, breakupRef.current, stickyRef.current, firstBoxRef.current, secondBoxRef.current]) if (el) watch.observe(el);
     return () => watch.disconnect();
   }, [phone, breakupOpen, secondOpen, filled, withBreakup]);
   // on sliding, the cursor goes to the back arrow (or back to the arrow that opened it)
@@ -310,7 +307,7 @@ export function PaymentStage({
       {amountNode}
       {/* the second row (a payment's To pay): its arrow opens its own breakup */}
       {second && (
-        <div ref={secondRowRef} style={{ marginTop: phone ? undefined : secondAt.push || undefined }}>
+        <div ref={secondRowRef} style={{ marginTop: phone ? undefined : beside.rowPush || undefined }}>
           <Line
             label={second.label}
             value={second.value}
@@ -442,7 +439,7 @@ export function PaymentStage({
                 {hasFirst && breakupOpen && <div ref={firstBoxRef}>{named(breakupLabel, breakupBox)}</div>}
                 {/* the second level with its own row's arrow */}
                 {secondOpen && secondBox && (
-                  <div style={{ marginTop: Math.max(0, secondAt.top - secondAt.firstH) }}>
+                  <div ref={secondBoxRef} style={{ marginTop: Math.max(0, beside.secondTop - beside.firstH) }}>
                     {named(second?.title, secondBox)}
                   </div>
                 )}
