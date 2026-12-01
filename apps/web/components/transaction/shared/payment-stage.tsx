@@ -178,17 +178,25 @@ export function PaymentStage({
   // below it (pushed down by what the amounts and Left to pay fall short of it)
   const amountsRef = useRef<HTMLDivElement>(null);
   const breakupRef = useRef<HTMLDivElement>(null);
-  // the second row and the first breakup: the second breakup starts level with its row's arrow (below the first
-  // breakup when that one runs longer)
+  // on a computer each breakup starts level with its own row's arrow: the second breakup at the second row, and when
+  // the first breakup runs past where that row would sit, the row moves down to meet its breakup (`secondPush`)
   const secondRowRef = useRef<HTMLDivElement>(null);
   const firstBoxRef = useRef<HTMLDivElement>(null);
-  const [secondDrop, setSecondDrop] = useState(0);
+  const [secondAt, setSecondAt] = useState({ top: 0, push: 0, firstH: 0 });
   useLayoutEffect(() => {
     if (phone) return;
     const fit = () => {
-      const rowTop = secondRowRef.current?.offsetTop ?? 0;
-      const firstH = firstBoxRef.current ? firstBoxRef.current.offsetHeight + 12 : 0;
-      setSecondDrop(Math.max(0, rowTop - firstH));
+      const row = secondRowRef.current;
+      if (!row) return;
+      setSecondAt((was) => {
+        // where the row sits without the push, and where the first breakup (and a gap) ends
+        const natural = row.offsetTop - was.push;
+        const firstH = firstBoxRef.current?.offsetHeight ?? 0;
+        const firstEnd = firstH ? firstH + 12 : 0;
+        const push = secondOpen ? Math.max(0, firstEnd - natural) : 0;
+        const top = natural + push;
+        return was.top === top && was.push === push && was.firstH === firstH ? was : { top, push, firstH };
+      });
     };
     fit();
     const watch = new ResizeObserver(fit);
@@ -302,7 +310,7 @@ export function PaymentStage({
       {amountNode}
       {/* the second row (a payment's To pay): its arrow opens its own breakup */}
       {second && (
-        <div ref={secondRowRef}>
+        <div ref={secondRowRef} style={{ marginTop: phone ? undefined : secondAt.push || undefined }}>
           <Line
             label={second.label}
             value={second.value}
@@ -434,7 +442,9 @@ export function PaymentStage({
                 {hasFirst && breakupOpen && <div ref={firstBoxRef}>{named(breakupLabel, breakupBox)}</div>}
                 {/* the second level with its own row's arrow */}
                 {secondOpen && secondBox && (
-                  <div style={{ marginTop: hasFirst && breakupOpen ? 12 + secondDrop : secondDrop }}>{named(second?.title, secondBox)}</div>
+                  <div style={{ marginTop: Math.max(0, secondAt.top - secondAt.firstH) }}>
+                    {named(second?.title, secondBox)}
+                  </div>
                 )}
               </div>
             )}
