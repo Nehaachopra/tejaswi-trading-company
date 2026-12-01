@@ -434,13 +434,13 @@ export function LenderFields({
   const [editingPicked, setEditingPicked] = useState(false);
   const [editingNew, setEditingNew] = useState(false);
   const naming = stepwise && draft.adding && !draft.picked && draft.named === false;
-  // an NBFC's name, typed: it shows as picked once the typing stops
+  // an NBFC's name (and location), typed: it shows as picked once the typing stops in both
   useEffect(() => {
     if (!naming || type !== "nbfc" || draft.name.trim() === "") return;
-    const timer = setTimeout(() => onChange({ named: true }), 1500);
+    const timer = setTimeout(() => onChange({ named: true }), 2000);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the name changes
-  }, [naming, type, draft.name]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the name or location changes
+  }, [naming, type, draft.name, draft.branch]);
   const needle = search.trim().toLowerCase();
   const shown = (lenders.lenders ?? []).filter(
     (l) => l.type === type && (needle === "" || lenderLabel(l).toLowerCase().includes(needle)),
@@ -563,23 +563,35 @@ export function LenderFields({
         />
       )}
 
-      {/* a new NBFC being named (step by step): only its name, shown as picked once the typing stops */}
+      {/* a new NBFC being named (step by step): its name on the left, where it is (optional, kept as its branch) on the
+          right; shown as picked once the typing stops */}
       {naming && type === "nbfc" && (
-        <label className={fieldRow}>
-          <span>
-            {t("name")}
-            <RequiredMark />
-          </span>
-          <input
-            autoFocus
-            value={draft.name}
-            maxLength={NAME_MAX}
-            onChange={(e) => onChange({ name: e.target.value })}
-            placeholder={t("namePlaceholder")}
-            aria-invalid={noName || undefined}
-            className={input(noName)}
-          />
-        </label>
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <label className={fieldRow}>
+            <span>
+              {t("name")}
+              <RequiredMark />
+            </span>
+            <input
+              autoFocus
+              value={draft.name}
+              maxLength={NAME_MAX}
+              onChange={(e) => onChange({ name: e.target.value })}
+              placeholder={t("namePlaceholder")}
+              aria-invalid={noName || undefined}
+              className={input(noName)}
+            />
+          </label>
+          <label className={fieldRow}>
+            <span>{t("location")}</span>
+            <input
+              value={draft.branch}
+              maxLength={BRANCH_MAX}
+              onChange={(e) => onChange({ branch: e.target.value })}
+              className={input(false)}
+            />
+          </label>
+        </div>
       )}
 
       {/* a new lender: its name and branch (an NBFC's PAN too); step by step, only from its Edit details, closed by
