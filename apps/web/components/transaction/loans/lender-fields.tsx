@@ -233,6 +233,72 @@ export function LenderEdit({
   );
 }
 
+// a new bank lender, step by step: its name (from the bank list, or typed) and branch side by side, then Save adds it
+// as a lender (it then shows as picked). Save with no name marks it red with a line under the button
+function NewBankLender({
+  draft,
+  onChange,
+  onSaved,
+}: {
+  draft: LenderDraft;
+  onChange: (patch: Partial<LenderDraft>) => void;
+  onSaved: (lender: Lender) => void;
+}) {
+  const t = useTranslations("transactions.lender");
+  const { create, refreshLenders } = useLenderActions();
+  const [tried, setTried] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const noName = tried && draft.name.trim() === "";
+
+  async function save() {
+    setTried(true);
+    if (draft.name.trim() === "") return;
+    setFailed(false);
+    try {
+      const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
+      refreshLenders();
+      onSaved(saved);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <label className={fieldRow}>
+          <span>
+            {t("name")}
+            <RequiredMark />
+          </span>
+          <BankNamePick value={draft.name} onChange={(name) => onChange({ name })} invalid={noName} />
+        </label>
+        <label className={fieldRow}>
+          <span>{t("branch")}</span>
+          <input
+            value={draft.branch}
+            maxLength={BRANCH_MAX}
+            onChange={(e) => onChange({ branch: e.target.value })}
+            className={input(false)}
+          />
+        </label>
+      </div>
+      <div className="flex flex-col items-end gap-1.5">
+        <button
+          type="button"
+          onClick={() => void save()}
+          aria-busy={create.isPending}
+          className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
+        >
+          {t("save")}
+        </button>
+        {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
+        {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
+      </div>
+    </div>
+  );
+}
+
 // the lender of a bank or NBFC loan, searched and picked like anyone else on a form, or added with only its name and
 // branch (and an NBFC's PAN): no phone, email, short name or address. Then the loan's account there
 export function LenderFields({
@@ -377,26 +443,31 @@ export function LenderFields({
         />
       )}
 
-      {/* a new lender being named (step by step): only its name; a bank's picked from the list shows as picked */}
-      {naming && (
+      {/* a new bank (step by step): its name and branch, then Save adds it and it shows as picked */}
+      {naming && type === "bank" && (
+        <NewBankLender
+          draft={draft}
+          onChange={onChange}
+          onSaved={(saved) => onChange({ picked: saved, adding: false, named: undefined, name: "", branch: "", pan: "" })}
+        />
+      )}
+
+      {/* a new NBFC being named (step by step): only its name, shown as picked once the typing stops */}
+      {naming && type === "nbfc" && (
         <label className={fieldRow}>
           <span>
             {t("name")}
             <RequiredMark />
           </span>
-          {type === "bank" ? (
-            <BankNamePick value={draft.name} onChange={(name) => onChange({ name, named: name.trim() !== "" })} invalid={noName} />
-          ) : (
-            <input
-              autoFocus
-              value={draft.name}
-              maxLength={NAME_MAX}
-              onChange={(e) => onChange({ name: e.target.value })}
-              placeholder={t("namePlaceholder")}
-              aria-invalid={noName || undefined}
-              className={input(noName)}
-            />
-          )}
+          <input
+            autoFocus
+            value={draft.name}
+            maxLength={NAME_MAX}
+            onChange={(e) => onChange({ name: e.target.value })}
+            placeholder={t("namePlaceholder")}
+            aria-invalid={noName || undefined}
+            className={input(noName)}
+          />
         </label>
       )}
 

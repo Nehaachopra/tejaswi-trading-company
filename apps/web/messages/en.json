@@ -1786,7 +1786,9 @@
       "searchBank": "Search bank",
       "saveFailed": "Couldn't save the lender. Try again.",
       "done": "Done",
-      "heading": "Lender"
+      "heading": "Lender",
+      "save": "Save",
+      "nameMissing": "Pick the bank."
     },
     "deposit": {
       "title": "Deposit",
