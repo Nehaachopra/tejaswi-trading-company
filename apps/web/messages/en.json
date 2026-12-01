@@ -1186,7 +1186,7 @@
       "kinds": {
         "customer": "Customer",
         "loanTaken": "Loan received",
-        "loanReturned": "Loan returned",
+        "loanReturned": "Loan repaid",
         "capital": "Capital",
         "refund": "Refund",
         "otherIncome": "Other income",
@@ -1304,7 +1304,8 @@
         },
         "emiAmount": "EMI amount",
         "emiCount": "Number of EMIs",
-        "clearDueOn": "No due date"
+        "clearDueOn": "No due date",
+        "repaid": "Repaid"
       }
     },
     "voucher": {
@@ -3173,7 +3174,7 @@
       "kinds": {
         "customer": "Customer payment",
         "loanTaken": "Loan received",
-        "loanReturned": "Loan given back",
+        "loanReturned": "Loan repaid",
         "interestReceived": "Interest received",
         "capital": "Capital",
         "refund": "Refund",

@@ -282,9 +282,9 @@ export function useReceiptEntryState({
     autoFilled.current = false;
     setAmount("");
   }, [pickKey]);
-  // (never a customer's: Receive is always typed)
+  // (never a customer's or a loan repaid's: the amount is always typed)
   useEffect(() => {
-    if (kind === "customer") return;
+    if (kind === "customer" || kind === "loanReturned") return;
     if (unpaidOf === null || unpaid === null || filledFor.current === unpaidOf || unpaid <= 0)
       return;
     filledFor.current = unpaidOf;

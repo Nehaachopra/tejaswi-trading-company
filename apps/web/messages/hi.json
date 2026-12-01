@@ -1304,7 +1304,8 @@
         },
         "emiAmount": "EMI राशि",
         "emiCount": "EMI की संख्या",
-        "clearDueOn": "कोई तारीख़ नहीं"
+        "clearDueOn": "कोई तारीख़ नहीं",
+        "repaid": "चुकाया"
       }
     },
     "voucher": {
