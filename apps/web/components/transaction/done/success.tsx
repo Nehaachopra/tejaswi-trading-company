@@ -178,8 +178,9 @@ export function ReceiptSuccess({
     const due = r.split ? Math.max(0, Math.round((r.split.due - (r.tdsAmount ?? 0)) * 100) / 100) : r.amount;
     return { label, amount: r.amount, parts: withParts ? { due, advance: Math.round((r.amount - due) * 100) / 100 } : null };
   };
-  // a loan received: its amount, as a loan repaid's row
+  // a loan received, or a loan repaid to us: its amount, as a loan repaid's row
   const loanTaken = flow === "receipt" && receiptGet.saved?.receivedFor === "loanTaken" ? receiptGet.saved : null;
+  const loanBack = flow === "receipt" && receiptGet.saved?.receivedFor === "loanReturned" ? receiptGet.saved : null;
   const handed =
     handedKey && paid
       ? handedOf(ownPayment(handedKey), paid, paid.paidFor === "supplier")
@@ -187,7 +188,9 @@ export function ReceiptSuccess({
         ? handedOf(tf("received"), fromCustomer, true)
         : loanTaken
           ? handedOf(base("loanTaken"), loanTaken, false)
-          : null;
+          : loanBack
+            ? handedOf(base("loanReturned"), loanBack, false)
+            : null;
   // a salary or an advance: what was paid (every employee's together when many were paid)
   const salaryPaid = isSalary && salaryGet.saved
     ? {
