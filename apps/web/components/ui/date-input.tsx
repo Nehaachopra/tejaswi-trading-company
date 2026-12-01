@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar as CalendarIcon } from "lucide-react";
+import { Calendar as CalendarIcon, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -24,6 +24,7 @@ export function DateInput({
   calendarLabel,
   calendar = false,
   calendarBeside = false,
+  clearLabel,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
   value: string;
@@ -31,6 +32,8 @@ export function DateInput({
   calendarLabel?: string;
   calendar?: boolean;
   calendarBeside?: boolean;
+  // an optional day: an × at the field's end, once a day is picked, takes it off (its label read out)
+  clearLabel?: string;
 }) {
   const locale = useLocale();
   const picker = useRef<HTMLInputElement>(null);
@@ -43,6 +46,7 @@ export function DateInput({
         placeholder={placeholder}
         calendarLabel={calendarLabel}
         beside={calendarBeside}
+        clearLabel={clearLabel}
         {...rest}
       />
     );
@@ -102,6 +106,7 @@ function CalendarField({
   id,
   disabled,
   beside = false,
+  clearLabel,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
   value: string;
@@ -109,6 +114,7 @@ function CalendarField({
   calendarLabel?: string;
   // the calendar mark as its own button beside the field
   beside?: boolean;
+  clearLabel?: string;
 }) {
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -133,19 +139,36 @@ function CalendarField({
   }, [open]);
   return (
     <span ref={box} className={beside ? "relative flex min-w-0 items-center gap-2" : "relative block"}>
-      <button
-        ref={button}
-        type="button"
-        id={id}
-        disabled={disabled}
-        aria-expanded={open}
-        aria-invalid={rest["aria-invalid"]}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex items-center justify-between gap-3 text-left ${beside ? "min-w-0 flex-1" : ""} ${className ?? ""}`}
-      >
-        <span className={value ? "" : "text-chestnut/50"}>{value ? dayInWords(value, locale) : placeholder}</span>
-        {!beside && <CalendarIcon className="size-5 shrink-0" aria-hidden />}
-      </button>
+      {/* the field, with the × that takes an optional day off at its end */}
+      <span className={beside ? "relative block min-w-0 flex-1" : "relative block"}>
+        <button
+          ref={button}
+          type="button"
+          id={id}
+          disabled={disabled}
+          aria-expanded={open}
+          aria-invalid={rest["aria-invalid"]}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex w-full items-center justify-between gap-3 text-left ${clearLabel && value ? "pr-11" : ""} ${className ?? ""}`}
+        >
+          <span className={value ? "" : "text-chestnut/50"}>{value ? dayInWords(value, locale) : placeholder}</span>
+          {!beside && !(clearLabel && value) && <CalendarIcon className="size-5 shrink-0" aria-hidden />}
+        </button>
+        {clearLabel && value && !disabled && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange("");
+              setOpen(false);
+              button.current?.focus();
+            }}
+            aria-label={clearLabel}
+            className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full hover:bg-chestnut/10"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        )}
+      </span>
       {/* beside: the calendar mark as a round button, as a mic beside a box */}
       {beside && (
         <button

@@ -397,6 +397,8 @@ function TermsCard() {
                 onChange={setDueOn}
                 calendar
                 calendarBeside
+                // (optional: its × takes it off)
+                clearLabel={t("clearDueOn")}
                 calendarLabel={tc("q.dueOn")}
                 aria-invalid={dueBad || undefined}
                 className={input(dueBad)}

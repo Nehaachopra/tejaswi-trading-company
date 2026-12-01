@@ -1302,7 +1302,8 @@
           "emi": "EMI"
         },
         "emiAmount": "EMI ಮೊತ್ತ",
-        "emiCount": "EMI ಗಳ ಸಂಖ್ಯೆ"
+        "emiCount": "EMI ಗಳ ಸಂಖ್ಯೆ",
+        "clearDueOn": "ದಿನಾಂಕ ಬೇಡ"
       }
     },
     "voucher": {

@@ -1302,7 +1302,8 @@
           "emi": "EMI"
         },
         "emiAmount": "EMI amount",
-        "emiCount": "Number of EMIs"
+        "emiCount": "Number of EMIs",
+        "clearDueOn": "No due date"
       }
     },
     "voucher": {
