@@ -178,6 +178,23 @@ export function PaymentStage({
   // below it (pushed down by what the amounts and Left to pay fall short of it)
   const amountsRef = useRef<HTMLDivElement>(null);
   const breakupRef = useRef<HTMLDivElement>(null);
+  // the second row and the first breakup: the second breakup starts level with its row's arrow (below the first
+  // breakup when that one runs longer)
+  const secondRowRef = useRef<HTMLDivElement>(null);
+  const firstBoxRef = useRef<HTMLDivElement>(null);
+  const [secondDrop, setSecondDrop] = useState(0);
+  useLayoutEffect(() => {
+    if (phone) return;
+    const fit = () => {
+      const rowTop = secondRowRef.current?.offsetTop ?? 0;
+      const firstH = firstBoxRef.current ? firstBoxRef.current.offsetHeight + 12 : 0;
+      setSecondDrop(Math.max(0, rowTop - firstH));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    for (const el of [amountsRef.current, firstBoxRef.current]) if (el) watch.observe(el);
+    return () => watch.disconnect();
+  }, [phone, breakupOpen, secondOpen, filled]);
   const stickyRef = useRef<HTMLDivElement>(null);
   const [beside, setBeside] = useState({ breakup: 0, push: 0 });
   useLayoutEffect(() => {
@@ -285,25 +302,27 @@ export function PaymentStage({
       {amountNode}
       {/* the second row (a payment's To pay): its arrow opens its own breakup */}
       {second && (
-        <Line
-          label={second.label}
-          value={second.value}
-          slot={
-            second.box && (
-            <button
-              ref={secondArrow}
-              type="button"
-              onClick={() => (phone ? slide(true, "second") : setSecondOpen((o) => !o))}
-              aria-expanded={phone ? slid && slidTo === "second" : secondOpen}
-              aria-controls={`${breakupId}-second`}
-              aria-label={second.title}
-              className="grid size-9 place-items-center rounded-control transition-colors hover:bg-chestnut/10"
-            >
-              <ChevronRight className={cn("size-5 transition-transform", !phone && secondOpen && "rotate-180")} aria-hidden />
-            </button>
-            )
-          }
-        />
+        <div ref={secondRowRef}>
+          <Line
+            label={second.label}
+            value={second.value}
+            slot={
+              second.box && (
+              <button
+                ref={secondArrow}
+                type="button"
+                onClick={() => (phone ? slide(true, "second") : setSecondOpen((o) => !o))}
+                aria-expanded={phone ? slid && slidTo === "second" : secondOpen}
+                aria-controls={`${breakupId}-second`}
+                aria-label={second.title}
+                className="grid size-9 place-items-center rounded-control transition-colors hover:bg-chestnut/10"
+              >
+                <ChevronRight className={cn("size-5 transition-transform", !phone && secondOpen && "rotate-180")} aria-hidden />
+              </button>
+              )
+            }
+          />
+        </div>
       )}
     </div>
   );
@@ -411,9 +430,12 @@ export function PaymentStage({
               {amounts}
             </div>
             {((hasFirst && breakupOpen) || (secondBox && secondOpen)) && (
-              <div ref={breakupRef} className="absolute right-0 top-0 flex w-[calc(50%-1.5rem)] flex-col gap-3">
-                {hasFirst && breakupOpen && named(breakupLabel, breakupBox)}
-                {secondOpen && named(second?.title, secondBox)}
+              <div ref={breakupRef} className="absolute right-0 top-0 flex w-[calc(50%-1.5rem)] flex-col">
+                {hasFirst && breakupOpen && <div ref={firstBoxRef}>{named(breakupLabel, breakupBox)}</div>}
+                {/* the second level with its own row's arrow */}
+                {secondOpen && secondBox && (
+                  <div style={{ marginTop: hasFirst && breakupOpen ? 12 + secondDrop : secondDrop }}>{named(second?.title, secondBox)}</div>
+                )}
               </div>
             )}
           </>
