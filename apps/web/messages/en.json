@@ -1789,7 +1789,6 @@
       "heading": "Lender",
       "save": "Save",
       "nameMissing": "Pick the bank.",
-      "bankTaken": "{name}, {branch} is already added.",
       "pickBranch": "Pick the branch",
       "searchBranch": "Search branch or town",
       "noBranch": "No branch found.",

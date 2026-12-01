@@ -1789,7 +1789,6 @@
       "heading": "ऋणदाता",
       "save": "सेव करें",
       "nameMissing": "बैंक चुनें।",
-      "bankTaken": "{name}, {branch} पहले से जोड़ा गया है।",
       "pickBranch": "शाखा चुनें",
       "searchBranch": "शाखा या शहर खोजें",
       "noBranch": "कोई शाखा नहीं मिली।",

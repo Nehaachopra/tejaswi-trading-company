@@ -327,8 +327,8 @@ function AccountField({ value, onChange, invalid }: { value: string; onChange: (
 }
 
 // a new bank lender, step by step: its name (from the bank list, or typed), then once it's picked its branch beside it,
-// then Save adds it as a lender (it then shows as picked). Save with one missing, or a branch already added, marks it
-// red with a line under the button
+// then Save adds it as a lender (it then shows as picked); a branch already added is picked instead. Save with one
+// missing marks it red with a line under the button
 function NewBankLender({
   draft,
   onChange,
@@ -346,17 +346,16 @@ function NewBankLender({
   const noName = tried && draft.name.trim() === "";
   // the branch is asked for too (a bank has many)
   const noBranch = tried && draft.branch.trim() === "";
-  // this branch of the bank already added
+  // this branch of the bank already added: Save picks it instead of adding it again
   const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
-  const taken =
-    draft.name.trim() !== "" &&
-    draft.branch.trim() !== "" &&
-    (lenders.lenders ?? []).some((l) => l.type === "bank" && same(l.name, draft.name) && same(l.branch, draft.branch));
-  const showTaken = tried && taken;
+  const existing = (lenders.lenders ?? []).find(
+    (l) => l.type === "bank" && same(l.name, draft.name) && same(l.branch, draft.branch),
+  );
 
   async function save() {
     setTried(true);
-    if (draft.name.trim() === "" || draft.branch.trim() === "" || taken) return;
+    if (draft.name.trim() === "" || draft.branch.trim() === "") return;
+    if (existing) return onSaved(existing);
     setFailed(false);
     try {
       const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
@@ -389,7 +388,7 @@ function NewBankLender({
               {t("branchRequired")}
               <RequiredMark />
             </span>
-            <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch || showTaken} />
+            <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch} />
           </label>
         )}
       </div>
@@ -404,7 +403,6 @@ function NewBankLender({
         </button>
         {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
         {!noName && noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
-        {showTaken && <FieldMessage className="mt-0">{t("bankTaken", { name: draft.name.trim(), branch: draft.branch.trim() })}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
       </div>
     </div>
