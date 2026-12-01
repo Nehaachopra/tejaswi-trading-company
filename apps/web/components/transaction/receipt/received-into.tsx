@@ -1,7 +1,5 @@
 "use client";
 
-import { Note } from "~/components/ui/note";
-
 import { AccountCards } from "../shared/account-cards/account-cards";
 import { type AccountCardsApi } from "../shared/account-cards/types";
 import { OurUpiPart, useOurUpiKept } from "./our-upi";
@@ -9,9 +7,9 @@ import { useReceiptEntry } from "./state";
 
 // where it came into, once there's an amount: a card for each place it came into (cash, a bank account), picked in
 // the card itself, then its amount, how it came in, our QR for UPI and its reference. Nothing is picked above the
-// cards: all in cash, all into the bank or both is whatever the cards say. A bank's loan comes into a bank only
+// cards: all in cash, all into the bank or both is whatever the cards say
 export function ReceivedInto() {
-  const { t, into, bankLoan } = useReceiptEntry();
+  const { into } = useReceiptEntry();
   const cardsApi = useReceiptCards();
   const usesBank = into === "bank" || into === "both";
   if (!usesBank) return null;
@@ -19,7 +17,6 @@ export function ReceivedInto() {
     // a faint line sets the cards apart from the amount and its breakup above; keyed by the place, so a new one starts
     // with fresh cards
     <div className="flex flex-col gap-2.5 border-t border-chestnut/15 pt-4">
-      {bankLoan && <Note className="text-chestnut/70">{t("bankOnly")}</Note>}
       <AccountCards key={into} api={cardsApi} />
     </div>
   );

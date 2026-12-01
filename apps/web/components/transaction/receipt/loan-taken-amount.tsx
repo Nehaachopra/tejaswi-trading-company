@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 
-import { Note } from "~/components/ui/note";
 import { rupees } from "~/lib/format";
 import { useOpenLoansOf } from "~/providers/dues";
 
@@ -35,8 +34,6 @@ export function LoanTakenAmount() {
   return (
     <SharedStage
       idPrefix="loan-taken"
-      // a bank's loan: into a bank account only
-      top={bankLoan ? <Note className="text-chestnut/70">{t("bankOnly")}</Note> : undefined}
       breakup={null}
       // Loan due ›: what was due, this amount added, what we'll owe
       ownBreakup={

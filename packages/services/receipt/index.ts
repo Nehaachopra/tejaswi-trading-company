@@ -59,7 +59,6 @@ export default class ReceiptService {
       const into = await moneyPartsIn(tx, this.accounts, input);
 
       // a bank or NBFC pays a loan into a bank account, never in cash
-      if (lent && input.settledIn !== "bank") throw new TRPCError({ code: "BAD_REQUEST", message: "A bank's loan comes into a bank account." });
       // TDS only when a party deducted it: a customer paying us, or a borrower paying interest
       if (input.tdsRate !== null && (!party || (input.receivedFor !== "customer" && input.receivedFor !== "interestReceived"))) throw new TRPCError({ code: "BAD_REQUEST", message: "TDS applies to parties only." });
       // the rate is the law's, never typed: 0.1% a buyer takes under 194Q, 10% a borrower takes on interest under 194A

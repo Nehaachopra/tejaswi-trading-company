@@ -216,9 +216,6 @@ export function useReceiptEntryState({
     kind === "loanTaken" && (lender === "bank" || lender === "nbfc") ? lender : null;
   // a bank's or NBFC's loan paid back in EMIs
   const emiLoan = bankLoan !== null && repayment === "emi";
-  useEffect(() => {
-    if (bankLoan && (into === "cash" || into === "both")) setInto(null);
-  }, [bankLoan, into]);
   const phoneMatches = usePhoneMatches(newParty.phone, "customer");
   // a new party's phone someone already has (one phone, one party): they're used instead, or the phone is changed
   const matched = from?.kind === "party" && phoneMatches.length > 0 ? phoneMatches[0]! : null;
@@ -380,9 +377,9 @@ export function useReceiptEntryState({
   // typed in them says which it is: all cash, all bank, or both, settled on Next
   useEffect(() => {
     if (into !== null || value <= 0) return;
-    const timer = setTimeout(() => setInto(bankLoan ? "bank" : canBank ? "both" : "cash"), 400);
+    const timer = setTimeout(() => setInto(canBank ? "both" : "cash"), 400);
     return () => clearTimeout(timer);
-  }, [into, value, bankLoan, canBank]);
+  }, [into, value, canBank]);
   // the first account changed: what came after it starts again (how it came in, its amount, the other cards)
   const accountSeen = useRef(bankId);
   useEffect(() => {
@@ -494,8 +491,8 @@ export function useReceiptEntryState({
   const intoDone =
     upisOk &&
     (into === "cash"
-      ? !bankLoan
-      : (into === "bank" || (into === "both" && !bankLoan)) &&
+      ? true
+      : (into === "bank" || into === "both") &&
         !!bank &&
         bankMode !== null &&
         partsOk &&
