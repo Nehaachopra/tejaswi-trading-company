@@ -255,7 +255,7 @@ export function useReceiptEntryState({
     if (interestCalc) setAmount(interestDue > 0 ? String(interestDue) : "");
   }, [interestCalc, interestDue]);
 
-  // what's still owed by the customer or on the loan given back, above the amount; picking them fills it in (once each,
+  // what's still owed by the customer or on the loan given back, above the amount; picking a loan fills it in (once each,
   // so what's typed afterwards stays; picking someone else clears a figure that was filled in)
   const fromBalance = from?.kind === "ledger" ? (from.ledger.balance?.today ?? null) : null;
   const customerDue =
@@ -279,7 +279,9 @@ export function useReceiptEntryState({
     autoFilled.current = false;
     setAmount("");
   }, [pickKey]);
+  // (never a customer's: Receive is always typed)
   useEffect(() => {
+    if (kind === "customer") return;
     if (unpaidOf === null || unpaid === null || filledFor.current === unpaidOf || unpaid <= 0)
       return;
     filledFor.current = unpaidOf;
