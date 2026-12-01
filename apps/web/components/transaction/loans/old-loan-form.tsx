@@ -354,9 +354,8 @@ export function OldLoanTerms({ loan, tried }: { loan: OldLoan; tried: boolean })
 // a heading inside the card, as the card's own
 const HEADING = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
 
-// an old loan we took, as a loan received's Loan terms: a bank's or NBFC's first says how it's paid back (Loan type:
-// interest and repayments, or EMIs) over a Loan terms heading; then how much is left and when it was taken, then its
-// interest (the rate, how often, Due back by) or its EMIs (the EMI, how many). Every box has its button beside it (a
+// an old loan we took, as a loan received's Loan terms: how much is left and when it was taken; then a bank's or NBFC's
+// says how it's paid back (Loan type: interest and repayments, or EMIs) over a Loan terms heading; then its interest (the rate, how often, Due back by) or its EMIs (the EMI, how many). Every box has its button beside it (a
 // mic, or the app's calendar); its Next adds it
 function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
   const t = useTranslations("transactions.chat");
@@ -399,28 +398,6 @@ function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
   const rupee = <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />;
   return (
     <div className="flex flex-col gap-4">
-      {/* a bank's or NBFC's: how it's paid back, under its Loan type heading, then the Loan terms heading */}
-      {bank && (
-        <>
-          <h3 className={HEADING}>{tr("loanType")}</h3>
-          <div role="radiogroup" aria-label={tr("loanType")} className="flex flex-wrap gap-2">
-            {(["interest", "emi"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="radio"
-                aria-checked={repayment === r}
-                onClick={() => setRepayment(r)}
-                className={chip(repayment === r)}
-              >
-                {tr(`repayments.${r}`)}
-              </button>
-            ))}
-          </div>
-          <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>
-        </>
-      )}
-
       {/* how much is left on it, and when it was taken */}
       <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
         <label className={fieldRow}>
@@ -461,6 +438,28 @@ function TakenTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
           />
         </label>
       </div>
+
+      {/* a bank's or NBFC's: how it's paid back, under its Loan type heading, then the Loan terms heading */}
+      {bank && (
+        <>
+          <h3 className={HEADING}>{tr("loanType")}</h3>
+          <div role="radiogroup" aria-label={tr("loanType")} className="flex flex-wrap gap-2">
+            {(["interest", "emi"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={repayment === r}
+                onClick={() => setRepayment(r)}
+                className={chip(repayment === r)}
+              >
+                {tr(`repayments.${r}`)}
+              </button>
+            ))}
+          </div>
+          <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>
+        </>
+      )}
 
       {bank && repayment === "emi" ? (
         // EMIs: the EMI and how many
