@@ -249,7 +249,8 @@ export function LenderEdit({
             </>
           ) : (
             <>
-              <span>{t("branch")}</span>
+              {/* (a loan received: an NBFC's is where it is, as when it's added) */}
+              <span>{bankBranch && lender.type === "nbfc" ? t("location") : t("branch")}</span>
               <input
                 value={branch}
                 maxLength={BRANCH_MAX}
@@ -409,6 +410,102 @@ function NewBankLender({
   );
 }
 
+// a new NBFC lender, step by step: its name on the left, where it is (optional, kept as its branch) on the right, its
+// PAN (optional) under them, as Edit details has them; then Save adds it as a lender (it then shows as picked); one already added with this name and place is picked instead.
+// Save with no name marks it red with a line under the button
+function NewNbfcLender({
+  draft,
+  onChange,
+  onSaved,
+}: {
+  draft: LenderDraft;
+  onChange: (patch: Partial<LenderDraft>) => void;
+  onSaved: (lender: Lender) => void;
+}) {
+  const t = useTranslations("transactions.lender");
+  const { create, refreshLenders } = useLenderActions();
+  const lenders = useLenders(false);
+  const [tried, setTried] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const noName = tried && draft.name.trim() === "";
+  // its PAN, when typed, in the shape a PAN has
+  const noPan = panBad(draft) && (tried || draft.pan.length === 10);
+  const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+  const existing = (lenders.lenders ?? []).find(
+    (l) => l.type === "nbfc" && same(l.name, draft.name) && same(l.branch, draft.branch),
+  );
+
+  async function save() {
+    setTried(true);
+    if (draft.name.trim() === "" || panBad(draft)) return;
+    if (existing) return onSaved(existing);
+    setFailed(false);
+    try {
+      const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "nbfc", pan: draft.pan });
+      refreshLenders();
+      onSaved(saved);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <label className={fieldRow}>
+          <span>
+            {t("name")}
+            <RequiredMark />
+          </span>
+          <input
+            autoFocus
+            value={draft.name}
+            maxLength={NAME_MAX}
+            onChange={(e) => onChange({ name: e.target.value })}
+            placeholder={t("namePlaceholder")}
+            aria-invalid={noName || undefined}
+            className={input(noName)}
+          />
+        </label>
+        <label className={fieldRow}>
+          <span>{t("location")}</span>
+          <input
+            value={draft.branch}
+            maxLength={BRANCH_MAX}
+            onChange={(e) => onChange({ branch: e.target.value })}
+            className={input(false)}
+          />
+        </label>
+        {/* its PAN (optional), as Edit details has it */}
+        <label className={fieldRow}>
+          <span>{t("pan")}</span>
+          <input
+            value={draft.pan}
+            maxLength={10}
+            placeholder="ABCDE1234F"
+            onChange={(e) => onChange({ pan: e.target.value.replace(/[^0-9a-z]/gi, "").toUpperCase() })}
+            aria-invalid={noPan || undefined}
+            className={cn(input(noPan), "tabular uppercase")}
+          />
+        </label>
+      </div>
+      <div className="flex flex-col items-end gap-1.5">
+        <button
+          type="button"
+          onClick={() => void save()}
+          aria-busy={create.isPending}
+          className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
+        >
+          {t("save")}
+        </button>
+        {noName && <FieldMessage className="mt-0">{t("nbfcNameMissing")}</FieldMessage>}
+        {!noName && tried && panBad(draft) && <FieldMessage className="mt-0">{t("panBad")}</FieldMessage>}
+        {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
+      </div>
+    </div>
+  );
+}
+
 // the lender of a bank or NBFC loan, searched and picked like anyone else on a form, or added with only its name and
 // branch (and an NBFC's PAN): no phone, email, short name or address. Then the loan's account there
 export function LenderFields({
@@ -434,13 +531,6 @@ export function LenderFields({
   const [editingPicked, setEditingPicked] = useState(false);
   const [editingNew, setEditingNew] = useState(false);
   const naming = stepwise && draft.adding && !draft.picked && draft.named === false;
-  // an NBFC's name (and location), typed: it shows as picked once the typing stops in both
-  useEffect(() => {
-    if (!naming || type !== "nbfc" || draft.name.trim() === "") return;
-    const timer = setTimeout(() => onChange({ named: true }), 2000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the name or location changes
-  }, [naming, type, draft.name, draft.branch]);
   const needle = search.trim().toLowerCase();
   const shown = (lenders.lenders ?? []).filter(
     (l) => l.type === type && (needle === "" || lenderLabel(l).toLowerCase().includes(needle)),
@@ -563,35 +653,13 @@ export function LenderFields({
         />
       )}
 
-      {/* a new NBFC being named (step by step): its name on the left, where it is (optional, kept as its branch) on the
-          right; shown as picked once the typing stops */}
+      {/* a new NBFC (step by step): its name and where it is, then Save adds it and it shows as picked */}
       {naming && type === "nbfc" && (
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <label className={fieldRow}>
-            <span>
-              {t("name")}
-              <RequiredMark />
-            </span>
-            <input
-              autoFocus
-              value={draft.name}
-              maxLength={NAME_MAX}
-              onChange={(e) => onChange({ name: e.target.value })}
-              placeholder={t("namePlaceholder")}
-              aria-invalid={noName || undefined}
-              className={input(noName)}
-            />
-          </label>
-          <label className={fieldRow}>
-            <span>{t("location")}</span>
-            <input
-              value={draft.branch}
-              maxLength={BRANCH_MAX}
-              onChange={(e) => onChange({ branch: e.target.value })}
-              className={input(false)}
-            />
-          </label>
-        </div>
+        <NewNbfcLender
+          draft={draft}
+          onChange={onChange}
+          onSaved={(saved) => onChange({ picked: saved, adding: false, named: undefined, name: "", branch: "", pan: "" })}
+        />
       )}
 
       {/* a new lender: its name and branch (an NBFC's PAN too); step by step, only from its Edit details, closed by

@@ -1795,7 +1795,9 @@
       "typeBranch": "Type 2 letters of the branch or town.",
       "branchRequired": "Branch",
       "branchMissing": "Pick the branch.",
-      "location": "Location (optional)"
+      "location": "Location (optional)",
+      "nbfcNameMissing": "Enter the lender's name.",
+      "panBad": "A PAN looks like ABCDE1234F."
     },
     "deposit": {
       "title": "Deposit",

@@ -1795,7 +1795,9 @@
       "typeBranch": "शाखा या शहर के 2 अक्षर लिखें।",
       "branchRequired": "शाखा",
       "branchMissing": "शाखा चुनें।",
-      "location": "स्थान (वैकल्पिक)"
+      "location": "स्थान (वैकल्पिक)",
+      "nbfcNameMissing": "ऋणदाता का नाम लिखें।",
+      "panBad": "PAN ऐसा दिखता है: ABCDE1234F।"
     },
     "deposit": {
       "title": "जमा",
