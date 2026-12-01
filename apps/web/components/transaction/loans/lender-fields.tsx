@@ -346,8 +346,6 @@ function NewBankLender({
   const noName = tried && draft.name.trim() === "";
   // the branch is asked for too (a bank has many)
   const noBranch = tried && draft.branch.trim() === "";
-  // and the loan's account number there
-  const noAccount = tried && !ACCOUNT_RE.test(draft.account);
   // this branch of the bank already added
   const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
   const taken =
@@ -358,7 +356,7 @@ function NewBankLender({
 
   async function save() {
     setTried(true);
-    if (draft.name.trim() === "" || draft.branch.trim() === "" || !ACCOUNT_RE.test(draft.account) || taken) return;
+    if (draft.name.trim() === "" || draft.branch.trim() === "" || taken) return;
     setFailed(false);
     try {
       const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
@@ -391,8 +389,6 @@ function NewBankLender({
           </span>
           <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch || showTaken} />
         </label>
-        {/* the loan's account number there, under the name */}
-        <AccountField value={draft.account} onChange={(account) => onChange({ account })} invalid={noAccount} />
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <button
@@ -405,7 +401,6 @@ function NewBankLender({
         </button>
         {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
         {!noName && noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
-        {!noName && !noBranch && noAccount && <FieldMessage className="mt-0">{t("accountMissing")}</FieldMessage>}
         {showTaken && <FieldMessage className="mt-0">{t("bankTaken", { name: draft.name.trim(), branch: draft.branch.trim() })}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
       </div>

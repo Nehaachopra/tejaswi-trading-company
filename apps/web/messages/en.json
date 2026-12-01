@@ -1795,8 +1795,7 @@
       "noBranch": "No branch found.",
       "typeBranch": "Type 2 letters of the branch or town.",
       "branchRequired": "Branch",
-      "branchMissing": "Pick the branch.",
-      "accountMissing": "Enter the loan account number."
+      "branchMissing": "Pick the branch."
     },
     "deposit": {
       "title": "Deposit",

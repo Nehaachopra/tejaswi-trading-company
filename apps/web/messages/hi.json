@@ -1795,8 +1795,7 @@
       "noBranch": "कोई शाखा नहीं मिली।",
       "typeBranch": "शाखा या शहर के 2 अक्षर लिखें।",
       "branchRequired": "शाखा",
-      "branchMissing": "शाखा चुनें।",
-      "accountMissing": "ऋण खाता संख्या लिखें।"
+      "branchMissing": "शाखा चुनें।"
     },
     "deposit": {
       "title": "जमा",
