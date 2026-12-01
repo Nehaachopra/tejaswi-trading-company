@@ -25,6 +25,7 @@ import {
 } from "../shared/entry-frame";
 import { AmountCard } from "./amount-card";
 import { CustomerAmount } from "./customer-amount";
+import { LoanTakenAmount } from "./loan-taken-amount";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { BuyerPicker, FromPicker, LoanCards, LoanTakenFrom } from "./received-from";
 import { chip, input, KINDS, type Step } from "./shared";
@@ -189,7 +190,8 @@ function CardBody({ step }: { step: Step }) {
     case "amount":
     case "into":
       // a customer's: laid out as a payment's against a due
-      return kind === "customer" ? <CustomerAmount /> : <AmountCard />;
+      // (a loan received: as a loan given's payment)
+      return kind === "customer" ? <CustomerAmount /> : kind === "loanTaken" ? <LoanTakenAmount /> : <AmountCard />;
     // each reference and the remarks
     case "details":
       return <DetailsCard />;

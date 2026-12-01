@@ -1185,7 +1185,7 @@
       "noBankMatch": "No bank account matches.",
       "kinds": {
         "customer": "Customer",
-        "loanTaken": "Loan taken",
+        "loanTaken": "Loan received",
         "loanReturned": "Loan returned",
         "capital": "Capital",
         "refund": "Refund",
@@ -3147,7 +3147,7 @@
       "title": "Receipt",
       "kinds": {
         "customer": "Customer payment",
-        "loanTaken": "Loan taken",
+        "loanTaken": "Loan received",
         "loanReturned": "Loan given back",
         "interestReceived": "Interest received",
         "capital": "Capital",
