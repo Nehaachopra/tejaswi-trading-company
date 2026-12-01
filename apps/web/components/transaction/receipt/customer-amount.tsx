@@ -57,7 +57,7 @@ export function CustomerAmount() {
     <TypedBanner
       slot={arrow}
       id="amount-field"
-      label={t("receive")}
+      label={tc("q.amount")}
       value={amount}
       onChange={typeAmount}
       invalid={tried && value === 0}
