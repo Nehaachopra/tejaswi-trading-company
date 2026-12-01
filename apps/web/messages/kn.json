@@ -1795,7 +1795,8 @@
       "noBranch": "ಯಾವ ಶಾಖೆಯೂ ಸಿಗಲಿಲ್ಲ.",
       "typeBranch": "ಶಾಖೆ ಅಥವಾ ಊರಿನ 2 ಅಕ್ಷರ ಬರೆಯಿರಿ.",
       "branchRequired": "ಶಾಖೆ",
-      "branchMissing": "ಶಾಖೆ ಆರಿಸಿ."
+      "branchMissing": "ಶಾಖೆ ಆರಿಸಿ.",
+      "accountMissing": "ಸಾಲದ ಖಾತೆ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ."
     },
     "deposit": {
       "title": "ಠೇವಣಿ",

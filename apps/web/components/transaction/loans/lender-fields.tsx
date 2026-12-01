@@ -305,6 +305,27 @@ export function LenderEdit({
   );
 }
 
+// the loan's account number there: capitals, digits, / and - only
+function AccountField({ value, onChange, invalid }: { value: string; onChange: (account: string) => void; invalid: boolean }) {
+  const t = useTranslations("transactions.lender");
+  return (
+    <label className={fieldRow}>
+      <span>
+        {t("account")}
+        <RequiredMark />
+      </span>
+      <input
+        value={value}
+        maxLength={ACCOUNT_MAX}
+        autoCapitalize="characters"
+        onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, ""))}
+        aria-invalid={invalid || undefined}
+        className={cn(input(invalid), "tabular uppercase")}
+      />
+    </label>
+  );
+}
+
 // a new bank lender, step by step: its name (from the bank list, or typed) and branch (both asked for) side by side,
 // then Save adds it as a lender (it then shows as picked). Save with one missing, or a branch already added, marks it
 // red with a line under the button
@@ -325,6 +346,8 @@ function NewBankLender({
   const noName = tried && draft.name.trim() === "";
   // the branch is asked for too (a bank has many)
   const noBranch = tried && draft.branch.trim() === "";
+  // and the loan's account number there
+  const noAccount = tried && !ACCOUNT_RE.test(draft.account);
   // this branch of the bank already added
   const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
   const taken =
@@ -335,7 +358,7 @@ function NewBankLender({
 
   async function save() {
     setTried(true);
-    if (draft.name.trim() === "" || draft.branch.trim() === "" || taken) return;
+    if (draft.name.trim() === "" || draft.branch.trim() === "" || !ACCOUNT_RE.test(draft.account) || taken) return;
     setFailed(false);
     try {
       const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
@@ -368,6 +391,8 @@ function NewBankLender({
           </span>
           <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch || showTaken} />
         </label>
+        {/* the loan's account number there, under the name */}
+        <AccountField value={draft.account} onChange={(account) => onChange({ account })} invalid={noAccount} />
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <button
@@ -380,6 +405,7 @@ function NewBankLender({
         </button>
         {noName && <FieldMessage className="mt-0">{t("nameMissing")}</FieldMessage>}
         {!noName && noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
+        {!noName && !noBranch && noAccount && <FieldMessage className="mt-0">{t("accountMissing")}</FieldMessage>}
         {showTaken && <FieldMessage className="mt-0">{t("bankTaken", { name: draft.name.trim(), branch: draft.branch.trim() })}</FieldMessage>}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
       </div>
@@ -632,36 +658,24 @@ export function LenderFields({
         </div>
       )}
 
-      {/* the loan's account number, then the EMI under it, once it's known who */}
+      {/* the loan's account number, then the EMI under it, once it's known who (step by step: no EMI, it's in the
+          loan's terms) */}
       {(draft.picked || (draft.adding && (!stepwise || draft.named))) && (
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 sm:*:col-start-1">
-          <label className={fieldRow}>
-            <span>
-              {t("account")}
-              <RequiredMark />
-            </span>
-            <input
-              value={draft.account}
-              maxLength={ACCOUNT_MAX}
-              autoCapitalize="characters"
-              onChange={(e) =>
-                onChange({ account: e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, "") })
-              }
-              aria-invalid={noAccount || undefined}
-              className={cn(input(noAccount), "tabular uppercase")}
-            />
-          </label>
-          <label className={fieldRow}>
-            <span>{t("emi")}</span>
-            <NumberInput
-              value={draft.emi}
-              onChange={(emi) => onChange({ emi })}
-              decimals={2}
-              maxDigits={13}
-              placeholder="0"
-              className={cn(input(false), "tabular")}
-            />
-          </label>
+          <AccountField value={draft.account} onChange={(account) => onChange({ account })} invalid={noAccount} />
+          {!stepwise && (
+            <label className={fieldRow}>
+              <span>{t("emi")}</span>
+              <NumberInput
+                value={draft.emi}
+                onChange={(emi) => onChange({ emi })}
+                decimals={2}
+                maxDigits={13}
+                placeholder="0"
+                className={cn(input(false), "tabular")}
+              />
+            </label>
+          )}
         </div>
       )}
     </div>
