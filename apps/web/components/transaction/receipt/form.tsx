@@ -32,6 +32,7 @@ import {
 } from "../shared/entry-frame";
 import { AmountCard } from "./amount-card";
 import { CustomerAmount } from "./customer-amount";
+import { InterestReceivedAmount } from "./interest-amount";
 import { LoanReturnedAmount } from "./loan-returned-amount";
 import { LoanTakenAmount } from "./loan-taken-amount";
 import { DetailsCard, SaveBlock } from "./details-card";
@@ -203,13 +204,15 @@ function CardBody({ step }: { step: Step }) {
     case "into":
       // a customer's: laid out as a payment's against a due
       // (a loan received: as a loan given's payment)
-      // (a loan repaid to us: as a loan repaid's payment)
+      // (a loan repaid to us, interest received: as their payments)
       return kind === "customer" ? (
         <CustomerAmount />
       ) : kind === "loanTaken" ? (
         <LoanTakenAmount />
       ) : kind === "loanReturned" ? (
         <LoanReturnedAmount />
+      ) : kind === "interestReceived" ? (
+        <InterestReceivedAmount />
       ) : (
         <AmountCard />
       );

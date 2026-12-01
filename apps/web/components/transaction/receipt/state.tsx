@@ -229,9 +229,9 @@ export function useReceiptEntryState({
   const tdsValue = Number(tdsRate) || 0;
   const tdsBad = tdsCan && tdsOnIt && !(tdsValue > 0 && tdsValue < 100);
   const tdsTaken = tdsCan && tdsOnIt && !tdsBad;
-  // what comes into cash or the bank. A customer's Receive is typed before TDS: To receive is what's left once the TDS
-  // they deducted comes off it. Anyone else's typed figure is what came in
-  const receiveTyped = kind === "customer";
+  // what comes into cash or the bank. A customer's amount and interest received are before TDS: To receive is what's
+  // left once the TDS they deducted comes off it. Anyone else's typed figure is what came in
+  const receiveTyped = kind === "customer" || kind === "interestReceived";
   const value =
     receiveTyped && tdsTaken ? Math.round(typed * (1 - tdsValue / 100) * 100) / 100 : typed;
   // the TDS, as the server works it out from what came in
