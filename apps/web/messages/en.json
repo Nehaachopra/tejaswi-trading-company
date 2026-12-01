@@ -1232,7 +1232,7 @@
           "terms": "Loan terms",
           "amount": "Amount",
           "into": "Received into",
-          "details": "Reference and remarks",
+          "details": "Other details",
           "remarks": "Remarks"
         },
         "missing": {
@@ -1609,7 +1609,7 @@
           "to": "Paid to",
           "tds": "TDS deducted",
           "terms": "Loan terms",
-          "details": "Date and remarks",
+          "details": "Other details",
           "remarks": "Remarks",
           "head": "Expense head",
           "tax": "Tax",
@@ -1617,7 +1617,7 @@
           "payee": "Paid to",
           "amount": "Amount",
           "rent": "Rent breakdown",
-          "reference": "Reference and remarks"
+          "reference": "Other details"
         },
         "available": "{held} available",
         "missing": {

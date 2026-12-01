@@ -45,7 +45,7 @@ export function MicButton({ onText, className, until, throughPauses, above = fal
         aria-label={t(busy ? "stop" : "speak")}
         aria-pressed={busy}
         className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-full transition-colors",
+          "grid size-9 shrink-0 place-items-center rounded-control transition-colors",
           listening ? "animate-pulse bg-danger text-ivory" : starting ? "bg-[#d08a2c] text-ivory" : state === "denied" ? "text-chestnut/50" : "text-chestnut hover:bg-chestnut/10",
           className,
         )}

@@ -163,7 +163,7 @@ function CalendarField({
               button.current?.focus();
             }}
             aria-label={clearLabel}
-            className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full hover:bg-chestnut/10"
+            className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control hover:bg-chestnut/10"
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -177,7 +177,7 @@ function CalendarField({
           onClick={() => setOpen((o) => !o)}
           aria-label={calendarLabel}
           aria-expanded={open}
-          className="grid size-9 shrink-0 place-items-center rounded-full text-chestnut transition-colors hover:bg-chestnut/10"
+          className="grid size-9 shrink-0 place-items-center rounded-control text-chestnut transition-colors hover:bg-chestnut/10"
         >
           <CalendarIcon className="size-5" aria-hidden />
         </button>
