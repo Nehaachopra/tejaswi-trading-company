@@ -90,7 +90,7 @@ export type SettleDraft = {
 export const emptySettle = (): SettleDraft => ({ dueId: null, left: 0, adding: false, amount: "", dated: "", loan: emptyLenderLoan(), saved: false, before: null });
 
 // an old loan added here: what's left, when it was taken (on or before the entry's day), its account and terms
-const oldLoanOk = (d: SettleDraft, day: string) => Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated);
+export const oldLoanOk = (d: SettleDraft, day: string) => Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated);
 
 export const settleOk = (d: SettleDraft, day: string) => d.dueId !== null || (d.adding && d.saved && oldLoanOk(d, day));
 
@@ -107,7 +107,8 @@ export function useTermsText() {
 }
 
 // Cancel and Save under the terms, on the right (full width and stacked on a phone), and why Save didn't take
-function TermsButtons({ onCancel, onSave, wrong }: { onCancel: () => void; onSave: () => void; wrong: string | null }) {
+// (`nudge`: Next was tapped with everything filled in but not saved: Save outlined red, with why)
+function TermsButtons({ onCancel, onSave, wrong, nudge }: { onCancel: () => void; onSave: () => void; wrong: string | null; nudge: boolean }) {
   const t = useTranslations("transactions.other");
   return (
     <div className="flex flex-col items-end gap-1.5">
@@ -119,11 +120,15 @@ function TermsButtons({ onCancel, onSave, wrong }: { onCancel: () => void; onSav
         >
           {t("cancel")}
         </button>
-        <button type="button" onClick={onSave} className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto">
+        <button
+          type="button"
+          onClick={onSave}
+          className={cn("min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto", nudge && "ring-2 ring-danger ring-offset-2 ring-offset-ivory")}
+        >
           {t("saveName")}
         </button>
       </div>
-      {wrong && <FieldMessage className="mt-0">{wrong}</FieldMessage>}
+      {(wrong ?? nudge) && <FieldMessage className="mt-0">{wrong ?? t("loan.saveFirst")}</FieldMessage>}
     </div>
   );
 }
@@ -295,7 +300,7 @@ export function NewLoanPart({ draft, onChange, tried, day }: { draft: LenderLoan
     <div className="flex flex-col gap-3">
       <h3 className={cn(SECTION_TITLE, "pt-2")}>{tr("loanTermsHeading")}</h3>
       <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
-      <TermsButtons onCancel={cancel} onSave={save} wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null} />
+      <TermsButtons onCancel={cancel} onSave={save} wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null} nudge={tried && lenderLoanOk(draft, day)} />
     </div>
   );
 }
@@ -414,7 +419,7 @@ export function SettleLoanPart({
             </label>
           </div>
           <LenderLoanFields draft={draft.loan} onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })} tried={red} from={draft.dated} />
-          <TermsButtons onCancel={cancelOld} onSave={saveOld} wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null} />
+          <TermsButtons onCancel={cancelOld} onSave={saveOld} wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null} nudge={tried && oldLoanOk(draft, day)} />
         </>
       )}
 

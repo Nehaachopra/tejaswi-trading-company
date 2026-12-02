@@ -25,7 +25,7 @@ import { LandlordDetailForm } from "./landlord-detail-form";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
-import type { PendingEntity } from "./pending-entity";
+import type { PendingEdit, PendingEntity } from "./pending-entity";
 import { type NewLedger, useOtherEntry } from "./state";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
@@ -61,6 +61,8 @@ export function JournalLedgerSearch({
   onMade,
   madeEntity,
   onMadeEntity,
+  entityEdit,
+  onEntityEdit,
   except = null,
 }: {
   side: "debit" | "credit";
@@ -71,6 +73,9 @@ export function JournalLedgerSearch({
   // a party, transporter, landlord or lender added in its popup: made only when the entry is saved
   madeEntity: PendingEntity | null;
   onMadeEntity: (made: PendingEntity | null) => void;
+  // the picked entity's details changed in its popup: saved only with the entry
+  entityEdit: PendingEdit | null;
+  onEntityEdit: (edited: PendingEdit | null) => void;
   except?: string | null;
 }) {
   const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed, day, creditLoan, setCreditLoan, debitSettle, setDebitSettle } = useOtherEntry();
@@ -138,6 +143,7 @@ export function JournalLedgerSearch({
     setNameError(null);
     onMade(null);
     onMadeEntity(null);
+    onEntityEdit(null);
     onPick(null);
   };
 
@@ -211,6 +217,13 @@ export function JournalLedgerSearch({
 
   // the popup's form as typed, for Edit on the one not saved yet
   const pendingOf = <T,>(e: Entity) => (entityForm?.id === "pending" && madeEntity?.entity === e ? (madeEntity.draft as T) : undefined);
+  // a picked one's changes as typed before, for Edit again (none: its saved details)
+  const editedOf = <T,>() => (entityEdit ? (entityEdit.draft as T) : undefined);
+  // a picked one's changes from its popup: kept in the form, the popup closed
+  const edited = (e: PendingEdit) => {
+    onEntityEdit(e);
+    setEntityForm(null);
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -433,7 +446,22 @@ export function JournalLedgerSearch({
             }
             onChange={change}
           >
-            <PickedAccount ledger={picked} name={nameOf(picked)} master={th(picked.head)} extra={loanLines} />
+            {/* its details changed here and not saved yet: the new name (a lender's branch under it), "edited" beside */}
+            {entityEdit ? (
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <NameAndType name={entityEdit.name} type={th(picked.head)} />
+                {entityEdit.sub && (
+                  <span className="flex items-center gap-1 text-xs">
+                    <MapPin className="size-3.5 shrink-0" aria-hidden />
+                    <span className="min-w-0 truncate">{entityEdit.sub}</span>
+                  </span>
+                )}
+                <span className="text-xs opacity-80">{t("editedTag")}</span>
+                {loanLines}
+              </span>
+            ) : (
+              <PickedAccount ledger={picked} name={nameOf(picked)} master={th(picked.head)} extra={loanLines} />
+            )}
           </PickedCard>
           {editingName && (
             <HeadEdit
@@ -486,8 +514,10 @@ export function JournalLedgerSearch({
         <PartyDetailForm
           partyId={entityForm.id}
           transporter={false}
+          pending={editedOf<PartyDraft>()}
           onClose={() => setEntityForm(null)}
           onSaved={() => void entitySaved()}
+          onEditDraft={edited}
           onUse={(ledgerId) => void refreshLedgers().then(() => onPick(ledgerId))}
         />
       )}
@@ -495,10 +525,11 @@ export function JournalLedgerSearch({
       {entityForm?.entity === "landlord" && (
         <LandlordDetailForm
           landlordId={entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id}
-          pending={pendingOf<LandlordDraft>("landlord")}
+          pending={entityForm.id === "pending" ? pendingOf<LandlordDraft>("landlord") : entityForm.id === "new" ? undefined : editedOf<LandlordDraft>()}
           onClose={() => setEntityForm(null)}
           onSaved={() => void entitySaved()}
           onDraft={madeIt}
+          onEditDraft={edited}
           onUse={(ledgerId) => {
             setAdding(false);
             onMadeEntity(null);
@@ -509,13 +540,14 @@ export function JournalLedgerSearch({
       {entityForm?.entity === "lender" && (
         <LenderDetailForm
           lenderId={entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id}
-          pending={pendingOf<LenderDraft>("lender")}
+          pending={entityForm.id === "pending" ? pendingOf<LenderDraft>("lender") : entityForm.id === "new" ? undefined : editedOf<LenderDraft>()}
           onClose={() => setEntityForm(null)}
           onSaved={() => {
             setEntityForm(null);
             void entitySaved();
           }}
           onDraft={madeIt}
+          onEditDraft={edited}
         />
       )}
     </div>

@@ -36,7 +36,7 @@ import { partyLabel } from "../../account/party/party-kinds";
 import { useSameNameConfirm } from "../../account/party/same-name";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
-import type { PendingEntity } from "./pending-entity";
+import type { PendingEdit, PendingEntity } from "./pending-entity";
 
 // the three parts, side by side, one showing at a time
 const STEPS = ["personal", "address", "other"] as const;
@@ -53,8 +53,9 @@ const UPI_MAX = 255;
 // GSTIN, needed), then Other details (a transporter's 10 or fewer trucks; UPI ID; paid so far this year and the TDS already taken while TDS is on; remarks) with
 // Save party. After the first part the full name takes the title's place, and each later part starts with a ‹ row
 // back. Saved, `onSaved` gets the party's id (its ledger is then picked); Use them gets the ledger already there. Edit
-// on a picked party opens the same popup with their details (`partyId`). A new one (`onDraft`) isn't saved: Save party
-// hands it back, to be made with the entry (`pending`: it as typed before)
+// on a picked party opens the same popup with their details (`partyId`). Nothing is saved here when the form takes it:
+// a new one goes back by `onDraft` to be made with the entry, a picked one's changes by `onEditDraft` to be saved with
+// it (`pending`: either as typed before)
 export function PartyDetailForm({
   partyId,
   pending,
@@ -62,6 +63,7 @@ export function PartyDetailForm({
   onClose,
   onSaved,
   onDraft,
+  onEditDraft,
   onUse,
 }: {
   partyId?: string;
@@ -70,6 +72,7 @@ export function PartyDetailForm({
   onClose: () => void;
   onSaved: (partyId: string) => void;
   onDraft?: (made: PendingEntity) => void;
+  onEditDraft?: (edited: PendingEdit) => void;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -96,6 +99,7 @@ export function PartyDetailForm({
       onClose={onClose}
       onSaved={onSaved}
       onDraft={partyId ? undefined : onDraft}
+      onEditDraft={partyId ? onEditDraft : undefined}
       onUse={onUse}
     />
   );
@@ -110,6 +114,7 @@ function PartyDetailBody({
   onClose,
   onSaved,
   onDraft,
+  onEditDraft,
   onUse,
 }: {
   title: string;
@@ -119,6 +124,7 @@ function PartyDetailBody({
   onClose: () => void;
   onSaved: (partyId: string) => void;
   onDraft?: (made: PendingEntity) => void;
+  onEditDraft?: (edited: PendingEdit) => void;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -127,7 +133,7 @@ function PartyDetailBody({
   const { create, update, refreshAccounts } = usePartyActions();
   // one being edited starts from their details, with a blank billing address when they have none
   const [draft, setDraft] = useState<PartyDraft>(() => {
-    const d = party ? draftFrom(party) : (pending ?? { ...emptyDraft(), types: [] });
+    const d = pending ?? (party ? draftFrom(party) : { ...emptyDraft(), types: [] });
     return d.addresses.length > 0 ? d : { ...d, addresses: [emptyAddress(true)] };
   });
   const set = (patch: Partial<PartyDraft>) => {
@@ -203,6 +209,11 @@ function PartyDetailBody({
       // a new one: handed back as typed, made only with the entry
       if (onDraft) {
         onDraft({ entity: transporter ? "transporter" : "party", name: titleCase(draft.name.trim()), sub: null, input: { kind: "party", party: details }, draft });
+        return onClose();
+      }
+      // a picked one's changes: handed back as typed, saved only with the entry
+      if (onEditDraft && party) {
+        onEditDraft({ entity: transporter ? "transporter" : "party", name: titleCase(draft.name.trim()), sub: null, input: { kind: "party", party: { id: party.id, ...details } }, draft });
         return onClose();
       }
       const saved = party ? await update.mutateAsync({ id: party.id, ...details }) : await create.mutateAsync(details);

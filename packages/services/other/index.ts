@@ -11,7 +11,7 @@ import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accoun
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type LenderLoanTermsModel, type NewEntityModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
 
 // a day in India, as YYYY-MM-DD
 // a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
@@ -41,6 +41,16 @@ export default class OtherService {
     private readonly landlords = new LandlordService(accounts),
     private readonly lenders = new LenderService(accounts),
   ) {}
+
+  // inside the save: a picked entity's details changed in its popup, changed now (only the ledger's own entity)
+  private async editIn(tx: Tx, ledgerId: string, e: EntityEditModel, actor: ActorModel) {
+    const id = e.kind === "party" ? e.party.id : e.kind === "landlord" ? e.landlord.id : e.lender.id;
+    const [ledger] = await tx.select({ referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
+    if (ledger?.referenceId !== id) throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this ledger's." });
+    if (e.kind === "party") return this.parties.updateIn(tx, e.party, actor);
+    if (e.kind === "landlord") return this.landlords.updateIn(tx, e.landlord);
+    await this.lenders.updateIn(tx, e.lender);
+  }
 
   // inside the save: an entity added in its popup, made now with its ledger, whose id comes back
   private async entityIn(tx: Tx, e: NewEntityModel) {
@@ -90,6 +100,9 @@ export default class OtherService {
       const creditId =
         input.creditLedgerId ??
         (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity) : await this.accounts.createLedgerIn(tx, input.newCreditLedger!));
+      // a picked entity's details changed in its popup: changed now, before its name is read
+      if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
+      if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
       // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans
       const [debitLender, creditLender] = [await this.lenderOf(tx, debit), await this.lenderOf(tx, credit)];

@@ -13,8 +13,8 @@ import { useLedgerName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
-import type { PendingEntity } from "./pending-entity";
-import { emptyLenderLoan, emptySettle, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
+import type { PendingEdit, PendingEntity } from "./pending-entity";
+import { emptyLenderLoan, emptySettle, oldLoanOk, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
 export type NewLedger = { name: string; head: "asset" | "liability" | "income" | "expense" | "profit" | "loss" | null };
@@ -43,6 +43,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // each side: a party, transporter, landlord or lender added in its popup, made only when the entry is saved
   const [newDebitEntity, setNewDebitEntity] = useState<PendingEntity | null>(null);
   const [newCreditEntity, setNewCreditEntity] = useState<PendingEntity | null>(null);
+  // each side: a picked entity's details changed in its popup, saved only with the entry
+  const [debitEntityEdit, setDebitEntityEdit] = useState<PendingEdit | null>(null);
+  const [creditEntityEdit, setCreditEntityEdit] = useState<PendingEdit | null>(null);
+  // another ledger picked on a side: changes made to the one before go with it
+  useEffect(() => setDebitEntityEdit(null), [debitId]);
+  useEffect(() => setCreditEntityEdit(null), [creditId]);
   const [remarks, setRemarks] = useState("");
   // a lender credited: its new loan; a lender debited: the loan it settles
   const [creditLoan, setCreditLoan] = useState<LenderLoanDraft>(emptyLenderLoan);
@@ -163,8 +169,11 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const missingOf = (s: OtherStep) => {
     if (s === "details") return t("missing.remarks");
     if (s === "amount") return overCap ? t("loan.onlyCan", { amount: rupees(cap!) }) : t("missing.amount");
-    if (s === "debit" && (debit || newDebitEntity) && debitIsLender) return t("missing.settle");
-    if (s === "credit" && (credit || newCreditEntity) && creditIsLender) return t("missing.loan");
+    // (a loan filled in but its terms not saved: Save them first)
+    if (s === "debit" && (debit || newDebitEntity) && debitIsLender)
+      return debitSettle.adding && !debitSettle.saved && oldLoanOk(debitSettle, day) ? t("loan.saveFirst") : t("missing.settle");
+    if (s === "credit" && (credit || newCreditEntity) && creditIsLender)
+      return !creditLoan.saved && lenderLoanOk(creditLoan, day) ? t("loan.saveFirst") : t("missing.loan");
     const made = s === "debit" ? newDebit : newCredit;
     if (!made) return t(`missing.${s}`);
     return made.name.trim() === "" ? t("missing.name") : nameTaken(made.name) ? t("errors.taken") : t("missing.head");
@@ -196,9 +205,11 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
         debitLedgerId: newDebit || newDebitEntity ? null : debitId,
         newDebitLedger: newDebit ? { name: newDebit.name.trim(), head: newDebit.head! } : null,
         newDebitEntity: newDebitEntity?.input ?? null,
+        debitEntityEdit: debitEntityEdit?.input ?? null,
         creditLedgerId: newCredit || newCreditEntity ? null : creditId,
         newCreditLedger: newCredit ? { name: newCredit.name.trim(), head: newCredit.head! } : null,
         newCreditEntity: newCreditEntity?.input ?? null,
+        creditEntityEdit: creditEntityEdit?.input ?? null,
         amount: value,
         remarks,
         newLoan: creditIsLender ? lenderLoanInput(creditLoan) : null,
@@ -265,6 +276,10 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setNewDebitEntity,
     newCreditEntity,
     setNewCreditEntity,
+    debitEntityEdit,
+    setDebitEntityEdit,
+    creditEntityEdit,
+    setCreditEntityEdit,
     creditLoan,
     setCreditLoan,
     debitSettle,

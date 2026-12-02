@@ -485,49 +485,54 @@ export default class PartyService {
   // entry kept, and the ledger's name follows the party's short name
   async update(rawInput: UpdatePartyInputModel, actor: ActorModel): Promise<PartyModel> {
     const parsed = updatePartyInputModel.parse(rawInput);
-    const { id, addresses } = parsed;
     const details = settledDetails(parsed.details);
-    await db.transaction(async (tx) => {
-      const [party] = await tx.select({ id: partiesTable.id, types: partiesTable.types }).from(partiesTable).where(eq(partiesTable.id, id)).for("update");
-      if (!party) throw notFound();
-      // the types picked; landlord stays as it was (it's set in Entities → Landlords)
-      const types = rolesOf([...parsed.types, ...(party.types.includes("landlord") ? ["landlord"] : [])]);
-      await this.assertShortNameFree(tx, details.shortName, id);
-      await this.assertPhoneFree(tx, details.phone, id);
-      await this.assertGstinsFree(tx, addresses, id);
-      await tx.update(partiesTable).set({ ...details, types }).where(eq(partiesTable.id, id));
-
-      // the addresses: kept ones updated, new ones added, the rest retired
-      const kept = this.withDefault(addresses);
-      const keptIds = kept.map((a) => a.id).filter((a): a is string => !!a);
-      await tx
-        .update(partyAddressesTable)
-        .set({ isActive: false, isDefault: false })
-        .where(and(eq(partyAddressesTable.partyId, id), keptIds.length ? notInArray(partyAddressesTable.id, keptIds) : undefined));
-      for (const a of kept) {
-        if (a.id) {
-          const updated = await tx
-            .update(partyAddressesTable)
-            .set(addressValues(id, a))
-            .where(and(eq(partyAddressesTable.id, a.id), eq(partyAddressesTable.partyId, id)))
-            .returning({ id: partyAddressesTable.id });
-          if (updated.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Address not found." });
-        } else {
-          await tx.insert(partyAddressesTable).values(addressValues(id, a));
-        }
-      }
-
-      // its ledger's name follows, and its place follows the types
-      const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
-      await tx.update(ledgersTable).set({ name: ledgerNameOf(details), ...(await this.placeFor(tx, types)) }).where(eq(ledgersTable.id, ledger.id));
-      await this.savePaidBefore(tx, id, parsed.paidBefore);
-      await this.saveUpiIds(tx, id, parsed.upiIds);
-      await this.saveEmployment(tx, id, types, parsed.employment, actor);
-    }).catch((error: unknown) => {
+    await db.transaction((tx) => this.updateIn(tx, parsed, actor)).catch((error: unknown) => {
       if (isUniqueViolation(error)) throw violated(error).includes("phone") ? phoneTaken(details.phone ?? "", "another party") : shortNameTaken(details.shortName);
       throw error;
     });
-    return this.get({ id });
+    return this.get({ id: parsed.id });
+  }
+
+  // the same, inside another save (an Others entry that changed their details), so nothing changes unless it's saved
+  async updateIn(tx: Tx, rawInput: UpdatePartyInputModel, actor: ActorModel) {
+    const parsed = updatePartyInputModel.parse(rawInput);
+    const { id, addresses } = parsed;
+    const details = settledDetails(parsed.details);
+    const [party] = await tx.select({ id: partiesTable.id, types: partiesTable.types }).from(partiesTable).where(eq(partiesTable.id, id)).for("update");
+    if (!party) throw notFound();
+    // the types picked; landlord stays as it was (it's set in Entities → Landlords)
+    const types = rolesOf([...parsed.types, ...(party.types.includes("landlord") ? ["landlord"] : [])]);
+    await this.assertShortNameFree(tx, details.shortName, id);
+    await this.assertPhoneFree(tx, details.phone, id);
+    await this.assertGstinsFree(tx, addresses, id);
+    await tx.update(partiesTable).set({ ...details, types }).where(eq(partiesTable.id, id));
+
+    // the addresses: kept ones updated, new ones added, the rest retired
+    const kept = this.withDefault(addresses);
+    const keptIds = kept.map((a) => a.id).filter((a): a is string => !!a);
+    await tx
+      .update(partyAddressesTable)
+      .set({ isActive: false, isDefault: false })
+      .where(and(eq(partyAddressesTable.partyId, id), keptIds.length ? notInArray(partyAddressesTable.id, keptIds) : undefined));
+    for (const a of kept) {
+      if (a.id) {
+        const updated = await tx
+          .update(partyAddressesTable)
+          .set(addressValues(id, a))
+          .where(and(eq(partyAddressesTable.id, a.id), eq(partyAddressesTable.partyId, id)))
+          .returning({ id: partyAddressesTable.id });
+        if (updated.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "Address not found." });
+      } else {
+        await tx.insert(partyAddressesTable).values(addressValues(id, a));
+      }
+    }
+
+    // its ledger's name follows, and its place follows the types
+    const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
+    await tx.update(ledgersTable).set({ name: ledgerNameOf(details), ...(await this.placeFor(tx, types)) }).where(eq(ledgersTable.id, ledger.id));
+    await this.savePaidBefore(tx, id, parsed.paidBefore);
+    await this.saveUpiIds(tx, id, parsed.upiIds);
+    await this.saveEmployment(tx, id, types, parsed.employment, actor);
   }
 
   // inactive only at a zero balance (post-dated entries included) with no pending orders; its ledger follows, so

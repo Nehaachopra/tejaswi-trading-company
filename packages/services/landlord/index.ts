@@ -245,23 +245,27 @@ export default class LandlordService {
 
   // new details, address and UPI ID; the ledger's name follows the short name
   async update(rawInput: UpdateLandlordInputModel): Promise<LandlordModel> {
-    const { id, details } = updateLandlordInputModel.parse(rawInput);
+    const parsed = updateLandlordInputModel.parse(rawInput);
     await db
-      .transaction(async (tx) => {
-        const [row] = await tx.select({ id: partiesTable.id }).from(partiesTable).where(and(eq(partiesTable.id, id), isLandlord)).for("update");
-        if (!row) throw notFound();
-        await this.assertShortNameFree(tx, details.shortName, id);
-        await this.assertGstinFree(tx, details.gstin, id);
-        await tx.update(partiesTable).set(partyValues(details)).where(eq(partiesTable.id, id));
-        await this.saveAddress(tx, id, details);
-        await this.saveUpiIds(tx, id, details.upiIds);
-        const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
-        await tx.update(ledgersTable).set({ name: ledgerNameOf(details) }).where(eq(ledgersTable.id, ledger.id));
-      })
+      .transaction((tx) => this.updateIn(tx, parsed))
       .catch((error: unknown) => {
-        throw clash(error, details);
+        throw clash(error, parsed.details);
       });
-    return this.get({ id });
+    return this.get({ id: parsed.id });
+  }
+
+  // the same, inside another save (an Others entry that changed their details), so nothing changes unless it's saved
+  async updateIn(tx: Tx, rawInput: UpdateLandlordInputModel) {
+    const { id, details } = updateLandlordInputModel.parse(rawInput);
+    const [row] = await tx.select({ id: partiesTable.id }).from(partiesTable).where(and(eq(partiesTable.id, id), isLandlord)).for("update");
+    if (!row) throw notFound();
+    await this.assertShortNameFree(tx, details.shortName, id);
+    await this.assertGstinFree(tx, details.gstin, id);
+    await tx.update(partiesTable).set(partyValues(details)).where(eq(partiesTable.id, id));
+    await this.saveAddress(tx, id, details);
+    await this.saveUpiIds(tx, id, details.upiIds);
+    const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
+    await tx.update(ledgersTable).set({ name: ledgerNameOf(details) }).where(eq(ledgersTable.id, ledger.id));
   }
 
   // inactive only once no active godown is rented from them and no rent is owed to them; their ledger follows

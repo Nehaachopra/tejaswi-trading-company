@@ -15,15 +15,25 @@ import { useOtherEntry } from "./state";
 
 // the ledger debited: one picked from the list moves on by itself; a new one waits for its head
 export function DebitCard() {
-  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity } = useOtherEntry();
+  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity, debitEntityEdit, setDebitEntityEdit } = useOtherEntry();
   return (
-    <JournalLedgerSearch side="debit" value={debitId} onPick={pickDebit} made={newDebit} onMade={setNewDebit} madeEntity={newDebitEntity} onMadeEntity={setNewDebitEntity} />
+    <JournalLedgerSearch
+      side="debit"
+      value={debitId}
+      onPick={pickDebit}
+      made={newDebit}
+      onMade={setNewDebit}
+      madeEntity={newDebitEntity}
+      onMadeEntity={setNewDebitEntity}
+      entityEdit={debitEntityEdit}
+      onEntityEdit={setDebitEntityEdit}
+    />
   );
 }
 
 // the ledger credited: any but the debited one, the same way
 export function CreditCard() {
-  const { creditId, pickCredit, newCredit, setNewCredit, newCreditEntity, setNewCreditEntity, debitId } = useOtherEntry();
+  const { creditId, pickCredit, newCredit, setNewCredit, newCreditEntity, setNewCreditEntity, creditEntityEdit, setCreditEntityEdit, debitId } = useOtherEntry();
   return (
     <JournalLedgerSearch
       side="credit"
@@ -33,6 +43,8 @@ export function CreditCard() {
       onMade={setNewCredit}
       madeEntity={newCreditEntity}
       onMadeEntity={setNewCreditEntity}
+      entityEdit={creditEntityEdit}
+      onEntityEdit={setCreditEntityEdit}
       except={debitId}
     />
   );

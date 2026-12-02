@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 import { amountModel, customHeadModel, ledgerNameModel, ledgerSummaryModel } from "../accounts/model";
-import { landlordInputModel } from "../landlord/model";
-import { lenderInputModel } from "../lender/model";
-import { createPayeeInputModel } from "../party/model";
+import { landlordInputModel, updateLandlordInputModel } from "../landlord/model";
+import { lenderInputModel, updateLenderInputModel } from "../lender/model";
+import { createPayeeInputModel, updatePartyInputModel } from "../party/model";
 
 const idModel = z.string().uuid();
 
@@ -20,6 +20,15 @@ const newEntityModel = z.discriminatedUnion("kind", [
 ]);
 
 export type NewEntityModel = z.infer<typeof newEntityModel>;
+
+// a picked entity's details changed in its popup: kept in the form, changed only when the entry is saved
+const entityEditModel = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("party"), party: updatePartyInputModel }),
+  z.object({ kind: z.literal("landlord"), landlord: updateLandlordInputModel }),
+  z.object({ kind: z.literal("lender"), lender: updateLenderInputModel }),
+]);
+
+export type EntityEditModel = z.infer<typeof entityEditModel>;
 
 const dayModel = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -64,9 +73,11 @@ export const createOtherInputModel = z
     debitLedgerId: idModel.nullable().default(null),
     newDebitLedger: newLedgerModel.nullable().default(null),
     newDebitEntity: newEntityModel.nullable().default(null),
+    debitEntityEdit: entityEditModel.nullable().default(null),
     creditLedgerId: idModel.nullable().default(null),
     newCreditLedger: newLedgerModel.nullable().default(null),
     newCreditEntity: newEntityModel.nullable().default(null),
+    creditEntityEdit: entityEditModel.nullable().default(null),
     amount: amountModel,
     remarks: z.string().trim().min(1, "Say why.").max(100),
     // a lender credited: the new loan's account and terms (the amount and day are the entry's)
@@ -76,6 +87,8 @@ export const createOtherInputModel = z
   })
   .refine((o) => [o.debitLedgerId, o.newDebitLedger, o.newDebitEntity].filter((v) => v !== null).length === 1, { message: "Pick the ledger to debit, or add one.", path: ["debitLedgerId"] })
   .refine((o) => [o.creditLedgerId, o.newCreditLedger, o.newCreditEntity].filter((v) => v !== null).length === 1, { message: "Pick the ledger to credit, or add one.", path: ["creditLedgerId"] })
+  .refine((o) => o.debitEntityEdit === null || o.debitLedgerId !== null, { message: "Only a picked entity's details change.", path: ["debitEntityEdit"] })
+  .refine((o) => o.creditEntityEdit === null || o.creditLedgerId !== null, { message: "Only a picked entity's details change.", path: ["creditEntityEdit"] })
   .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId, { message: "Pick two different ledgers.", path: ["creditLedgerId"] })
   .refine(
     (o) => !o.newDebitLedger || !o.newCreditLedger || o.newDebitLedger.name.toLowerCase() !== o.newCreditLedger.name.toLowerCase(),

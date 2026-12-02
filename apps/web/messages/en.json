@@ -1986,14 +1986,16 @@
         "add": "New loan",
         "amountLeft": "Amount left",
         "onlyCan": "Only {amount} can be settled.",
-        "missingOld": "Fill in the amount left, when it was taken, the loan account number and its terms."
+        "missingOld": "Fill in the amount left, when it was taken, the loan account number and its terms.",
+        "saveFirst": "Save the loan terms first."
       },
       "addEntity": {
         "party": "New party",
         "transporter": "New transporter",
         "landlord": "New landlord",
         "lender": "New lender"
-      }
+      },
+      "editedTag": "Edited"
     },
     "salary": {
       "voucher": {

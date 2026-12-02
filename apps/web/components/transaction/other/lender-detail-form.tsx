@@ -15,7 +15,7 @@ import { useLenderActions, useLenders } from "~/providers/entities";
 import { Field, FieldRows } from "../../account/party/party-fields";
 import { type BankLender, BankSearchList, BranchSearchList, lenderLabel } from "../loans/lender-fields";
 import { chip, fieldRow } from "../shared/form-basics";
-import type { PendingEntity } from "./pending-entity";
+import type { PendingEdit, PendingEntity } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
@@ -35,17 +35,20 @@ export function LenderDetailForm({
   onClose,
   onSaved,
   onDraft,
+  onEditDraft,
 }: {
   lenderId?: string;
   pending?: LenderDraft;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
   onDraft?: (made: PendingEntity) => void;
+  // a picked one's changes, handed back to be saved with the entry
+  onEditDraft?: (edited: PendingEdit) => void;
 }) {
   const { lenders } = useLenders(true);
   const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
   if (lenderId && !lender) return null;
-  return <LenderDetailBody lender={lender ?? null} pending={pending} onClose={onClose} onSaved={onSaved} onDraft={lenderId ? undefined : onDraft} />;
+  return <LenderDetailBody lender={lender ?? null} pending={pending} onClose={onClose} onSaved={onSaved} onDraft={lenderId ? undefined : onDraft} onEditDraft={lenderId ? onEditDraft : undefined} />;
 }
 
 // the popup's form: a new one (`lender` null) or one being edited, started once from what's saved
@@ -55,12 +58,14 @@ function LenderDetailBody({
   onClose,
   onSaved,
   onDraft,
+  onEditDraft,
 }: {
   lender: { id: string; type: BankLender; name: string; branch: string | null; pan: string | null } | null;
   pending?: LenderDraft;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
   onDraft?: (made: PendingEntity) => void;
+  onEditDraft?: (edited: PendingEdit) => void;
 }) {
   const t = useTranslations("lenders");
   const tf = useTranslations("transactions.lender");
@@ -69,10 +74,11 @@ function LenderDetailBody({
   const ta = useTranslations("accounts.party.form");
   const { create, update, refreshLenders } = useLenderActions();
   const { lenders } = useLenders(true);
+  // as typed before (a new one, or a picked one's changes), else as saved
   const [type, setType] = useState<BankLender>(lender?.type ?? pending?.type ?? "bank");
-  const [name, setName] = useState(lender?.name ?? pending?.name ?? "");
-  const [branch, setBranch] = useState(lender?.branch ?? pending?.branch ?? "");
-  const [pan, setPan] = useState(lender?.pan ?? pending?.pan ?? "");
+  const [name, setName] = useState(pending?.name ?? lender?.name ?? "");
+  const [branch, setBranch] = useState(pending?.branch ?? lender?.branch ?? "");
+  const [pan, setPan] = useState(pending?.pan ?? lender?.pan ?? "");
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -90,10 +96,24 @@ function LenderDetailBody({
     setFailed(null);
     if (wrong) return;
     const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
-    // a new one: this name and branch already added is refused here; otherwise handed back, made only with the entry
+    // this name and branch another lender has: refused here
+    const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.toLowerCase();
+    const clash = (lenders ?? []).some((l) => l.id !== lender?.id && same(l.name, details.name) && same(l.branch, details.branch));
+    // a picked one's changes: handed back as typed, saved only with the entry
+    if (onEditDraft && lender) {
+      if (clash) return setFailed(t("duplicate"));
+      onEditDraft({
+        entity: "lender",
+        name: details.name,
+        sub: details.branch || null,
+        input: { kind: "lender", lender: { id: lender.id, ...details } },
+        draft: { type, ...details } satisfies LenderDraft,
+      });
+      return onClose();
+    }
+    // a new one: handed back, made only with the entry
     if (onDraft) {
-      const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.toLowerCase();
-      if ((lenders ?? []).some((l) => same(l.name, details.name) && same(l.branch, details.branch))) return setFailed(t("duplicate"));
+      if (clash) return setFailed(t("duplicate"));
       onDraft({
         entity: "lender",
         name: details.name,

@@ -29,7 +29,7 @@ import {
 } from "../../entities/landlord-sheet";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
-import type { PendingEntity } from "./pending-entity";
+import type { PendingEdit, PendingEntity } from "./pending-entity";
 
 // the three parts, side by side, one showing at a time
 const STEPS = ["personal", "address", "other"] as const;
@@ -53,6 +53,7 @@ export function LandlordDetailForm({
   onClose,
   onSaved,
   onDraft,
+  onEditDraft,
   onUse,
 }: {
   landlordId?: string;
@@ -60,6 +61,8 @@ export function LandlordDetailForm({
   onClose: () => void;
   onSaved: (landlordId: string) => void;
   onDraft?: (made: PendingEntity) => void;
+  // a picked one's changes, handed back to be saved with the entry
+  onEditDraft?: (edited: PendingEdit) => void;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -79,10 +82,11 @@ export function LandlordDetailForm({
   return (
     <LandlordDetailBody
       landlordId={landlordId ?? null}
-      start={landlord ? draftOf(landlord) : (pending ?? emptyDraft())}
+      start={pending ?? (landlord ? draftOf(landlord) : emptyDraft())}
       onClose={onClose}
       onSaved={onSaved}
       onDraft={landlordId ? undefined : onDraft}
+      onEditDraft={landlordId ? onEditDraft : undefined}
       onUse={onUse}
     />
   );
@@ -95,6 +99,7 @@ function LandlordDetailBody({
   onClose,
   onSaved,
   onDraft,
+  onEditDraft,
   onUse,
 }: {
   landlordId: string | null;
@@ -102,6 +107,7 @@ function LandlordDetailBody({
   onClose: () => void;
   onSaved: (landlordId: string) => void;
   onDraft?: (made: PendingEntity) => void;
+  onEditDraft?: (edited: PendingEdit) => void;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -160,6 +166,11 @@ function LandlordDetailBody({
     // a new one: handed back as typed, made only with the entry
     if (onDraft) {
       onDraft({ entity: "landlord", name: titleCase(draft.name.trim()), sub: null, input: { kind: "landlord", landlord: detailsOf(draft) }, draft });
+      return onClose();
+    }
+    // a picked one's changes: handed back as typed, saved only with the entry
+    if (onEditDraft && landlordId) {
+      onEditDraft({ entity: "landlord", name: titleCase(draft.name.trim()), sub: null, input: { kind: "landlord", landlord: { id: landlordId, details: detailsOf(draft) } }, draft });
       return onClose();
     }
     try {

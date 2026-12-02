@@ -82,20 +82,23 @@ export default class LenderService {
   }
 
   async update(rawInput: UpdateLenderInputModel): Promise<LenderModel> {
-    const { id, ...details } = updateLenderInputModel.parse(rawInput);
     const lender = await db
-      .transaction(async (tx) => {
-        const [row] = await tx.update(lendersTable).set(details).where(eq(lendersTable.id, id)).returning();
-        if (!row) throw notFound();
-        const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
-        await tx.update(ledgersTable).set({ name: ledgerNameOf(details) }).where(eq(ledgersTable.id, ledger.id));
-        await tx.update(duesTable).set({ partyName: details.name.slice(0, 150) }).where(eq(duesTable.lenderId, id));
-        return row;
-      })
+      .transaction((tx) => this.updateIn(tx, rawInput))
       .catch((error: unknown) => {
         throw taken(error);
       });
     return summary(lender);
+  }
+
+  // the same, inside another save (an Others entry that changed its details), so nothing changes unless it's saved
+  async updateIn(tx: Tx, rawInput: UpdateLenderInputModel) {
+    const { id, ...details } = updateLenderInputModel.parse(rawInput);
+    const [row] = await tx.update(lendersTable).set(details).where(eq(lendersTable.id, id)).returning();
+    if (!row) throw notFound();
+    const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
+    await tx.update(ledgersTable).set({ name: ledgerNameOf(details) }).where(eq(ledgersTable.id, ledger.id));
+    await tx.update(duesTable).set({ partyName: details.name.slice(0, 150) }).where(eq(duesTable.lenderId, id));
+    return row;
   }
 
   // inactive only once it has no loan left to repay
