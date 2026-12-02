@@ -66,8 +66,9 @@ function ReceiptEntry({ isAdmin, onDiscard }: { isAdmin: boolean; onDiscard: () 
   );
 }
 
-// the page: what shows while it loads or can't, then the card on its own with the summary
-function ReceiptEntryView() {
+// the page: what shows while it loads or can't, then the card on its own with the summary (`title`: an edit's, from
+// History)
+export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
   const {
     t,
     tr,
@@ -99,18 +100,19 @@ function ReceiptEntryView() {
     bankLoan,
     addingOldLoan,
   } = useReceiptEntry();
+  const title = ownTitle ?? tr("title");
 
   // the bank accounts and balances first, so where it came into shows what each holds from the start
   if (loading)
     return (
-      <EntryNote title={tr("title")} loading>
+      <EntryNote title={title} loading>
         {tc("looking")}
       </EntryNote>
     );
   // they couldn't be had, even after the retries: say so, and Try again
   if (loadFailed)
     return (
-      <EntryNote title={tr("title")} failed onRetry={retryLoad}>
+      <EntryNote title={title} failed onRetry={retryLoad}>
         {t("loadFailed")}
       </EntryNote>
     );
@@ -129,7 +131,7 @@ function ReceiptEntryView() {
   );
   return (
     <EntryPage
-      title={tr("title")}
+      title={title}
       summaryLabel={tpf("summary")}
       showBar={kind !== null}
       bar={

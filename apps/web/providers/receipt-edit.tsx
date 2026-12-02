@@ -5,19 +5,15 @@ import { trpc } from "~/trpc/client";
 
 type EditReceiptIn = RouterInputs["transactions"]["receipt"]["edit"];
 export type ReceiptForEdit = RouterOutputs["transactions"]["receipt"]["forEdit"];
-export type MoneySources = RouterOutputs["transactions"]["payment"]["sources"];
 
-// a receipt being edited (the admin's): the receipt as it was saved, and cash and the bank accounts it can come into
+// a receipt being edited (the admin's): the receipt as it was saved, what it put in and on whom
 export function useReceiptForEdit(transactionId: string) {
-  const receipt = trpc.transactions.receipt.forEdit.useQuery({ transactionId });
-  const sources = trpc.transactions.payment.sources.useQuery();
-  const reads = [receipt, sources];
+  const read = trpc.transactions.receipt.forEdit.useQuery({ transactionId });
   return {
-    data: receipt.data ?? null,
-    sources: sources.data ?? null,
-    loading: reads.some((r) => r.isPending),
-    loadFailed: reads.some((r) => r.isError),
-    retry: () => reads.forEach((r) => r.isError && void r.refetch()),
+    data: read.data ?? null,
+    loading: read.isPending,
+    loadFailed: read.isError,
+    retry: () => void read.refetch(),
   };
 }
 

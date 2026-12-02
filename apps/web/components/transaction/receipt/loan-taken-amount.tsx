@@ -15,7 +15,9 @@ import { useReceiptEntry } from "./state";
 // typed, To receive (nothing taken off, so no arrow), then Left to receive with its slider and the cards. A bank's or
 // NBFC's loan is a new lender's own: nothing owed before, and it comes into a bank account only
 export function LoanTakenAmount() {
-  const { t, tc, amount, typeAmount, tried, value, into, from, bankLoan, gridPlaces } = useReceiptEntry();
+  const { editing, t, tc, amount, typeAmount, tried, value, into, from, bankLoan, gridPlaces } = useReceiptEntry();
+  // an edit (History): what came in stays as saved, so no box, and To receive reads Received
+  const receiveLabel = editing ? t("received") : t("toReceive");
   const tpick = useTranslations("transactions.picker");
   // "Old due", as a sale's and a purchase's breakup start
   const tsale = useTranslations("transactions.sale");
@@ -46,7 +48,7 @@ export function LoanTakenAmount() {
       breakupLabel={tpick("loanDue")}
       leftSide={[{ key: "loanDue", label: tpick("loanDue"), amount: after }]}
       // the amount, typed (or said into its mic)
-      amountBox={(arrow) => (
+      amountBox={editing ? null : (arrow) => (
         <TypedBanner
           slot={arrow}
           id="amount-field"
@@ -59,13 +61,13 @@ export function LoanTakenAmount() {
       headings
       // To receive: the amount itself (nothing taken off), so no arrow
       second={{
-        label: <span className="font-semibold">{t("toReceive")}</span>,
+        label: <span className="font-semibold">{receiveLabel}</span>,
         value: (
           <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
             {rupees(value)}
           </span>
         ),
-        title: t("toReceive"),
+        title: receiveLabel,
       }}
       amount={value}
       placed={placed}

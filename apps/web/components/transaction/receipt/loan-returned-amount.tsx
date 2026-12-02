@@ -15,7 +15,9 @@ import { useReceiptEntry } from "./state";
 // what's left, with a line saying so), To receive (nothing taken off, so no arrow), then Left to receive with its
 // slider and the cards
 export function LoanReturnedAmount() {
-  const { t, tc, amount, typeAmount, tried, value, into, loan, loanOver, gridPlaces } = useReceiptEntry();
+  const { editing, t, tc, amount, typeAmount, tried, value, into, loan, loanOver, gridPlaces } = useReceiptEntry();
+  // an edit (History): what came in stays as saved, so no box, and To receive reads Received
+  const receiveLabel = editing ? t("received") : t("toReceive");
   const due = loan?.left ?? 0;
   // typed past what's left: cut there, and said why (gone once the amount changes again)
   const [capped, setCapped] = useState(false);
@@ -40,7 +42,7 @@ export function LoanReturnedAmount() {
       breakupLabel={t("dueBreakup")}
       leftSide={[{ key: "left", label: t("dueLeft"), amount: left }]}
       // the amount, typed (or said into its mic), never more than is left on the loan: cut there, with a line
-      amountBox={(arrow) => (
+      amountBox={editing ? null : (arrow) => (
         <>
           <TypedBanner
             slot={arrow}
@@ -67,13 +69,13 @@ export function LoanReturnedAmount() {
       second={
         value > 0
           ? {
-              label: <span className="font-semibold">{t("toReceive")}</span>,
+              label: <span className="font-semibold">{receiveLabel}</span>,
               value: (
                 <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
                   {rupees(value)}
                 </span>
               ),
-              title: t("toReceive"),
+              title: receiveLabel,
             }
           : undefined
       }

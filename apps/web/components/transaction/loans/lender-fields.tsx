@@ -540,6 +540,7 @@ export function LenderFields({
   onChange,
   tried,
   stepwise = false,
+  locked = false,
 }: {
   type: BankLender;
   draft: LenderDraft;
@@ -549,6 +550,8 @@ export function LenderFields({
   // NBFC once its name stops being typed), with Edit details for its branch (and PAN); the loan's account number and
   // EMI come only once there's a lender. A picked lender's Edit details changes it right here
   stepwise?: boolean;
+  // an edit (History): the lender stays, only the loan's account and EMI change
+  locked?: boolean;
 }) {
   const t = useTranslations("transactions.lender");
   const lenders = useLenders(false);
@@ -569,10 +572,14 @@ export function LenderFields({
     // as a picked party shows: the name, then the branch under it with its pin
     <PickedCard
       onEdit={stepwise ? () => setEditingPicked((on) => !on) : undefined}
-      onChange={() => {
-        setEditingPicked(false);
-        onChange({ picked: null });
-      }}
+      onChange={
+        locked
+          ? undefined
+          : () => {
+              setEditingPicked(false);
+              onChange({ picked: null });
+            }
+      }
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="min-w-0 truncate font-heading text-base font-bold">

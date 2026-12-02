@@ -18,11 +18,22 @@ type LoggedBank = { bankDetailsId: string; amount: number; mode: string | null; 
 type LoggedPaidFrom = { cash: number; banks: LoggedBank[] };
 
 // under a document (not printed): its edits, newest first, as History's rows: when and by whom, then the date and the
-// total when they changed, the old one struck off and the new one beside it. `detailed` (a payment): every change
-// it keeps, each bank account's mode and reference, the cash reference, remarks, payee and a loan given's terms too
-export function EditLog({ edits, detailed = false }: { edits: HistoryTransaction["edits"]; detailed?: boolean }) {
+// total when they changed, the old one struck off and the new one beside it. `detailed` (a payment or a receipt): every
+// change it keeps, each bank account's mode and reference, the cash reference, remarks, payee and a loan's terms too;
+// `flow` names where the money went (Paid from) or came in (Received in)
+export function EditLog({
+  edits,
+  detailed = false,
+  flow = "payment",
+}: {
+  edits: HistoryTransaction["edits"];
+  detailed?: boolean;
+  flow?: "payment" | "receipt";
+}) {
   const t = useTranslations("history.editLog");
   const tv = useTranslations("transactions.voucher");
+  // a payment's own words (Paid from)
+  const tp = useTranslations("transactions.payment.voucher");
   const tf = useTranslations("transactions.loan.frequencies");
   const bankName = useBankName();
   const locale = useLocale();
@@ -56,7 +67,7 @@ export function EditLog({ edits, detailed = false }: { edits: HistoryTransaction
       if (was && is && (was.referenceNumber ?? "") !== (is.referenceNumber ?? ""))
         rows.push({ key: `${key}-${id}-ref`, label: t("bankReference", { account }), old: plain(was.referenceNumber), now: plain(is.referenceNumber) });
     }
-    return rows.length > 0 ? [{ key: `${key}-group`, group: tv("receivedIn") }, ...rows] : [];
+    return rows.length > 0 ? [{ key: `${key}-group`, group: flow === "payment" ? tp("receivedIn") : tv("receivedIn") }, ...rows] : [];
   };
 
   // each change of an edit as its rows, in the order the payment form asks them
@@ -74,14 +85,19 @@ export function EditLog({ edits, detailed = false }: { edits: HistoryTransaction
     };
     add("date", day);
     add("paidTo", (v) => (typeof v === "string" ? titleCase(v) : "—"));
+    add("receivedFrom", (v) => (typeof v === "string" ? titleCase(v) : "—"));
     add("payee", (v) => (typeof v === "string" ? titleCase(v) : "—"));
     add("interestRate", (v) => (typeof v === "number" ? `${v}%` : "—"));
     add("frequency", (v) => (typeof v === "string" ? tf(v as never) : "—"));
     add("dueOn", (v) => (typeof v === "string" ? day(v) : t("none")));
+    // a bank's or NBFC's loan: its EMIs and the loan's account there
+    add("emiCount", (v) => (typeof v === "number" ? String(v) : "—"));
+    add("emiAmount", money);
+    add("loanAccountNumber", plain);
     add("total", money);
     add("tds", money);
     add("advance", money);
-    const from = c("paidFrom");
+    const from = c("paidFrom") ?? c("receivedIn");
     if (from) rows.push(...paidFromRows(`${key}-from`, from.old as LoggedPaidFrom, from.new as LoggedPaidFrom));
     add("cashReference", plain);
     add("remarks", plain);

@@ -272,12 +272,12 @@ const receiptRouter = router({
     .input(editReceiptInputModel)
     .output(z.object({ transactionId: z.string().uuid() }))
     .mutation(({ ctx, input }) => {
-      checkDate(input.dateTime, ctx.session.user.role);
+      checkDate(input.receipt.dateTime, ctx.session.user.role);
       const save = () => {
         limitSaves(ctx.session.user.id);
         return receiptEditService.edit(input, ctx.session.user);
       };
-      return input.saveKey ? onceFor(ctx.session.user.id, input.saveKey, save) : save();
+      return input.receipt.saveKey ? onceFor(ctx.session.user.id, input.receipt.saveKey, save) : save();
     }),
 
   // the ledgers it moved with their balances now, for the page after a save; the admin's only (staff never see

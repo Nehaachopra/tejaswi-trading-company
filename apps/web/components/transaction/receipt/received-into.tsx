@@ -35,6 +35,8 @@ export function useReceiptCards(): AccountCardsApi {
     setMode: e.setGridMode,
     tried: e.tried,
     capAtHeld: false,
+    // an edit: the places and amounts as saved
+    locked: e.editing,
     hideHeld: true,
     modeRows: true,
     placeFirst: true,

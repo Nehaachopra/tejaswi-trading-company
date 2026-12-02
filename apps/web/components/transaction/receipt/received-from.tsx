@@ -63,6 +63,7 @@ export function LoanCards() {
     loanOver,
     movesOn,
     oldLoan,
+    editing,
     tried,
     setTried,
   } = useReceiptEntry();
@@ -123,7 +124,8 @@ export function LoanCards() {
                 }
               : undefined
           }
-          onChange={() => setLoan(null)}
+          // an edit (History): the loan stays, only its details and terms change
+          onChange={editing ? undefined : () => setLoan(null)}
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-semibold">{titleCase(loan.partyName)}</span>
@@ -259,9 +261,12 @@ export function LoanTakenFrom() {
     setFrom,
     setNewParty,
     tried,
+    editing,
   } = useReceiptEntry();
   return (
     <>
+      {/* (an edit: who lent it stays, so no chips) */}
+      {!editing && (
       <div role="radiogroup" aria-label={tl("lender")} className="flex flex-wrap gap-2">
         {LENDERS.map((l) => (
           <button
@@ -282,6 +287,7 @@ export function LoanTakenFrom() {
           </button>
         ))}
       </div>
+      )}
       {bankLoan && (
         <LenderFields
           key={bankLoan}
@@ -290,6 +296,7 @@ export function LoanTakenFrom() {
           onChange={(patch) => setBankLender((d) => ({ ...d, ...patch }))}
           tried={tried}
           stepwise
+          locked={editing}
         />
       )}
       {lender === "individual" && <FromPicker />}
@@ -316,6 +323,7 @@ export function FromPicker() {
     matched,
     movesOn,
     setTried,
+    editing,
   } = useReceiptEntry();
   const ownLedger = LEDGER_KINDS.includes(kind!);
   return (
@@ -338,6 +346,8 @@ export function FromPicker() {
             ? () => setEditingFrom((on) => !on)
             : undefined
         }
+        // an edit (History): who it came from stays, only their details change
+        locked={editing}
         placeholder={fromParty ? tc("hints.from") : tpf("searchLedger")}
       />
 
@@ -392,7 +402,7 @@ export function FromPicker() {
 // a scrap sale's buyer, whose address goes on the invoice: a customer found, or (the admin) a new one added right
 // here, made a customer with the receipt; on its own card (Bought by) after the ledger. Picking one moves on by itself
 export function BuyerPicker() {
-  const { isAdmin, tc, buyer, setBuyer, buyerDraft, setBuyerDraft, buyerMatched, movesOn } =
+  const { isAdmin, tc, buyer, setBuyer, buyerDraft, setBuyerDraft, buyerMatched, movesOn, editing } =
     useReceiptEntry();
   // back on this card with a new buyer left empty: the search again
   useEffect(() => {
@@ -412,6 +422,8 @@ export function BuyerPicker() {
         }}
         canAdd={isAdmin}
         addParty
+        // an edit (History): who bought it stays
+        locked={editing}
         placeholder={tc("hints.from")}
       />
       {buyer?.kind === "party" && (

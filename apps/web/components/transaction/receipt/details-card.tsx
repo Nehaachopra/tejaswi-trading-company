@@ -10,8 +10,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { indiaDay } from "../../account/balance";
-import { earliestDay, fieldRow } from "../shared/form-basics";
+import { fieldRow } from "../shared/form-basics";
 import { input, REFERENCE_MAX, REMARKS_MAX } from "./shared";
 import { useReceiptEntry } from "./state";
 
@@ -67,8 +66,9 @@ export function DetailsCard() {
 
 // the day, then Save with the total on it, and why a save failed
 export function SaveBlock() {
-  const { t, tc, tr, isAdmin, day, setDay, tried, total, saving, creating, save, saveError } =
+  const { t, tc, tr, day, setDay, dayMin, dayMax, editing, tried, total, saving, creating, save, saveError } =
     useReceiptEntry();
+  const te = useTranslations("history.receipt.edit");
   const busy = saving || creating;
   return (
     <>
@@ -83,14 +83,10 @@ export function SaveBlock() {
             calendar
             calendarBeside
             value={day}
-            min={earliestDay(isAdmin)}
-            max={indiaDay(new Date())}
+            min={dayMin}
+            max={dayMax}
             // a day typed outside what the picker offers is left as it was
-            onChange={(d) =>
-              setDay(
-                d !== "" && (d > indiaDay(new Date()) || d < (earliestDay(isAdmin) ?? "")) ? day : d,
-              )
-            }
+            onChange={(d) => setDay(d !== "" && (d > dayMax || d < dayMin) ? day : d)}
             calendarLabel={tc("q.date")}
             aria-invalid={(tried && day === "") || undefined}
             className={input(day === "")}
@@ -109,11 +105,11 @@ export function SaveBlock() {
         {busy ? (
           <>
             <Spinner className="size-5" />
-            <span>{t("saving")}</span>
+            <span>{editing ? te("saving") : t("saving")}</span>
           </>
         ) : (
           <>
-            <span>{tr("save")}</span>
+            <span>{editing ? te("save") : tr("save")}</span>
             <span className="tabular">{rupees(total)}</span>
           </>
         )}

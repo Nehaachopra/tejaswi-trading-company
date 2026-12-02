@@ -13,6 +13,7 @@ import { rupees, titleCase } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { usePickableLedgers } from "~/providers/accounts";
 import { useLoansGiven, useReceipt } from "~/providers/receipt";
+import { type ReceiptForEdit } from "~/providers/receipt-edit";
 import {
   appOfUpi,
   type BankMode,
@@ -44,6 +45,7 @@ import { useOldLoan } from "../loans/old-loan-form";
 import { type LedgerChoice, type ReceiptKind } from "../pickers/ledger-picker";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { refOkFor } from "../shared/bank-mode";
+import { earliestDay } from "../shared/form-basics";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import {
@@ -61,15 +63,85 @@ import {
 
 let morePartKeys = 0;
 
+// a saved receipt being edited (from History): the receipt as saved, and its own save over it
+export type ReceiptEdit = {
+  saved: ReceiptForEdit;
+  save: (input: Parameters<ReturnType<typeof useReceipt>["saveReceipt"]>[0]) => Promise<unknown>;
+  saving: boolean;
+  done: boolean;
+};
+
+// an effect for a change only: it skips the first render, so what an edit starts from isn't wiped as the form opens
+// (for a new receipt nothing is there yet, so skipping it changes nothing). It runs only when a dep's value really
+// differs from the last seen, so React running effects twice as the form opens never counts as a change
+function useOnChange(effect: () => void, deps: unknown[]) {
+  const last = useRef(deps);
+  useEffect(() => {
+    const changed = deps.some((d, i) => !Object.is(d, last.current[i]));
+    last.current = deps;
+    if (changed) effect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the deps are the caller's
+  }, deps);
+}
+
+// what an edit starts from: the saved answers, in the form's own shapes
+function seedOf(e: ReceiptEdit | undefined) {
+  if (!e) return null;
+  const s = e.saved;
+  const into: "cash" | "bank" | "both" = s.banks.length === 0 ? "cash" : s.cashAmount > 0 ? "both" : "bank";
+  // a customer's and interest's amount is before the TDS they deducted; anyone else's is what came in
+  const typed =
+    s.receivedFor === "customer" || s.receivedFor === "interestReceived"
+      ? Math.round((s.amount + s.tdsAmount) * 100) / 100
+      : s.amount;
+  const lt = s.loanTerms;
+  return {
+    into,
+    gridTexts: {
+      ...(into === "both" ? { cash: String(s.cashAmount) } : {}),
+      ...Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, String(b.amount)])),
+    } as Record<string, string>,
+    gridModes: Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, b.mode])) as Record<string, BankMode | null>,
+    refs: Object.fromEntries(
+      s.banks.filter((b) => b.mode && b.referenceNumber).map((b) => [b.bankDetailsId, { mode: b.mode!, text: b.referenceNumber! }]),
+    ) as Record<string, { mode: BankMode; text: string }>,
+    amount: String(typed),
+    from: s.from ? ({ kind: "ledger", ledger: s.from } as LedgerChoice) : null,
+    buyer: s.buyer ? ({ kind: "ledger", ledger: s.buyer } as LedgerChoice) : null,
+    lender: (s.receivedFor === "loanTaken" ? (s.lender ? s.lender.lender.type : "individual") : null) as Lender | null,
+    bankLender: s.lender
+      ? {
+          ...emptyLender(),
+          picked: s.lender.lender,
+          account: s.lender.loanAccountNumber,
+          emi: s.lender.emiAmount != null ? String(s.lender.emiAmount) : "",
+        }
+      : emptyLender(),
+    terms: lt && lt.interestRate !== null ? { rate: String(lt.interestRate), frequency: lt.frequency } : emptyLoan(),
+    repayment: (lt?.emiCount != null ? "emi" : "interest") as "interest" | "emi",
+    emiCount: lt?.emiCount != null ? String(lt.emiCount) : "",
+    dueOn: lt?.dueOn ?? "",
+    tdsOnIt: s.tdsAmount > 0,
+    tdsRate: s.tdsRate !== null ? String(s.tdsRate) : "",
+    day: indiaDay(s.dateTime),
+  };
+}
+
 // everything the receipt form holds and works out: what's typed, what the server says, and the moves between cards.
 // Made once in ReceiptEntry; every card reads it with useReceiptEntry()
 export function useReceiptEntryState({
   isAdmin,
   onDiscard,
+  edit,
 }: {
   isAdmin: boolean;
   onDiscard: () => void;
+  edit?: ReceiptEdit;
 }) {
+  // editing: the saved receipt and what the form starts from
+  const editing = !!edit;
+  const ed = edit?.saved;
+  const [seed] = useState(() => seedOf(edit));
   const t = useTranslations("transactions.receipt.form");
   const tr = useTranslations("transactions.receipt");
   const tk = useTranslations("transactions.receipt.kinds");
@@ -85,39 +157,66 @@ export function useReceiptEntryState({
   // the bank accounts, what cash and each account hold today (null for staff), and the save
   const {
     banks,
-    sources,
+    sources: sourcesNow,
     loading,
     loadFailed,
     retryLoad,
     saveReceipt,
-    saving: creating,
-    saved,
+    saving: newSaving,
+    saved: newSaved,
   } = useReceipt();
+  const creating = edit ? edit.saving : newSaving;
+  const saved = edit ? edit.done : newSaved;
+  // editing: cash and each account hold what they do today less what this receipt put into them
+  const sources =
+    ed && sourcesNow
+      ? {
+          ...sourcesNow,
+          cash: sourcesNow.cash === null ? null : Math.round((sourcesNow.cash - ed.cashAmount) * 100) / 100,
+          banks: sourcesNow.banks.map((b) => {
+            const own = ed.banks.find((x) => x.bankDetailsId === b.id)?.amount ?? 0;
+            return { ...b, available: b.available === null ? null : Math.round((b.available - own) * 100) / 100 };
+          }),
+        }
+      : sourcesNow;
 
   // the answers
-  const [kind, setKind] = useState<ReceiptKind | null>(null);
+  const [kind, setKind] = useState<ReceiptKind | null>(ed?.receivedFor ?? null);
   // capital: the Capital ledger's balance loaded as soon as it's picked, so the Amount stage's Capital breakup is
   // there when it opens (the admin only: staff see no balances)
   usePickableLedgers({ purpose: "receipt", receiptKind: "capital" }, isAdmin && kind === "capital");
-  const [from, setFrom] = useState<LedgerChoice>(null);
+  const [fromPicked, setFrom] = useState<LedgerChoice>(seed?.from ?? null);
+  // editing: the ledger it came from shows its balance as it was before this receipt, however it's picked
+  const from: LedgerChoice = ((c) => {
+    if (!ed?.from || c?.kind !== "ledger" || c.ledger.id !== ed.from.id || !c.ledger.balance) return c;
+    const today = c.ledger.balance.today;
+    const signed = Math.round(((today.side === "debit" ? 1 : -1) * today.amount - ed.fromEffect) * 100) / 100;
+    return {
+      kind: "ledger",
+      ledger: {
+        ...c.ledger,
+        balance: { ...c.ledger.balance, today: { ...today, amount: Math.abs(signed), side: signed < 0 ? "credit" : "debit" } },
+      },
+    };
+  })(fromPicked);
   // a scrap sale: the party who bought it, picked under Scrap sale, or a new one's details
-  const [buyer, setBuyer] = useState<LedgerChoice>(null);
+  const [buyer, setBuyer] = useState<LedgerChoice>(seed?.buyer ?? null);
   const [buyerDraft, setBuyerDraft] = useState<PartyDraft>(() => emptyParty());
   const [newParty, setNewParty] = useState<PartyDraft>(() => emptyParty());
-  const [lender, setLender] = useState<Lender | null>(null);
-  const [bankLender, setBankLender] = useState<LenderDraft>(emptyLender);
-  const [loan, setLoan] = useState<Loan | null>(null);
-  const [terms, setTerms] = useState<LoanDraft>(emptyLoan);
-  const [dueOn, setDueOn] = useState("");
+  const [lender, setLender] = useState<Lender | null>(seed?.lender ?? null);
+  const [bankLender, setBankLender] = useState<LenderDraft>(() => seed?.bankLender ?? emptyLender());
+  const [loan, setLoan] = useState<Loan | null>(ed?.loan ?? null);
+  const [terms, setTerms] = useState<LoanDraft>(() => seed?.terms ?? emptyLoan());
+  const [dueOn, setDueOn] = useState(seed?.dueOn ?? "");
   // a bank's or NBFC's loan: paid back with interest and repayments, or a number of EMIs (its EMI amount kept with the
   // lender, as the lender's loan has it)
-  const [repayment, setRepayment] = useState<"interest" | "emi">("interest");
-  const [emiCount, setEmiCount] = useState("");
-  const [amount, setAmount] = useState("");
-  const [tdsOnIt, setTdsOnIt] = useState(false);
-  const [tdsRate, setTdsRate] = useState("");
+  const [repayment, setRepayment] = useState<"interest" | "emi">(seed?.repayment ?? "interest");
+  const [emiCount, setEmiCount] = useState(seed?.emiCount ?? "");
+  const [amount, setAmount] = useState(seed?.amount ?? "");
+  const [tdsOnIt, setTdsOnIt] = useState(seed?.tdsOnIt ?? false);
+  const [tdsRate, setTdsRate] = useState(seed?.tdsRate ?? "");
   // where it came into: cash, the bank, or cash and the bank together
-  const [into, setInto] = useState<"cash" | "bank" | "both" | null>(null);
+  const [into, setInto] = useState<"cash" | "bank" | "both" | null>(seed?.into ?? null);
   const [bankId, setBankId] = useState<string | null>(null);
   // into both: the cash part (the bank takes the rest), and which part's field is being typed in with the bank's as
   // typed (the cash part is kept; the bank's follows)
@@ -145,25 +244,31 @@ export function useReceiptEntryState({
   const [foldedCards, setFoldedCards] = useState<string[]>([]);
   const setMorePart = (key: string, patch: Partial<MorePart>) =>
     setMoreParts((all) => all.map((m) => (m.key === key ? { ...m, ...patch } : m)));
-  const [day, setDay] = useState(() => indiaDay(new Date()));
+  const [day, setDay] = useState(() => seed?.day ?? indiaDay(new Date()));
+  // the days it can be dated: an edit within its own month; a new one today or before (staff a few days back)
+  const dayMin = ed?.dayMin ?? earliestDay(isAdmin) ?? "";
+  const dayMax = ed?.dayMax ?? indiaDay(new Date());
   // each bank account's UTR or cheque number (by card key; the first is "first"), with how it came in when typed: one
   // typed for another way is dropped. A box left shows what's wrong with it
-  const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
+  const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>(seed?.refs ?? {});
   const [refLeft, setRefLeft] = useState<string[]>([]);
   // the cash part's own reference (a bill or voucher number)
-  const [cashRef, setCashRef] = useState("");
-  const [remarks, setRemarks] = useState("");
+  const [cashRef, setCashRef] = useState(ed?.cashReferenceNumber ?? "");
+  const [remarks, setRemarks] = useState(ed?.remarks ?? "");
   // the amount's breakdown, opened from the arrow beside its field
   // interest received: the months it's for, or what was typed in from a statement instead
   const [interestMonths, setInterestMonths] = useState("12");
-  const [interestTyped, setInterestTyped] = useState<string | null>(null);
+  // (an edited interest receipt starts with what was received, as typed)
+  const [interestTyped, setInterestTyped] = useState<string | null>(
+    ed?.receivedFor === "interestReceived" && seed ? seed.amount : null,
+  );
   const [saveError, setSaveError] = useState<string | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
   // the red marks clear once anything on the amount card changes; they come back only on the next tap
   useEffect(() => setTried(false), [amount, into, bankId, bankMode, cashPart, moreParts]);
   // another place starts with the first account alone
-  useEffect(() => setMoreParts([]), [into]);
+  useOnChange(() => setMoreParts([]), [into]);
   // the picked party, lender or ledger being changed right here
   const [editingFrom, setEditingFrom] = useState(false);
   const fromLedgerId = from?.kind === "ledger" ? from.ledger.id : null;
@@ -172,14 +277,15 @@ export function useReceiptEntryState({
   const scrap = from?.kind === "ledger" && from.ledger.key === "scrapSale";
   // the buyer starts again for another ledger or another kind; Change on the ledger and Scrap sale picked again keeps
   // a buyer already filled in
-  const buyerLedger = useRef<string | null>(null);
+  // (an edit starts with its saved buyer's ledger seen, so the buyer stays)
+  const buyerLedger = useRef<string | null>(seed?.from?.kind === "ledger" ? seed.from.ledger.id : null);
   useEffect(() => {
     if (fromLedgerId === null || fromLedgerId === buyerLedger.current) return;
     buyerLedger.current = fromLedgerId;
     setBuyer(null);
     setBuyerDraft(emptyParty());
   }, [fromLedgerId]);
-  useEffect(() => {
+  useOnChange(() => {
     buyerLedger.current = null;
     setBuyer(null);
     setBuyerDraft(emptyParty());
@@ -240,10 +346,10 @@ export function useReceiptEntryState({
     receiveTyped && tdsTaken ? Math.round(typed * (1 - tdsValue / 100) * 100) / 100 : typed;
   // the TDS, as the server works it out from what came in
   const tdsAmount = tdsTaken ? tdsOn(value, tdsValue) : 0;
-  useEffect(() => {
+  useOnChange(() => {
     setTdsOnIt(false);
     setTdsRate(kind ? (TDS_RATE[kind] ?? "") : "");
-  }, [kind, from, loan?.id]);
+  }, [kind, fromPicked, loan?.id]);
   // what it settles: what came in and the TDS taken from it
   const total = Math.round((value + tdsAmount) * 100) / 100;
   // a scrap sale's GST, taken out of what came in at the law's rate (the split into CGST + SGST or IGST is the server's,
@@ -257,7 +363,7 @@ export function useReceiptEntryState({
     ? Math.round((loan!.left * loan!.interestRate! * Number(interestMonths)) / 12) / 100
     : 0;
   const interestDue = interestTyped !== null ? Number(interestTyped) || 0 : interestWorked;
-  useEffect(() => setInterestTyped(null), [loan?.id]);
+  useOnChange(() => setInterestTyped(null), [loan?.id]);
   useEffect(() => {
     if (interestCalc) setAmount(interestDue > 0 ? String(interestDue) : "");
   }, [interestCalc, interestDue]);
@@ -277,7 +383,7 @@ export function useReceiptEntryState({
       : dueShown !== null && from?.kind === "ledger"
         ? from.ledger.id
         : null;
-  const filledFor = useRef<string | null>(null);
+  const filledFor = useRef<string | null>(ed ? (ed.loan?.id ?? ed.from?.id ?? null) : null);
   const autoFilled = useRef(false);
   const pickKey =
     kind === "loanReturned" ? (loan?.id ?? null) : from?.kind === "ledger" ? from.ledger.id : null;
@@ -438,8 +544,8 @@ export function useReceiptEntryState({
   // typed. The first account with an amount is the bank's main part (bankId, firstAmount, bankMode), the others its
   // more parts, the cash box the cash part
   const usesGrid = into === "bank" || into === "both";
-  const [gridTexts, setGridTexts] = useState<Record<string, string>>({});
-  const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>({});
+  const [gridTexts, setGridTexts] = useState<Record<string, string>>(seed?.gridTexts ?? {});
+  const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>(seed?.gridModes ?? {});
   const gridIds = [...(into === "both" ? ["cash"] : []), ...(banks ?? []).map((b) => b.id)];
   const gridPlaces: GridPlace[] = gridIds.map((id) => {
     const b = banks?.find((x) => x.id === id);
@@ -518,7 +624,8 @@ export function useReceiptEntryState({
   // the cards that apply now; one shows at a time, and Next moves on once it's filled in
   // capital has one ledger, Capital, so it asks for none
   const steps: Step[] = [
-    "kind",
+    // (an edit: what it was received for stays, so its card is left out)
+    ...(editing ? [] : (["kind"] as Step[])),
     ...(kind === "capital" ? [] : (["from"] as Step[])),
     // a scrap sale: who bought it, on a card of its own after the ledger
     ...(scrap ? (["buyer"] as Step[]) : []),
@@ -526,7 +633,9 @@ export function useReceiptEntryState({
     "amount",
     "details",
   ];
-  const [at, setAt] = useState<Step>("kind");
+  // an edit opens on Received from (capital, with none: on the Amount)
+  const firstStep: Step = !ed ? "kind" : ed.receivedFor === "capital" ? "amount" : "from";
+  const [at, setAt] = useState<Step>(firstStep);
   // a card that no longer applies (loan terms, once it isn't a loan) gives way to the amount
   const current: Step = steps.includes(at) ? at : "amount";
 
@@ -541,12 +650,13 @@ export function useReceiptEntryState({
   // a summary line can go back to any card up to the first one not yet filled in
   const reachable = (s: Step) => {
     const pos = steps.indexOf(s === "into" ? "amount" : s);
-    return pos <= (ready ? steps.length - 1 : firstOpen);
+    // (a card the form doesn't show, an edit's Received for, is only read)
+    return pos !== -1 && pos <= (ready ? steps.length - 1 : firstOpen);
   };
   // phones: the summary folded into a bar above the card
   const [summaryOpen, setSummaryOpen] = useState(false);
   // the phone's Back goes to the card before; each card moved to is remembered as a step back
-  const remember = useCardHistory<Step>("kind", (card) => {
+  const remember = useCardHistory<Step>(firstStep, (card) => {
     moveCard(() => {
       setTried(false);
       setAt(card);
@@ -688,7 +798,9 @@ export function useReceiptEntryState({
         ].filter((v) => v !== ""),
       ),
     },
-  ].filter((l) => l.step === "into" || steps.includes(l.step as Step)) as SummaryItem<Step>[];
+  ].filter(
+    (l) => l.step === "into" || steps.includes(l.step as Step) || (editing && l.step === "kind"),
+  ) as SummaryItem<Step>[];
 
   // a QR for each account by UPI with a UPI ID of ours, shown inside that account's card
   const qrItems: QrItem[] = !usesGrid
@@ -705,8 +817,11 @@ export function useReceiptEntryState({
         }));
 
   // leaving with something entered asks first (not after a save, which goes on to the receipt's page)
+  // (an edit: once anything differs from how it opened)
+  const editKey = JSON.stringify([day, gridModes, refs, cashRef, remarks, terms, dueOn, emiCount, bankLender.account, bankLender.emi]);
+  const openedKey = useRef(editKey);
   const { dialog: leaveDialog } = useLeaveGuard(
-    !saved && (value > 0 || kind !== null || remarks !== ""),
+    !saved && (editing ? editKey !== openedKey.current : value > 0 || kind !== null || remarks !== ""),
     onDiscard,
   );
 
@@ -837,7 +952,7 @@ export function useReceiptEntryState({
     // saving from the first tap until the saved receipt opens (the checks, the save, then the page)
     setSaving(true);
     // a new party with the same name in the same town: asked first
-    if (!loanOf && !bankLoan && from?.kind === "party" && !(await sameName.confirm(newParty)))
+    if (!loanOf && !bankLoan && fromPicked?.kind === "party" && !(await sameName.confirm(newParty)))
       return setSaving(false);
     // and a new scrap buyer
     if (scrap && buyer?.kind === "party" && !(await sameName.confirm(buyerDraft)))
@@ -845,7 +960,7 @@ export function useReceiptEntryState({
     setSaveError(null);
     const viaLedger = !loanOf && !bankLoan;
     try {
-      const r = await saveReceipt({
+      const input: Parameters<typeof saveReceipt>[0] = {
         saveKey,
         dateTime: momentOf(day),
         receivedFor: kind!,
@@ -900,7 +1015,10 @@ export function useReceiptEntryState({
         buyerLedgerId: scrap && buyer?.kind === "ledger" ? buyer.ledger.id : null,
         newBuyer: scrap && buyer?.kind === "party" ? partyInput(buyerDraft) : null,
         remarks,
-      });
+      };
+      // an edit: saved over the receipt, then on to Edit successful (or back to its page, nothing changed)
+      if (edit) return void (await edit.save(input));
+      const r = await saveReceipt(input);
       // on to the receipt's own page (the save put it in hand); replace, so going back doesn't land on the filled form
       router.replace(`/transaction/receipt/${r.transactionId}`);
     } catch (err) {
@@ -923,6 +1041,9 @@ export function useReceiptEntryState({
   }
 
   return {
+    editing,
+    dayMin,
+    dayMax,
     usesGrid,
     gridPlaces,
     setGridText,

@@ -762,7 +762,7 @@ export function ReceiptVoucher({
       </article>
 
       {/* and its edits */}
-      {record && <EditLog edits={record.edits} detailed={isPayment} />}
+      {record && <EditLog edits={record.edits} detailed flow={flow} />}
     </main>
   );
 }

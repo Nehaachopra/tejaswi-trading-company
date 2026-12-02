@@ -3152,7 +3152,11 @@
         "tds": "TDS",
         "cashReference": "नकद रेफ़रेंस",
         "remarks": "टिप्पणी",
-        "advance": "अग्रिम से समायोजित"
+        "advance": "अग्रिम से समायोजित",
+        "receivedFrom": "किससे मिला",
+        "emiCount": "EMI की संख्या",
+        "emiAmount": "EMI राशि",
+        "loanAccountNumber": "लोन खाता संख्या"
       },
       "none": "कोई नहीं",
       "bankMode": "{account} का तरीका",
@@ -3210,7 +3214,11 @@
           "failed": "बदलाव सेव नहीं हुए। फिर कोशिश करें।"
         }
       },
-      "transactionId": "ट्रांज़ैक्शन ID"
+      "transactionId": "ट्रांज़ैक्शन ID",
+      "editBlocked": {
+        "cancelled": "बदल नहीं सकते: यह रसीद रद्द है।",
+        "gstFiled": "नहीं बदल सकते: इस महीने का GSTR-1 फ़ाइल हो चुका है।"
+      }
     },
     "payment": {
       "title": "भुगतान",

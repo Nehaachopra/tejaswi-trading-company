@@ -3,6 +3,7 @@ import { and, asc, db, eq, inArray, sql } from "@repo/database";
 import { bankDetailsTable, bankUpiIdsTable, dueSettlementsTable, duesTable, ledgerEntriesTable, ledgersTable, partiesTable, partyAddressesTable, receiptsTable, transactionBankDetailsTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import LedgerEngine from "../accounts/engine";
 import { type ActorModel, fitsReceiptKind, type LedgerSummaryModel, type PostingLine, type ReceiptKind } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
@@ -31,191 +32,202 @@ export default class ReceiptService {
     private readonly parties = new PartyService(accounts),
     private readonly dues = new DueService(accounts, transactions, parties),
     private readonly settings = new SettingService(),
+    private readonly engine = new LedgerEngine(),
   ) {}
 
   async create(rawInput: CreateReceiptInputModel, actor: ActorModel): Promise<SavedReceiptModel> {
     const input = createReceiptInputModel.parse(rawInput);
-    const saved = await db.transaction(async (tx) => {
-      // who it came from: an existing ledger, a new party (a customer in Debtors when it's paying us; anyone else in
-      // Parties until their first sale or purchase), or a new ledger made now where its kind puts it
-      // a loan given back or its interest: the loan we gave, which says who it comes from
-      const loan = input.dueId ? await this.dues.loanIn(tx, input.dueId, "loanGiven") : null;
-      const lent = input.lender ? await this.dues.lenderIn(tx, input.lender) : null;
-      const fromId =
-        lent?.ledgerId ??
-        loan?.ledgerId ??
-        input.receivedFromLedgerId ??
-        // capital: the one Capital ledger
-        (input.receivedFor === "capital" ? await this.accounts.ledgerId(tx, "capital") : null) ??
-        (input.newParty
-          ? (await this.parties.createIn(tx, input.newParty, input.receivedFor === "customer" ? "customer" : input.receivedFor === "loanTaken" ? "lender" : null)).ledgerId
-          : await this.accounts.createLedgerIn(tx, { ...NEW_LEDGER_FOR[input.receivedFor]!, name: input.newLedger!.name }));
-      const { ledger: from, party } = await counterLedger(tx, this.accounts, fromId);
-      // and it must be a ledger of that kind: a loan for a loan, income for income
-      if (!fitsReceiptKind(input.receivedFor, await this.accounts.placeIn(tx, from.id))) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger doesn't fit what the money was received for." });
-      }
-      // where it came into: cash and the first account (whichever are used), and any more accounts, each with its part
-      const into = await moneyPartsIn(tx, this.accounts, input);
-
-      // a bank or NBFC pays a loan into a bank account, never in cash
-      // TDS only when a party deducted it: a customer paying us, or a borrower paying interest
-      if (input.tdsRate !== null && (!party || (input.receivedFor !== "customer" && input.receivedFor !== "interestReceived"))) throw new TRPCError({ code: "BAD_REQUEST", message: "TDS applies to parties only." });
-      // the rate is the law's, never typed: 0.1% a buyer takes under 194Q, 10% a borrower takes on interest under 194A
-      const tdsRate = input.tdsRate !== null ? RECEIPT_TDS_RATE[input.receivedFor]! : null;
-      const tds = tdsRate !== null ? tdsOn(input.amount, tdsRate) : 0;
-
-      // a scrap sale: the party who bought it (its default address goes on the invoice), and the GST taken out of what
-      // was received at its fixed rate, CGST + SGST within our state or IGST outside it. Its month locks once
-      // GSTR-1 is filed
-      const scrap = from.id === (await this.accounts.ledgerId(tx, "scrapSale"));
-      if (scrap && !input.buyerLedgerId && !input.newBuyer) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick who bought the scrap." });
-      if (!scrap && (input.buyerLedgerId || input.newBuyer)) throw new TRPCError({ code: "BAD_REQUEST", message: "Only a scrap sale has a buyer." });
-      // a new buyer is made a customer in the same save, so the next scrap sale finds them
-      const buyerLedgerId = scrap ? (input.buyerLedgerId ?? (await this.parties.createIn(tx, input.newBuyer!, "customer")).ledgerId) : null;
-      const buyer = buyerLedgerId ? await this.buyerIn(tx, buyerLedgerId) : null;
-      let gst: ({ hsn: string; rate: number } & ReturnType<typeof gstOutOf>) | null = null;
-      if (buyer) {
-        await this.transactions.assertOpen(tx, "gstr1", input.dateTime);
-        const company = await this.settings.get("company", tx);
-        gst = { ...SCRAP_GST, ...gstOutOf(toPaise(input.amount), SCRAP_GST.rate, buyer.stateCode === company.stateCode) };
-      }
-
-      // what it posts: cash or bank (and TDS) up, the source down by both (Interest received up, for interest)
-      const fromLedger = Math.round((input.amount + tds) * 100) / 100;
-      const lines: PostingLine[] = [];
-      if (into.cashLedger && into.cashPart > 0) lines.push({ ledgerId: into.cashLedger, side: "debit", amount: into.cashPart / 100 });
-      if (into.bankLedger && into.bankPart > 0) lines.push({ ledgerId: into.bankLedger, side: "debit", amount: into.bankPart / 100 });
-      for (const b of into.more) lines.push({ ledgerId: b.ledger, side: "debit", amount: b.part / 100 });
-      if (tds > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "tdsReceivable"), side: "debit", amount: tds });
-      if (gst) {
-        // a scrap sale: Scrap sale up by the price before GST, the GST owed up by the rest
-        lines.push({ ledgerId: from.id, side: "credit", amount: gst.taxable / 100 });
-        if (gst.cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputCgst"), side: "credit", amount: gst.cgst / 100 });
-        if (gst.sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), side: "credit", amount: gst.sgst / 100 });
-        if (gst.igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), side: "credit", amount: gst.igst / 100 });
-      } else {
-        lines.push({ ledgerId: input.receivedFor === "interestReceived" ? await this.accounts.ledgerId(tx, "interestReceived") : from.id, side: "credit", amount: fromLedger });
-      }
-
-      const t = await this.transactions.create(tx, { type: "receipt", dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor);
-
-      // the party's (or the scrap buyer's) default address and the bank account as they are now, kept with the receipt so
-      // its voucher reads the same on any later date
-      const who = party ?? buyer?.party ?? null;
-      const [[address], [bank], moreBanks] = await Promise.all([
-        who
-          ? tx
-              .select()
-              .from(partyAddressesTable)
-              .where(and(eq(partyAddressesTable.partyId, who.id), eq(partyAddressesTable.isActive, true), eq(partyAddressesTable.isDefault, true)))
-          : Promise.resolve([]),
-        into.bankLedger && input.bankDetailsId
-          ? tx
-              .select({ bankName: bankDetailsTable.bankName, accountNumber: bankDetailsTable.accountNumber, ifsc: bankDetailsTable.ifscCode })
-              .from(bankDetailsTable)
-              .where(eq(bankDetailsTable.id, input.bankDetailsId))
-          : Promise.resolve([]),
-        into.more.length > 0
-          ? tx
-              .select({ id: bankDetailsTable.id, bankName: bankDetailsTable.bankName, accountNumber: bankDetailsTable.accountNumber, ifsc: bankDetailsTable.ifscCode })
-              .from(bankDetailsTable)
-              .where(inArray(bankDetailsTable.id, into.more.map((m) => m.bankDetailsId)))
-          : Promise.resolve([]),
-      ]);
-      const [row] = await tx.insert(receiptsTable).values({
-        transactionId: t.id,
-        receivedFromLedgerId: from.id,
-        receivedFromNameSnapshot: (who ? (who.shortName ?? who.name) : from.name).slice(0, 150),
-        partyCountryCodeSnapshot: who?.phone ? who.countryCode : null,
-        partyPhoneSnapshot: who?.phone ?? null,
-        partyEmailSnapshot: who?.email ?? null,
-        partyNameSnapshot: who ? who.name.slice(0, 150) : null,
-        partyShortNameSnapshot: who?.shortName?.slice(0, 20) ?? null,
-        partyAddressLine1Snapshot: address ? address.addressLine1.slice(0, 200) : null,
-        partyAddressLine2Snapshot: address?.addressLine2?.slice(0, 200) ?? null,
-        partyCitySnapshot: address ? address.city.slice(0, 100) : null,
-        partyPostalCodeSnapshot: address ? address.postalCode.slice(0, 6) : null,
-        partyStateSnapshot: address ? address.state.slice(0, 100) : null,
-        partyStateCodeSnapshot: address?.stateCode ?? null,
-        partyGstinSnapshot: address?.gstin?.slice(0, 15) ?? null,
-        receivedFor: RECEIVED_FOR_DB[input.receivedFor],
-        interestOnDueId: input.receivedFor === "interestReceived" ? loan!.due.id : null,
-        settledIn: SETTLED_IN_DB[input.settledIn],
-        referenceNumber: input.settledIn === "bank" ? null : input.cashReferenceNumber,
-        amount: fromPaise(Math.round(input.amount * 100)),
-        tdsApplicable: tds > 0,
-        tdsRate: tds > 0 ? tdsRate!.toFixed(2) : null,
-        tdsAmount: tds > 0 ? fromPaise(Math.round(tds * 100)) : null,
-        hsnSnapshot: gst?.hsn ?? null,
-        gstRate: gst ? gst.rate.toFixed(2) : null,
-        taxableAmount: gst ? fromPaise(gst.taxable) : null,
-        cgstAmount: gst ? fromPaise(gst.cgst) : null,
-        sgstAmount: gst ? fromPaise(gst.sgst) : null,
-        igstAmount: gst ? fromPaise(gst.igst) : null,
-      }).returning({ id: receiptsTable.id });
-
-      // the bank's part: each account, how much came in, how and its reference, and the account as it is now; each row
-      // a millisecond apart, so they read back in the order saved (the first account, then the others)
-      const savedAt = Date.now();
-      if (bank && input.bankDetailsId) {
-        await tx.insert(transactionBankDetailsTable).values({
-          createdAt: new Date(savedAt),
-          transactionId: t.id,
-          bankDetailsId: input.bankDetailsId,
-          amount: fromPaise(into.bankPart),
-          mode: BANK_MODE_DB[input.bankMode!],
-          referenceNumber: input.referenceNumber,
-          bankNameSnapshot: bank.bankName.slice(0, 100),
-          bankAccountLast4Snapshot: bank.accountNumber.slice(-4),
-          bankIfscSnapshot: bank.ifsc?.slice(0, 11) ?? null,
-        });
-      }
-      for (const [i, part] of input.moreBankParts.entries()) {
-        const acc = moreBanks.find((m) => m.id === part.bankDetailsId);
-        if (!acc) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the bank account." });
-        await tx.insert(transactionBankDetailsTable).values({
-          createdAt: new Date(savedAt + i + 1),
-          transactionId: t.id,
-          bankDetailsId: part.bankDetailsId,
-          amount: fromPaise(into.more[i]!.part),
-          mode: BANK_MODE_DB[part.mode],
-          referenceNumber: part.referenceNumber,
-          bankNameSnapshot: acc.bankName.slice(0, 100),
-          bankAccountLast4Snapshot: acc.accountNumber.slice(-4),
-          bankIfscSnapshot: acc.ifsc?.slice(0, 11) ?? null,
-        });
-      }
-
-      // a UPI ID typed for an account that had none: added to it, unless another account already has it
-      for (const u of input.bankUpiIds) {
-        const [held] = await tx.select({ bankDetailsId: bankUpiIdsTable.bankDetailsId }).from(bankUpiIdsTable).where(eq(bankUpiIdsTable.upiId, u.upiId));
-        if (held && held.bankDetailsId !== u.bankDetailsId) throw new TRPCError({ code: "BAD_REQUEST", message: "That UPI ID is on another account." });
-        // the account's default when it has no other
-        if (!held) {
-          const [other] = await tx.select({ id: bankUpiIdsTable.id }).from(bankUpiIdsTable).where(eq(bankUpiIdsTable.bankDetailsId, u.bankDetailsId)).limit(1);
-          await tx.insert(bankUpiIdsTable).values({ bankDetailsId: u.bankDetailsId, upiId: u.upiId, provider: u.provider, isDefault: !other });
-        }
-      }
-
-      // what it does to the dues: a customer's settled oldest first (with the TDS), the loan given back brought down, a
-      // loan taken made a due with its terms
-      if (input.receivedFor === "customer" && party) await this.dues.settleOldestIn(tx, { kind: "debtor", partyId: party.id, transactionId: t.id, amount: fromLedger });
-      if (input.receivedFor === "loanReturned") await this.dues.settleLoanIn(tx, loan!.due, t.id, input.amount);
-      if (input.loan) {
-        if (!party && !lent) throw new TRPCError({ code: "BAD_REQUEST", message: "A loan comes from a party." });
-        // a person lending to us is a lender (their ledger moves to Lenders unless they're a customer or supplier)
-        if (party) await this.parties.addRoleIn(tx, party.id, "lender");
-        // interest terms, or (a bank's or NBFC's) EMIs
-        const { dueOn, emiCount, interestRate, frequency, lenderType } = input.loan;
-        const terms = emiCount === null ? { interestRate: interestRate!, frequency: frequency!, lenderType } : null;
-        await this.dues.createIn(tx, { kind: "loanTaken", party, lender: lent?.due ?? null, transactionId: t.id, amount: input.amount, dueOn: emiCount === null ? dueOn : null, terms, emiCount });
-      }
-      return { t };
-    });
-
-    const [receipt, balances] = await Promise.all([this.get({ transactionId: saved.t.id }), this.balances({ transactionId: saved.t.id })]);
+    const t = await db.transaction((tx) => this.saveIn(tx, input, actor, null));
+    const [receipt, balances] = await Promise.all([this.get({ transactionId: t.id }), this.balances({ transactionId: t.id })]);
     return { ...receipt, balances };
+  }
+
+  // the save itself, inside a transaction: a new receipt, or (`over`) an edit written again under the receipt's own id
+  // and number (`loanDueId`: the loan received's due it made, written again in place so what's been repaid on it stays)
+  async saveIn(tx: Tx, input: CreateReceiptInputModel, actor: ActorModel, over: { id: string; assignedId: string; loanDueId?: string | null } | null) {
+    // who it came from: an existing ledger, a new party (a customer in Debtors when it's paying us; anyone else in
+    // Parties until their first sale or purchase), or a new ledger made now where its kind puts it
+    // a loan given back or its interest: the loan we gave, which says who it comes from
+    const loan = input.dueId ? await this.dues.loanIn(tx, input.dueId, "loanGiven") : null;
+    const lent = input.lender ? await this.dues.lenderIn(tx, input.lender) : null;
+    const fromId =
+      lent?.ledgerId ??
+      loan?.ledgerId ??
+      input.receivedFromLedgerId ??
+      // capital: the one Capital ledger
+      (input.receivedFor === "capital" ? await this.accounts.ledgerId(tx, "capital") : null) ??
+      (input.newParty
+        ? (await this.parties.createIn(tx, input.newParty, input.receivedFor === "customer" ? "customer" : input.receivedFor === "loanTaken" ? "lender" : null)).ledgerId
+        : await this.accounts.createLedgerIn(tx, { ...NEW_LEDGER_FOR[input.receivedFor]!, name: input.newLedger!.name }));
+    const { ledger: from, party } = await counterLedger(tx, this.accounts, fromId);
+    // and it must be a ledger of that kind: a loan for a loan, income for income
+    if (!fitsReceiptKind(input.receivedFor, await this.accounts.placeIn(tx, from.id))) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger doesn't fit what the money was received for." });
+    }
+    // where it came into: cash and the first account (whichever are used), and any more accounts, each with its part
+    const into = await moneyPartsIn(tx, this.accounts, input);
+
+    // a bank or NBFC pays a loan into a bank account, never in cash
+    // TDS only when a party deducted it: a customer paying us, or a borrower paying interest
+    if (input.tdsRate !== null && (!party || (input.receivedFor !== "customer" && input.receivedFor !== "interestReceived"))) throw new TRPCError({ code: "BAD_REQUEST", message: "TDS applies to parties only." });
+    // the rate is the law's, never typed: 0.1% a buyer takes under 194Q, 10% a borrower takes on interest under 194A
+    const tdsRate = input.tdsRate !== null ? RECEIPT_TDS_RATE[input.receivedFor]! : null;
+    const tds = tdsRate !== null ? tdsOn(input.amount, tdsRate) : 0;
+
+    // a scrap sale: the party who bought it (its default address goes on the invoice), and the GST taken out of what
+    // was received at its fixed rate, CGST + SGST within our state or IGST outside it. Its month locks once
+    // GSTR-1 is filed
+    const scrap = from.id === (await this.accounts.ledgerId(tx, "scrapSale"));
+    if (scrap && !input.buyerLedgerId && !input.newBuyer) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick who bought the scrap." });
+    if (!scrap && (input.buyerLedgerId || input.newBuyer)) throw new TRPCError({ code: "BAD_REQUEST", message: "Only a scrap sale has a buyer." });
+    // a new buyer is made a customer in the same save, so the next scrap sale finds them
+    const buyerLedgerId = scrap ? (input.buyerLedgerId ?? (await this.parties.createIn(tx, input.newBuyer!, "customer")).ledgerId) : null;
+    const buyer = buyerLedgerId ? await this.buyerIn(tx, buyerLedgerId) : null;
+    let gst: ({ hsn: string; rate: number } & ReturnType<typeof gstOutOf>) | null = null;
+    if (buyer) {
+      await this.transactions.assertOpen(tx, "gstr1", input.dateTime);
+      const company = await this.settings.get("company", tx);
+      gst = { ...SCRAP_GST, ...gstOutOf(toPaise(input.amount), SCRAP_GST.rate, buyer.stateCode === company.stateCode) };
+    }
+
+    // what it posts: cash or bank (and TDS) up, the source down by both (Interest received up, for interest)
+    const fromLedger = Math.round((input.amount + tds) * 100) / 100;
+    const lines: PostingLine[] = [];
+    if (into.cashLedger && into.cashPart > 0) lines.push({ ledgerId: into.cashLedger, side: "debit", amount: into.cashPart / 100 });
+    if (into.bankLedger && into.bankPart > 0) lines.push({ ledgerId: into.bankLedger, side: "debit", amount: into.bankPart / 100 });
+    for (const b of into.more) lines.push({ ledgerId: b.ledger, side: "debit", amount: b.part / 100 });
+    if (tds > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "tdsReceivable"), side: "debit", amount: tds });
+    if (gst) {
+      // a scrap sale: Scrap sale up by the price before GST, the GST owed up by the rest
+      lines.push({ ledgerId: from.id, side: "credit", amount: gst.taxable / 100 });
+      if (gst.cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputCgst"), side: "credit", amount: gst.cgst / 100 });
+      if (gst.sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), side: "credit", amount: gst.sgst / 100 });
+      if (gst.igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), side: "credit", amount: gst.igst / 100 });
+    } else {
+      lines.push({ ledgerId: input.receivedFor === "interestReceived" ? await this.accounts.ledgerId(tx, "interestReceived") : from.id, side: "credit", amount: fromLedger });
+    }
+
+    // a new receipt gets its number; an edited one keeps its own and posts again on its (new) day
+    const t = over ?? (await this.transactions.create(tx, { type: "receipt", dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
+    if (over) {
+      await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(toPaise(input.amount)), remarks: input.remarks }).where(eq(transactionsTable.id, over.id));
+      await this.engine.post(tx, { transactionId: over.id, dateTime: input.dateTime, lines });
+    }
+
+    // the party's (or the scrap buyer's) default address and the bank account as they are now, kept with the receipt so
+    // its voucher reads the same on any later date
+    const who = party ?? buyer?.party ?? null;
+    const [[address], [bank], moreBanks] = await Promise.all([
+      who
+        ? tx
+            .select()
+            .from(partyAddressesTable)
+            .where(and(eq(partyAddressesTable.partyId, who.id), eq(partyAddressesTable.isActive, true), eq(partyAddressesTable.isDefault, true)))
+        : Promise.resolve([]),
+      into.bankLedger && input.bankDetailsId
+        ? tx
+            .select({ bankName: bankDetailsTable.bankName, accountNumber: bankDetailsTable.accountNumber, ifsc: bankDetailsTable.ifscCode })
+            .from(bankDetailsTable)
+            .where(eq(bankDetailsTable.id, input.bankDetailsId))
+        : Promise.resolve([]),
+      into.more.length > 0
+        ? tx
+            .select({ id: bankDetailsTable.id, bankName: bankDetailsTable.bankName, accountNumber: bankDetailsTable.accountNumber, ifsc: bankDetailsTable.ifscCode })
+            .from(bankDetailsTable)
+            .where(inArray(bankDetailsTable.id, into.more.map((m) => m.bankDetailsId)))
+        : Promise.resolve([]),
+    ]);
+    const [row] = await tx.insert(receiptsTable).values({
+      transactionId: t.id,
+      receivedFromLedgerId: from.id,
+      receivedFromNameSnapshot: (who ? (who.shortName ?? who.name) : from.name).slice(0, 150),
+      partyCountryCodeSnapshot: who?.phone ? who.countryCode : null,
+      partyPhoneSnapshot: who?.phone ?? null,
+      partyEmailSnapshot: who?.email ?? null,
+      partyNameSnapshot: who ? who.name.slice(0, 150) : null,
+      partyShortNameSnapshot: who?.shortName?.slice(0, 20) ?? null,
+      partyAddressLine1Snapshot: address ? address.addressLine1.slice(0, 200) : null,
+      partyAddressLine2Snapshot: address?.addressLine2?.slice(0, 200) ?? null,
+      partyCitySnapshot: address ? address.city.slice(0, 100) : null,
+      partyPostalCodeSnapshot: address ? address.postalCode.slice(0, 6) : null,
+      partyStateSnapshot: address ? address.state.slice(0, 100) : null,
+      partyStateCodeSnapshot: address?.stateCode ?? null,
+      partyGstinSnapshot: address?.gstin?.slice(0, 15) ?? null,
+      receivedFor: RECEIVED_FOR_DB[input.receivedFor],
+      interestOnDueId: input.receivedFor === "interestReceived" ? loan!.due.id : null,
+      settledIn: SETTLED_IN_DB[input.settledIn],
+      referenceNumber: input.settledIn === "bank" ? null : input.cashReferenceNumber,
+      amount: fromPaise(Math.round(input.amount * 100)),
+      tdsApplicable: tds > 0,
+      tdsRate: tds > 0 ? tdsRate!.toFixed(2) : null,
+      tdsAmount: tds > 0 ? fromPaise(Math.round(tds * 100)) : null,
+      hsnSnapshot: gst?.hsn ?? null,
+      gstRate: gst ? gst.rate.toFixed(2) : null,
+      taxableAmount: gst ? fromPaise(gst.taxable) : null,
+      cgstAmount: gst ? fromPaise(gst.cgst) : null,
+      sgstAmount: gst ? fromPaise(gst.sgst) : null,
+      igstAmount: gst ? fromPaise(gst.igst) : null,
+    }).returning({ id: receiptsTable.id });
+
+    // the bank's part: each account, how much came in, how and its reference, and the account as it is now; each row
+    // a millisecond apart, so they read back in the order saved (the first account, then the others)
+    const savedAt = Date.now();
+    if (bank && input.bankDetailsId) {
+      await tx.insert(transactionBankDetailsTable).values({
+        createdAt: new Date(savedAt),
+        transactionId: t.id,
+        bankDetailsId: input.bankDetailsId,
+        amount: fromPaise(into.bankPart),
+        mode: BANK_MODE_DB[input.bankMode!],
+        referenceNumber: input.referenceNumber,
+        bankNameSnapshot: bank.bankName.slice(0, 100),
+        bankAccountLast4Snapshot: bank.accountNumber.slice(-4),
+        bankIfscSnapshot: bank.ifsc?.slice(0, 11) ?? null,
+      });
+    }
+    for (const [i, part] of input.moreBankParts.entries()) {
+      const acc = moreBanks.find((m) => m.id === part.bankDetailsId);
+      if (!acc) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the bank account." });
+      await tx.insert(transactionBankDetailsTable).values({
+        createdAt: new Date(savedAt + i + 1),
+        transactionId: t.id,
+        bankDetailsId: part.bankDetailsId,
+        amount: fromPaise(into.more[i]!.part),
+        mode: BANK_MODE_DB[part.mode],
+        referenceNumber: part.referenceNumber,
+        bankNameSnapshot: acc.bankName.slice(0, 100),
+        bankAccountLast4Snapshot: acc.accountNumber.slice(-4),
+        bankIfscSnapshot: acc.ifsc?.slice(0, 11) ?? null,
+      });
+    }
+
+    // a UPI ID typed for an account that had none: added to it, unless another account already has it
+    for (const u of input.bankUpiIds) {
+      const [held] = await tx.select({ bankDetailsId: bankUpiIdsTable.bankDetailsId }).from(bankUpiIdsTable).where(eq(bankUpiIdsTable.upiId, u.upiId));
+      if (held && held.bankDetailsId !== u.bankDetailsId) throw new TRPCError({ code: "BAD_REQUEST", message: "That UPI ID is on another account." });
+      // the account's default when it has no other
+      if (!held) {
+        const [other] = await tx.select({ id: bankUpiIdsTable.id }).from(bankUpiIdsTable).where(eq(bankUpiIdsTable.bankDetailsId, u.bankDetailsId)).limit(1);
+        await tx.insert(bankUpiIdsTable).values({ bankDetailsId: u.bankDetailsId, upiId: u.upiId, provider: u.provider, isDefault: !other });
+      }
+    }
+
+    // what it does to the dues: a customer's settled oldest first (with the TDS), the loan given back brought down, a
+    // loan taken made a due with its terms
+    if (input.receivedFor === "customer" && party) await this.dues.settleOldestIn(tx, { kind: "debtor", partyId: party.id, transactionId: t.id, amount: fromLedger });
+    if (input.receivedFor === "loanReturned") await this.dues.settleLoanIn(tx, loan!.due, t.id, input.amount);
+    if (input.loan) {
+      if (!party && !lent) throw new TRPCError({ code: "BAD_REQUEST", message: "A loan comes from a party." });
+      // a person lending to us is a lender (their ledger moves to Lenders unless they're a customer or supplier)
+      if (party) await this.parties.addRoleIn(tx, party.id, "lender");
+      // interest terms, or (a bank's or NBFC's) EMIs
+      const { dueOn, emiCount, interestRate, frequency, lenderType } = input.loan;
+      const terms = emiCount === null ? { interestRate: interestRate!, frequency: frequency!, lenderType } : null;
+      const due = { amount: input.amount, dueOn: emiCount === null ? dueOn : null, terms, emiCount, lender: lent?.due ?? null };
+      if (over?.loanDueId) await this.dues.rewriteTakenIn(tx, over.loanDueId, due);
+      else await this.dues.createIn(tx, { kind: "loanTaken", party, transactionId: t.id, ...due });
+    }
+    return t;
   }
 
   // the ledgers a receipt moved (cash or the bank, TDS, the source), each with its balance now

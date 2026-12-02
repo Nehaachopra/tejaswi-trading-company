@@ -134,6 +134,26 @@ export default class DueService {
       .where(eq(duesTable.id, dueId));
   }
 
+  // a loan received's due written again by an edit of the receipt that made it: the same row (what we've repaid on it,
+  // and interest named on it, stay with it; who it's with stays too), with the amount and the terms as now saved
+  async rewriteTakenIn(tx: Tx, dueId: string, input: { amount: number; dueOn: string | null; terms: Omit<LoanTermsInputModel, "dueOn"> | null; emiCount: number | null; lender: DueLender | null }) {
+    const emi = input.emiCount !== null;
+    await tx
+      .update(duesTable)
+      .set({
+        amount: fromPaise(toPaise(input.amount)),
+        dueOn: input.dueOn,
+        repayment: emi ? "emi" : "interest",
+        emiCount: emi ? input.emiCount : null,
+        interestRate: input.terms && !emi ? input.terms.interestRate.toFixed(2) : null,
+        frequency: !emi ? (input.terms?.frequency ?? null) : null,
+        lenderType: input.lender?.type ?? input.terms?.lenderType ?? null,
+        ...(input.lender ? { loanAccountNumber: input.lender.loanAccountNumber, emiAmount: input.lender.emiAmount != null ? fromPaise(toPaise(input.lender.emiAmount)) : null } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(duesTable.id, dueId));
+  }
+
   // the dues still open, oldest first, with what's left of each; locked when inside a save, so two payments can't
   // settle the same rupee
   private async open(q: Tx | typeof db, where: SQL | undefined, lock = false) {

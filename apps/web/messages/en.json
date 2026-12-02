@@ -3152,7 +3152,11 @@
         "tds": "TDS",
         "cashReference": "Cash reference",
         "remarks": "Remarks",
-        "advance": "Set off from advance"
+        "advance": "Set off from advance",
+        "receivedFrom": "Received from",
+        "emiCount": "Number of EMIs",
+        "emiAmount": "EMI amount",
+        "loanAccountNumber": "Loan account number"
       },
       "none": "None",
       "bankMode": "{account} mode",
@@ -3210,7 +3214,11 @@
           "failed": "Couldn't save the changes. Try again."
         }
       },
-      "transactionId": "Transaction ID"
+      "transactionId": "Transaction ID",
+      "editBlocked": {
+        "cancelled": "Can't edit: this receipt is cancelled.",
+        "gstFiled": "Can't edit: this month's GSTR-1 is filed."
+      }
     },
     "payment": {
       "title": "Payment",

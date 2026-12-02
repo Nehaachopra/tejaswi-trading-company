@@ -3152,7 +3152,11 @@
         "tds": "TDS",
         "cashReference": "ನಗದು ರೆಫರೆನ್ಸ್",
         "remarks": "ಟಿಪ್ಪಣಿ",
-        "advance": "ಮುಂಗಡದಿಂದ ಹೊಂದಾಣಿಕೆ"
+        "advance": "ಮುಂಗಡದಿಂದ ಹೊಂದಾಣಿಕೆ",
+        "receivedFrom": "ಯಾರಿಂದ ಬಂತು",
+        "emiCount": "EMI ಸಂಖ್ಯೆ",
+        "emiAmount": "EMI ಮೊತ್ತ",
+        "loanAccountNumber": "ಸಾಲದ ಖಾತೆ ಸಂಖ್ಯೆ"
       },
       "none": "ಇಲ್ಲ",
       "bankMode": "{account} ವಿಧಾನ",
@@ -3210,7 +3214,11 @@
           "failed": "ಬದಲಾವಣೆ ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
         }
       },
-      "transactionId": "ವ್ಯವಹಾರ ID"
+      "transactionId": "ವ್ಯವಹಾರ ID",
+      "editBlocked": {
+        "cancelled": "ಬದಲಿಸಲಾಗದು: ಈ ರಸೀದಿ ರದ್ದಾಗಿದೆ.",
+        "gstFiled": "ಬದಲಿಸಲು ಆಗದು: ಈ ತಿಂಗಳ GSTR-1 ಫೈಲ್ ಆಗಿದೆ."
+      }
     },
     "payment": {
       "title": "ಪಾವತಿ",

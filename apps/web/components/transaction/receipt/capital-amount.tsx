@@ -13,7 +13,9 @@ import { useReceiptEntry } from "./state";
 // (nothing taken off, so no arrow), then Left to receive with its slider and the cards. Staff see no balances, so no
 // Capital row for them
 export function CapitalAmount() {
-  const { t, tc, amount, typeAmount, tried, value, into, gridPlaces, isAdmin } = useReceiptEntry();
+  const { editing, t, tc, amount, typeAmount, tried, value, into, gridPlaces, isAdmin } = useReceiptEntry();
+  // an edit (History): what came in stays as saved, so no box, and To receive reads Received
+  const receiveLabel = editing ? t("received") : t("toReceive");
   // the Capital ledger as it stands today (credit: capital put in; debit: taken out past it)
   const { ledgers } = usePickableLedgers({ purpose: "receipt", receiptKind: "capital" }, isAdmin);
   const balance = ledgers[0]?.balance?.today ?? null;
@@ -42,7 +44,7 @@ export function CapitalAmount() {
       breakupLabel={t("capitalNow")}
       leftSide={showCapital ? [{ key: "capital", label: t("capitalNow"), amount: after }] : []}
       // the amount, typed (or said into its mic)
-      amountBox={(arrow) => (
+      amountBox={editing ? null : (arrow) => (
         <TypedBanner
           slot={arrow}
           id="amount-field"
@@ -55,13 +57,13 @@ export function CapitalAmount() {
       headings
       // To receive: the amount itself (nothing taken off), so no arrow
       second={{
-        label: <span className="font-semibold">{t("toReceive")}</span>,
+        label: <span className="font-semibold">{receiveLabel}</span>,
         value: (
           <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
             {rupees(value)}
           </span>
         ),
-        title: t("toReceive"),
+        title: receiveLabel,
       }}
       amount={value}
       placed={placed}

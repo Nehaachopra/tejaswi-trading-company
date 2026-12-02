@@ -36,7 +36,10 @@ export function CustomerAmount() {
     tdsAmount,
     tdsLabel,
     gridPlaces,
+    editing,
   } = useReceiptEntry();
+  // an edit (History): what came in stays as saved, so no box, and To receive reads Received
+  const receiveLabel = editing ? t("received") : t("toReceive");
   // the cards, their meter outside them: Left to receive and its slider under To receive, pinned while the cards
   // scroll; only once it's coming into a bank (no account kept: all cash, no cards)
   const cardsApi = { ...useReceiptCards(), meterOutside: true };
@@ -90,14 +93,14 @@ export function CustomerAmount() {
           label={
             <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span id={tdsLabel}>{tc("sum.tds")}</span>
-              <Switch small on={tdsOnIt} onFlip={setTdsOnIt} labelledBy={tdsLabel} />
+              {!editing && <Switch small on={tdsOnIt} onFlip={setTdsOnIt} labelledBy={tdsLabel} />}
               {tdsOnIt && <span className="tabular text-xs font-semibold">{tdsValue}%</span>}
             </span>
           }
           amount={`− ${rupees(tdsAmount)}`}
         />
       )}
-      <LeftRow label={t("toReceive")} amount={value} />
+      <LeftRow label={receiveLabel} amount={value} />
       {tdsOnIt && tdsAmount > 0 && <Note className="text-chestnut/70">{t("tdsNote194Q")}</Note>}
     </>
   );
@@ -110,13 +113,13 @@ export function CustomerAmount() {
       ownBreakup={fromCustomer ? dueRows : undefined}
       breakupLabel={t("dueBreakup")}
       leftSide={fromCustomer ? [{ key: "left", ...left }] : []}
-      amountBox={receiveRow}
+      amountBox={editing ? null : receiveRow}
       headings
       // To receive and its breakup, once there's an amount
       second={
         value > 0
           ? {
-              label: <span className="font-semibold">{t("toReceive")}</span>,
+              label: <span className="font-semibold">{receiveLabel}</span>,
               value: (
                 <span className="tabular flex min-h-14 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
                   {rupees(value)}
