@@ -29,7 +29,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const tpf = useTranslations("transactions.payment.form");
   const nameOf = useLedgerName();
   const router = useRouter();
-  const { ledgers, loading, loadFailed, retryLoad, refreshLedgers, saveOther, saving: creating, saved } = useOther();
+  const { ledgers, loading, loadFailed, retryLoad, refreshLedgers, nameUsed, saveOther, saving: creating, saved } = useOther();
 
   // the answers
   const [amount, setAmount] = useState("");
@@ -56,9 +56,15 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const value = Number(amount) || 0;
   const debit = ledgers?.find((l) => l.id === debitId);
   const credit = ledgers?.find((l) => l.id === creditId);
-  // a side is done with a ledger picked, or a new one with its head
-  const debitDone = !!debit || (!!newDebit?.head && newDebit.name.trim() !== "");
-  const creditDone = !!credit || (!!newCredit?.head && newCredit.name.trim() !== "");
+  // a new ledger's name a ledger already has (the server checks cash and banks too)
+  const nameTaken = (name: string) => {
+    const n = name.trim().toLowerCase();
+    return n !== "" && (ledgers ?? []).some((l) => l.name.toLowerCase() === n || nameOf(l).toLowerCase() === n);
+  };
+  // a side is done with a ledger picked, or a new one with its head and a name no ledger has
+  const newDone = (made: NewLedger | null) => !!made?.head && made.name.trim() !== "" && !nameTaken(made.name);
+  const debitDone = !!debit || newDone(newDebit);
+  const creditDone = !!credit || newDone(newCredit);
   // what a side reads as in the summary
   const sideName = (picked: typeof debit, made: NewLedger | null) => (picked ? nameOf(picked) : made?.name.trim() ? titleCase(made.name.trim()) : null);
 
@@ -128,7 +134,8 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     if (s === "details") return t("missing.remarks");
     if (s === "amount") return t("missing.amount");
     const made = s === "debit" ? newDebit : newCredit;
-    return t(made ? (made.name.trim() === "" ? "missing.name" : "missing.head") : `missing.${s}`);
+    if (!made) return t(`missing.${s}`);
+    return made.name.trim() === "" ? t("missing.name") : nameTaken(made.name) ? t("errors.taken") : t("missing.head");
   };
 
   // what's answered so far, a line each, for the summary
@@ -190,6 +197,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     retryLoad,
     ledgers,
     refreshLedgers,
+    nameUsed,
     creating,
     amount,
     setAmount,
@@ -222,6 +230,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setSummaryOpen,
     stepName,
     missingOf,
+    nameTaken,
     summary,
     leaveDialog,
     show,

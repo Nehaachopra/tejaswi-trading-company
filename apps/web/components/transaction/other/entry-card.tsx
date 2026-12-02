@@ -13,13 +13,13 @@ import { useOtherEntry } from "./state";
 // the ledger debited: one picked from the list moves on by itself; a new one waits for its head
 export function DebitCard() {
   const { debitId, pickDebit, newDebit, setNewDebit } = useOtherEntry();
-  return <JournalLedgerSearch value={debitId} onPick={pickDebit} made={newDebit} onMade={setNewDebit} />;
+  return <JournalLedgerSearch side="debit" value={debitId} onPick={pickDebit} made={newDebit} onMade={setNewDebit} />;
 }
 
 // the ledger credited: any but the debited one, the same way
 export function CreditCard() {
   const { creditId, pickCredit, newCredit, setNewCredit, debitId } = useOtherEntry();
-  return <JournalLedgerSearch value={creditId} onPick={pickCredit} made={newCredit} onMade={setNewCredit} except={debitId} />;
+  return <JournalLedgerSearch side="credit" value={creditId} onPick={pickCredit} made={newCredit} onMade={setNewCredit} except={debitId} />;
 }
 
 // the amount, a row: its name on the left, the box on the right (half the width on a wider screen)

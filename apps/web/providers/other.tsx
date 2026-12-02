@@ -34,6 +34,8 @@ function useOtherData() {
       await utils.transactions.other.ledgers.invalidate();
       return utils.transactions.other.ledgers.fetch();
     },
+    // whether a ledger already has a new one's name (cash and banks too), asked fresh each time
+    nameUsed: (name: string) => utils.transactions.other.nameUsed.fetch({ name }, { staleTime: 0 }),
     saveOther,
     saving: create.isPending,
     saved: create.isSuccess,

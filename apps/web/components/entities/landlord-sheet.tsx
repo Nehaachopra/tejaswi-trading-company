@@ -428,9 +428,12 @@ export function LandlordSheet({
   onClose,
   onSaved,
   active,
+  popup = false,
 }: {
   // editing: whether they're active, as a switch at the top (it saves at once)
   active?: { on: boolean; onFlip: (on: boolean) => void };
+  // a card in the middle of the dimmed page, not a drawer (an Others entry)
+  popup?: boolean;
   landlordId: string | "new" | null;
   onClose: () => void;
   onSaved?: (id: string) => void;
@@ -485,6 +488,7 @@ export function LandlordSheet({
       title={t(editing ? "editLandlord" : "addLandlord")}
       closeLabel={t("close")}
       onClose={onClose}
+      popup={popup}
     >
       {!loaded ? (
         <p className="flex justify-center py-16 text-chestnut/70">

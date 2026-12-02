@@ -34,6 +34,12 @@ export default class OtherService {
     if (used) throw new TRPCError({ code: "CONFLICT", message: "A ledger with that name already exists." });
   }
 
+  // whether a ledger already has the name (cash and banks too), asked when a new one's name is saved in the form
+  async nameUsed(name: string): Promise<boolean> {
+    const [used] = await db.select({ id: ledgersTable.id }).from(ledgersTable).where(sql`lower(${ledgersTable.name}) = lower(${name.trim()})`).limit(1);
+    return !!used;
+  }
+
   async create(rawInput: CreateOtherInputModel, actor: ActorModel): Promise<SavedOtherModel> {
     const input = createOtherInputModel.parse(rawInput);
     const saved = await db.transaction(async (tx) => {

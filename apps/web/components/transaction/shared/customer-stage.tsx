@@ -109,7 +109,7 @@ export function PartySearchView({
 }
 
 // a phone one of ours already has: them, with Use them and Change phone, as in a payment
-function MatchBox({ ledger, onUse, onChangePhone }: { ledger: Ledger; onUse: () => void; onChangePhone: () => void }) {
+export function MatchBox({ ledger, onUse, onChangePhone }: { ledger: Ledger; onUse: () => void; onChangePhone: () => void }) {
   const tc = useTranslations("transactions.chat");
   const tp = useTranslations("transactions.payment.form");
   if (!ledger.party) return null;

@@ -18,8 +18,12 @@ export function Sheet({
   actions,
   dismissible = false,
   bareHeader = false,
+  popup = false,
   children,
 }: {
+  // a card in the middle of the dimmed, blurred page, as a product's details card, instead of a sheet from the edge
+  // (an Others entry's party detail form)
+  popup?: boolean;
   // no line under the header and less room around it (a product's details: Active on the left, ✕ on the right)
   bareHeader?: boolean;
   open: boolean;
@@ -61,16 +65,30 @@ export function Sheet({
   // drawn straight into the page's body, so a card it's opened from (one that moves or animates) can't hold it in
   // place of the screen: it always covers the whole window, header included
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end">
+    <div
+      className={cn(
+        "fixed inset-0 z-50 flex",
+        popup ? "animate-fade-in items-center justify-center p-4" : "items-end justify-center sm:items-stretch sm:justify-end",
+      )}
+    >
       {/* the scrim: a tap on it closes only a dismissible sheet, so a half-filled form is never lost */}
-      <div aria-hidden onClick={dismissible ? onClose : undefined} className="absolute inset-0 bg-black/50" />
+      <div
+        aria-hidden
+        onClick={dismissible ? onClose : undefined}
+        className={cn("absolute inset-0", popup ? "bg-[rgba(30,12,6,0.62)] backdrop-blur-[3px]" : "bg-black/50")}
+      />
 
       {/* the panel: title and close button, then the content (which scrolls inside it) */}
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="on-ivory relative flex max-h-[92dvh] w-full animate-sheet-up flex-col rounded-t-control bg-ivory text-chestnut sm:h-full sm:max-h-none sm:max-w-md sm:animate-sheet-left sm:rounded-none sm:rounded-l-control"
+        className={cn(
+          "on-ivory relative flex w-full flex-col bg-ivory text-chestnut",
+          popup
+            ? "max-h-[calc(100dvh-2rem)] max-w-md animate-zoom-in rounded-control shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
+            : "max-h-[92dvh] animate-sheet-up rounded-t-control sm:h-full sm:max-h-none sm:max-w-md sm:animate-sheet-left sm:rounded-none sm:rounded-l-control",
+        )}
       >
         <header
           className={cn(
@@ -97,7 +115,11 @@ export function Sheet({
               type="button"
               aria-label={closeLabel}
               onClick={onClose}
-              className="grid size-11 shrink-0 place-items-center rounded-control border border-chestnut/60 hover:border-chestnut"
+              className={cn(
+                "grid shrink-0 place-items-center rounded-control",
+                // a popup's ✕ as a product's details card has it: no edge, a light tint on hover
+                popup ? "p-2 hover:bg-chestnut/8" : "size-11 border border-chestnut/60 hover:border-chestnut",
+              )}
             >
               <X className="size-5" aria-hidden />
             </button>

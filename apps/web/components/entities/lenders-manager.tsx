@@ -193,7 +193,10 @@ export function LenderSheet({
   onClose,
   onSaved,
   active,
+  popup = false,
 }: {
+  // a card in the middle of the dimmed page, not a drawer (an Others entry)
+  popup?: boolean;
   lender: Lender | null;
   onClose: () => void;
   onSaved?: (id: string) => void;
@@ -236,6 +239,7 @@ export function LenderSheet({
       title={t(lender ? "editTitle" : "addTitle")}
       closeLabel={t("close")}
       onClose={onClose}
+      popup={popup}
     >
       <form onSubmit={(e) => void save(e)} className="flex flex-col gap-4 p-4">
         {lender && active && <ActiveRow on={active.on} onFlip={active.onFlip} />}

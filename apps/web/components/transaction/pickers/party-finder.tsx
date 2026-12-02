@@ -26,21 +26,25 @@ export function PartyFace({
   types,
   phone,
   city,
+  labels,
 }: {
   name: string;
   shortName: string | null;
   types: readonly string[];
   phone: string | null;
   city: string | null;
+  // the chips' words in place of its types (an Others entry shows the master its ledger sits under)
+  labels?: string[];
 }) {
   const tt = useTranslations("accounts.party.form.types");
+  const chips = labels ?? (types.length ? types : ["none"]).map((r) => tt(r as "none"));
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="flex items-center gap-2">
         <span className="min-w-0 truncate font-heading text-base font-bold">{partyLabel({ shortName: shortName || null, name })}</span>
-        {(types.length ? types : ["none"]).map((r) => (
-          <span key={r} className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
-            {tt(r as "none")}
+        {chips.map((c) => (
+          <span key={c} className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {c}
           </span>
         ))}
       </span>

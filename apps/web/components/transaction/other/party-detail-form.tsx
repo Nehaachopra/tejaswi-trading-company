@@ -1,0 +1,361 @@
+"use client";
+
+import { ChevronLeft, IndianRupee } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { fieldClass, SubmitButton } from "~/components/ui/card-form";
+import { FieldMessage } from "~/components/ui/field-message";
+import { Spinner } from "~/components/ui/icons/spinner";
+import { NumberInput } from "~/components/ui/number-input";
+import { Sheet } from "~/components/ui/sheet";
+import { toast } from "~/components/ui/toast";
+import { titleCase } from "~/lib/format";
+import { cn } from "~/lib/utils";
+import { useParty, usePartyActions } from "~/providers/accounts";
+import { useSettings } from "~/providers/settings";
+
+import {
+  type AddressDraft,
+  AddressFields,
+  draftFrom,
+  draftInput,
+  draftProblems,
+  emptyAddress,
+  emptyDraft,
+  Field,
+  FieldRows,
+  PartyFields,
+  type PartyDraft,
+  SECTION_TITLE,
+  tdsOver,
+} from "../../account/party/party-fields";
+import { partyLabel } from "../../account/party/party-kinds";
+import { useSameNameConfirm } from "../../account/party/same-name";
+import { usePhoneMatches } from "../pickers/party-finder";
+import { MatchBox } from "../shared/customer-stage";
+
+// the three parts, side by side, one showing at a time
+const STEPS = ["personal", "address", "other"] as const;
+type Step = (typeof STEPS)[number];
+
+// a party's remarks: up to 500 (parties.remarks)
+const REMARKS_MAX = 500;
+
+// an Others entry's party, as a popup over the page (as a product's details card): no type and no photo. Three parts
+// side by side that slide across as a product's Godowns does, Next at the bottom moving on once that part is right:
+// Personal details (the phone, optional: one of ours with it shows them instead, Use them or Change phone, as a
+// payment's new supplier; the full name, needed; short name; PAN), then Address details (the billing address with its
+// GSTIN, needed), then Other details (paid so far this year and the TDS already taken while TDS is on; remarks) with
+// Save party. After the first part the full name takes the title's place, and each later part starts with a ‹ row
+// back. Saved, `onSaved` gets the party's id (its ledger is then picked); Use them gets the ledger already there. Edit
+// on a picked party opens the same popup with their details (`partyId`)
+export function PartyDetailForm({
+  partyId,
+  transporter,
+  onClose,
+  onSaved,
+  onUse,
+}: {
+  partyId?: string;
+  transporter: boolean;
+  onClose: () => void;
+  onSaved: (partyId: string) => void;
+  onUse: (ledgerId: string) => void;
+}) {
+  const t = useTranslations("accounts.party.form");
+  const tp = useTranslations("transactions.other.partyForm");
+  const read = useParty(partyId ?? "", !!partyId);
+  const party = partyId ? read.party : null;
+  const title = tp(transporter ? "transporter" : "party");
+
+  // editing: their details first (the popup waits for them)
+  if (partyId && !party)
+    return (
+      <Sheet popup open title={title} closeLabel={t("close")} onClose={onClose}>
+        <p className="flex justify-center py-16 text-chestnut/70">
+          <Spinner />
+        </p>
+      </Sheet>
+    );
+  return (
+    <PartyDetailBody
+      title={title}
+      party={party ?? null}
+      transporter={party ? party.transportDeclaration : transporter}
+      onClose={onClose}
+      onSaved={onSaved}
+      onUse={onUse}
+    />
+  );
+}
+
+// the popup's form: a new one (`party` null) or one being edited, started once from their saved details
+function PartyDetailBody({
+  title,
+  party,
+  transporter,
+  onClose,
+  onSaved,
+  onUse,
+}: {
+  title: string;
+  party: NonNullable<ReturnType<typeof useParty>["party"]> | null;
+  transporter: boolean;
+  onClose: () => void;
+  onSaved: (partyId: string) => void;
+  onUse: (ledgerId: string) => void;
+}) {
+  const t = useTranslations("accounts.party.form");
+  const tp = useTranslations("transactions.other.partyForm");
+  const sameName = useSameNameConfirm();
+  const { create, update, refreshAccounts } = usePartyActions();
+  // one being edited starts from their details, with a blank billing address when they have none
+  const [draft, setDraft] = useState<PartyDraft>(() => {
+    const d = party ? draftFrom(party) : { ...emptyDraft(), types: [] };
+    return d.addresses.length > 0 ? d : { ...d, addresses: [emptyAddress(true)] };
+  });
+  const set = (patch: Partial<PartyDraft>) => {
+    setError(null);
+    setDraft((d) => ({ ...d, ...patch }));
+  };
+  const [error, setError] = useState<string | null>(null);
+
+  // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
+  const [step, setStep] = useState<Step>("personal");
+  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, other: false });
+  const at = STEPS.indexOf(step);
+
+  // one of ours with the phone typed (never the one being edited)
+  const matched = usePhoneMatches(draft.phone, "customer").find((l) => l.id !== party?.ledgerId) ?? null;
+
+  // paid so far and the TDS already taken: only while TDS is on (someone paid for work, as Entities asks it)
+  const taxes = useSettings(true);
+  const asksTds = !!taxes.settings?.taxAudit;
+  const tdsBad = asksTds && tdsOver(draft);
+
+  // the billing address: the first one (any others a party already has are kept as saved)
+  const billing = draft.addresses[0]!;
+  const setBilling = (patch: Partial<AddressDraft>) =>
+    set({ addresses: draft.addresses.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) });
+
+  // whether each part is right: the personal details, the billing address complete, the TDS within what was paid
+  const problems = draftProblems(draft, true, true);
+  const right: Record<Step, boolean> = {
+    personal: !matched && Object.values(problems.party).every((bad) => !bad),
+    address: !problems.addresses[0] || Object.values(problems.addresses[0]).every((bad) => !bad),
+    other: !tdsBad,
+  };
+
+  // the parts: as tall as the one showing, the others kept out of reach
+  const paneRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const shown = paneRefs.current[at];
+    if (!shown) return;
+    const fit = () => setHeight(shown.offsetHeight);
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(shown);
+    return () => watch.disconnect();
+  }, [at]);
+  // on sliding, the cursor goes to the ‹ row of the part shown
+  const backRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slide = (to: Step) => {
+    setStep(to);
+    setTimeout(() => backRefs.current[STEPS.indexOf(to)]?.focus({ preventScroll: true, focusVisible: false } as FocusOptions), 320);
+  };
+
+  // Next: on to the next part once this one is right; Save party on the last
+  async function next(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setTried((all) => ({ ...all, [step]: true }));
+    if (!right[step]) return;
+    if (step !== "other") return slide(STEPS[at + 1]!);
+    if (!(await sameName.confirm(draft, party?.id ?? null))) return;
+    try {
+      // a new one has no type; one being edited keeps theirs
+      const details = {
+        ...draftInput({ ...draft, types: party ? draft.types : [], transportDeclaration: transporter && draft.transportDeclaration }),
+        ...(asksTds ? { paidBefore: { paid: Number(draft.paidBefore), tds: Number(draft.tdsBefore) } } : {}),
+      };
+      const saved = party ? await update.mutateAsync({ id: party.id, ...details }) : await create.mutateAsync(details);
+      toast.success(t(party ? "toast.saved" : "toast.added", { name: partyLabel(saved) }));
+      refreshAccounts();
+      onSaved(saved.id);
+      onClose();
+    } catch {
+      setError(t("errors.failed"));
+    }
+  }
+
+  // a later part's first row: ‹ and the part before, as the Godowns pane's back row
+  const backRow = (i: number) => (
+    <button
+      ref={(el) => {
+        backRefs.current[i] = el;
+      }}
+      type="button"
+      onClick={() => slide(STEPS[i - 1]!)}
+      className="flex min-h-12 w-full items-center gap-1.5 border-b border-chestnut/15 text-left text-sm font-semibold"
+    >
+      <ChevronLeft className="size-5 shrink-0" aria-hidden />
+      {tp(STEPS[i - 1]!)}
+    </button>
+  );
+
+  return (
+    <>
+      {/* after the first part, the full name in the title's place */}
+      <Sheet
+        popup
+        open
+        title={step === "personal" || draft.name.trim() === "" ? title : titleCase(draft.name.trim())}
+        closeLabel={t("close")}
+        onClose={onClose}
+      >
+        <form onSubmit={(e) => void next(e)} noValidate className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+            {/* the three parts side by side, sliding across */}
+            <div className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none" style={{ height }}>
+              <div
+                className="flex w-[300%] items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
+                style={{ transform: `translateX(-${(at * 100) / 3}%)` }}
+              >
+                {/* Personal details: phone, full name, short name, PAN */}
+                <div
+                  ref={(el) => {
+                    paneRefs.current[0] = el;
+                  }}
+                  inert={step !== "personal"}
+                  className="flex w-1/3 min-w-0 flex-col gap-3 px-5 py-5"
+                >
+                  <PartyFields
+                    draft={draft}
+                    onChange={set}
+                    tried={tried.personal}
+                    rows
+                    phoneFirst
+                    phoneOptional
+                    onlyPhone={!!matched}
+                    belowPhone={
+                      matched && (
+                        <MatchBox
+                          ledger={matched}
+                          onUse={() => {
+                            onUse(matched.id);
+                            onClose();
+                          }}
+                          onChangePhone={() => setDraft((d) => ({ ...d, phone: "" }))}
+                        />
+                      )
+                    }
+                    asksTypes={false}
+                    photo={false}
+                    asksEmail={false}
+                    asksAddresses={false}
+                    asksPan
+                    transporter={transporter}
+                    asksRemarks={false}
+                  />
+                </div>
+
+                {/* Address details: the billing address with its GSTIN, needed */}
+                <div
+                  ref={(el) => {
+                    paneRefs.current[1] = el;
+                  }}
+                  inert={step !== "address"}
+                  className="flex w-1/3 min-w-0 flex-col gap-3 px-5 pb-5"
+                >
+                  {backRow(1)}
+                  <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("address")}</h3>
+                  <FieldRows>
+                    <AddressFields
+                      noHeader
+                      required
+                      address={billing}
+                      index={0}
+                      count={1}
+                      tried={tried.address}
+                      onChange={setBilling}
+                      onRestart={() => setTried((all) => ({ ...all, address: false }))}
+                      onRemove={() => undefined}
+                      onMakeDefault={() => undefined}
+                    />
+                  </FieldRows>
+                </div>
+
+                {/* Other details: paid so far this year and the TDS already taken (while TDS is on), then remarks */}
+                <div
+                  ref={(el) => {
+                    paneRefs.current[2] = el;
+                  }}
+                  inert={step !== "other"}
+                  className="@container flex w-1/3 min-w-0 flex-col gap-3 px-5 pb-5"
+                >
+                  {backRow(2)}
+                  <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("other")}</h3>
+                  <FieldRows>
+                    {asksTds && (
+                      <div className="flex flex-col gap-1.5">
+                        <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                          <Field label={t("paidBefore")}>
+                            <RupeeBox value={draft.paidBefore} onChange={(paidBefore) => set({ paidBefore })} bad={false} />
+                          </Field>
+                          <Field label={t("tdsBefore")} error={tdsBad && t("tdsOver")}>
+                            <RupeeBox value={draft.tdsBefore} onChange={(tdsBefore) => set({ tdsBefore })} bad={tdsBad} />
+                          </Field>
+                        </div>
+                        <span className="text-xs text-chestnut/70">{t("paidBeforeHint")}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={t("remarks")}>
+                        <textarea
+                          value={draft.remarks}
+                          maxLength={REMARKS_MAX}
+                          rows={2}
+                          onChange={(e) => set({ remarks: e.target.value })}
+                          className={cn("min-h-11 w-full min-w-0 px-3 py-2.5 text-base", fieldClass(false))}
+                        />
+                      </Field>
+                    </div>
+                  </FieldRows>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Next (Save party on the last part), the one line saying what's missing under it */}
+          {!(step === "personal" && matched) && (
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
+              <SubmitButton busy={create.isPending || update.isPending}>{step === "other" ? tp("save") : tp("next")}</SubmitButton>
+              {tried[step] && !right[step] && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
+              {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+            </footer>
+          )}
+        </form>
+      </Sheet>
+      {/* above the popup: the same name in the same town, asked before saving */}
+      {sameName.dialog}
+    </>
+  );
+}
+
+// an amount's box with ₹ inside it on the left, as an Others entry's Amount
+function RupeeBox({ value, onChange, bad }: { value: string; onChange: (v: string) => void; bad: boolean }) {
+  return (
+    <div className="relative">
+      <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2" aria-hidden />
+      <NumberInput
+        value={value}
+        decimals={2}
+        onChange={onChange}
+        aria-invalid={bad || undefined}
+        className={cn("tabular min-h-11 w-full min-w-0 pl-10 pr-3 text-base", fieldClass(bad))}
+      />
+    </div>
+  );
+}

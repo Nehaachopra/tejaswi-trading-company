@@ -633,6 +633,13 @@ const otherRouter = router({
     .output(z.array(ledgerSummaryModel))
     .query(() => accountsService.journalLedgers()),
 
+  // whether a ledger already has a new one's name (cash and banks too)
+  nameUsed: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/transactions/others/name-used", tags: ["transactions"] } })
+    .input(z.object({ name: z.string().trim().min(1).max(150) }))
+    .output(z.boolean())
+    .query(({ input }) => otherService.nameUsed(input.name)),
+
   balances: adminProcedure
     .meta({ openapi: { method: "GET", path: "/transactions/others/{transactionId}/balances", tags: ["transactions"] } })
     .input(otherIdInputModel)

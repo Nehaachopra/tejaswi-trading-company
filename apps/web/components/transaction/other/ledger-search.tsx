@@ -1,24 +1,34 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { MapPin, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ClearButton } from "~/components/ui/clear-button";
 import { MicButton } from "~/components/ui/mic-button";
+import { RequiredMark } from "~/components/ui/required-mark";
 import { fieldClass } from "~/components/ui/card-form";
 import { ADD_ON_IVORY, PICK_LIST, PICK_NEW, PICK_ROW, PICK_SEARCH, PICK_TWO_COLUMNS } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
+import { useParty } from "~/providers/accounts";
 import { useLenders } from "~/providers/entities";
 
-import { PartySheet } from "../../account/party/party-sheet";
 import { SignedAmount } from "../../account/signed-amount";
 import { LandlordSheet } from "../../entities/landlord-sheet";
 import { LenderSheet } from "../../entities/lenders-manager";
 import { HeadEdit } from "../pickers/ledger-picker";
-import { chip, fieldRow } from "../shared/form-basics";
+import { PartyFace } from "../pickers/party-finder";
+import { SECTION_TITLE } from "../../account/party/party-fields";
+import { chip, fieldRow, pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
+import { PlacePicker } from "../shared/place-picker";
+import { PartyDetailForm } from "./party-detail-form";
 import { type NewLedger, useOtherEntry } from "./state";
+
+// a row of buttons: its label as wide as a half row's (the same gap), the buttons filling the rest of the card
+const BUTTONS_ROW = "sm:grid-cols-[calc(19%-1.035rem)_minmax(0,1fr)]";
+// the buttons themselves at their own width, its words on one line
+const FILL = "flex flex-wrap gap-2 [&>*]:whitespace-nowrap";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
 const HEADS = ["asset", "liability", "income", "expense", "profit", "loss"] as const;
@@ -26,9 +36,9 @@ type Head = (typeof HEADS)[number];
 // the heads an entity's ledger sits under: only there does + New ledger ask whether it's one
 const ENTITY_HEADS: Head[] = ["asset", "liability"];
 
-// the entities a new one can be: a party (customer, supplier, employee, agent, a person lending), a landlord, or a bank
-// or NBFC we borrow from, each added in its own Entities form
-const ENTITIES = ["party", "landlord", "lender"] as const;
+// the entities a new one can be: a party or a transporter (added in Others' own party detail form), a landlord, or a
+// bank or NBFC we borrow from (each in its own Entities form)
+const ENTITIES = ["party", "transporter", "landlord", "lender"] as const;
 type Entity = (typeof ENTITIES)[number];
 
 // a new ledger's name: letters, digits, spaces and & . - ( ) / only, up to 150 (ledgers.name)
@@ -38,42 +48,55 @@ const ledgerName = (raw: string) => raw.replace(/[^\p{L}\p{N} &.\-()/]/gu, "").r
 const entityOf = (l: { masterKey: string | null; referenceId: string | null }): Entity | null =>
   l.referenceId === null ? null : l.masterKey === "lenders" ? "lender" : l.masterKey === "rentPayable" ? "landlord" : "party";
 
-// one side of the entry: first the head it sits under (six chips), then that head's ledgers searched right in the card
-// as a payment's Paid to is: the search box, the matches under it (two columns on a wide screen; a search also names
-// matches under other heads) with + New ledger as the last row. Picked: it shows alone with Edit (an entity's details,
-// or the name of a ledger the admin named) and Change. + New ledger under Asset or Liability asks first whether it's an
-// entity: one is added in its own form and then picked; any other is just its name (never one a ledger has), made
-// under the head picked
+// one side of the entry: first its Type (the six heads as buttons beside the label), then under Account that head's
+// ledgers searched right in the card as a payment's Paid to is: the search box, the matches under it (two columns on a wide
+// screen; a search also names matches under other heads) with + New ledger as the last row. Picked: it shows alone
+// with Edit (an entity's details, or the name of a ledger the admin named) and Change. + New ledger leaves the list:
+// "New debit account" (or credit) with Change under Account, as a payment's new supplier, then its name (never
+// one a ledger has). Under Asset or Liability it asks first whether it's an entity: one is added in its own form and
+// then picked
 export function JournalLedgerSearch({
+  side,
   value,
   onPick,
   made,
   onMade,
   except = null,
 }: {
+  side: "debit" | "credit";
   value: string | null;
   onPick: (id: string | null) => void;
   made: NewLedger | null;
   onMade: (made: NewLedger | null) => void;
   except?: string | null;
 }) {
-  const { t, nameOf, ledgers, tried, refreshLedgers } = useOtherEntry();
-  const tp = useTranslations("transactions.picker");
+  const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
   const [head, setHead] = useState<Head | null>(() => made?.head ?? ledgers?.find((l) => l.id === value)?.head ?? null);
-  // + New ledger: asking whether it's an entity, which one, or the name of one that isn't
-  const [asking, setAsking] = useState<"entity" | "which" | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
-  const [addError, setAddError] = useState<"empty" | "used" | null>(null);
+  // + New ledger tapped: out of the list until its name is saved, an entity is added, or Change
+  const [adding, setAdding] = useState(false);
+  // under Asset or Liability: whether it's an entity
+  const [kind, setKind] = useState<"entity" | "none" | null>(null);
+  // the name as typed, saved by Save (checked against every ledger, cash and banks too)
+  const [typed, setTyped] = useState("");
+  const [nameError, setNameError] = useState<"empty" | "taken" | null>(null);
+  const [checking, setChecking] = useState(false);
+  // Save tapped before saying whether it's an entity: Account type shows red
+  const [kindMissing, setKindMissing] = useState(false);
+  // a new one saved, opened again by Edit: given back on Cancel
+  const [before, setBefore] = useState<NewLedger | null>(null);
   // an entity's form open: a new one, or the picked one's details
   const [entityForm, setEntityForm] = useState<{ entity: Entity; id: string | "new" } | null>(null);
   const [editingName, setEditingName] = useState(false);
 
   const picked = ledgers?.find((l) => l.id === value);
-  const listing = !picked && !made;
+  // a new one being added: out of the list, on its own; one saved shows as a pick does
+  const isNew = !picked && !made && adding;
+  const listing = !picked && !made && !adding;
+  const entityHead = !!head && ENTITY_HEADS.includes(head);
 
   // the matches: any but the other side's, by name; the head's own, and (once something's typed) those under others
   const q = search.trim().toLowerCase();
@@ -83,52 +106,87 @@ export function JournalLedgerSearch({
   const shown = matching.filter((l) => l.head === head);
   const elsewhere = q === "" ? [] : matching.filter((l) => l.head !== head);
 
-  // + New ledger: under Asset or Liability, whether it's an entity first; otherwise its name at once
+  // + New ledger: the name box starts with what was searched
   const startNew = () => {
-    setAddError(null);
-    if (head && ENTITY_HEADS.includes(head)) setAsking("entity");
-    else setAdding(ledgerName(search.trim()));
+    setAdding(true);
+    setKind(null);
+    setTyped(ledgerName(search.trim()));
+    setNameError(null);
+    setKindMissing(false);
   };
 
   // starts the choice again: the search back, nothing picked or made
   const change = () => {
+    setBefore(null);
     setEditingName(false);
     setSearch("");
-    setAsking(null);
-    setAdding(null);
+    setAdding(false);
+    setKind(null);
+    setTyped("");
+    setNameError(null);
     onMade(null);
     onPick(null);
   };
 
-  // the new ledger's name, used once typed and not a name a ledger already has (the server checks cash and banks too)
-  const useNew = () => {
-    if (adding === null || adding.trim() === "" || !head) return setAddError("empty");
-    const name = adding.trim().toLowerCase();
-    if ((ledgers ?? []).some((l) => l.name.toLowerCase() === name || nameOf(l).toLowerCase() === name)) return setAddError("used");
-    onPick(null);
-    onMade({ name: adding.trim(), head });
-    setAdding(null);
-    setAsking(null);
-    setAddError(null);
+  // Edit on a new one saved: its name in the box again, Not an entity kept
+  const editNew = () => {
+    if (!made) return;
+    setBefore(made);
+    setTyped(made.name);
+    setKind("none");
+    setNameError(null);
+    setKindMissing(false);
+    setAdding(true);
+    onMade(null);
   };
+  // Cancel: an edited one as it was, otherwise back to the list
+  const cancelNew = () => {
+    if (!before) return change();
+    onMade(before);
+    setBefore(null);
+    setAdding(false);
+  };
+
+  // the Type picked: the list starts again under it; a new one being added moves under it
+  const pickHead = (h: Head) => setHead(h);
+
+  // Save: a name typed that no ledger has (cash and banks too, asked of the server), then it shows as picked
+  async function saveName() {
+    if (entityHead && kind !== "none") return setKindMissing(kind === null);
+    const name = typed.trim();
+    if (name === "" || !head) return setNameError("empty");
+    if (nameTaken(name)) return setNameError("taken");
+    setChecking(true);
+    try {
+      if (await nameUsed(name)) return setNameError("taken");
+    } catch {
+      // no answer: the entry's own save checks again
+    } finally {
+      setChecking(false);
+    }
+    onPick(null);
+    onMade({ name, head });
+    setBefore(null);
+    setAdding(false);
+  }
 
   // an entity saved in its form: the list asked again, and a new one's ledger picked (moving on)
   async function entitySaved(id: string) {
-    const isNew = entityForm?.id === "new";
+    const isNewEntity = entityForm?.id === "new";
     const fresh = await refreshLedgers();
-    if (!isNew) return;
+    if (!isNewEntity) return;
     const ledger = fresh.find((l) => l.referenceId === id);
-    setAsking(null);
+    setAdding(false);
     if (ledger) onPick(ledger.id);
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {/* the head first: picking another starts the list again */}
-      {listing && (
-        <div className={fieldRow}>
+      {/* its Type: the six heads as buttons, the label on the left; picking another starts the list again */}
+      {(listing || isNew) && (
+        <div className={cn(fieldRow, BUTTONS_ROW)}>
           <span>{t("head")}</span>
-          <div role="radiogroup" aria-label={t("head")} className="flex flex-wrap gap-2">
+          <div role="radiogroup" aria-label={t("head")} className={FILL}>
             {HEADS.map((h) => (
               <button
                 key={h}
@@ -136,11 +194,7 @@ export function JournalLedgerSearch({
                 role="radio"
                 aria-checked={head === h}
                 aria-invalid={(tried && !head) || undefined}
-                onClick={() => {
-                  setHead(h);
-                  setAsking(null);
-                  setAdding(null);
-                }}
+                onClick={() => pickHead(h)}
                 className={cn(chip(head === h), tried && !head && "border-danger")}
               >
                 {th(h)}
@@ -148,6 +202,16 @@ export function JournalLedgerSearch({
             ))}
           </div>
         </div>
+      )}
+
+      {/* Account: the search and list under it, or the new one, or the one picked */}
+      {(head || picked) && <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("accountHeading")}</h3>}
+
+      {/* a new one: "New debit account" (or credit), Change going back to the list */}
+      {isNew && (
+        <PickedCard oneLine onChange={change}>
+          <span className="min-w-0 flex-1 truncate font-semibold">{t(side === "debit" ? "newDebit" : "newCredit")}</span>
+        </PickedCard>
       )}
 
       {/* the search, only while choosing, once the head is picked */}
@@ -195,73 +259,109 @@ export function JournalLedgerSearch({
           )}
 
           <div className={PICK_NEW}>
-            {asking === null && adding === null && (
-              <button type="button" onClick={startNew} className={ADD_ON_IVORY}>
-                <Plus className="size-4" aria-hidden /> {t("addLedger")}
-              </button>
-            )}
+            <button type="button" onClick={startNew} className={ADD_ON_IVORY}>
+              <Plus className="size-4" aria-hidden /> {t("addLedger")}
+            </button>
+          </div>
+        </div>
+      )}
 
-            {/* first: whether it's an entity */}
-            {asking === "entity" && (
-              <NewQuestion question={t("isEntity")} onCancel={() => setAsking(null)}>
-                <button type="button" onClick={() => setAsking("which")} className={chip(false)}>
-                  {t("entityYes")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAsking(null);
-                    setAddError(null);
-                    setAdding(ledgerName(search.trim()));
+      {/* a new one, as a payment's new supplier: Account type (Asset or Liability only) with Entity type or Ledger
+          name beside it, two to a line on a wider screen; then Cancel and Save under them, on the right */}
+      {isNew && (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+            {/* whether it's an entity, as an accordion */}
+            {entityHead && (
+              <div className={pickRow}>
+                <span>
+                  {t("accountType")}
+                  <RequiredMark />
+                </span>
+                <PlacePicker
+                  label={t("accountType")}
+                  places={(["entity", "none"] as const).map((k) => ({ id: k, name: t(k === "entity" ? "entityYes" : "entityNo"), disabled: false }))}
+                  value={kind}
+                  onPick={(k) => {
+                    setKindMissing(false);
+                    setKind(k);
                   }}
-                  className={chip(false)}
-                >
-                  {t("entityNo")}
-                </button>
-              </NewQuestion>
+                  invalid={(tried || kindMissing) && kind === null}
+                />
+              </div>
             )}
 
-            {/* an entity: which one, its own form opening */}
-            {asking === "which" && (
-              <NewQuestion question={t("whichEntity")} onCancel={() => setAsking(null)}>
-                {ENTITIES.map((e) => (
-                  <button key={e} type="button" onClick={() => setEntityForm({ entity: e, id: "new" })} className={chip(false)}>
-                    {t(`entities.${e}`)}
-                  </button>
-                ))}
-              </NewQuestion>
+            {/* an entity: which one, as an accordion, its own form opening */}
+            {entityHead && kind === "entity" && (
+              <div className={pickRow}>
+                <span>{t("whichEntity")}</span>
+                <PlacePicker
+                  label={t("whichEntity")}
+                  places={ENTITIES.map((e) => ({ id: e, name: t(`entities.${e}`), disabled: false }))}
+                  value={entityForm?.id === "new" ? entityForm.entity : null}
+                  onPick={(e) => setEntityForm({ entity: e, id: "new" })}
+                  invalid={tried}
+                />
+              </div>
             )}
 
-            {/* not an entity: just its name */}
-            {adding !== null && (
-              <div className="flex w-full flex-col gap-1">
-                <div className="flex w-full flex-col gap-2 sm:flex-row">
+            {/* not an entity: its name */}
+            {(!entityHead || kind === "none") && (
+              <div className={fieldRow}>
+                <label htmlFor={`${side}-ledger-name`}>
+                  {t("ledgerName")}
+                  <RequiredMark />
+                </label>
+                <span className="flex min-w-0 flex-col gap-1">
                   <input
+                    id={`${side}-ledger-name`}
                     autoFocus
-                    value={adding}
+                    value={typed}
                     maxLength={150}
                     onChange={(e) => {
-                      setAddError(null);
-                      setAdding(ledgerName(e.target.value));
+                      setNameError(null);
+                      setTyped(ledgerName(e.target.value));
                     }}
-                    onKeyDown={(e) => e.key === "Enter" && useNew()}
-                    placeholder={t("ledgerName")}
-                    aria-invalid={!!addError || undefined}
-                    className={cn("min-h-11 min-w-0 flex-1 px-3 text-base", fieldClass(!!addError))}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      void saveName();
+                    }}
+                    aria-invalid={!!nameError || (tried && typed.trim() === "") || undefined}
+                    className={cn("min-h-11 min-w-0 px-3 text-base", fieldClass(!!nameError || (tried && typed.trim() === "")))}
                   />
-                  <button
-                    type="button"
-                    onClick={useNew}
-                    className="min-h-11 w-full shrink-0 rounded-control bg-chestnut px-3 text-sm font-semibold text-ivory sm:w-auto"
-                  >
-                    {tp("useNew")}
-                  </button>
-                </div>
-                {addError && <p className="text-sm text-danger">{t(addError === "used" ? "errors.taken" : "missing.name")}</p>}
+                  {nameError && <span className="text-sm text-danger">{t(nameError === "taken" ? "errors.taken" : "missing.name")}</span>}
+                </span>
               </div>
             )}
           </div>
+
+          {/* Cancel (back to the list) and Save, always under them on the right */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={cancelNew}
+              className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
+            >
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={() => void saveName()}
+              aria-busy={checking}
+              className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
+            >
+              {t("saveName")}
+            </button>
+          </div>
         </div>
+      )}
+
+      {/* a new one saved: its name with its type beside, "new" on the right, then Edit and Change */}
+      {made && (
+        <PickedCard aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>} onEdit={editNew} onChange={change}>
+          <NameAndType name={made.name} type={made.head ? th(made.head) : ""} />
+        </PickedCard>
       )}
 
       {/* an existing one, alone: Edit for an entity's details or a ledger the admin named (built-in ones keep their
@@ -269,7 +369,6 @@ export function JournalLedgerSearch({
       {picked && (
         <>
           <PickedCard
-            aside={<span className="shrink-0 text-sm">{th(picked.head)}</span>}
             onEdit={
               entityOf(picked)
                 ? () => setEntityForm({ entity: entityOf(picked)!, id: picked.referenceId! })
@@ -279,7 +378,7 @@ export function JournalLedgerSearch({
             }
             onChange={change}
           >
-            <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(picked)}</span>
+            <PickedAccount ledger={picked} name={nameOf(picked)} master={th(picked.head)} />
           </PickedCard>
           {editingName && (
             <HeadEdit
@@ -295,33 +394,32 @@ export function JournalLedgerSearch({
         </>
       )}
 
-      {/* a new one: its name, the head it's made under and "new" beside, with Change */}
-      {made && (
-        <PickedCard
-          aside={
-            <span className="flex shrink-0 flex-col items-end text-sm">
-              <span>{made.head && th(made.head)}</span>
-              <span className="text-xs opacity-80">{tp("new")}</span>
-            </span>
-          }
-          onChange={change}
-        >
-          <span className="min-w-0 flex-1 truncate font-semibold">{made.name}</span>
-        </PickedCard>
-      )}
-
-      {/* the entity's own form, as Entities has it */}
-      {entityForm?.entity === "party" && (
-        <PartySheet
-          partyId={entityForm.id}
-          type="none"
-          startTypes={[]}
+      {/* a new party or transporter: Others' own party detail form, as a popup */}
+      {(entityForm?.entity === "party" || entityForm?.entity === "transporter") && entityForm.id === "new" && (
+        <PartyDetailForm
+          transporter={entityForm.entity === "transporter"}
           onClose={() => setEntityForm(null)}
-          onSaved={(p) => void entitySaved(p.id)}
+          onSaved={(id) => void entitySaved(id)}
+          onUse={(ledgerId) => {
+            setAdding(false);
+            void refreshLedgers().then(() => onPick(ledgerId));
+          }}
         />
       )}
+
+      {/* a picked party's details: the same popup, filled with them */}
+      {entityForm?.entity === "party" && entityForm.id !== "new" && (
+        <PartyDetailForm
+          partyId={entityForm.id}
+          transporter={false}
+          onClose={() => setEntityForm(null)}
+          onSaved={(id) => void entitySaved(id)}
+          onUse={(ledgerId) => void refreshLedgers().then(() => onPick(ledgerId))}
+        />
+      )}
+      {/* a landlord or a bank or NBFC: its own form, as a popup too */}
       {entityForm?.entity === "landlord" && (
-        <LandlordSheet landlordId={entityForm.id} onClose={() => setEntityForm(null)} onSaved={(id) => void entitySaved(id)} />
+        <LandlordSheet popup landlordId={entityForm.id} onClose={() => setEntityForm(null)} onSaved={(id) => void entitySaved(id)} />
       )}
       {entityForm?.entity === "lender" && (
         <LenderForm
@@ -337,20 +435,54 @@ export function JournalLedgerSearch({
   );
 }
 
-// a question about the new ledger, its answers as chips, and Cancel to go back to + New ledger
-function NewQuestion({ question, onCancel, children }: { question: string; onCancel: () => void; children: React.ReactNode }) {
-  const { t } = useOtherEntry();
+// a picked ledger as a payment's Paid to shows a party: its name, bold, with its master in a small outlined chip beside
+function NameAndType({ name, type }: { name: string; type: string }) {
   return (
-    <div className="flex w-full flex-col gap-2">
-      <p className="text-sm font-semibold">{question}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {children}
-        <button type="button" onClick={onCancel} className="min-h-11 px-3 text-sm font-semibold underline underline-offset-2">
-          {t("cancel")}
-        </button>
-      </div>
-    </div>
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex items-center gap-2">
+        <span className="min-w-0 truncate font-heading text-base font-bold">{name}</span>
+        {type && <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{type}</span>}
+      </span>
+    </span>
   );
+}
+
+// a picked ledger as a payment's Paid to shows it, its master in the chip: a party or landlord (both parties) with
+// short name, full name, phone and town; a bank or NBFC with its name and branch; any other ledger its name alone
+function PickedAccount({
+  ledger,
+  name,
+  master,
+}: {
+  ledger: { masterKey: string | null; referenceId: string | null };
+  name: string;
+  master: string;
+}) {
+  const entity = entityOf(ledger);
+  const isParty = entity === "party" || entity === "landlord";
+  const { party } = useParty(ledger.referenceId ?? "", isParty);
+  const { lenders } = useLenders(true);
+  if (isParty && party)
+    return (
+      <PartyFace name={party.name} shortName={party.shortName} types={party.types} phone={party.phone} city={party.city} labels={[master]} />
+    );
+  const lender = entity === "lender" ? lenders?.find((l) => l.id === ledger.referenceId) : undefined;
+  if (lender)
+    return (
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-center gap-2">
+          <span className="min-w-0 truncate font-heading text-base font-bold">{lender.name}</span>
+          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{master}</span>
+        </span>
+        {lender.branch && (
+          <span className="flex items-center gap-1 text-xs">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">{lender.branch}</span>
+          </span>
+        )}
+      </span>
+    );
+  return <NameAndType name={name} type={master} />;
 }
 
 // a bank or NBFC's form: a new one, or the picked one's details (found in the list)
@@ -358,5 +490,5 @@ function LenderForm({ id, onClose, onSaved }: { id: string | "new"; onClose: () 
   const { lenders } = useLenders(true);
   const lender = id === "new" ? null : lenders?.find((l) => l.id === id);
   if (id !== "new" && !lender) return null;
-  return <LenderSheet lender={lender ?? null} onClose={onClose} onSaved={onSaved} />;
+  return <LenderSheet popup lender={lender ?? null} onClose={onClose} onSaved={onSaved} />;
 }
