@@ -3232,6 +3232,7 @@
     },
     "contra": {
       "editDeposit": "ಜಮೆ ಬದಲಿಸಿ",
+      "editWithdrawal": "ಹಿಂಪಡೆತ ಬದಲಿಸಿ",
       "edit": {
         "title": {
           "deposit": "ಜಮೆ ಬದಲಿಸಿ",

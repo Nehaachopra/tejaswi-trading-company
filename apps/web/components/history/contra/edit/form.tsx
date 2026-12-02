@@ -12,9 +12,10 @@ import { ContraEntryView } from "../../../transaction/contra/form";
 import { ContraEntryProvider, useContraEntryState } from "../../../transaction/contra/state";
 import { EntryNote } from "../../../transaction/shared/entry-frame";
 
-// /history/[id]/edit for a deposit (a withdrawal later), from Edit on its voucher (the admin's): its own form, both
-// stages borrowed (Amount, then Details), opened on the saved one. The amount and the account can change (Save asks
-// first, showing what changes); the reference, remarks and the day (within its own month) too. Nothing changed: Save
+// /history/[id]/edit for a deposit or a withdrawal, from Edit on its voucher (the admin's): its own form, both
+// stages borrowed (Amount, then Details), opened on the saved one. The amount and the account can change (the Amount
+// card's Next asks first, showing what changes); the reference, remarks and the day (within its own month) too. Nothing
+// changed: Save
 // goes back to its page. Discarding starts it again from the saved one
 export function ContraEditForm({ kind, id }: { kind: EditableContraKind; id: string }) {
   const [round, setRound] = useState(0);

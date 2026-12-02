@@ -3232,6 +3232,7 @@
     },
     "contra": {
       "editDeposit": "Edit deposit",
+      "editWithdrawal": "Edit withdrawal",
       "edit": {
         "title": {
           "deposit": "Edit deposit",

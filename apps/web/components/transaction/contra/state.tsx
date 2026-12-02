@@ -85,7 +85,11 @@ export function useContraEntryState({
   const bank = banks?.find((b) => b.id === bankId);
   const toBank = banks?.find((b) => b.id === toBankId);
   const transfer = kind === "transfer";
-  const bankHeld = (id: string) => sources?.banks.find((b) => b.id === id)?.available ?? null;
+  // (an edited withdrawal: its account as it was before it, its own amount back in it)
+  const bankHeld = (id: string) => {
+    const now = sources?.banks.find((b) => b.id === id)?.available ?? null;
+    return now !== null && ed && kind === "withdrawal" && id === ed.bankDetailsId ? Math.round((now + ed.amount) * 100) / 100 : now;
+  };
   // the most it can be: the cash for a deposit; for a withdrawal or transfer what the account it leaves holds (none
   // until it's picked)
   const most = kind === "deposit" ? cashHeld : bankId ? bankHeld(bankId) : null;

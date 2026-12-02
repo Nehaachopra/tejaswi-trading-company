@@ -12,7 +12,7 @@ import { rupees } from "~/lib/format";
 import { type EditableContraKind } from "~/providers/contra-edit";
 import { useSavedDeposit, useSavedWithdrawal } from "~/providers/saved";
 
-// /history/[id]/edit/done for a deposit (a withdrawal later), as an edited payment's: Edit successful, its
+// /history/[id]/edit/done for a deposit or a withdrawal, as an edited payment's: Edit successful, its
 // transaction ID with its copy button, its row as on a new one's success card (Deposited into: SBI ••1234), and back to
 // it in History
 export function ContraEditSuccess({ kind, id }: { kind: EditableContraKind; id: string }) {

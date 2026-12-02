@@ -82,10 +82,10 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
           <button type="button" onClick={() => window.print()} className={pill}>
             <Download className="size-4" aria-hidden /> {t("download")}
           </button>
-          {/* Edit (the admin's): a deposit's for now */}
-          {isAdmin && !cancelled && type === "deposit" && (
+          {/* Edit (the admin's): a deposit's or a withdrawal's (a transfer's comes later) */}
+          {isAdmin && !cancelled && type !== "transfer" && (
             <Link href={`/history/${id}/edit`} className={pill}>
-              <Pencil className="size-4" aria-hidden /> {tc("editDeposit")}
+              <Pencil className="size-4" aria-hidden /> {tc(type === "deposit" ? "editDeposit" : "editWithdrawal")}
             </Link>
           )}
         </div>
