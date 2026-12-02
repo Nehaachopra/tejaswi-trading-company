@@ -14,7 +14,6 @@ import { useParty } from "~/providers/accounts";
 import { useLenders } from "~/providers/entities";
 
 import { SignedAmount } from "../../account/signed-amount";
-import { LenderSheet } from "../../entities/lenders-manager";
 import { HeadEdit } from "../pickers/ledger-picker";
 import { PartyFace } from "../pickers/party-finder";
 import { SECTION_TITLE } from "../../account/party/party-fields";
@@ -22,6 +21,7 @@ import { chip, fieldRow, pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
 import { LandlordDetailForm } from "./landlord-detail-form";
+import { LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm } from "./party-detail-form";
 import { type NewLedger, useOtherEntry } from "./state";
 
@@ -430,8 +430,8 @@ export function JournalLedgerSearch({
         />
       )}
       {entityForm?.entity === "lender" && (
-        <LenderForm
-          id={entityForm.id}
+        <LenderDetailForm
+          lenderId={entityForm.id === "new" ? undefined : entityForm.id}
           onClose={() => setEntityForm(null)}
           onSaved={(id) => {
             setEntityForm(null);
@@ -491,12 +491,4 @@ function PickedAccount({
       </span>
     );
   return <NameAndType name={name} type={master} />;
-}
-
-// a bank or NBFC's form: a new one, or the picked one's details (found in the list)
-function LenderForm({ id, onClose, onSaved }: { id: string | "new"; onClose: () => void; onSaved: (id: string) => void }) {
-  const { lenders } = useLenders(true);
-  const lender = id === "new" ? null : lenders?.find((l) => l.id === id);
-  if (id !== "new" && !lender) return null;
-  return <LenderSheet popup lender={lender ?? null} onClose={onClose} onSaved={onSaved} />;
 }

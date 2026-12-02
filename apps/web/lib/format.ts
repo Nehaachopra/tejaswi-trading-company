@@ -3,6 +3,9 @@
 // server holds the same rule)
 export const nameChars = (v: string) => v.replace(/[^a-zA-Z ]/g, "");
 
+// a bank or NBFC's name typed or spoken: letters, spaces, & . and - ("L&T Finance", "Bajaj Finance Ltd.")
+export const lenderNameChars = (v: string) => v.replace(/[^a-zA-Z &.-]/g, "");
+
 // a town or district typed or spoken: letters, spaces, - and . ("Didwana-Kuchaman", "Dr. B.R. Ambedkar Konaseema")
 export const placeChars = (v: string) => v.replace(/[^a-zA-Z .-]/g, "");
 

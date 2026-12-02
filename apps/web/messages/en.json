@@ -1793,6 +1793,7 @@
       "namePlaceholder": "Bajaj Finance",
       "branch": "Branch (optional)",
       "pan": "PAN (optional)",
+      "panBad": "A PAN looks like ABCDE1234F.",
       "search": "Search lender",
       "none": "No lenders yet.",
       "new": "New lender",
@@ -1949,7 +1950,8 @@
         "party": "Party details",
         "transporter": "Transporter details",
         "landlord": "Landlord details",
-        "saveLandlord": "Save landlord"
+        "saveLandlord": "Save landlord",
+        "lender": "Lender details"
       },
       "saveName": "Save",
       "newTag": "New",

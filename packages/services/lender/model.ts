@@ -13,13 +13,24 @@ const optionalPan = z
   .nullable()
   .default(null);
 
+// a branch: a town's letters, spaces, - and .
 const optionalBranch = z
   .string()
   .trim()
   .max(100)
+  .regex(/^[a-zA-Z .-]*$/, "A branch has only letters, spaces, - and .")
   .transform((v) => (v === "" ? null : v))
   .nullable()
   .default(null);
+
+// a lender's name: letters, spaces, & . and - when typed; a bank picked from the directory keeps its own digits,
+// brackets, commas and apostrophes ("Bharat Co-operative Bank (Mumbai)")
+const lenderNameModel = z
+  .string()
+  .trim()
+  .min(1)
+  .max(150)
+  .regex(/^[a-zA-Z0-9 &.,'()-]*$/, "A lender's name has only letters, spaces and & . -");
 
 export const lenderTypeOfBankModel = z.enum(["bank", "nbfc"]);
 
@@ -27,7 +38,7 @@ export type LenderTypeOfBankModel = z.infer<typeof lenderTypeOfBankModel>;
 
 // a bank or NBFC: its name and branch, and an NBFC's PAN. Lengths follow lenders: name 150, branch 100, PAN 10
 export const lenderInputModel = z.object({
-  name: z.string().trim().min(1).max(150),
+  name: lenderNameModel,
   branch: optionalBranch,
   type: lenderTypeOfBankModel,
   pan: optionalPan,
@@ -38,7 +49,7 @@ export type LenderInputModel = z.infer<typeof lenderInputModel>;
 // what can change once it has loans: never the type, which their TDS was worked out from
 export const updateLenderInputModel = z.object({
   id: idModel,
-  name: z.string().trim().min(1).max(150),
+  name: lenderNameModel,
   branch: optionalBranch,
   pan: optionalPan,
 });

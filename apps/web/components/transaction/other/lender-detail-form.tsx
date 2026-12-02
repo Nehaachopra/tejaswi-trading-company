@@ -1,0 +1,188 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { fieldClass, SubmitButton } from "~/components/ui/card-form";
+import { FieldMessage } from "~/components/ui/field-message";
+import { MicField } from "~/components/ui/mic-button";
+import { Sheet } from "~/components/ui/sheet";
+import { toast } from "~/components/ui/toast";
+import { lenderNameChars, placeChars } from "~/lib/format";
+import { cn } from "~/lib/utils";
+import { useLenderActions, useLenders } from "~/providers/entities";
+
+import { Field, FieldRows } from "../../account/party/party-fields";
+import { type BankLender, BankNamePick, lenderLabel } from "../loans/lender-fields";
+import { chip, fieldRow } from "../shared/form-basics";
+
+// lengths follow lenders: name 150, branch 100, PAN 10
+const MAX = { name: 150, branch: 100, pan: 10 };
+const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
+
+const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
+
+// an Others entry's bank or NBFC, as a popup over the page laid out as its party popup but in one part (only four
+// fields): Lender (Bank or NBFC, set once: its loans' TDS follows it), the name (a bank picked from the list, an NBFC's
+// typed), the branch, and an NBFC's PAN; then Save lender. Edit on a picked lender opens it filled
+export function LenderDetailForm({
+  lenderId,
+  onClose,
+  onSaved,
+}: {
+  lenderId?: string;
+  onClose: () => void;
+  onSaved: (lenderId: string) => void;
+}) {
+  const { lenders } = useLenders(true);
+  const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
+  if (lenderId && !lender) return null;
+  return <LenderDetailBody lender={lender ?? null} onClose={onClose} onSaved={onSaved} />;
+}
+
+// the popup's form: a new one (`lender` null) or one being edited, started once from what's saved
+function LenderDetailBody({
+  lender,
+  onClose,
+  onSaved,
+}: {
+  lender: { id: string; type: BankLender; name: string; branch: string | null; pan: string | null } | null;
+  onClose: () => void;
+  onSaved: (lenderId: string) => void;
+}) {
+  const t = useTranslations("lenders");
+  const tf = useTranslations("transactions.lender");
+  const tl = useTranslations("transactions.loan");
+  const tp = useTranslations("transactions.other.partyForm");
+  const ta = useTranslations("accounts.party.form");
+  const { create, update, refreshLenders } = useLenderActions();
+  const [type, setType] = useState<BankLender>(lender?.type ?? "bank");
+  const [name, setName] = useState(lender?.name ?? "");
+  const [branch, setBranch] = useState(lender?.branch ?? "");
+  const [pan, setPan] = useState(lender?.pan ?? "");
+  const [tried, setTried] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  // what's wrong: the name is a must; an NBFC's PAN, when typed, as ABCDE1234F
+  const noName = name.trim() === "";
+  const badPan = type === "nbfc" && pan !== "" && !PAN_RE.test(pan);
+  const wrong = noName || badPan;
+
+  // Save lender: added, or its details changed (its type stays as it was set)
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    setFailed(null);
+    if (wrong) return;
+    const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
+    try {
+      const saved = lender ? await update.mutateAsync({ id: lender.id, ...details }) : await create.mutateAsync({ ...details, type });
+      toast.success(ta(lender ? "toast.saved" : "toast.added", { name: lenderLabel(saved) }));
+      refreshLenders();
+      onSaved(saved.id);
+      onClose();
+    } catch (err) {
+      const code = (err as { data?: { code?: string } })?.data?.code;
+      setFailed(t(code === "CONFLICT" ? "duplicate" : "failed"));
+    }
+  }
+
+  return (
+    <Sheet popup open title={tp("lender")} closeLabel={t("close")} onClose={onClose}>
+      <form onSubmit={(e) => void save(e)} noValidate className="flex min-h-0 flex-1 flex-col">
+        <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+          <FieldRows>
+            {/* Bank or NBFC, as buttons beside the label; set once, so a saved one only shows it */}
+            <div className={fieldRow}>
+              <span>{tl("lender")}</span>
+              {lender ? (
+                <span className="flex min-h-11 items-center text-base">{tl(`lenders.${lender.type}`)}</span>
+              ) : (
+                <div role="radiogroup" aria-label={tl("lender")} className="flex flex-wrap gap-2">
+                  {(["bank", "nbfc"] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={type === k}
+                      onClick={() => {
+                        // another type: the name starts again (a bank's comes from the list)
+                        if (k !== type) setName("");
+                        setType(k);
+                      }}
+                      className={chip(type === k)}
+                    >
+                      {tl(`lenders.${k}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* the name: a bank picked from the list, an NBFC's typed (or spoken) */}
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+              <Field label={tf("name")} required error={tried && noName && ta("required")}>
+                {type === "bank" ? (
+                  <BankNamePick value={name} onChange={setName} invalid={tried && noName} />
+                ) : (
+                  <MicField
+                    beside
+                    onText={(said) => setName(lenderNameChars(name.trim() ? `${name.trim()} ${said}` : said).slice(0, MAX.name))}
+                  >
+                    <input
+                      autoFocus
+                      value={name}
+                      maxLength={MAX.name}
+                      placeholder={tf("namePlaceholder")}
+                      onChange={(e) => setName(lenderNameChars(e.target.value))}
+                      aria-invalid={(tried && noName) || undefined}
+                      className={input(tried && noName)}
+                    />
+                  </MicField>
+                )}
+              </Field>
+              {/* the branch: a town's letters, space, - and . */}
+              <Field label={tf("branch")}>
+                <MicField
+                  beside
+                  onText={(said) => setBranch(placeChars(branch.trim() ? `${branch.trim()} ${said}` : said).slice(0, MAX.branch))}
+                >
+                  <input
+                    value={branch}
+                    maxLength={MAX.branch}
+                    onChange={(e) => setBranch(placeChars(e.target.value))}
+                    className={input(false)}
+                  />
+                </MicField>
+              </Field>
+            </div>
+
+            {/* an NBFC's PAN (a bank's isn't asked) */}
+            {type === "nbfc" && (
+              <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                <Field label={tf("pan")} error={tried && badPan && tf("panBad")}>
+                  <input
+                    value={pan}
+                    maxLength={MAX.pan}
+                    autoCapitalize="characters"
+                    placeholder="ABCDE1234F"
+                    onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                    aria-invalid={(tried && badPan) || undefined}
+                    className={cn(input(tried && badPan), "tabular uppercase")}
+                  />
+                </Field>
+              </div>
+            )}
+          </FieldRows>
+        </div>
+
+        {/* Save lender, the one line saying what's wrong under it */}
+        <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
+          <SubmitButton busy={create.isPending || update.isPending}>{t("save")}</SubmitButton>
+          {tried && wrong && <FieldMessage className="mt-0">{ta("errors.fill")}</FieldMessage>}
+          {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
+        </footer>
+      </form>
+    </Sheet>
+  );
+}
