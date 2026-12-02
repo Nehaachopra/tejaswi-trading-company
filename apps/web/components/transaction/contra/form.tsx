@@ -115,7 +115,7 @@ export function ContraEntryView({ title: ownTitle }: { title?: string }) {
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf() : null}
-        end={current === "details" ? <SaveBlock /> : <NextButton onClick={next} />}
+        end={current === "details" ? <SaveBlock /> : <NextButton onClick={() => void next()} />}
       >
         {current === "amount" ? <AmountCard /> : <DetailsCard />}
       </StepCard>

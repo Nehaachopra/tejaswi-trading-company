@@ -150,8 +150,10 @@ export function useContraEntryState({
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
-  function next() {
+  async function next() {
     if (!complete[current]) return guide();
+    // an edit changing the money: asked before going on to Details
+    if (editing && current === "amount" && !(await confirmMoney())) return;
     show(STEPS[index + 1]!);
   }
 
@@ -189,12 +191,16 @@ export function useContraEntryState({
           : []),
       ]
     : [];
+  // asked on the Amount card's Next, once for these changes (Save asks again only if they've changed since)
+  const changesKey = JSON.stringify(moneyChanges);
+  const [okKey, setOkKey] = useState<string | null>(null);
   const [askingMoney, setAskingMoney] = useState<((go: boolean) => void) | null>(null);
   function confirmMoney() {
-    if (moneyChanges.length === 0) return Promise.resolve(true);
+    if (moneyChanges.length === 0 || okKey === changesKey) return Promise.resolve(true);
     return new Promise<boolean>((answer) =>
       setAskingMoney(() => (go: boolean) => {
         setAskingMoney(null);
+        if (go) setOkKey(changesKey);
         answer(go);
       }),
     );
