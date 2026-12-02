@@ -15,14 +15,27 @@ import { useOtherEntry } from "./state";
 
 // the ledger debited: one picked from the list moves on by itself; a new one waits for its head
 export function DebitCard() {
-  const { debitId, pickDebit, newDebit, setNewDebit } = useOtherEntry();
-  return <JournalLedgerSearch side="debit" value={debitId} onPick={pickDebit} made={newDebit} onMade={setNewDebit} />;
+  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity } = useOtherEntry();
+  return (
+    <JournalLedgerSearch side="debit" value={debitId} onPick={pickDebit} made={newDebit} onMade={setNewDebit} madeEntity={newDebitEntity} onMadeEntity={setNewDebitEntity} />
+  );
 }
 
 // the ledger credited: any but the debited one, the same way
 export function CreditCard() {
-  const { creditId, pickCredit, newCredit, setNewCredit, debitId } = useOtherEntry();
-  return <JournalLedgerSearch side="credit" value={creditId} onPick={pickCredit} made={newCredit} onMade={setNewCredit} except={debitId} />;
+  const { creditId, pickCredit, newCredit, setNewCredit, newCreditEntity, setNewCreditEntity, debitId } = useOtherEntry();
+  return (
+    <JournalLedgerSearch
+      side="credit"
+      value={creditId}
+      onPick={pickCredit}
+      made={newCredit}
+      onMade={setNewCredit}
+      madeEntity={newCreditEntity}
+      onMadeEntity={setNewCreditEntity}
+      except={debitId}
+    />
+  );
 }
 
 // the amount, a row: its name on the left, the box on the right (half the width on a wider screen). A lender debited:

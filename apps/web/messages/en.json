@@ -1935,7 +1935,8 @@
       "save": "Save entry",
       "errors": {
         "failed": "Couldn't save the entry. Try again.",
-        "taken": "A ledger with that name already exists."
+        "taken": "A ledger with that name already exists.",
+        "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again."
       },
       "success": {
         "title": "Entry successfully created",

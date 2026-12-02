@@ -15,6 +15,7 @@ import { useLenderActions, useLenders } from "~/providers/entities";
 import { Field, FieldRows } from "../../account/party/party-fields";
 import { type BankLender, BankSearchList, BranchPick, lenderLabel } from "../loans/lender-fields";
 import { chip, fieldRow } from "../shared/form-basics";
+import type { PendingEntity } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
@@ -24,31 +25,42 @@ const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placehol
 
 // an Others entry's bank or NBFC, as a popup over the page laid out as its party popup but in one part (only four
 // fields): Lender (Bank or NBFC, set once: its loans' TDS follows it), the name (a bank picked from the list, an NBFC's
-// typed), the branch, and an NBFC's PAN; then Save lender. Edit on a picked lender opens it filled
+// typed), the branch, and an NBFC's PAN; then Save lender. Edit on a picked lender opens it filled. A new one
+// (`onDraft`) isn't saved: Save lender hands it back, to be made with the entry (`pending`: it as typed before)
+export type LenderDraft = { type: BankLender; name: string; branch: string; pan: string };
+
 export function LenderDetailForm({
   lenderId,
+  pending,
   onClose,
   onSaved,
+  onDraft,
 }: {
   lenderId?: string;
+  pending?: LenderDraft;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
+  onDraft?: (made: PendingEntity) => void;
 }) {
   const { lenders } = useLenders(true);
   const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
   if (lenderId && !lender) return null;
-  return <LenderDetailBody lender={lender ?? null} onClose={onClose} onSaved={onSaved} />;
+  return <LenderDetailBody lender={lender ?? null} pending={pending} onClose={onClose} onSaved={onSaved} onDraft={lenderId ? undefined : onDraft} />;
 }
 
 // the popup's form: a new one (`lender` null) or one being edited, started once from what's saved
 function LenderDetailBody({
   lender,
+  pending,
   onClose,
   onSaved,
+  onDraft,
 }: {
   lender: { id: string; type: BankLender; name: string; branch: string | null; pan: string | null } | null;
+  pending?: LenderDraft;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
+  onDraft?: (made: PendingEntity) => void;
 }) {
   const t = useTranslations("lenders");
   const tf = useTranslations("transactions.lender");
@@ -56,10 +68,11 @@ function LenderDetailBody({
   const tp = useTranslations("transactions.other.partyForm");
   const ta = useTranslations("accounts.party.form");
   const { create, update, refreshLenders } = useLenderActions();
-  const [type, setType] = useState<BankLender>(lender?.type ?? "bank");
-  const [name, setName] = useState(lender?.name ?? "");
-  const [branch, setBranch] = useState(lender?.branch ?? "");
-  const [pan, setPan] = useState(lender?.pan ?? "");
+  const { lenders } = useLenders(true);
+  const [type, setType] = useState<BankLender>(lender?.type ?? pending?.type ?? "bank");
+  const [name, setName] = useState(lender?.name ?? pending?.name ?? "");
+  const [branch, setBranch] = useState(lender?.branch ?? pending?.branch ?? "");
+  const [pan, setPan] = useState(lender?.pan ?? pending?.pan ?? "");
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -77,6 +90,19 @@ function LenderDetailBody({
     setFailed(null);
     if (wrong) return;
     const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
+    // a new one: this name and branch already added is refused here; otherwise handed back, made only with the entry
+    if (onDraft) {
+      const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.toLowerCase();
+      if ((lenders ?? []).some((l) => same(l.name, details.name) && same(l.branch, details.branch))) return setFailed(t("duplicate"));
+      onDraft({
+        entity: "lender",
+        name: details.name,
+        sub: details.branch || null,
+        input: { kind: "lender", lender: { ...details, type } },
+        draft: { type, ...details } satisfies LenderDraft,
+      });
+      return onClose();
+    }
     try {
       const saved = lender ? await update.mutateAsync({ id: lender.id, ...details }) : await create.mutateAsync({ ...details, type });
       toast.success(ta(lender ? "toast.saved" : "toast.added", { name: lenderLabel(saved) }));

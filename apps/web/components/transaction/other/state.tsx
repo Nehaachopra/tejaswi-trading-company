@@ -13,6 +13,7 @@ import { useLedgerName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
+import type { PendingEntity } from "./pending-entity";
 import { emptyLenderLoan, emptySettle, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
@@ -39,6 +40,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const [creditId, setCreditId] = useState<string | null>(null);
   const [newDebit, setNewDebit] = useState<NewLedger | null>(null);
   const [newCredit, setNewCredit] = useState<NewLedger | null>(null);
+  // each side: a party, transporter, landlord or lender added in its popup, made only when the entry is saved
+  const [newDebitEntity, setNewDebitEntity] = useState<PendingEntity | null>(null);
+  const [newCreditEntity, setNewCreditEntity] = useState<PendingEntity | null>(null);
   const [remarks, setRemarks] = useState("");
   // a lender credited: its new loan; a lender debited: the loan it settles
   const [creditLoan, setCreditLoan] = useState<LenderLoanDraft>(emptyLenderLoan);
@@ -50,10 +54,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
-  useEffect(() => setTried(false), [amount, debitId, creditId, newDebit, newCredit]);
+  useEffect(() => setTried(false), [amount, debitId, creditId, newDebit, newCredit, newDebitEntity, newCreditEntity]);
   // another ledger on a side: its loan part starts again
-  useEffect(() => setDebitSettle(emptySettle()), [debitId]);
-  useEffect(() => setCreditLoan(emptyLenderLoan()), [creditId]);
+  const debitNewLender = newDebitEntity?.entity === "lender";
+  const creditNewLender = newCreditEntity?.entity === "lender";
+  useEffect(() => setDebitSettle(emptySettle()), [debitId, debitNewLender]);
+  useEffect(() => setCreditLoan(emptyLenderLoan()), [creditId, creditNewLender]);
   // the debit picked as the credit: the credit starts again (never the same ledger on both sides)
   useEffect(() => {
     if (creditId !== null && creditId === debitId) setCreditId(null);
@@ -75,13 +81,17 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const debitLender = lenderOf(debit);
   const creditLender = lenderOf(credit);
   // a lender's side is done once its loan is: the one settled, or the new one's account and terms
-  const debitDone = (!!debit && (!debitLender || settleOk(debitSettle, day))) || newDone(newDebit);
-  const creditDone = (!!credit && (!creditLender || lenderLoanOk(creditLoan, day))) || newDone(newCredit);
+  // (a lender added in its popup too)
+  const debitIsLender = !!debitLender || debitNewLender;
+  const creditIsLender = !!creditLender || creditNewLender;
+  const debitDone = ((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit);
+  const creditDone = ((!!credit || !!newCreditEntity) && (!creditIsLender || lenderLoanOk(creditLoan, day))) || newDone(newCredit);
   // a lender debited: never more than is left on the loan it settles
-  const cap = debitLender ? settleCap(debitSettle) : null;
+  const cap = debitIsLender ? settleCap(debitSettle) : null;
   const overCap = cap !== null && value > cap;
   // what a side reads as in the summary
-  const sideName = (picked: typeof debit, made: NewLedger | null) => (picked ? nameOf(picked) : made?.name.trim() ? titleCase(made.name.trim()) : null);
+  const sideName = (picked: typeof debit, made: NewLedger | null, entity: PendingEntity | null) =>
+    picked ? nameOf(picked) : entity ? entity.name : made?.name.trim() ? titleCase(made.name.trim()) : null;
 
   // when each card is filled in
   const complete: Record<OtherStep, boolean> = {
@@ -137,11 +147,13 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // one picked from the list moves on by itself; a new one waits for its head and Next
   function pickDebit(id: string | null) {
     setDebitId(id);
+    if (id !== null) setNewDebitEntity(null);
     // (a lender's waits for the loan it settles)
     if (id !== null && !lenderOf(ledgers?.find((l) => l.id === id))) show("credit");
   }
   function pickCredit(id: string | null) {
     setCreditId(id);
+    if (id !== null) setNewCreditEntity(null);
     // (a lender's waits for its loan's account and terms)
     if (id !== null && !lenderOf(ledgers?.find((l) => l.id === id))) show("amount");
   }
@@ -150,8 +162,8 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const missingOf = (s: OtherStep) => {
     if (s === "details") return t("missing.remarks");
     if (s === "amount") return overCap ? t("loan.onlyCan", { amount: rupees(cap!) }) : t("missing.amount");
-    if (s === "debit" && debit && debitLender) return t("missing.settle");
-    if (s === "credit" && credit && creditLender) return t("missing.loan");
+    if (s === "debit" && (debit || newDebitEntity) && debitIsLender) return t("missing.settle");
+    if (s === "credit" && (credit || newCreditEntity) && creditIsLender) return t("missing.loan");
     const made = s === "debit" ? newDebit : newCredit;
     if (!made) return t(`missing.${s}`);
     return made.name.trim() === "" ? t("missing.name") : nameTaken(made.name) ? t("errors.taken") : t("missing.head");
@@ -159,13 +171,13 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
 
   // what's answered so far, a line each, for the summary
   const summary: SummaryItem<OtherStep>[] = [
-    { key: "debit", step: "debit", heading: t("debit"), value: sideName(debit, newDebit) },
-    { key: "credit", step: "credit", heading: t("credit"), value: sideName(credit, newCredit) },
+    { key: "debit", step: "debit", heading: t("debit"), value: sideName(debit, newDebit, newDebitEntity) },
+    { key: "credit", step: "credit", heading: t("credit"), value: sideName(credit, newCredit, newCreditEntity) },
     { key: "details", step: "details", heading: stepName("details"), value: remarks.trim() || null },
   ];
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && (value > 0 || debitId !== null || newDebit !== null || remarks !== ""), onDiscard);
+  const { dialog: leaveDialog } = useLeaveGuard(!saved && (value > 0 || debitId !== null || newDebit !== null || newDebitEntity !== null || remarks !== ""), onDiscard);
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
@@ -180,14 +192,16 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
       const o = await saveOther({
         saveKey,
         dateTime: momentOf(day),
-        debitLedgerId: newDebit ? null : debitId,
+        debitLedgerId: newDebit || newDebitEntity ? null : debitId,
         newDebitLedger: newDebit ? { name: newDebit.name.trim(), head: newDebit.head! } : null,
-        creditLedgerId: newCredit ? null : creditId,
+        newDebitEntity: newDebitEntity?.input ?? null,
+        creditLedgerId: newCredit || newCreditEntity ? null : creditId,
         newCreditLedger: newCredit ? { name: newCredit.name.trim(), head: newCredit.head! } : null,
+        newCreditEntity: newCreditEntity?.input ?? null,
         amount: value,
         remarks,
-        newLoan: creditLender ? lenderLoanInput(creditLoan) : null,
-        settleLoan: debitLender
+        newLoan: creditIsLender ? lenderLoanInput(creditLoan) : null,
+        settleLoan: debitIsLender
           ? debitSettle.dueId !== null
             ? { dueId: debitSettle.dueId, oldLoan: null }
             : { dueId: null, oldLoan: { amount: Number(debitSettle.amount), dated: debitSettle.dated, terms: lenderLoanInput(debitSettle.loan) } }
@@ -204,7 +218,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
           : code === "TOO_MANY_REQUESTS"
             ? tc("saveErrors.busy")
             : code === "CONFLICT"
-              ? t("errors.taken")
+              ? t(newDebitEntity || newCreditEntity ? "errors.clash" : "errors.taken")
               : code === "BAD_REQUEST" || code === "PRECONDITION_FAILED"
                 ? tc("saveErrors.check")
               : t("errors.failed"),
@@ -246,8 +260,10 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     debit,
     credit,
     debitDone,
-    debitLender,
-    creditLender,
+    newDebitEntity,
+    setNewDebitEntity,
+    newCreditEntity,
+    setNewCreditEntity,
     creditLoan,
     setCreditLoan,
     debitSettle,

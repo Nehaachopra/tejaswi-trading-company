@@ -4,13 +4,20 @@ import { ledgerEntriesTable, ledgersTable, lendersTable, othersTable, transactio
 
 import AccountsService from "../accounts";
 import DueService from "../due";
+import LandlordService from "../landlord";
+import LenderService from "../lender";
+import PartyService from "../party";
 import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type LenderLoanTermsModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type LenderLoanTermsModel, type NewEntityModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
 
 // a day in India, as YYYY-MM-DD
+// a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
+const isUniqueViolation = (error: unknown) =>
+  ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code === "23505";
+
 const indiaDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
 
 // a lender loan's terms as the dues take them: interest (rate, how often, due back by), or EMIs
@@ -30,7 +37,17 @@ export default class OtherService {
     private readonly accounts = new AccountsService(),
     private readonly transactions = new TransactionService(),
     private readonly dues = new DueService(),
+    private readonly parties = new PartyService(accounts),
+    private readonly landlords = new LandlordService(accounts),
+    private readonly lenders = new LenderService(accounts),
   ) {}
+
+  // inside the save: an entity added in its popup, made now with its ledger, whose id comes back
+  private async entityIn(tx: Tx, e: NewEntityModel) {
+    if (e.kind === "party") return (await this.parties.createIn(tx, e.party, null, true)).ledgerId;
+    if (e.kind === "landlord") return (await this.landlords.createIn(tx, e.landlord)).ledgerId;
+    return (await this.lenders.createIn(tx, e.lender)).ledgerId;
+  }
 
   // the bank or NBFC a ledger is, if it's a lender's
   private async lenderOf(tx: Tx, ledger: { referenceTable: string | null; referenceId: string | null }) {
@@ -66,8 +83,13 @@ export default class OtherService {
       // each side: the ledger picked, or a new one made now under the head chosen (a name its head already has is refused)
       if (input.newDebitLedger) await this.assertNameUnused(tx, input.newDebitLedger.name);
       if (input.newCreditLedger) await this.assertNameUnused(tx, input.newCreditLedger.name);
-      const debitId = input.debitLedgerId ?? (await this.accounts.createLedgerIn(tx, input.newDebitLedger!));
-      const creditId = input.creditLedgerId ?? (await this.accounts.createLedgerIn(tx, input.newCreditLedger!));
+      // (an entity from its popup is made only now, with the entry)
+      const debitId =
+        input.debitLedgerId ??
+        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity) : await this.accounts.createLedgerIn(tx, input.newDebitLedger!));
+      const creditId =
+        input.creditLedgerId ??
+        (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity) : await this.accounts.createLedgerIn(tx, input.newCreditLedger!));
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
       // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans
       const [debitLender, creditLender] = [await this.lenderOf(tx, debit), await this.lenderOf(tx, credit)];
@@ -143,6 +165,8 @@ export default class OtherService {
         total: fromPaise(toPaise(input.amount)),
       });
       return t;
+    }).catch((error: unknown) => {
+      throw isUniqueViolation(error) ? new TRPCError({ code: "CONFLICT", message: "Something new in this entry is already saved." }) : error;
     });
     const [other, balances] = await Promise.all([this.get({ transactionId: saved.id }), this.balances({ transactionId: saved.id })]);
     return { ...other, balances };

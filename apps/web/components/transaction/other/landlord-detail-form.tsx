@@ -29,6 +29,7 @@ import {
 } from "../../entities/landlord-sheet";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
+import type { PendingEntity } from "./pending-entity";
 
 // the three parts, side by side, one showing at a time
 const STEPS = ["personal", "address", "other"] as const;
@@ -44,16 +45,21 @@ const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placehol
 // then Address details (their one address, needed once GST registered; GST registered or not, and the GSTIN when it
 // is), then Other details (the UPI ID they're paid on; remarks) with Save landlord. After the first part the full name
 // takes the title's place, and each later part starts with a ‹ row back. Saved, `onSaved` gets the landlord's id (its
-// ledger is then picked); Use them gets the ledger already there. Edit on a picked landlord opens it filled
+// ledger is then picked); Use them gets the ledger already there. Edit on a picked landlord opens it filled. A new
+// one (`onDraft`) isn't saved: Save landlord hands it back, to be made with the entry (`pending`: it as typed before)
 export function LandlordDetailForm({
   landlordId,
+  pending,
   onClose,
   onSaved,
+  onDraft,
   onUse,
 }: {
   landlordId?: string;
+  pending?: LandlordDraft;
   onClose: () => void;
   onSaved: (landlordId: string) => void;
+  onDraft?: (made: PendingEntity) => void;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -73,9 +79,10 @@ export function LandlordDetailForm({
   return (
     <LandlordDetailBody
       landlordId={landlordId ?? null}
-      start={landlord ? draftOf(landlord) : emptyDraft()}
+      start={landlord ? draftOf(landlord) : (pending ?? emptyDraft())}
       onClose={onClose}
       onSaved={onSaved}
+      onDraft={landlordId ? undefined : onDraft}
       onUse={onUse}
     />
   );
@@ -87,12 +94,14 @@ function LandlordDetailBody({
   start,
   onClose,
   onSaved,
+  onDraft,
   onUse,
 }: {
   landlordId: string | null;
   start: LandlordDraft;
   onClose: () => void;
   onSaved: (landlordId: string) => void;
+  onDraft?: (made: PendingEntity) => void;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -148,6 +157,11 @@ function LandlordDetailBody({
     setTried((all) => ({ ...all, [step]: true }));
     if (!right[step]) return;
     if (step !== "other") return slide(STEPS[at + 1]!);
+    // a new one: handed back as typed, made only with the entry
+    if (onDraft) {
+      onDraft({ entity: "landlord", name: titleCase(draft.name.trim()), sub: null, input: { kind: "landlord", landlord: detailsOf(draft) }, draft });
+      return onClose();
+    }
     try {
       const details = detailsOf(draft);
       const saved = landlordId ? await update.mutateAsync({ id: landlordId, details }) : await create.mutateAsync(details);

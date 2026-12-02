@@ -238,7 +238,8 @@ export function SettleLoanPart({
   tried,
   day,
 }: {
-  lenderId: string;
+  // none: a lender added with this entry, not saved yet (no loans, only + New loan)
+  lenderId: string | null;
   draft: SettleDraft;
   onChange: (patch: Partial<SettleDraft>) => void;
   tried: boolean;
@@ -250,9 +251,9 @@ export function SettleLoanPart({
   const tcm = useTranslations("common");
   const tloan = useTranslations("transactions.loan");
   const tr = useTranslations("transactions.receipt.form");
-  const { loans, loading } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, true);
+  const { loans, loading } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, lenderId !== null);
   const [search, setSearch] = useState("");
-  const all = (loans ?? []).filter((l) => l.lenderId === lenderId);
+  const all = lenderId === null ? [] : (loans ?? []).filter((l) => l.lenderId === lenderId);
   const q = search.trim().toLowerCase();
   const shown = all.filter((l) => q === "" || (l.loanAccountNumber ?? "").toLowerCase().includes(q));
   const picked = all.find((l) => l.id === draft.dueId);
@@ -338,7 +339,7 @@ export function SettleLoanPart({
                 <span className="shrink-0 tabular text-sm font-semibold">{rupees(l.left)}</span>
               </button>
             ))}
-            {shown.length === 0 && !loading && <p className="col-span-full px-1 py-2 text-sm">{t("none")}</p>}
+            {shown.length === 0 && (lenderId === null || !loading) && <p className="col-span-full px-1 py-2 text-sm">{t("none")}</p>}
             <div className={PICK_NEW}>
               <button type="button" onClick={() => onChange({ ...emptySettle(), adding: true })} className={ADD_ON_IVORY}>
                 <Plus className="size-4" aria-hidden /> {t("add")}

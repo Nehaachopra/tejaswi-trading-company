@@ -209,30 +209,38 @@ export default class LandlordService {
   async create(rawInput: LandlordInputModel): Promise<LandlordModel> {
     const details = landlordInputModel.parse(rawInput);
     const id = await db
-      .transaction(async (tx) => {
-        await this.assertShortNameFree(tx, details.shortName);
-        await this.assertGstinFree(tx, details.gstin);
-        const [party] = await tx
-          .insert(partiesTable)
-          .values({ ...partyValues(details), type: "landlord", types: ["landlord"] })
-          .returning({ id: partiesTable.id });
-        await this.saveAddress(tx, party!.id, details);
-        await this.saveUpiIds(tx, party!.id, details.upiIds);
-        const master = await this.accounts.master(tx, "rentPayable");
-        await tx.insert(ledgersTable).values({
-          name: ledgerNameOf(details),
-          ledgerMasterId: master.id,
-          ledgerGroupId: master.ledgerGroupId,
-          referenceTable: REFERENCE,
-          referenceId: party!.id,
-          balance: "0.00",
-        });
-        return party!.id;
-      })
+      .transaction(async (tx) => (await this.createIn(tx, details)).partyId)
       .catch((error: unknown) => {
         throw clash(error, details);
       });
     return this.get({ id });
+  }
+
+  // the same, inside another save (an Others entry), so a failed save leaves no landlord behind; gives the landlord and
+  // its ledger
+  async createIn(tx: Tx, rawInput: LandlordInputModel) {
+    const details = landlordInputModel.parse(rawInput);
+    await this.assertShortNameFree(tx, details.shortName);
+    await this.assertGstinFree(tx, details.gstin);
+    const [party] = await tx
+      .insert(partiesTable)
+      .values({ ...partyValues(details), type: "landlord", types: ["landlord"] })
+      .returning({ id: partiesTable.id });
+    await this.saveAddress(tx, party!.id, details);
+    await this.saveUpiIds(tx, party!.id, details.upiIds);
+    const master = await this.accounts.master(tx, "rentPayable");
+    const [ledger] = await tx
+      .insert(ledgersTable)
+      .values({
+        name: ledgerNameOf(details),
+        ledgerMasterId: master.id,
+        ledgerGroupId: master.ledgerGroupId,
+        referenceTable: REFERENCE,
+        referenceId: party!.id,
+        balance: "0.00",
+      })
+      .returning({ id: ledgersTable.id });
+    return { partyId: party!.id, ledgerId: ledger!.id };
   }
 
   // new details, address and UPI ID; the ledger's name follows the short name
