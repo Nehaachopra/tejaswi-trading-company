@@ -197,11 +197,11 @@ export function JournalLedgerSearch({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* its Type (the six heads), then under Asset or Liability Account type and (an entity's) Entity type: all
-          accordions, two to a line on a wider screen; the list under them shows only those */}
+      {/* its Type (the six heads) on a line of its own, then under Asset or Liability Account type with (an entity's)
+          Entity type beside it: all accordions, under each other on a phone; the list under them shows only those */}
       {(listing || isNew) && (
         <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
-          <div className={pickRow}>
+          <div className={cn(pickRow, "sm:col-start-1")}>
             <span>
               {t("head")}
               <RequiredMark />
@@ -215,7 +215,7 @@ export function JournalLedgerSearch({
             />
           </div>
           {listing && entityHead && (
-            <div className={pickRow}>
+            <div className={cn(pickRow, "sm:col-start-1")}>
               <span>
                 {t("accountType")}
                 <RequiredMark />

@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils";
 import { useLenderActions, useLenders } from "~/providers/entities";
 
 import { Field, FieldRows } from "../../account/party/party-fields";
-import { type BankLender, BankSearchList, BranchPick, lenderLabel } from "../loans/lender-fields";
+import { type BankLender, BankSearchList, BranchSearchList, lenderLabel } from "../loans/lender-fields";
 import { chip, fieldRow } from "../shared/form-basics";
 import type { PendingEntity } from "./pending-entity";
 
@@ -163,11 +163,9 @@ function LenderDetailBody({
                   />
                 </Field>
                 {!noName && (
-                  <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                    <Field label={tf("branchRequired")} required error={tried && noBranch && tf("branchMissing")}>
-                      <BranchPick bank={name} value={branch} onChange={setBranch} invalid={tried && noBranch} />
-                    </Field>
-                  </div>
+                  <Field label={tf("branchRequired")} required error={tried && noBranch && tf("branchMissing")}>
+                    <BranchSearchList bank={name} value={branch} onChange={setBranch} invalid={tried && noBranch} />
+                  </Field>
                 )}
               </>
             )}

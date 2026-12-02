@@ -114,8 +114,8 @@ export function BankNamePick({
   );
 }
 
-// a bank's name as a search over every bank, listed in two columns as the lender search lists them; one the list
-// doesn't have is used as typed. Picked, it shows as a picked card with Change
+// a bank's name as a search over every bank, listed one to a line; one the list doesn't have is used as typed.
+// Picked, it shows as a picked card with Change
 export function BankSearchList({
   value,
   onChange,
@@ -159,8 +159,8 @@ export function BankSearchList({
         />
         <MicButton onText={setSearch} />
       </label>
-      {/* every bank matching it, two to a line; one not listed used as typed */}
-      <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
+      {/* every bank matching it, one to a line; one not listed used as typed */}
+      <div className={PICK_LIST}>
         {shown.map((n) => (
           <button key={n} type="button" onClick={() => onChange(titleCase(n.toLowerCase()))} className={PICK_ROW}>
             <span className="min-w-0 flex-1 truncate font-semibold">{titleCase(n.toLowerCase())}</span>
@@ -170,6 +170,91 @@ export function BankSearchList({
           <div className={PICK_NEW}>
             <button type="button" onClick={() => onChange(search.trim().slice(0, NAME_MAX))} className={ADD_ON_IVORY}>
               <Plus className="size-4" aria-hidden /> {tf("useTyped", { text: search.trim() })}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// a bank's branch as a search right in the form (no dropdown): the branches the directory has for that bank, by
+// branch or city, once two letters are typed, one to a line with its town on the right; one it doesn't list is used
+// as typed. Picked, it shows as a picked card with Change
+export function BranchSearchList({
+  bank,
+  value,
+  onChange,
+  invalid,
+}: {
+  bank: string;
+  value: string;
+  onChange: (branch: string) => void;
+  invalid: boolean;
+}) {
+  const t = useTranslations("transactions.lender");
+  const tf = useTranslations("accounts.party.form");
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
+  // searched once typing pauses
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const found = useBankBranches({ bank, search }, bank.trim() !== "" && search.length >= 2 && value === "");
+  // each branch once, by name, with its town
+  const options = [
+    ...new Map(
+      (found.branches ?? []).map((b) => {
+        const name = titleCase(b.branch.toLowerCase()).slice(0, BRANCH_MAX);
+        return [name, { name, town: b.city ? titleCase(b.city.toLowerCase()) : null }] as const;
+      }),
+    ).values(),
+  ];
+  const needle = typed.trim().toLowerCase();
+  const exact = options.some((o) => o.name.toLowerCase() === needle);
+
+  // picked: its name, Change back to the search
+  if (value.trim() !== "")
+    return (
+      <PickedCard oneLine onChange={() => onChange("")}>
+        <span className="min-w-0 flex-1 truncate font-semibold">{value}</span>
+      </PickedCard>
+    );
+
+  return (
+    <div className="flex flex-col gap-2">
+      {/* the search, its mic beside */}
+      <label className={cn(PICK_SEARCH, fieldClass(invalid))}>
+        <Search className="size-4 shrink-0" aria-hidden />
+        <input
+          type="search"
+          value={typed}
+          maxLength={60}
+          aria-label={t("searchBranch")}
+          placeholder={t("searchBranch")}
+          aria-invalid={invalid || undefined}
+          onChange={(e) => setTyped(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-chestnut/60"
+        />
+        <MicButton onText={setTyped} />
+      </label>
+      {/* the branches matching it, one to a line; one not listed used as typed */}
+      <div className={PICK_LIST}>
+        {search.length >= 2 &&
+          options.map((o) => (
+            <button key={o.name} type="button" onClick={() => onChange(o.name)} className={PICK_ROW}>
+              <span className="min-w-0 flex-1 truncate font-semibold">{o.name}</span>
+              {o.town && <span className="shrink-0 text-sm opacity-80">{o.town}</span>}
+            </button>
+          ))}
+        {(search.length < 2 || (options.length === 0 && !found.fetching)) && (
+          <p className="px-1 py-2 text-sm">{search.length >= 2 ? t("noBranch") : t("typeBranch")}</p>
+        )}
+        {needle !== "" && !exact && (
+          <div className={PICK_NEW}>
+            <button type="button" onClick={() => onChange(typed.trim().slice(0, BRANCH_MAX))} className={ADD_ON_IVORY}>
+              <Plus className="size-4" aria-hidden /> {tf("useTyped", { text: typed.trim() })}
             </button>
           </div>
         )}
