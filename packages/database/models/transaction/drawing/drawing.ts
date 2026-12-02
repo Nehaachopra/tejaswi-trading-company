@@ -33,6 +33,9 @@ export const drawingsTable = pgTable("drawings", {
 
   remarks: varchar("remarks", { length: 100 }),
 
+  // money drawn: its cheque, UPI or cash voucher number, when there is one (letters, digits, - and /, in capitals)
+  referenceNumber: varchar("reference_number", { length: 30 }),
+
   voucherUrl: text("voucher_url"),
 
   ...timestamps,

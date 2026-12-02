@@ -57,6 +57,8 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
   const [lines, setLines] = useState<DrawingLine[]>([]);
   const [day, setDay] = useState(() => indiaDay(new Date()));
   const [remarks, setRemarks] = useState("");
+  // money drawn: its cheque, UPI or cash voucher number
+  const [reference, setReference] = useState("");
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
   const [saveKey] = useState(() => crypto.randomUUID());
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -214,7 +216,14 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
             value: ((n: string | null) => (n && value > 0 ? { name: n, amount: rupees(value) } : null))(fromName(from)),
           },
         ]),
-    { key: "details", step: "details", heading: stepName("details"), value: remarks.trim() || null },
+    {
+      key: "details",
+      step: "details",
+      heading: stepName("details"),
+      value: ((lines) => (lines.length > 0 ? lines : null))(
+        [kind === "money" ? reference.trim() : "", remarks.trim()].filter((v) => v !== ""),
+      ),
+    },
   ];
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
@@ -243,7 +252,13 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
                   .map(([godownId, v]) => ({ godownId, quantity: Number(v) })),
               })),
             }
-          : { ...common, kind: "money", amount: value, bankDetailsId: from === "cash" ? null : from },
+          : {
+              ...common,
+              kind: "money",
+              amount: value,
+              bankDetailsId: from === "cash" ? null : from,
+              referenceNumber: reference.trim() || null,
+            },
       );
       // on to its own page; replace, so going back doesn't land on the filled form
       router.replace(`/transaction/drawing/${d.transactionId}`);
@@ -307,6 +322,8 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
     setDay,
     remarks,
     setRemarks,
+    reference,
+    setReference,
     saveError,
     tried,
     total,

@@ -2343,6 +2343,9 @@
       "cartEmpty": "Nothing in the cart yet."
     },
     "drawing": {
+      "reference": "Cheque, UPI or voucher no.",
+      "referenceHint": "e.g. 004512",
+      "drawnFrom": "Drawn from: {place}",
       "title": "Drawing",
       "loadFailed": "Couldn't load the products and accounts. Check your connection and try again.",
       "steps": {
@@ -2379,7 +2382,7 @@
         "failed": "Couldn't save the drawing. Try again."
       },
       "success": {
-        "title": "Drawing successfully created",
+        "title": "Drawn successfully",
         "loading": "Loading the drawing…",
         "loadError": "Couldn't load the drawing. Check your connection and try again."
       }

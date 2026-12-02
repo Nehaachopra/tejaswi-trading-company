@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { amountModel, ledgerSummaryModel } from "../accounts/model";
+import { contraReferenceModel } from "../contra/model";
 import { remarksModel } from "../transaction/model";
 
 const idModel = z.string().uuid();
@@ -31,8 +32,11 @@ export const createDrawingInputModel = z
     kind: z.enum(["money", "goods"]),
     amount: amountModel.nullable().default(null),
     bankDetailsId: idModel.nullable().default(null),
+    // money drawn: its cheque, UPI or cash voucher number (letters, digits, - and /, in capitals, up to 30)
+    referenceNumber: contraReferenceModel,
     lines: z.array(drawingLineInputModel).max(100).default([]),
   })
+  .refine((d) => d.kind === "money" || d.referenceNumber === null, { message: "Goods drawn have no reference.", path: ["referenceNumber"] })
   .refine((d) => d.kind !== "money" || d.amount !== null, { message: "Enter the amount.", path: ["amount"] })
   .refine((d) => d.kind !== "goods" || d.lines.length > 0, { message: "Add a product.", path: ["lines"] })
   .refine((d) => new Set(d.lines.map((l) => l.productId)).size === d.lines.length, { message: "Each pack size once.", path: ["lines"] });
@@ -69,6 +73,8 @@ export const drawingModel = z.object({
   cost: z.number(),
   itcReversal: z.number(),
   remarks: z.string().nullable(),
+  // money drawn: its reference, when there is one
+  referenceNumber: z.string().nullable(),
   createdByName: z.string(),
 });
 

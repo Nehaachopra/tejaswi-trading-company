@@ -9,14 +9,36 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { indiaDay } from "../../account/balance";
-import { earliestDay, fieldRow, input, REMARKS_MAX } from "../shared/form-basics";
+import { earliestDay, fieldRow, input, REFERENCE_MAX, REMARKS_MAX } from "../shared/form-basics";
 import { useDrawingEntry } from "./state";
 
-// the remarks (typed or spoken), as a sale's: a row, label left, box right; the day and Save follow, last
+// money drawn: its reference (cheque, UPI or voucher no.), then the remarks (typed or spoken), as a sale's: rows, label
+// left, box right; the day and Save follow, last
 export function DetailsCard() {
-  const { tc, remarks, setRemarks } = useDrawingEntry();
+  const { t, tc, kind, reference, setReference, remarks, setRemarks } = useDrawingEntry();
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      {kind === "money" && (
+        <label className={fieldRow}>
+          <span>{t("reference")}</span>
+          <input
+            value={reference}
+            maxLength={REFERENCE_MAX}
+            placeholder={t("referenceHint")}
+            // letters, digits, - and / only, in capitals, as the server keeps it
+            onChange={(e) =>
+              setReference(
+                e.target.value
+                  .toUpperCase()
+                  .replace(/[^A-Z0-9/-]/g, "")
+                  .slice(0, REFERENCE_MAX),
+              )
+            }
+            autoCapitalize="characters"
+            className={cn(input(false), "tabular")}
+          />
+        </label>
+      )}
       <label className={fieldRow}>
         <span>{tc("q.remarks")}</span>
         <MicField onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}>

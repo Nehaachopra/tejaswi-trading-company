@@ -400,6 +400,18 @@ export function ReceiptSuccess({
             </div>
           )}
 
+          {/* money drawn: where it came out of and how much, as a withdrawal's row */}
+          {dr && dr.kind === "money" && (
+            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
+              <p className="flex items-baseline justify-between gap-4 py-3">
+                <span className="min-w-0 text-sm font-semibold">
+                  {tdr("drawnFrom", { place: dr.bank ? `${bankName(dr.bank.name)} ••${dr.bank.last4}` : tVoucher("cash") })}
+                </span>
+                <span className="shrink-0 font-heading text-xl font-bold">{rupees(dr.total)}</span>
+              </p>
+            </div>
+          )}
+
           {/* goods drawn: their cost and the GST reversed on them, a row each in one box */}
           {dr && dr.kind === "goods" && (
             <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">

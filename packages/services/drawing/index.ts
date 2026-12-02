@@ -81,6 +81,7 @@ export default class DrawingService {
       bankDetailsId: input.bankDetailsId,
       total: fromPaise(toPaise(amount)),
       remarks: input.remarks,
+      referenceNumber: input.referenceNumber,
     });
     return t.id;
   }
@@ -204,6 +205,7 @@ export default class DrawingService {
       cost: (toPaise(Number(d.total)) - itc) / 100,
       itcReversal: itc / 100,
       remarks: t.remarks,
+      referenceNumber: d.referenceNumber,
       createdByName: t.createdByName ?? "",
     };
   }
