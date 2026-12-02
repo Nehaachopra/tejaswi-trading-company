@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { createContraInputModel } from "./model";
+import { createContraInputModel, createTransferInputModel } from "./model";
 
 const idModel = z.string().uuid();
 
@@ -13,15 +13,25 @@ export const editContraInputModel = z.object({
 
 export type EditContraInputModel = z.infer<typeof editContraInputModel>;
 
-// a deposit or withdrawal as its edit form opens it: the answers it was saved with, the days it can move to, and why it
+// an interbank transfer edited (the admin's): its form's own save, over the saved one. The amount and both accounts can
+// change (the form confirms first)
+export const editTransferInputModel = z.object({
+  transactionId: idModel,
+  transfer: createTransferInputModel,
+});
+
+export type EditTransferInputModel = z.infer<typeof editTransferInputModel>;
+
+// a deposit, withdrawal or transfer as its edit form opens it: the answers it was saved with, the days it can move to, and why it
 // can't be edited, if it can't
 export const contraForEditModel = z.object({
   transactionId: idModel,
   assignedId: z.string(),
   dateTime: z.date(),
   amount: z.number(),
-  // the bank account it went into (a deposit) or came out of (a withdrawal)
+  // the bank account it went into (a deposit) or came out of (a withdrawal, a transfer); a transfer's the one it went into
   bankDetailsId: idModel,
+  toBankDetailsId: idModel.nullable(),
   referenceNumber: z.string().nullable(),
   remarks: z.string().nullable(),
   // its own month, never after today

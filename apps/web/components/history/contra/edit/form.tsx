@@ -12,7 +12,7 @@ import { ContraEntryView } from "../../../transaction/contra/form";
 import { ContraEntryProvider, useContraEntryState } from "../../../transaction/contra/state";
 import { EntryNote } from "../../../transaction/shared/entry-frame";
 
-// /history/[id]/edit for a deposit or a withdrawal, from Edit on its voucher (the admin's): its own form, both
+// /history/[id]/edit for a deposit, a withdrawal or an interbank transfer, from Edit on its voucher (the admin's): its own form, both
 // stages borrowed (Amount, then Details), opened on the saved one. The amount and the account can change (the Amount
 // card's Next asks first, showing what changes); the reference, remarks and the day (within its own month) too. Nothing
 // changed: Save
@@ -69,10 +69,16 @@ function EditEntry({ kind, saved, onDiscard }: { kind: EditableContraKind; saved
           indiaDay(contra.dateTime) === indiaDay(saved.dateTime) &&
           Math.round(contra.amount * 100) === Math.round(saved.amount * 100) &&
           contra.bankDetailsId === saved.bankDetailsId &&
+          contra.toBankDetailsId === saved.toBankDetailsId &&
           text(contra.referenceNumber) === text(saved.referenceNumber) &&
           text(contra.remarks) === text(saved.remarks);
         if (same) return router.replace(`/history/${saved.transactionId}`);
-        await saveEdit({ transactionId: saved.transactionId, contra });
+        const { bankDetailsId, toBankDetailsId, ...common } = contra;
+        await saveEdit(
+          kind === "transfer"
+            ? { transactionId: saved.transactionId, transfer: { ...common, fromBankDetailsId: bankDetailsId, toBankDetailsId: toBankDetailsId! } }
+            : { transactionId: saved.transactionId, contra: { ...common, bankDetailsId } },
+        );
         router.replace(`/history/${saved.transactionId}/edit/done`);
       },
     },

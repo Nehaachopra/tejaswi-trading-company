@@ -10,22 +10,31 @@ import { PAGE } from "~/components/ui/page-styles";
 import { useBankName } from "~/lib/bank-names";
 import { rupees } from "~/lib/format";
 import { type EditableContraKind } from "~/providers/contra-edit";
-import { useSavedDeposit, useSavedWithdrawal } from "~/providers/saved";
+import { useSavedDeposit, useSavedTransfer, useSavedWithdrawal } from "~/providers/saved";
 
-// /history/[id]/edit/done for a deposit or a withdrawal, as an edited payment's: Edit successful, its
+// /history/[id]/edit/done for a deposit, a withdrawal or a transfer, as an edited payment's: Edit successful, its
 // transaction ID with its copy button, its row as on a new one's success card (Deposited into: SBI ••1234), and back to
 // it in History
 export function ContraEditSuccess({ kind, id }: { kind: EditableContraKind; id: string }) {
   const te = useTranslations("history.contra.edit");
   const deposit = useTranslations("transactions.deposit.success");
   const withdrawal = useTranslations("transactions.withdrawal.success");
+  const transfer = useTranslations("transactions.transfer.success");
   const bankName = useBankName();
   const deposited = useSavedDeposit(id, kind === "deposit");
   const withdrawn = useSavedWithdrawal(id, kind === "withdrawal");
-  const read = kind === "deposit" ? deposited : withdrawn;
+  const transferred = useSavedTransfer(id, kind === "transfer");
+  const read = kind === "deposit" ? deposited : kind === "withdrawal" ? withdrawn : transferred;
   const c = read.saved;
-  const side = c ? (kind === "deposit" ? c.to : c.from) : null;
-  const account = side ? `${bankName(side.name)} ••${side.last4}` : "";
+  const accountOf = (b: { name: string; last4: string } | null) => (b ? `${bankName(b.name)} ••${b.last4}` : "");
+  // its row, as on a new one's success card
+  const row = !c
+    ? ""
+    : kind === "deposit"
+      ? deposit("depositedInto", { account: accountOf(c.to) })
+      : kind === "withdrawal"
+        ? withdrawal("withdrawnFrom", { account: accountOf(c.from) })
+        : transfer("transferred", { from: accountOf(c.from), to: accountOf(c.to) });
 
   return (
     <main className={`${PAGE} pb-28`}>
@@ -59,7 +68,7 @@ export function ContraEditSuccess({ kind, id }: { kind: EditableContraKind; id: 
           </p>
           <p className="tabular flex w-full max-w-lg items-baseline justify-between gap-4 rounded-control border border-chestnut/25 px-4 py-3 text-left">
             <span className="min-w-0 text-sm font-semibold">
-              {kind === "deposit" ? deposit("depositedInto", { account }) : withdrawal("withdrawnFrom", { account })}
+              {row}
             </span>
             <span className="shrink-0 font-heading text-xl font-bold">{rupees(c.amount)}</span>
           </p>

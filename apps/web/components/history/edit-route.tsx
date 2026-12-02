@@ -39,8 +39,8 @@ export function EditRoute({ id, done = false }: { id: string; done?: boolean }) 
     );
   if (transaction.type === "receipt") return done ? <ReceiptEditSuccess id={id} /> : <ReceiptEditForm id={id} />;
   if (transaction.type === "payment") return done ? <PaymentEditSuccess id={id} /> : <PaymentEditForm id={id} />;
-  // a deposit or a withdrawal: its own form
-  if (transaction.type === "deposit" || transaction.type === "withdrawal")
+  // a deposit, a withdrawal or an interbank transfer: its own form
+  if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
     return done ? <ContraEditSuccess kind={transaction.type} id={id} /> : <ContraEditForm kind={transaction.type} id={id} />;
   // a salary or advance: paid from Payment, edited as one
   if (transaction.type === "salary") return done ? <SalaryEditSuccess id={id} /> : <SalaryEditForm id={id} />;

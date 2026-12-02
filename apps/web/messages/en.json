@@ -3151,6 +3151,8 @@
       "fields": {
         "depositedInto": "Deposited into",
         "withdrawnFrom": "Withdrawn from",
+        "transferredFrom": "Transferred from",
+        "transferredInto": "Transferred into",
         "reference": "Reference",
         "date": "Date",
         "total": "Total",
@@ -3233,10 +3235,12 @@
     "contra": {
       "editDeposit": "Edit deposit",
       "editWithdrawal": "Edit withdrawal",
+      "editTransfer": "Edit transfer",
       "edit": {
         "title": {
           "deposit": "Edit deposit",
-          "withdrawal": "Edit withdrawal"
+          "withdrawal": "Edit withdrawal",
+          "transfer": "Edit transfer"
         },
         "loading": "Loading…",
         "loadFailed": "Couldn't load it. Check the connection and try again.",
@@ -3252,11 +3256,13 @@
         "confirmNo": "Go back",
         "done": {
           "deposit": "Deposit edited successfully",
-          "withdrawal": "Withdrawal edited successfully"
+          "withdrawal": "Withdrawal edited successfully",
+          "transfer": "Transfer edited successfully"
         },
         "view": {
           "deposit": "View deposit",
-          "withdrawal": "View withdrawal"
+          "withdrawal": "View withdrawal",
+          "transfer": "View transfer"
         },
         "number": "Transaction ID"
       },

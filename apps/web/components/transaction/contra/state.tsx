@@ -23,7 +23,16 @@ const STEPS: ContraStep[] = ["amount", "details"];
 // a saved deposit or withdrawal being edited (from History): it as saved, and its own save over it
 export type ContraEdit = {
   saved: ContraForEdit;
-  save: (input: { dateTime: Date; amount: number; bankDetailsId: string; referenceNumber: string | null; remarks: string; saveKey: string }) => Promise<unknown>;
+  // (`toBankDetailsId`: a transfer's account it went into)
+  save: (input: {
+    dateTime: Date;
+    amount: number;
+    bankDetailsId: string;
+    toBankDetailsId: string | null;
+    referenceNumber: string | null;
+    remarks: string;
+    saveKey: string;
+  }) => Promise<unknown>;
   saving: boolean;
   done: boolean;
 };
@@ -60,7 +69,7 @@ export function useContraEntryState({
   // the account it goes into (a deposit) or comes out of (a withdrawal, a transfer)
   const [bankId, setBankId] = useState<string | null>(ed?.bankDetailsId ?? null);
   // a transfer: the account it goes into (never the one it leaves)
-  const [toBankId, setToBankId] = useState<string | null>(null);
+  const [toBankId, setToBankId] = useState<string | null>(ed?.toBankDetailsId ?? null);
   useEffect(() => {
     if (toBankId !== null && toBankId === bankId) setToBankId(null);
   }, [bankId, toBankId]);
@@ -85,10 +94,10 @@ export function useContraEntryState({
   const bank = banks?.find((b) => b.id === bankId);
   const toBank = banks?.find((b) => b.id === toBankId);
   const transfer = kind === "transfer";
-  // (an edited withdrawal: its account as it was before it, its own amount back in it)
+  // (an edited withdrawal or transfer: the account it left as it was before it, its own amount back in it)
   const bankHeld = (id: string) => {
     const now = sources?.banks.find((b) => b.id === id)?.available ?? null;
-    return now !== null && ed && kind === "withdrawal" && id === ed.bankDetailsId ? Math.round((now + ed.amount) * 100) / 100 : now;
+    return now !== null && ed && kind !== "deposit" && id === ed.bankDetailsId ? Math.round((now + ed.amount) * 100) / 100 : now;
   };
   // the most it can be: the cash for a deposit; for a withdrawal or transfer what the account it leaves holds (none
   // until it's picked)
@@ -180,7 +189,7 @@ export function useContraEntryState({
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
   // (an edit: once anything differs from how it opened)
-  const editKey = JSON.stringify([day, value, bankId, reference.trim(), remarks.trim()]);
+  const editKey = JSON.stringify([day, value, bankId, toBankId, reference.trim(), remarks.trim()]);
   const [openedKey] = useState(editKey);
   const { dialog: leaveDialog } = useLeaveGuard(
     !saved && (editing ? editKey !== openedKey : value > 0 || bankId !== null || remarks !== ""),
@@ -192,6 +201,10 @@ export function useContraEntryState({
         ...(value !== ed.amount ? [{ key: "amount", label: tc("q.amount"), old: rupees(ed.amount), now: rupees(value) }] : []),
         ...(bankId !== ed.bankDetailsId
           ? [{ key: "account", label: t("into"), old: accountName(ed.bankDetailsId) ?? "", now: accountName(bankId) ?? "" }]
+          : []),
+        // a transfer: the account it went into
+        ...(transfer && toBankId !== ed.toBankDetailsId
+          ? [{ key: "to", label: t("toAccount" as "into"), old: accountName(ed.toBankDetailsId) ?? "", now: accountName(toBankId) ?? "" }]
           : []),
       ]
     : [];
@@ -224,7 +237,7 @@ export function useContraEntryState({
     try {
       const common = { saveKey, dateTime: momentOf(day), amount: value, referenceNumber: reference.trim() || null, remarks };
       // an edit: saved over it, then on to Edit successful (or back to its page, nothing changed)
-      if (edit) return void (await edit.save({ ...common, bankDetailsId: bankId! }));
+      if (edit) return void (await edit.save({ ...common, bankDetailsId: bankId!, toBankDetailsId: transfer ? toBankId! : null }));
       const d = await saveContra(
         transfer ? { ...common, fromBankDetailsId: bankId!, toBankDetailsId: toBankId! } : { ...common, bankDetailsId: bankId! },
       );

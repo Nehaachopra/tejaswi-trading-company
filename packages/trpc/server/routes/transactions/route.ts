@@ -53,7 +53,7 @@ import {
   writeOffInputModel,
 } from "@repo/services/due/model";
 import { contraIdInputModel, contraModel, type ContraKind, createContraInputModel, createTransferInputModel, savedContraModel } from "@repo/services/contra/model";
-import { contraForEditModel, editContraInputModel } from "@repo/services/contra/edit-model";
+import { contraForEditModel, editContraInputModel, editTransferInputModel } from "@repo/services/contra/edit-model";
 import { createOtherInputModel, otherIdInputModel, otherModel, savedOtherModel } from "@repo/services/other/model";
 import { createDrawingInputModel, drawingIdInputModel, drawingModel, savedDrawingModel } from "@repo/services/drawing/model";
 import { paySalariesInputModel, paySalaryInputModel, salaryEmployeeModel, salaryIdInputModel, salaryPaymentModel, salaryVoucherModel } from "@repo/services/salary/model";
@@ -551,6 +551,27 @@ const transferRouter = router({
     .output(savedContraModel)
     .mutation(({ ctx, input }) => saveContra(ctx.session.user, input, () => contraService.transfer(input, ctx.session.user)) as ReturnType<typeof contraService.transfer>),
   ...contraReads("transfer"),
+
+  // one as its edit form opens it (the admin's)
+  forEdit: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/transactions/transfers/{transactionId}/edit", tags: ["transactions"] } })
+    .input(contraIdInputModel)
+    .output(contraForEditModel)
+    .query(({ input }) => contraEditService.forEdit("transfer", input)),
+
+  // an edit saved (the admin's): dated today or before, within the saves a minute, once per form
+  edit: adminProcedure
+    .meta({ openapi: { method: "POST", path: "/transactions/transfers/{transactionId}/edit", tags: ["transactions"] } })
+    .input(editTransferInputModel)
+    .output(z.object({ transactionId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => {
+      checkDate(input.transfer.dateTime, ctx.session.user.role);
+      const save = () => {
+        limitSaves(ctx.session.user.id);
+        return contraEditService.editTransfer(input, ctx.session.user);
+      };
+      return input.transfer.saveKey ? onceFor(ctx.session.user.id, input.transfer.saveKey, save) : save();
+    }),
 });
 
 // drawings: what the owner takes out for themselves, money (cash or a bank account) or goods (from the godowns at

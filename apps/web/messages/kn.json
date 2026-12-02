@@ -3151,6 +3151,8 @@
       "fields": {
         "depositedInto": "ಯಾವುದಕ್ಕೆ ಜಮೆ",
         "withdrawnFrom": "ಯಾವುದರಿಂದ ತೆಗೆದದ್ದು",
+        "transferredFrom": "ಯಾವುದರಿಂದ ವರ್ಗಾವಣೆ",
+        "transferredInto": "ಯಾವುದಕ್ಕೆ ವರ್ಗಾವಣೆ",
         "reference": "ಉಲ್ಲೇಖ",
         "date": "ದಿನಾಂಕ",
         "total": "ಒಟ್ಟು",
@@ -3233,10 +3235,12 @@
     "contra": {
       "editDeposit": "ಜಮೆ ಬದಲಿಸಿ",
       "editWithdrawal": "ಹಿಂಪಡೆತ ಬದಲಿಸಿ",
+      "editTransfer": "ವರ್ಗಾವಣೆ ಬದಲಿಸಿ",
       "edit": {
         "title": {
           "deposit": "ಜಮೆ ಬದಲಿಸಿ",
-          "withdrawal": "ಹಿಂಪಡೆತ ಬದಲಿಸಿ"
+          "withdrawal": "ಹಿಂಪಡೆತ ಬದಲಿಸಿ",
+          "transfer": "ವರ್ಗಾವಣೆ ಬದಲಿಸಿ"
         },
         "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
         "loadFailed": "ಲೋಡ್ ಆಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
@@ -3252,11 +3256,13 @@
         "confirmNo": "ಹಿಂದೆ ಹೋಗಿ",
         "done": {
           "deposit": "ಜಮೆ ಯಶಸ್ವಿಯಾಗಿ ಬದಲಾಯಿತು",
-          "withdrawal": "ಹಿಂಪಡೆತ ಯಶಸ್ವಿಯಾಗಿ ಬದಲಾಯಿತು"
+          "withdrawal": "ಹಿಂಪಡೆತ ಯಶಸ್ವಿಯಾಗಿ ಬದಲಾಯಿತು",
+          "transfer": "ವರ್ಗಾವಣೆ ಯಶಸ್ವಿಯಾಗಿ ಬದಲಾಯಿತು"
         },
         "view": {
           "deposit": "ಜಮೆ ನೋಡಿ",
-          "withdrawal": "ಹಿಂಪಡೆತ ನೋಡಿ"
+          "withdrawal": "ಹಿಂಪಡೆತ ನೋಡಿ",
+          "transfer": "ವರ್ಗಾವಣೆ ನೋಡಿ"
         },
         "number": "ವಹಿವಾಟು ID"
       },

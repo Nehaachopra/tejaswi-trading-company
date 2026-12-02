@@ -92,11 +92,11 @@ export function ContraEntryView({ title: ownTitle }: { title?: string }) {
         tone="danger"
         // named for what changed: the amount, the bank, or both
         title={te(
-          moneyChanges.length > 1
-            ? "confirmTitle.both"
-            : moneyChanges[0]?.key === "account"
-              ? "confirmTitle.account"
-              : "confirmTitle.amount",
+          moneyChanges.some((c) => c.key === "amount")
+            ? moneyChanges.length > 1
+              ? "confirmTitle.both"
+              : "confirmTitle.amount"
+            : "confirmTitle.account",
         )}
         body={
           <span className="flex flex-col gap-1.5">
@@ -104,7 +104,7 @@ export function ContraEntryView({ title: ownTitle }: { title?: string }) {
               <span key={c.key} className="tabular flex flex-wrap items-baseline justify-between gap-x-4">
                 <span>{c.label}</span>
                 {/* the account: the old one struck through on top, the new one under it (the amount on one line) */}
-                {c.key === "account" ? (
+                {c.key !== "amount" ? (
                   <span className="flex flex-col items-end">
                     <s className="opacity-60">{c.old}</s>
                     <b>{c.now}</b>

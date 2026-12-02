@@ -3151,6 +3151,8 @@
       "fields": {
         "depositedInto": "किसमें जमा",
         "withdrawnFrom": "किससे निकाला",
+        "transferredFrom": "किससे ट्रांसफ़र",
+        "transferredInto": "किसमें ट्रांसफ़र",
         "reference": "संदर्भ",
         "date": "तारीख़",
         "total": "कुल",
@@ -3233,10 +3235,12 @@
     "contra": {
       "editDeposit": "जमा बदलें",
       "editWithdrawal": "निकासी बदलें",
+      "editTransfer": "ट्रांसफ़र बदलें",
       "edit": {
         "title": {
           "deposit": "जमा बदलें",
-          "withdrawal": "निकासी बदलें"
+          "withdrawal": "निकासी बदलें",
+          "transfer": "ट्रांसफ़र बदलें"
         },
         "loading": "लोड हो रहा है…",
         "loadFailed": "लोड नहीं हो सका। कनेक्शन देखें और फिर कोशिश करें।",
@@ -3252,11 +3256,13 @@
         "confirmNo": "वापस जाएँ",
         "done": {
           "deposit": "जमा सफलतापूर्वक बदला गया",
-          "withdrawal": "निकासी सफलतापूर्वक बदली गई"
+          "withdrawal": "निकासी सफलतापूर्वक बदली गई",
+          "transfer": "ट्रांसफ़र सफलतापूर्वक बदला गया"
         },
         "view": {
           "deposit": "जमा देखें",
-          "withdrawal": "निकासी देखें"
+          "withdrawal": "निकासी देखें",
+          "transfer": "ट्रांसफ़र देखें"
         },
         "number": "ट्रांज़ैक्शन ID"
       },

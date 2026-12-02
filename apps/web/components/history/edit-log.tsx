@@ -103,6 +103,8 @@ export function EditLog({
     // a deposit's or withdrawal's account and its reference
     add("depositedInto", plain);
     add("withdrawnFrom", plain);
+    add("transferredFrom", plain);
+    add("transferredInto", plain);
     add("reference", plain);
     add("remarks", plain);
     return rows;
