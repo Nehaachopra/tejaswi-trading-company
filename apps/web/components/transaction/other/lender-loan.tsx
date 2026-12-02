@@ -39,8 +39,8 @@ export type LenderLoanDraft = {
 export const emptyLenderLoan = (): LenderLoanDraft => ({
   account: "",
   repayment: null,
-  // a bank's interest is usually monthly; it can still be changed
-  terms: { ...emptyLoan(), frequency: "monthly" },
+  // nothing picked to start with
+  terms: emptyLoan(),
   dueOn: "",
   emi: "",
   emiCount: "",
@@ -220,12 +220,12 @@ export function LenderLoanFields({
   );
 }
 
-// a lender credited: the new loan under its own heading
+// a lender credited: the new loan under the Loan terms heading
 export function NewLoanPart({ draft, onChange, tried, day }: { draft: LenderLoanDraft; onChange: (patch: Partial<LenderLoanDraft>) => void; tried: boolean; day: string }) {
-  const t = useTranslations("transactions.other.loan");
+  const tr = useTranslations("transactions.receipt.form");
   return (
     <div className="flex flex-col gap-3">
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("newHeading")}</h3>
+      <h3 className={cn(SECTION_TITLE, "pt-2")}>{tr("loanTermsHeading")}</h3>
       <LenderLoanFields draft={draft} onChange={onChange} tried={tried} from={day} />
     </div>
   );
