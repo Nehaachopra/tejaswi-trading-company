@@ -14,7 +14,7 @@ import { type DrawingLine, lineFigures, placedOf, useDrawingEntry } from "./stat
 
 // the line card: one pack size zoomed in over the dimmed page, to put it in the cart or change it, as a sale's. On top
 // its pack chip (and for one in the cart a bin beside ✕), name and a square photo; then two panels side by side, the
-// first shown: the Basis | Current | New table for a pack's Cost (read only: the website works it out) and
+// first shown: the Basis | Current | New table for a pack's Cost (read only, in New: the website works it out) and
 // Quantity. Then Godowns with › (highlighted while packs are still to place), which slides to the
 // godowns (‹ slides back), the line's total, and Add to cart (or Save). The ✕, a tap on the dim area or Escape closes it
 // unchanged
@@ -139,7 +139,13 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
                 <FiguresTable
                   headings={{ basis: ts("basis"), current: ts("current"), new: ts("new") }}
                   rows={[
-                    { key: "cost", label: t("cost"), current: rupees(one.unit / 100), input: <span /> },
+                    // a pack's cost: the website's figure, read only, in the New column (Current left empty)
+                    {
+                      key: "cost",
+                      label: t("cost"),
+                      current: "",
+                      input: <span className="tabular text-right text-base font-bold">{rupees(one.unit / 100)}</span>,
+                    },
                     {
                       key: "quantity",
                       label: ts("quantity"),
