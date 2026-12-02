@@ -13,9 +13,10 @@ import { chip, fieldRow, input, pickRowTwo } from "../shared/form-basics";
 import { type NewLedger, useOtherEntry } from "./state";
 
 // the Entry card, every value a row (its name on the left, its box on the right): the amount first (half the width on
-// a wider screen), then the ledger debited and the one credited beside each other (one under the other on a phone)
+// a wider screen), then the ledger debited and, once it's chosen, the one credited beside it (one under the other on a
+// phone)
 export function EntryCard() {
-  const { t, tc, amount, setAmount, value, tried, debitId, setDebitId, creditId, setCreditId, debit, credit, newDebit, setNewDebit, newCredit, setNewCredit } =
+  const { t, tc, amount, setAmount, value, tried, debitId, setDebitId, creditId, setCreditId, debit, credit, debitDone, newDebit, setNewDebit, newCredit, setNewCredit } =
     useOtherEntry();
   const filled = value > 0;
   return (
@@ -43,18 +44,21 @@ export function EntryCard() {
         </div>
       </label>
 
-      {/* the ledger debited and the one credited (any but the debited one), beside each other */}
+      {/* the ledger debited, then beside it (once it's picked, or a new one has its name and head) the one credited,
+          any but the debited one */}
       <div className="grid gap-4 sm:grid-cols-2 sm:items-start sm:gap-x-6">
         <LedgerPick label={t("debit")} value={debitId} onPick={setDebitId} made={newDebit} onMade={setNewDebit} invalid={tried && !debit && !newDebit} />
-        <LedgerPick
-          label={t("credit")}
-          value={creditId}
-          onPick={setCreditId}
-          made={newCredit}
-          onMade={setNewCredit}
-          invalid={tried && !credit && !newCredit}
-          except={debitId}
-        />
+        {debitDone && (
+          <LedgerPick
+            label={t("credit")}
+            value={creditId}
+            onPick={setCreditId}
+            made={newCredit}
+            onMade={setNewCredit}
+            invalid={tried && !credit && !newCredit}
+            except={debitId}
+          />
+        )}
       </div>
     </div>
   );
