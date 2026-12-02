@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { CopyButton } from "~/components/ui/copy-button";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { useBankName } from "~/lib/bank-names";
 import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import {
@@ -76,6 +77,8 @@ export function ReceiptSuccess({
       ? own(key as never, values as never)
       : base(key as never, values as never)) as typeof base;
   const tf = useTranslations("transactions.receipt.form");
+  // bank names in the language picked
+  const bankName = useBankName();
   // a scrap sale's name, as History's
   const tkinds = useTranslations("history.receipt.kinds");
   const isPayment = flow === "payment";
@@ -223,9 +226,20 @@ export function ReceiptSuccess({
   const capitalIn = flow === "receipt" && receiptGet.saved?.receivedFor === "capital" ? receiptGet.saved : null;
   const handed =
     handedKey && paid
-      ? handedOf(ownPayment(handedKey), paid, paid.paidFor === "supplier")
+      ? handedOf(
+          // a supplier named in full, as an expense's head is ("Supplier: Sri Ramswamy Traders paid")
+          paid.paidFor === "supplier"
+            ? ownPayment("supplierPaidTo", { name: titleCase((paid.party?.name ?? paid.paidToName).toLowerCase()) })
+            : ownPayment(handedKey),
+          paid,
+          paid.paidFor === "supplier",
+        )
       : fromCustomer
-        ? handedOf(tf("received"), fromCustomer, true)
+        ? handedOf(
+            base("customerReceived", { name: titleCase((fromCustomer.party?.name ?? fromCustomer.receivedFromName).toLowerCase()) }),
+            fromCustomer,
+            true,
+          )
         : loanTaken
           ? handedOf(base("loanTaken"), loanTaken, false)
           : loanBack
@@ -270,6 +284,23 @@ export function ReceiptSuccess({
       ? {
           head: receiptGet.saved.gst ? tkinds("scrap") : titleCase(receiptGet.saved.receivedFromName),
           amount: receiptGet.saved.amount,
+        }
+      : null;
+
+  // a deposit, withdrawal or transfer: one row naming where it moved (cash is implied; the account by bank and last 4)
+  const accountOf = (b: { name: string; last4: string }) => `${bankName(b.name)} ••${b.last4}`;
+  const moved =
+    isDeposit && d
+      ? {
+          label:
+            flow === "deposit" && d.to
+              ? ownDeposit("depositedInto", { account: accountOf(d.to) })
+              : flow === "withdrawal" && d.from
+                ? ownWithdrawal("withdrawnFrom", { account: accountOf(d.from) })
+                : d.from && d.to
+                  ? ownTransfer("transferred", { from: accountOf(d.from), to: accountOf(d.to) })
+                  : null,
+          amount: d.amount,
         }
       : null;
 
@@ -356,6 +387,16 @@ export function ReceiptSuccess({
                 <span className="font-heading text-xl font-bold">{rupees(handed.amount)}</span>
               </p>
               {handed.parts && <FlowParts parts={handed.parts} />}
+            </div>
+          )}
+
+          {/* a deposit, withdrawal or transfer: where it moved and the amount */}
+          {moved?.label && (
+            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
+              <p className="flex items-baseline justify-between gap-4 py-3">
+                <span className="min-w-0 text-sm font-semibold">{moved.label}</span>
+                <span className="shrink-0 font-heading text-xl font-bold">{rupees(moved.amount)}</span>
+              </p>
             </div>
           )}
 

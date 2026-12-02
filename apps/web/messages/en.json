@@ -1204,6 +1204,7 @@
       "back": "Back",
       "loanTerms": "Loan terms",
       "success": {
+        "customerReceived": "Customer: {name} received",
         "title": "Received successfully",
         "number": "Transaction ID",
         "voucher": "Voucher",
@@ -1555,6 +1556,7 @@
         "fromBoth": "cash and this bank account"
       },
       "success": {
+        "supplierPaidTo": "Supplier: {name} paid",
         "taxPaid": "{tax} paid",
         "supplierPaid": "Paid",
         "loanRepaid": "Loan repaid",
@@ -1837,6 +1839,7 @@
         "failed": "Couldn't save the deposit. Try again."
       },
       "success": {
+        "depositedInto": "Deposited into: {account}",
         "title": "Deposit successfully created",
         "loading": "Loading the deposit…",
         "loadError": "Couldn't load the deposit. Check your connection and try again."
@@ -1866,6 +1869,7 @@
         "failed": "Couldn't save the withdrawal. Try again."
       },
       "success": {
+        "withdrawnFrom": "Withdrawn from: {account}",
         "title": "Withdrawal successfully created",
         "loading": "Loading the withdrawal…",
         "loadError": "Couldn't load the withdrawal. Check your connection and try again."
@@ -1896,6 +1900,7 @@
         "failed": "Couldn't save the interbank transfer. Try again."
       },
       "success": {
+        "transferred": "Transferred: {from} → {to}",
         "title": "Interbank transfer successfully created",
         "loading": "Loading the interbank transfer…",
         "loadError": "Couldn't load the interbank transfer. Check your connection and try again."
