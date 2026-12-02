@@ -194,15 +194,12 @@ export function JournalLedgerSearch({
     setAdding(false);
     setEntityForm(null);
   };
-  // a lender's loan with its terms saved (in the form): Edit terms on the lender opens them again, kept to give back
-  const termsSaved = side === "credit" ? creditLoan.saved : debitSettle.adding && debitSettle.saved;
-  const editTerms = termsSaved
-    ? {
-        label: tl("editTerms"),
-        onClick: () =>
-          side === "credit" ? setCreditLoan((d) => ({ ...d, saved: false, before: d })) : setDebitSettle((d) => ({ ...d, saved: false, before: d })),
-      }
-    : undefined;
+  // a new loan (credited) with its terms saved in the form: Edit terms on the lender opens them again, kept to give
+  // back (an old loan added when debited has it on its own card)
+  const editTerms =
+    side === "credit" && creditLoan.saved
+      ? { label: tl("editTerms"), onClick: () => setCreditLoan((d) => ({ ...d, saved: false, before: d })) }
+      : undefined;
   // a new loan's account and terms, under the lender's name once saved (an old loan added shows in its own card)
   const loanLines =
     side === "credit" && creditLoan.saved ? (

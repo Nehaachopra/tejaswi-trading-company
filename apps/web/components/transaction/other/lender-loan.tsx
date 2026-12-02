@@ -366,10 +366,14 @@ export function SettleLoanPart({
 
       {/* one from before the app: "New loan" with Change (none for a new lender: it has no others to pick), then what's
           left and when it was taken, its account and terms */}
-      {/* one added and saved: as a picked loan, its account and terms, what's left on the right (Change back to the
-          loans; a new lender's has none) */}
+      {/* one added and saved: as a picked loan, its account and terms, what's left on the right, then Edit terms
+          (opens it again, kept to give back) beside Change (back to the loans; a new lender's has none) */}
       {draft.adding && draft.saved && (
-        <PickedCard aside={<span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>} onChange={lenderId !== null ? change : undefined}>
+        <PickedCard
+          aside={<span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>}
+          more={{ label: tloan("editTerms"), onClick: () => onChange({ saved: false, before: draft }) }}
+          onChange={lenderId !== null ? change : undefined}
+        >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="min-w-0 truncate font-heading text-base font-bold">{draft.loan.account}</span>
             <span className="text-xs">{termsText(draft.loan)}</span>
