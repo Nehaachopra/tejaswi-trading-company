@@ -10,9 +10,9 @@ import TransactionService from "../transaction";
 import { type CreateOtherInputModel, createOtherInputModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
 
 // Others: a journal entry for anything no other page covers (depreciation, a provision, GST set off, a correction): one
-// of our own ledgers debited and another credited with the same amount. Dated as a receipt is (checked where it's asked
-// for); never cash, a bank account, a party, a lender, a landlord or an employee, nor a ledger only its own page posts
-// to. A new ledger either side needs is made in the same save
+// ledger debited and another credited with the same amount: our own heads or any entity's. Dated as a receipt is
+// (checked where it's asked for); never cash or a bank account, nor a ledger only its own page posts to. A new ledger
+// (not an entity: those are added in their own form first) is made in the same save, never with a name a ledger has
 export default class OtherService {
   constructor(
     private readonly accounts = new AccountsService(),
@@ -28,10 +28,18 @@ export default class OtherService {
     return ledger;
   }
 
+  // a new ledger's name: refused when any ledger has it already, under any head (cash and banks too)
+  private async assertNameUnused(tx: Tx, name: string) {
+    const [used] = await tx.select({ id: ledgersTable.id }).from(ledgersTable).where(sql`lower(${ledgersTable.name}) = lower(${name.trim()})`).limit(1);
+    if (used) throw new TRPCError({ code: "CONFLICT", message: "A ledger with that name already exists." });
+  }
+
   async create(rawInput: CreateOtherInputModel, actor: ActorModel): Promise<SavedOtherModel> {
     const input = createOtherInputModel.parse(rawInput);
     const saved = await db.transaction(async (tx) => {
       // each side: the ledger picked, or a new one made now under the head chosen (a name its head already has is refused)
+      if (input.newDebitLedger) await this.assertNameUnused(tx, input.newDebitLedger.name);
+      if (input.newCreditLedger) await this.assertNameUnused(tx, input.newCreditLedger.name);
       const debitId = input.debitLedgerId ?? (await this.accounts.createLedgerIn(tx, input.newDebitLedger!));
       const creditId = input.creditLedgerId ?? (await this.accounts.createLedgerIn(tx, input.newCreditLedger!));
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];

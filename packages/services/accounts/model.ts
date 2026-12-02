@@ -246,11 +246,11 @@ export const PARTY_MASTERS = ["debtors", "creditors", "debtorCreditors", "partie
 // Round off too: only the paise a tax payment is rounded by go there, never picked as an expense
 export const OWN_SCREEN_LEDGERS = ["sale", "purchase", "saleReturn", "purchaseReturn", "salary", "badDebts", "discountGiven", "interestPaid", "roundOff"];
 
-// whether a journal entry (Others) can use a ledger: one of our own heads only. Never cash or a bank account (their
-// own pages move money), never a party, lender, landlord or employee (their dues would go out of step), never one only
-// its own page posts to, nor Drawings (its own page)
+// whether a journal entry (Others) can use a ledger: our own heads and every entity's (a party, landlord, lender or
+// employee). Never cash or a bank account (their own pages move money), never one only its own page posts to, nor
+// Drawings (its own page)
 export function fitsJournal(l: { masterKey: string | null; key: string | null; referenceId: string | null }) {
-  if (l.masterKey !== null || l.referenceId !== null) return false;
+  if (l.masterKey === "bank") return false;
   return l.key === null || !(OWN_SCREEN_LEDGERS.includes(l.key) || l.key === "cash" || l.key === "drawings");
 }
 

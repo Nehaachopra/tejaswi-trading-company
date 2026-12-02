@@ -187,14 +187,16 @@ export function LendersManager() {
 }
 
 // a lender's details: only what a bank or NBFC has. Its type is set once, as its loans' TDS follows it
-// editing: whether it's active, as a switch at the top (it saves at once)
-function LenderSheet({
+// editing: whether it's active, as a switch at the top (it saves at once); `onSaved` gets who was saved
+export function LenderSheet({
   lender,
   onClose,
+  onSaved,
   active,
 }: {
   lender: Lender | null;
   onClose: () => void;
+  onSaved?: (id: string) => void;
   active?: { on: boolean; onFlip: (on: boolean) => void };
 }) {
   const t = useTranslations("lenders");
@@ -216,10 +218,11 @@ function LenderSheet({
     setFailed(null);
     if (name.trim() === "" || badPan) return;
     try {
-      if (lender)
-        await update.mutateAsync({ id: lender.id, name: name.trim(), branch: branch.trim(), pan });
-      else await create.mutateAsync({ name: name.trim(), branch: branch.trim(), type, pan });
+      const saved = lender
+        ? await update.mutateAsync({ id: lender.id, name: name.trim(), branch: branch.trim(), pan })
+        : await create.mutateAsync({ name: name.trim(), branch: branch.trim(), type, pan });
       refreshLenders();
+      onSaved?.(saved.id);
       onClose();
     } catch (err) {
       const code = (err as { data?: { code?: string } })?.data?.code;

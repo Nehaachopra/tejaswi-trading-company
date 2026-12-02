@@ -1931,7 +1931,7 @@
       "save": "Save entry",
       "errors": {
         "failed": "Couldn't save the entry. Try again.",
-        "taken": "A ledger with that name is already under that head."
+        "taken": "A ledger with that name already exists."
       },
       "success": {
         "title": "Entry successfully created",
@@ -1940,7 +1940,18 @@
       },
       "head": "Head",
       "addLedger": "New ledger",
-      "ledgerName": "Ledger name"
+      "ledgerName": "Ledger name",
+      "isEntity": "Is it an entity?",
+      "entityYes": "Entity",
+      "entityNo": "Not an entity",
+      "whichEntity": "Which entity?",
+      "entities": {
+        "party": "Party",
+        "landlord": "Landlord",
+        "lender": "Lender"
+      },
+      "cancel": "Cancel",
+      "otherHeads": "Under other heads"
     },
     "salary": {
       "voucher": {

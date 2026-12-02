@@ -8,8 +8,8 @@ const idModel = z.string().uuid();
 // are first needed)
 const newLedgerModel = z.object({ name: ledgerNameModel, head: customHeadModel });
 
-// a journal entry for anything no other page covers (Others): one of our own ledgers debited and another credited with
-// the same amount, each an existing one or a new one made in the same save; dated as a receipt is, with the reason why
+// a journal entry for anything no other page covers (Others): one ledger (our own head or an entity's) debited and
+// another credited with the same amount, each an existing one or a new one made in the same save; dated as a receipt is, with the reason why
 // (required, 100 like transactions.remarks)
 export const createOtherInputModel = z
   .object({
@@ -27,7 +27,7 @@ export const createOtherInputModel = z
   .refine((o) => (o.creditLedgerId === null) !== (o.newCreditLedger === null), { message: "Pick the ledger to credit, or add one.", path: ["creditLedgerId"] })
   .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId, { message: "Pick two different ledgers.", path: ["creditLedgerId"] })
   .refine(
-    (o) => !o.newDebitLedger || !o.newCreditLedger || o.newDebitLedger.name !== o.newCreditLedger.name || o.newDebitLedger.head !== o.newCreditLedger.head,
+    (o) => !o.newDebitLedger || !o.newCreditLedger || o.newDebitLedger.name.toLowerCase() !== o.newCreditLedger.name.toLowerCase(),
     { message: "Pick two different ledgers.", path: ["newCreditLedger"] },
   );
 
