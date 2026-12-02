@@ -103,9 +103,17 @@ export function ContraEntryView({ title: ownTitle }: { title?: string }) {
             {moneyChanges.map((c) => (
               <span key={c.key} className="tabular flex flex-wrap items-baseline justify-between gap-x-4">
                 <span>{c.label}</span>
-                <span>
-                  <s className="opacity-60">{c.old}</s> <b>{c.now}</b>
-                </span>
+                {/* the account: the old one struck through on top, the new one under it (the amount on one line) */}
+                {c.key === "account" ? (
+                  <span className="flex flex-col items-end">
+                    <s className="opacity-60">{c.old}</s>
+                    <b>{c.now}</b>
+                  </span>
+                ) : (
+                  <span>
+                    <s className="opacity-60">{c.old}</s> <b>{c.now}</b>
+                  </span>
+                )}
               </span>
             ))}
           </span>
