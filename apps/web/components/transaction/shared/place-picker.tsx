@@ -87,8 +87,8 @@ export function PlacePicker<Id extends string>({
       )}
     >
       {expanded ? (
-        // every place as a row, the picked one filled
-        <div role="radiogroup" aria-label={label} className="flex flex-col">
+        // every place as a row, the picked one filled, a thin line between each
+        <div role="radiogroup" aria-label={label} className="flex flex-col divide-y divide-chestnut/15">
           {places.map((o) => {
             const on = value === o.id;
             return (
