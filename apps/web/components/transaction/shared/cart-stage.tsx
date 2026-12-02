@@ -33,15 +33,16 @@ export function CartStage({
   count,
   itemCount,
   itemsTotal,
-  discount,
-  setDiscount,
-  discountMax,
+  discount = "",
+  setDiscount = () => {},
+  discountMax = 0,
   charges = [],
-  roundOff,
-  total,
-  totalLabel,
+  roundOff = 0,
+  total = 0,
+  totalLabel = "",
   after,
   locked = false,
+  cartOnly = false,
   children,
 }: {
   idPrefix: string;
@@ -51,18 +52,21 @@ export function CartStage({
   // the Items figure when it isn't the number of cards (a return: how many items come back)
   itemCount?: number;
   itemsTotal: number;
-  discount: string;
-  setDiscount: (v: string) => void;
-  discountMax: number;
+  // (not with `cartOnly`)
+  discount?: string;
+  setDiscount?: (v: string) => void;
+  discountMax?: number;
   // a sale's or purchase's charges, each a ₹ box under the discount
   charges?: AmountField[];
-  roundOff: number;
-  total: number;
-  totalLabel: string;
+  roundOff?: number;
+  total?: number;
+  totalLabel?: string;
   // rows under the total (an edited sale's paid and balance)
   after?: ReactNode;
   // the discount and charges can't change (an edited sale): plain figures, not boxes
   locked?: boolean;
+  // the cart alone, across the card, with no amounts (goods drawn: nothing to discount or charge)
+  cartOnly?: boolean;
   // the product details card
   children?: ReactNode;
 }) {
@@ -73,6 +77,14 @@ export function CartStage({
     { key: "discount", label: t("discount"), value: discount, set: setDiscount, max: discountMax },
     ...charges,
   ];
+  // the cart alone: its cards (or a note while it's empty) across the card's full width, with no amounts beside
+  if (cartOnly)
+    return (
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className={SCROLL_BOX}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
+        {children}
+      </div>
+    );
   return (
     // the cart on the left (on a phone, first), the amounts on the right
     <div className="grid items-start gap-6 sm:grid-cols-2 sm:gap-12">

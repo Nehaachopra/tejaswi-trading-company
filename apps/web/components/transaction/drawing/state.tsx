@@ -19,7 +19,7 @@ import type { GodownHold } from "../sale/state";
 
 // the cards, in order: money or goods; then the amount with where it's taken from (money) or the products (goods);
 // then the remarks, the day and Save
-export type DrawingStep = "kind" | "amount" | "products" | "details";
+export type DrawingStep = "kind" | "amount" | "products" | "cart" | "details";
 export type DrawingKind = "money" | "goods";
 
 // one pack size the owner takes: how many, and how many leave each godown
@@ -119,12 +119,15 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
   const total = kind === "goods" ? goodsTotal : value;
 
   // the cards for the kind picked
-  const steps: DrawingStep[] = ["kind", kind === "goods" ? "products" : "amount", "details"];
+  // (goods: the products, then the cart, as a sale's)
+  const steps: DrawingStep[] = ["kind", ...(kind === "goods" ? (["products", "cart"] as DrawingStep[]) : (["amount"] as DrawingStep[])), "details"];
   const linesOk = lines.length > 0 && lines.every((l) => (Number(l.quantity) || 0) >= 1 && placedOf(l) === Number(l.quantity));
   const complete: Record<DrawingStep, boolean> = {
     kind: kind !== null,
     amount: value > 0 && from !== null && (most === null || value <= most),
-    products: linesOk,
+    // the products stage moves on once something is in the cart; the cart once every line is whole
+    products: lines.length > 0,
+    cart: linesOk,
     details: day !== "",
   };
   const [at, setAt] = useState<DrawingStep>("kind");
@@ -187,7 +190,7 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
       ? t("missing.kind")
       : current === "amount"
         ? t(value === 0 ? "missing.amount" : "missing.from")
-        : current === "products"
+        : current === "products" || current === "cart"
           ? t("missing.products")
           : tc("q.date");
 
@@ -198,7 +201,7 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
       ? [
           {
             key: "products",
-            step: "products" as const,
+            step: "cart" as const,
             heading: stepName("products"),
             // each item: its name with ×quantity beside it (muted), its cost and GST reversed at the end
             value: lines.flatMap((l, i) =>

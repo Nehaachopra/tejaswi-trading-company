@@ -8,7 +8,8 @@ import { EntryNote, EntryPage, NextButton, StepCard, SummaryBar, SummaryCard, Su
 import { AmountCard } from "./amount-card";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { KindCard } from "./kind-card";
-import { ProductsCard } from "./products-card";
+import { CartStage } from "./cart-stage";
+import { ProductsStage } from "./products-stage";
 import { type DrawingStep, DrawingEntryProvider, useDrawingEntry, useDrawingEntryState } from "./state";
 
 // /transaction/drawing (the admin's): what the owner takes out for themselves, one card at a time with Back and Next,
@@ -87,10 +88,22 @@ function DrawingEntryView() {
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf() : null}
-        // the kind's chips move on by themselves: no Next under them
-        end={current === "details" ? <SaveBlock /> : current === "kind" ? null : <NextButton onClick={next} />}
+        // Products names its own parts further down
+        hideName={current === "products"}
+        // the kind's chips move on by themselves, and the products stage's Items | Total button: no Next under them
+        end={current === "details" ? <SaveBlock /> : current === "kind" || current === "products" ? null : <NextButton onClick={next} />}
       >
-        {current === "kind" ? <KindCard /> : current === "amount" ? <AmountCard /> : current === "products" ? <ProductsCard /> : <DetailsCard />}
+        {current === "kind" ? (
+          <KindCard />
+        ) : current === "amount" ? (
+          <AmountCard />
+        ) : current === "products" ? (
+          <ProductsStage />
+        ) : current === "cart" ? (
+          <CartStage />
+        ) : (
+          <DetailsCard />
+        )}
       </StepCard>
     </EntryPage>
   );

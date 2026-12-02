@@ -2352,6 +2352,7 @@
         "kind": "What",
         "amount": "Amount",
         "products": "Products",
+        "cart": "Cart",
         "details": "Details"
       },
       "kinds": {

@@ -36,6 +36,7 @@ export function CartCards({
   canRemove,
   lockedReason,
   twoPerRow = false,
+  fourPerRow = false,
 }: {
   lines: CartRow[];
   packOf: (id: string) => { group: ProductGroup; pack: Pack } | null;
@@ -54,13 +55,15 @@ export function CartCards({
   lockedReason?: (productId: string) => string | null;
   // two to a row at every width (the sale's Cart card, where the cart has half the card)
   twoPerRow?: boolean;
+  // four to a row on a wider screen, each as wide as a sale's (a cart across the whole card: goods drawn)
+  fourPerRow?: boolean;
 }) {
   const t = useTranslations("transactions.sale");
   // the locked card whose reason is showing
   const [saidFor, setSaidFor] = useState<string | null>(null);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <ul className={cn(GRID, twoPerRow && "sm:grid-cols-2")}>
+      <ul className={cn(GRID, twoPerRow && "sm:grid-cols-2", fourPerRow && "sm:grid-cols-4")}>
         {lines.map((line) => {
           const found = packOf(line.productId);
           if (!found) return null;

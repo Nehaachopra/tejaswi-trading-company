@@ -2352,6 +2352,7 @@
         "kind": "क्या",
         "amount": "रकम",
         "products": "उत्पाद",
+        "cart": "कार्ट",
         "details": "विवरण"
       },
       "kinds": {

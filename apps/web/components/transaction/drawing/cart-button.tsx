@@ -1,6 +1,5 @@
 "use client";
 
-import { CartButton } from "../shared/cart-button";
 import { CartCards } from "../shared/cart-cards";
 import { useDrawingEntry } from "./state";
 
@@ -15,27 +14,9 @@ function useCartRows() {
   }));
 }
 
-// the drawing's cart button: only the icon and a ›; a tap slides the Products card to the cart
-export function DrawingCartButton({ onSlide }: { onSlide: () => void }) {
-  const { t, packOf, goodsTotal, setCardFor, removeLine, cardFor } = useDrawingEntry();
-  return (
-    <CartButton
-      rows={useCartRows()}
-      packOf={packOf}
-      priceLabel={t("cost")}
-      itemsTotal={goodsTotal}
-      onOpen={setCardFor}
-      onRemove={removeLine}
-      lineOpen={cardFor !== null}
-      iconOnly
-      onSlide={onSlide}
-    />
-  );
-}
-
-// the cart's cards, in the Products card's cart panel (the Total row already shows above)
+// the cart's cards on the Cart stage, as a sale's: only how many under each photo (no cost row)
 export function DrawingCartCards() {
-  const { t, packOf, goodsTotal, setCardFor, removeLine } = useDrawingEntry();
+  const { t, ts, packOf, goodsTotal, setCardFor, removeLine } = useDrawingEntry();
   return (
     <CartCards
       lines={useCartRows()}
@@ -44,7 +25,10 @@ export function DrawingCartCards() {
       itemsTotal={goodsTotal}
       onOpen={setCardFor}
       onRemove={removeLine}
+      detailRows={(line) => [{ key: "quantity", label: ts("quantity"), value: line.quantity.toLocaleString("en-IN") }]}
       showTotal={false}
+      // across the whole card: four to a row, each a sale's width
+      fourPerRow
     />
   );
 }
