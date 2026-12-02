@@ -1,6 +1,7 @@
 "use client";
 
 import { IndianRupee } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
@@ -17,9 +18,17 @@ import { useDrawingEntry } from "./state";
 // warning), then Taken from: cash or one of the bank accounts, each with what it holds, all open until one is picked.
 // As wide as a payment's left side
 export function AmountCard() {
-  const { t, tc, amount, setAmount, setCapped, capText, value, most, tried } = useDrawingEntry();
+  const { t, tc, amount, setAmount, setCapped, capText, value, most, tried, originalAmount } = useDrawingEntry();
+  const te = useTranslations("history.contra.edit");
   return (
     <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
+      {/* an edit: what it was saved with, right above the box */}
+      {originalAmount !== null && (
+        <div className="tabular flex min-h-11 items-center justify-between gap-3 text-sm">
+          <span className="min-w-0">{te("originalAmount")}</span>
+          <span className="shrink-0 whitespace-nowrap text-base font-semibold">{rupees(originalAmount)}</span>
+        </div>
+      )}
       {/* the amount: the box on the right, what's typed at its right end */}
       <div className="flex min-w-0 items-center justify-between gap-3">
         <label htmlFor="amount-field" className="min-w-0 text-sm">

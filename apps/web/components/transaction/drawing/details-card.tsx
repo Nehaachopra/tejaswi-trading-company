@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
 import { MicField } from "~/components/ui/mic-button";
@@ -8,8 +10,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { indiaDay } from "../../account/balance";
-import { earliestDay, fieldRow, input, REFERENCE_MAX, REMARKS_MAX } from "../shared/form-basics";
+import { fieldRow, input, REFERENCE_MAX, REMARKS_MAX } from "../shared/form-basics";
 import { useDrawingEntry } from "./state";
 
 // money drawn: its reference (cheque, UPI or voucher no.), then the remarks (typed or spoken), as a sale's: rows, label
@@ -58,9 +59,9 @@ export function DetailsCard() {
 // the day as a row, as a sale's (today to start with; never after it), level with the remarks above, then Save with
 // what it comes to on it, and why a save failed
 export function SaveBlock() {
-  const { t, tc, day, setDay, tried, total, saving, creating, save, saveError } = useDrawingEntry();
+  const { t, tc, day, setDay, dayMin, dayMax, editing, tried, total, saving, creating, save, saveError } = useDrawingEntry();
+  const te = useTranslations("history.contra.edit");
   const busy = saving || creating;
-  const today = indiaDay(new Date());
   return (
     <>
       <label className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
@@ -70,10 +71,10 @@ export function SaveBlock() {
         </span>
         <DateInput
           value={day}
-          min={earliestDay(true)}
-          max={today}
-          // a day typed outside what the picker offers is left as it was
-          onChange={(d) => setDay(d !== "" && (d > today || d < (earliestDay(true) ?? "")) ? day : d)}
+          min={dayMin}
+          max={dayMax}
+          // a day typed outside what the picker offers is left as it was (an edit: within its own month)
+          onChange={(d) => setDay(d !== "" && (d > dayMax || d < dayMin) ? day : d)}
           calendarLabel={tc("q.date")}
           aria-invalid={(tried && day === "") || undefined}
           className={input(day === "")}
@@ -90,11 +91,11 @@ export function SaveBlock() {
         {busy ? (
           <>
             <Spinner className="size-5" />
-            <span>{t("saving")}</span>
+            <span>{editing ? te("saving") : t("saving")}</span>
           </>
         ) : (
           <>
-            <span>{t("save")}</span>
+            <span>{editing ? te("save") : t("save")}</span>
             <span className="tabular">{rupees(total)}</span>
           </>
         )}

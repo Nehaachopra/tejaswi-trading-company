@@ -56,11 +56,12 @@ import { contraIdInputModel, contraModel, type ContraKind, createContraInputMode
 import { contraForEditModel, editContraInputModel, editTransferInputModel } from "@repo/services/contra/edit-model";
 import { createOtherInputModel, otherIdInputModel, otherModel, savedOtherModel } from "@repo/services/other/model";
 import { createDrawingInputModel, drawingIdInputModel, drawingModel, savedDrawingModel } from "@repo/services/drawing/model";
+import { drawingForEditModel, editDrawingInputModel } from "@repo/services/drawing/edit-model";
 import { paySalariesInputModel, paySalaryInputModel, salaryEmployeeModel, salaryIdInputModel, salaryPaymentModel, salaryVoucherModel } from "@repo/services/salary/model";
 import { editSalaryInputModel, salaryForEditModel } from "@repo/services/salary/edit-model";
 import { noteKey, opensNote, opensSale, opensVoucher, saleKey, voucherKey } from "@repo/services/transaction/share-link";
 
-import { accountsService, contraEditService, contraService, documentService, drawingService, dueService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
+import { accountsService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../../trpc";
 import { checkDate, limitSaves, onceFor } from "../../guards";
 
@@ -588,6 +589,27 @@ const drawingRouter = router({
         return drawingService.create(input, ctx.session.user);
       };
       return input.saveKey ? onceFor(ctx.session.user.id, input.saveKey, save) : save();
+    }),
+
+  // one as its edit form opens it (the admin's)
+  forEdit: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/transactions/drawings/{transactionId}/edit", tags: ["transactions"] } })
+    .input(drawingIdInputModel)
+    .output(drawingForEditModel)
+    .query(({ input }) => drawingEditService.forEdit(input)),
+
+  // an edit saved (the admin's): dated today or before, within the saves a minute, once per form
+  edit: adminProcedure
+    .meta({ openapi: { method: "POST", path: "/transactions/drawings/{transactionId}/edit", tags: ["transactions"] } })
+    .input(editDrawingInputModel)
+    .output(z.object({ transactionId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => {
+      checkDate(input.drawing.dateTime, ctx.session.user.role);
+      const save = () => {
+        limitSaves(ctx.session.user.id);
+        return drawingEditService.edit(input, ctx.session.user);
+      };
+      return input.drawing.saveKey ? onceFor(ctx.session.user.id, input.drawing.saveKey, save) : save();
     }),
 
   get: adminProcedure

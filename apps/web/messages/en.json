@@ -3153,6 +3153,8 @@
     "editLog": {
       "title": "Edits",
       "fields": {
+        "drawnFrom": "Drawn from",
+        "goods": "Goods",
         "depositedInto": "Deposited into",
         "withdrawnFrom": "Withdrawn from",
         "transferredFrom": "Transferred from",
@@ -3237,6 +3239,11 @@
       }
     },
     "drawing": {
+      "edit": {
+        "title": "Edit drawing",
+        "done": "Drawing edited successfully",
+        "view": "View drawing"
+      },
       "title": "Drawing Voucher",
       "qty": "Qty",
       "amountDrawn": "Amount drawn"

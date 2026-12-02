@@ -15,6 +15,7 @@ import {
 } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import LedgerEngine from "../accounts/engine";
 import type { ActorModel, LedgerSummaryModel, PostingLine } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import StockEngine, { type Tx } from "../stock/engine";
@@ -44,29 +45,43 @@ export default class DrawingService {
     private readonly transactions = new TransactionService(),
     private readonly stock = new StockEngine(),
     private readonly settings = new SettingService(),
+    private readonly engine = new LedgerEngine(),
   ) {}
 
   async create(rawInput: CreateDrawingInputModel, actor: ActorModel): Promise<SavedDrawingModel> {
     const input = createDrawingInputModel.parse(rawInput);
-    const transactionId = await db.transaction(async (tx) => (input.kind === "money" ? this.money(tx, input, actor) : this.goods(tx, input, actor)));
+    const transactionId = await db.transaction((tx) => this.saveIn(tx, input, actor, null));
     const [drawing, balances] = await Promise.all([this.get({ transactionId }), this.balances({ transactionId })]);
     return { ...drawing, balances };
   }
 
+  // the save itself, inside a transaction: money or goods. `over`: an edit, written again under its own id and number
+  // and posted on its (new) day
+  async saveIn(tx: Tx, input: CreateDrawingInputModel, actor: ActorModel, over: { id: string } | null) {
+    return input.kind === "money" ? this.money(tx, input, actor, over) : this.goods(tx, input, actor, over);
+  }
+
+  // the transaction with its lines: a new one, or an edit's own row dated again with its lines posted again
+  private async posted(tx: Tx, t: { dateTime: Date; amount: number; remarks: string | null; lines: PostingLine[] }, actor: ActorModel, over: { id: string } | null) {
+    if (!over) return this.transactions.create(tx, { type: "drawing", ...t }, actor);
+    await tx.update(transactionsTable).set({ dateTime: t.dateTime, amount: fromPaise(toPaise(t.amount)), remarks: t.remarks }).where(eq(transactionsTable.id, over.id));
+    await this.engine.post(tx, { transactionId: over.id, dateTime: t.dateTime, lines: t.lines });
+    return over;
+  }
+
   // money: Drawings up, the cash or the bank account down, never more than it holds today
-  private async money(tx: Tx, input: CreateDrawingInputModel, actor: ActorModel) {
+  private async money(tx: Tx, input: CreateDrawingInputModel, actor: ActorModel, over: { id: string } | null) {
     const amount = input.amount!;
     const from = await settleLedger(tx, this.accounts, input.bankDetailsId ? "bank" : "cash", input.bankDetailsId);
-    const now = await this.accounts.balances([from]);
+    const now = await this.accounts.balances([from], tx);
     const has = toPaise(held(now.get(from)?.today));
     if (toPaise(amount) > has) {
       const where = input.bankDetailsId ? "in that account" : "in cash";
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Only ₹${(has / 100).toLocaleString("en-IN")} is ${where}.` });
     }
-    const t = await this.transactions.create(
+    const t = await this.posted(
       tx,
       {
-        type: "drawing",
         dateTime: input.dateTime,
         amount: amount,
         remarks: input.remarks,
@@ -76,6 +91,7 @@ export default class DrawingService {
         ],
       },
       actor,
+      over,
     );
     await tx.insert(drawingsTable).values({
       transactionId: t.id,
@@ -89,7 +105,7 @@ export default class DrawingService {
   }
 
   // goods: each pack size's part from each godown at its weighted average cost, the input GST on that cost reversed
-  private async goods(tx: Tx, input: CreateDrawingInputModel, actor: ActorModel) {
+  private async goods(tx: Tx, input: CreateDrawingInputModel, actor: ActorModel, over: { id: string } | null) {
     // each pack size: active, with a cost and a GST %, and its name as it reads today
     const ids = input.lines.map((l) => l.productId);
     const rows = await tx
@@ -130,7 +146,7 @@ export default class DrawingService {
     ];
     if (cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputCgst"), side: "credit", amount: cgst / 100 });
     if (itc - cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputSgst"), side: "credit", amount: (itc - cgst) / 100 });
-    const t = await this.transactions.create(tx, { type: "drawing", dateTime: input.dateTime, amount: total / 100, remarks: input.remarks, lines }, actor);
+    const t = await this.posted(tx, { dateTime: input.dateTime, amount: total / 100, remarks: input.remarks, lines }, actor, over);
 
     // the packs leave each godown's free stock
     await this.stock.apply(

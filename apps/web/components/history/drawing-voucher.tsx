@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, Download, Mail, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Download, Mail, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -22,8 +22,8 @@ import { EditLog } from "./edit-log";
 // from: SBI ••1234) and Amount drawn; goods a line per pack size (its godowns under its name, how many, a pack's cost,
 // GST %, the GST reversed and the line's amount) and a breakup of Cost, GST reversed and Amount drawn. Printed, the
 // drawing voucher as issued, with our details, the amount in words and signatures. Back goes to History; Download
-// prints it
-export function DrawingVoucher({ id, record }: { id: string; record: HistoryTransaction }) {
+// prints it; the admin's Edit opens its edit form
+export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: HistoryTransaction; isAdmin: boolean }) {
   const t = useTranslations("transactions.voucher");
   const tc = useTranslations("history.contra");
   const th = useTranslations("history");
@@ -83,9 +83,18 @@ export function DrawingVoucher({ id, record }: { id: string; record: HistoryTran
         <Link href="/history" className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
           <ArrowLeft className="size-4" aria-hidden /> {th("title")}
         </Link>
-        <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
-          <Download className="size-4" aria-hidden /> {t("download")}
-        </button>
+        {/* (on a phone the buttons sit two to a row) */}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center">
+          <button type="button" onClick={() => window.print()} className={pill}>
+            <Download className="size-4" aria-hidden /> {t("download")}
+          </button>
+          {/* Edit (the admin's) */}
+          {isAdmin && !cancelled && (
+            <Link href={`/history/${id}/edit`} className={pill}>
+              <Pencil className="size-4" aria-hidden /> {tw("edit.title")}
+            </Link>
+          )}
+        </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
       {cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}

@@ -12,6 +12,8 @@ import { SaleEditForm } from "../transaction/sale-edit/form";
 import { SaleEditSuccess } from "../transaction/sale-edit/success";
 import { ContraEditForm } from "./contra/edit/form";
 import { ContraEditSuccess } from "./contra/edit/success";
+import { DrawingEditForm } from "./drawing/edit/form";
+import { DrawingEditSuccess } from "./drawing/edit/success";
 import { PaymentEditForm } from "./payment/edit/form";
 import { PaymentEditSuccess } from "./payment/edit/success";
 import { ReceiptEditForm } from "./receipt/edit/form";
@@ -39,6 +41,8 @@ export function EditRoute({ id, done = false }: { id: string; done?: boolean }) 
     );
   if (transaction.type === "receipt") return done ? <ReceiptEditSuccess id={id} /> : <ReceiptEditForm id={id} />;
   if (transaction.type === "payment") return done ? <PaymentEditSuccess id={id} /> : <PaymentEditForm id={id} />;
+  // a drawing: its own form
+  if (transaction.type === "drawing") return done ? <DrawingEditSuccess id={id} /> : <DrawingEditForm id={id} />;
   // a deposit, a withdrawal or an interbank transfer: its own form
   if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
     return done ? <ContraEditSuccess kind={transaction.type} id={id} /> : <ContraEditForm kind={transaction.type} id={id} />;

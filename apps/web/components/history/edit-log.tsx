@@ -105,6 +105,9 @@ export function EditLog({
     add("withdrawnFrom", plain);
     add("transferredFrom", plain);
     add("transferredInto", plain);
+    // a drawing: where money came out of, or the goods (each pack size with how many)
+    add("drawnFrom", plain);
+    add("goods", plain);
     add("reference", plain);
     add("remarks", plain);
     return rows;

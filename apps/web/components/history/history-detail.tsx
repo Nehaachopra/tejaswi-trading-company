@@ -47,6 +47,6 @@ export function HistoryDetail({ id, isAdmin }: { id: string; isAdmin: boolean })
   if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
     return <ContraVoucher id={id} type={transaction.type} record={transaction} isAdmin={isAdmin} />;
   // a drawing: money or goods, in the voucher's frame
-  if (transaction.type === "drawing") return <DrawingVoucher id={id} record={transaction} />;
+  if (transaction.type === "drawing") return <DrawingVoucher id={id} record={transaction} isAdmin={isAdmin} />;
   return <p className="mt-16 text-center text-ivory/70">{t("comingSoon")}</p>;
 }

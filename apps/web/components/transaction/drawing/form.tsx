@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { DrawingProvider } from "~/providers/drawing";
 
 import { EntryNote, EntryPage, NextButton, StepCard, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
@@ -34,20 +36,23 @@ function DrawingEntry({ onDiscard }: { onDiscard: () => void }) {
   );
 }
 
-// the page: what shows while it loads or can't, then the card on its own with the summary
-function DrawingEntryView() {
-  const { t, tc, tpf, loading, loadFailed, retryLoad, total, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, summary, leaveDialog, show, next } =
+// the page: what shows while it loads or can't, then the card on its own with the summary (`title`: an edit's, from
+// History)
+export function DrawingEntryView({ title: ownTitle }: { title?: string }) {
+  const { t, tc, tpf, loading, loadFailed, retryLoad, total, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, summary, leaveDialog, show, next, moneyChanges, askingMoney } =
     useDrawingEntry();
+  const te = useTranslations("history.contra.edit");
+  const title = ownTitle ?? t("title");
 
   if (loading)
     return (
-      <EntryNote title={t("title")} loading>
+      <EntryNote title={title} loading>
         {tc("looking")}
       </EntryNote>
     );
   if (loadFailed)
     return (
-      <EntryNote title={t("title")} failed onRetry={retryLoad}>
+      <EntryNote title={title} failed onRetry={retryLoad}>
         {t("loadFailed")}
       </EntryNote>
     );
@@ -66,7 +71,7 @@ function DrawingEntryView() {
   );
   return (
     <EntryPage
-      title={t("title")}
+      title={title}
       summaryLabel={tpf("summary")}
       showBar={total > 0}
       bar={
@@ -81,6 +86,43 @@ function DrawingEntryView() {
       }
     >
       {leaveDialog}
+      {/* an edit changing money drawn: what changes, old to new, red Yes beside Go back */}
+      <ConfirmDialog
+        open={askingMoney !== null}
+        tone="danger"
+        title={te(
+          moneyChanges.some((c) => c.key === "amount")
+            ? moneyChanges.length > 1
+              ? "confirmTitle.both"
+              : "confirmTitle.amount"
+            : "confirmTitle.account",
+        )}
+        body={
+          <span className="flex flex-col gap-1.5">
+            {moneyChanges.map((c) => (
+              <span key={c.key} className="tabular flex flex-wrap items-baseline justify-between gap-x-4">
+                <span>{c.label}</span>
+                {/* where it came out of: the old one struck through on top, the new one under it */}
+                {c.key !== "amount" ? (
+                  <span className="flex flex-col items-end">
+                    <s className="opacity-60">{c.old}</s>
+                    <b>{c.now}</b>
+                  </span>
+                ) : (
+                  <span>
+                    <s className="opacity-60">{c.old}</s> <b>{c.now}</b>
+                  </span>
+                )}
+              </span>
+            ))}
+          </span>
+        }
+        confirmLabel={te("confirmYes")}
+        cancelLabel={te("confirmNo")}
+        busy={false}
+        onConfirm={() => askingMoney?.(true)}
+        onCancel={() => askingMoney?.(false)}
+      />
       <StepCard
         key={current}
         id={current}
@@ -91,7 +133,7 @@ function DrawingEntryView() {
         // Products names its own parts further down
         hideName={current === "products"}
         // the kind's chips move on by themselves, and the products stage's Items | Total button: no Next under them
-        end={current === "details" ? <SaveBlock /> : current === "kind" || current === "products" ? null : <NextButton onClick={next} />}
+        end={current === "details" ? <SaveBlock /> : current === "kind" || current === "products" ? null : <NextButton onClick={() => void next()} />}
       >
         {current === "kind" ? (
           <KindCard />

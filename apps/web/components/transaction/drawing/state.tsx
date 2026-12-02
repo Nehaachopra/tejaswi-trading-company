@@ -8,13 +8,14 @@ import { bankNameIn } from "~/lib/bank-names";
 import { packLabel, rupees } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { useDrawing } from "~/providers/drawing";
+import { type DrawingForEdit } from "~/providers/drawing-edit";
 
 import { indiaDay } from "../../account/balance";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
-import { momentOf } from "../shared/form-basics";
+import { earliestDay, momentOf } from "../shared/form-basics";
 import type { GodownHold } from "../sale/state";
 
 // the cards, in order: money or goods; then the amount with where it's taken from (money) or the products (goods);
@@ -38,27 +39,64 @@ export function lineFigures(pack: Pick<Pack, "weightedAverageCost" | "gstPercent
 export const placedOf = (line: Pick<DrawingLine, "godowns">) =>
   Object.values(line.godowns).reduce((a, v) => a + (Number(v) || 0), 0);
 
+// a saved drawing being edited (from History): it as saved, and its own save over it
+export type DrawingEdit = {
+  saved: DrawingForEdit;
+  save: (input: Parameters<ReturnType<typeof useDrawing>["saveDrawing"]>[0]) => Promise<unknown>;
+  saving: boolean;
+  done: boolean;
+};
+
 // everything the drawing form holds and works out. Made once in DrawingEntry; every card reads it with useDrawingEntry()
-export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
+export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => void; edit?: DrawingEdit }) {
+  // editing: the saved drawing, the form starting from its answers (money or goods stays)
+  const editing = !!edit;
+  const ed = edit?.saved;
   const t = useTranslations("transactions.drawing");
   const ts = useTranslations("transactions.sale");
   const tc = useTranslations("transactions.chat");
   const tpf = useTranslations("transactions.payment.form");
   const locale = useLocale();
   const router = useRouter();
-  const { products, categories, stock, banks, sources, loading, loadFailed, retryLoad, saveDrawing, saving: creating, saved } = useDrawing();
+  const { products, categories, stock, banks, sources: sourcesNow, loading, loadFailed, retryLoad, saveDrawing, saving: newSaving, saved: newSaved } = useDrawing();
+  const creating = edit ? edit.saving : newSaving;
+  const saved = edit ? edit.done : newSaved;
+  // editing money drawn: cash or the account it came out of as it was before it, its own amount back in it
+  const sources =
+    ed?.kind === "money" && sourcesNow
+      ? {
+          ...sourcesNow,
+          cash: sourcesNow.cash !== null && ed.bankDetailsId === null ? Math.round((sourcesNow.cash + ed.amount) * 100) / 100 : sourcesNow.cash,
+          banks: sourcesNow.banks.map((b) =>
+            b.id === ed.bankDetailsId && b.available !== null ? { ...b, available: Math.round((b.available + ed.amount) * 100) / 100 } : b,
+          ),
+        }
+      : sourcesNow;
+  // editing goods drawn: how many of each pack size it took from each godown (they count as still free)
+  const own = new Map<string, Map<string, number>>();
+  for (const l of ed?.lines ?? []) own.set(l.productId, new Map(l.godowns.map((g) => [g.godownId, g.quantity])));
+  const ownOf = (productId: string) => [...(own.get(productId)?.values() ?? [])].reduce((a, q) => a + q, 0);
 
   // the answers: money or goods; money's amount and where it's taken from ("cash" or a bank account's id); goods' cart;
   // then the day and the remarks
-  const [kind, setKind] = useState<DrawingKind | null>(null);
-  const [amount, setAmount] = useState("");
-  const [from, setFrom] = useState<string | null>(null);
+  const [kind, setKind] = useState<DrawingKind | null>(ed?.kind ?? null);
+  const [amount, setAmount] = useState(ed?.kind === "money" ? String(ed.amount) : "");
+  const [from, setFrom] = useState<string | null>(ed?.kind === "money" ? (ed.bankDetailsId ?? "cash") : null);
   const [capped, setCapped] = useState<number | null>(null);
-  const [lines, setLines] = useState<DrawingLine[]>([]);
-  const [day, setDay] = useState(() => indiaDay(new Date()));
-  const [remarks, setRemarks] = useState("");
+  const [lines, setLines] = useState<DrawingLine[]>(() =>
+    (ed?.lines ?? []).map((l) => ({
+      productId: l.productId,
+      quantity: String(l.godowns.reduce((a, g) => a + g.quantity, 0)),
+      godowns: Object.fromEntries(l.godowns.map((g) => [g.godownId, String(g.quantity)])),
+    })),
+  );
+  const [day, setDay] = useState(() => (ed ? indiaDay(ed.dateTime) : indiaDay(new Date())));
+  // the days it can be dated: an edit within its own month; a new one today or before
+  const dayMin = ed?.dayMin ?? earliestDay(true) ?? "";
+  const dayMax = ed?.dayMax ?? indiaDay(new Date());
+  const [remarks, setRemarks] = useState(ed?.remarks ?? "");
   // money drawn: its cheque, UPI or cash voucher number
-  const [reference, setReference] = useState("");
+  const [reference, setReference] = useState(ed?.referenceNumber ?? "");
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
   const [saveKey] = useState(() => crypto.randomUUID());
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -93,15 +131,26 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
     return p ? `${productTitle(p.group)} ${packLabel(p.pack.packSize, p.pack.packSizeCode, p.pack.packCount)}` : "";
   };
   // the godowns holding each pack size, from what each godown holds
+  // (an edit: what it took from each godown counts as still there, a godown it emptied too)
   const holds = new Map<string, GodownHold[]>();
-  for (const g of stock ?? [])
+  for (const g of stock ?? []) {
+    const seen = new Set<string>();
     for (const product of g.products)
-      for (const p of product.packs)
-        if (p.quantity > 0)
-          holds.set(p.productId, [...(holds.get(p.productId) ?? []), { godownId: g.godownId, name: g.godownName, held: p.quantity, counting: g.beingCounted }]);
+      for (const p of product.packs) {
+        const quantity = p.quantity + (own.get(p.productId)?.get(g.godownId) ?? 0);
+        seen.add(p.productId);
+        if (quantity > 0)
+          holds.set(p.productId, [...(holds.get(p.productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted }]);
+      }
+    for (const [productId, godowns] of own) {
+      const quantity = godowns.get(g.godownId) ?? 0;
+      if (!seen.has(productId) && quantity > 0)
+        holds.set(productId, [...(holds.get(productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted }]);
+    }
+  }
   const godownsOf = (productId: string) => holds.get(productId) ?? [];
   // a pack size can be taken once it has free stock, a cost and a GST % (the server values it at cost)
-  const freeOf = (p: Pack) => p.unreservedQuantity;
+  const freeOf = (p: Pack) => p.unreservedQuantity + ownOf(p.productId);
   const takeable = (p: Pack) => freeOf(p) > 0 && p.weightedAverageCost != null && p.gstPercent != null;
   // the cart, worked out
   const figures = lines.map((l) => {
@@ -120,7 +169,12 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
 
   // the cards for the kind picked
   // (goods: the products, then the cart, as a sale's)
-  const steps: DrawingStep[] = ["kind", ...(kind === "goods" ? (["products", "cart"] as DrawingStep[]) : (["amount"] as DrawingStep[])), "details"];
+  // (an edit: money or goods stays, so no kind card)
+  const steps: DrawingStep[] = [
+    ...(editing ? [] : (["kind"] as DrawingStep[])),
+    ...(kind === "goods" ? (["products", "cart"] as DrawingStep[]) : (["amount"] as DrawingStep[])),
+    "details",
+  ];
   const linesOk = lines.length > 0 && lines.every((l) => (Number(l.quantity) || 0) >= 1 && placedOf(l) === Number(l.quantity));
   const complete: Record<DrawingStep, boolean> = {
     kind: kind !== null,
@@ -130,12 +184,15 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
     cart: linesOk,
     details: day !== "",
   };
-  const [at, setAt] = useState<DrawingStep>("kind");
-  const current = steps.includes(at) ? at : "kind";
+  // an edit opens on its money's Amount, or its goods' Cart
+  const firstStep: DrawingStep = !ed ? "kind" : ed.kind === "goods" ? "cart" : "amount";
+  const [at, setAt] = useState<DrawingStep>(firstStep);
+  const current = steps.includes(at) ? at : steps[0]!;
   const index = steps.indexOf(current);
   const firstOpen = steps.findIndex((s) => !complete[s]);
   const ready = firstOpen === -1;
-  const reachable = (s: DrawingStep) => steps.indexOf(s) <= (ready ? steps.length - 1 : firstOpen);
+  // (a card the form doesn't show, an edit's money or goods, is only read)
+  const reachable = (s: DrawingStep) => steps.includes(s) && steps.indexOf(s) <= (ready ? steps.length - 1 : firstOpen);
   // phones: the summary folded into a bar above the card
   const [summaryOpen, setSummaryOpen] = useState(false);
 
@@ -145,7 +202,7 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
   }, [current]);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<DrawingStep>("kind", (card) => {
+  const remember = useCardHistory<DrawingStep>(firstStep, (card) => {
     moveCard(() => {
       setTried(false);
       setAt(card);
@@ -179,8 +236,10 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
-  function next() {
+  async function next() {
     if (!complete[current]) return guide();
+    // an edit changing the money: asked before going on to Details
+    if (editing && current === "amount" && !(await confirmMoney())) return;
     show(steps[index + 1]!);
   }
 
@@ -196,6 +255,7 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
 
   // what's answered so far, a line each, for the summary
   const summary: SummaryItem<DrawingStep>[] = [
+    // (an edit: shown, never changed)
     { key: "kind", step: "kind", heading: stepName("kind"), value: kind ? t(`kinds.${kind}`) : null },
     ...(kind === "goods"
       ? [
@@ -230,7 +290,37 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
   ];
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && (kind !== null || value > 0 || lines.length > 0 || remarks !== ""), onDiscard);
+  // (an edit: once anything differs from how it opened)
+  const editKey = JSON.stringify([day, value, from, lines, reference.trim(), remarks.trim()]);
+  const [openedKey] = useState(editKey);
+  const { dialog: leaveDialog } = useLeaveGuard(
+    !saved && (editing ? editKey !== openedKey : kind !== null || value > 0 || lines.length > 0 || remarks !== ""),
+    onDiscard,
+  );
+  // an edit changing money drawn (the amount, or where it came out of): asked on the Amount card's Next, with what
+  // changes; Save asks again only if they've changed since
+  const moneyChanges =
+    ed?.kind === "money"
+      ? [
+          ...(value !== ed.amount ? [{ key: "amount", label: tc("q.amount"), old: rupees(ed.amount), now: rupees(value) }] : []),
+          ...(from !== (ed.bankDetailsId ?? "cash")
+            ? [{ key: "account", label: t("takenFrom"), old: fromName(ed.bankDetailsId ?? "cash") ?? "", now: fromName(from) ?? "" }]
+            : []),
+        ]
+      : [];
+  const changesKey = JSON.stringify(moneyChanges);
+  const [okKey, setOkKey] = useState<string | null>(null);
+  const [askingMoney, setAskingMoney] = useState<((go: boolean) => void) | null>(null);
+  function confirmMoney() {
+    if (moneyChanges.length === 0 || okKey === changesKey) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingMoney(() => (go: boolean) => {
+        setAskingMoney(null);
+        if (go) setOkKey(changesKey);
+        answer(go);
+      }),
+    );
+  }
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
@@ -239,11 +329,12 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
       setAt(steps[firstOpen]!);
       return guide();
     }
+    if (editing && !(await confirmMoney())) return;
     setSaving(true);
     setSaveError(null);
     try {
       const common = { saveKey, dateTime: momentOf(day), remarks };
-      const d = await saveDrawing(
+      const input: Parameters<typeof saveDrawing>[0] =
         kind === "goods"
           ? {
               ...common,
@@ -261,8 +352,10 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
               amount: value,
               bankDetailsId: from === "cash" ? null : from,
               referenceNumber: reference.trim() || null,
-            },
-      );
+            };
+      // an edit: saved over it, then on to Edit successful (or back to its page, nothing changed)
+      if (edit) return void (await edit.save(input));
+      const d = await saveDrawing(input);
       // on to its own page; replace, so going back doesn't land on the filled form
       router.replace(`/transaction/drawing/${d.transactionId}`);
     } catch (err) {
@@ -285,6 +378,13 @@ export function useDrawingEntryState({ onDiscard }: { onDiscard: () => void }) {
   }
 
   return {
+    editing,
+    dayMin,
+    dayMax,
+    moneyChanges,
+    askingMoney,
+    // an edit: the amount money drawn was saved with
+    originalAmount: ed?.kind === "money" ? ed.amount : null,
     t,
     ts,
     tc,
