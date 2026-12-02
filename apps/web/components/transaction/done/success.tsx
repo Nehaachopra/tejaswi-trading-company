@@ -8,6 +8,7 @@ import { CopyButton } from "~/components/ui/copy-button";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees, titleCase } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import {
   useSavedDeposit,
   useSavedDrawing,
@@ -46,6 +47,8 @@ export function ReceiptSuccess({
   const ownSalary = useTranslations("transactions.salary.success");
   // a salary's last row under its employees: Total, as a voucher's
   const tVoucher = useTranslations("transactions.voucher");
+  // TDS, as the forms name it
+  const tChat = useTranslations("transactions.chat");
   // a loan given, an expense and a tax: named as on the payment's voucher (Loan given, Expense: Electricity paid, Tax:
   // CGST paid)
   const particulars = useTranslations("transactions.payment.voucher.particulars");
@@ -211,7 +214,28 @@ export function ReceiptSuccess({
   // an expense: its head (Rent, Electricity…) and what's booked to it, TDS included
   const expense =
     isPayment && paid?.paidFor === "expense"
-      ? { head: paid.paidToName, booked: Math.round((paid.amount + (paid.tdsAmount ?? 0)) * 100) / 100 }
+      ? {
+          head: paid.paidToName,
+          booked: Math.round((paid.amount + (paid.tdsAmount ?? 0)) * 100) / 100,
+          // with TDS taken out: what was paid (from cash, the bank, or both, named once, never account by account) and
+          // the TDS, as a supplier's due and advance
+          parts:
+            (paid.tdsAmount ?? 0) > 0
+              ? [
+                  {
+                    key: "paid",
+                    label:
+                      paid.settledIn === "cash"
+                        ? tVoucher("cash")
+                        : paid.settledIn === "bank"
+                          ? tVoucher("bank")
+                          : `${tVoucher("cash")} + ${tVoucher("bank")}`,
+                    amount: paid.amount,
+                  },
+                  { key: "tds", label: tChat("sum.tds"), amount: paid.tdsAmount ?? 0 },
+                ]
+              : null,
+        }
       : null;
 
   // other income: which income (its head; a scrap sale by its own name, its row's name is the buyer's) and what came in
@@ -340,13 +364,14 @@ export function ReceiptSuccess({
             </div>
           )}
 
-          {/* an expense: its head and its amount */}
+          {/* an expense: its head and its amount; with TDS, under it a flow into what was paid and the TDS */}
           {expense && (
-            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
-              <p className="flex items-baseline justify-between gap-4 py-3">
+            <div className={cn("tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left", expense.parts && "pb-2")}>
+              <p className={cn("flex items-baseline justify-between gap-4", expense.parts ? "pb-1 pt-3" : "py-3")}>
                 <span className="min-w-0 truncate text-sm font-semibold">{particulars("expensePaid", { head: titleCase(expense.head) })}</span>
                 <span className="shrink-0 font-heading text-xl font-bold">{rupees(expense.booked)}</span>
               </p>
+              {expense.parts && <FlowParts parts={expense.parts} />}
             </div>
           )}
 
