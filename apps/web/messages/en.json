@@ -1593,7 +1593,7 @@
         "total": "Total",
         "billGst": "GST on bill {number}, GSTIN {gstin}: {gst} at {rate}%.",
         "particulars": {
-          "supplier": "Due repayment",
+          "supplier": "Due repaid",
           "loan": "Loan given @ {rate}% a year, interest paid {frequency}",
           "loanPlain": "Loan given",
           "dueBy": "due by {date}",

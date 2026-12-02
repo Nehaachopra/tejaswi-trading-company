@@ -1593,7 +1593,7 @@
         "total": "कुल",
         "billGst": "बिल {number}, GSTIN {gstin} पर GST: {rate}% पर {gst}।",
         "particulars": {
-          "supplier": "बकाया भुगतान",
+          "supplier": "बकाया चुकाया",
           "loan": "कर्ज़ दिया @ {rate}% सालाना, ब्याज {frequency}",
           "loanPlain": "कर्ज़ दिया",
           "dueBy": "{date} तक लौटाना",
