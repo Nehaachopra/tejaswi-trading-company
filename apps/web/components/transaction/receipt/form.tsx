@@ -36,6 +36,7 @@ import { CustomerAmount } from "./customer-amount";
 import { InterestReceivedAmount } from "./interest-amount";
 import { LoanReturnedAmount } from "./loan-returned-amount";
 import { LoanTakenAmount } from "./loan-taken-amount";
+import { OtherIncomeAmount } from "./other-income-amount";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { BuyerPicker, FromPicker, LoanCards, LoanTakenFrom } from "./received-from";
 import { chip, input, KINDS, type Step } from "./shared";
@@ -205,7 +206,8 @@ function CardBody({ step }: { step: Step }) {
     case "into":
       // a customer's: laid out as a payment's against a due
       // (a loan received: as a loan given's payment)
-      // (a loan repaid to us, interest received: as their payments; capital: as a loan received, no Loan due)
+      // (a loan repaid to us, interest received: as their payments; capital: as a loan received, Capital for Loan due;
+      // other income: Amount and To receive, a scrap sale's GST in its breakup)
       return kind === "customer" ? (
         <CustomerAmount />
       ) : kind === "loanTaken" ? (
@@ -216,6 +218,8 @@ function CardBody({ step }: { step: Step }) {
         <InterestReceivedAmount />
       ) : kind === "capital" ? (
         <CapitalAmount />
+      ) : kind === "otherIncome" ? (
+        <OtherIncomeAmount />
       ) : (
         <AmountCard />
       );
