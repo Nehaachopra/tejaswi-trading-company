@@ -43,7 +43,8 @@ export function HistoryFilters({ value, onChange }: { value: HistoryFilterValues
   const locale = useLocale();
   const { months: monthKeys } = useHistoryMonths();
   return (
-    <div className={cn(FILTER_BAR, "flex-nowrap overflow-x-auto scrollbar-none")}>
+    // centred over the list on a wider screen (on a phone it scrolls sideways from the left)
+    <div className={cn(FILTER_BAR, "flex-nowrap overflow-x-auto scrollbar-none sm:justify-center")}>
       <FilterMenu
         label={t("type")}
         allLabel={t("allTypes")}
