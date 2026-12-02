@@ -19,6 +19,9 @@ export type Place<Id extends string> = {
 // accordion: every choice open as a row in one box until one is picked (each with what it holds, large; one that
 // can't be used muted), then collapsed to the pick, filled, with ▾. Tapping it opens them all again; a pick, a tap
 // outside or Escape collapses it
+// the thin line above every row but the first, kept in from both sides by the rows' own padding
+const LINE = "relative before:absolute before:inset-x-3.5 before:top-0 before:h-px before:bg-chestnut/15 first:before:hidden";
+
 export function PlacePicker<Id extends string>({
   label,
   places,
@@ -87,8 +90,8 @@ export function PlacePicker<Id extends string>({
       )}
     >
       {expanded ? (
-        // every place as a row, the picked one filled, a thin line between each
-        <div role="radiogroup" aria-label={label} className="flex flex-col divide-y divide-chestnut/15">
+        // every place as a row, the picked one filled, a thin line between each (kept in from both sides)
+        <div role="radiogroup" aria-label={label} className="flex flex-col">
           {places.map((o) => {
             const on = value === o.id;
             return (
@@ -104,6 +107,7 @@ export function PlacePicker<Id extends string>({
                 }}
                 className={cn(
                   "flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-base font-medium transition-colors disabled:opacity-40",
+                  LINE,
                   o.sub ? "min-h-14" : "min-h-12",
                   on
                     ? quiet
@@ -135,7 +139,8 @@ export function PlacePicker<Id extends string>({
                 onAdd();
               }}
               className={cn(
-                "flex min-h-12 w-full items-center gap-2 border-t border-chestnut/15 px-3.5 py-2 text-base font-medium hover:bg-chestnut/[0.06]",
+                "flex min-h-12 w-full items-center gap-2 px-3.5 py-2 text-base font-medium hover:bg-chestnut/[0.06]",
+                LINE,
                 alignEnd ? "justify-end text-right" : "text-left",
               )}
             >
