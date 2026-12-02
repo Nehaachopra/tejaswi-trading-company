@@ -264,7 +264,8 @@ export function SettleLoanPart({
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("whichHeading")}</h3>
+      {/* (a new lender: its loan straight away, under New loan) */}
+      <h3 className={cn(SECTION_TITLE, "pt-2")}>{t(lenderId === null ? "newHeading" : "whichHeading")}</h3>
 
       {/* one picked: its account and terms, what's left on the right, then Change */}
       {picked && (
@@ -276,12 +277,15 @@ export function SettleLoanPart({
         </PickedCard>
       )}
 
-      {/* one from before the app: "New loan" with Change, then what's left and when it was taken, its account and terms */}
+      {/* one from before the app: "New loan" with Change (none for a new lender: it has no others to pick), then what's
+          left and when it was taken, its account and terms */}
       {draft.adding && (
         <>
-          <PickedCard oneLine onChange={change}>
-            <span className="min-w-0 flex-1 truncate font-semibold">{t("add")}</span>
-          </PickedCard>
+          {lenderId !== null && (
+            <PickedCard oneLine onChange={change}>
+              <span className="min-w-0 flex-1 truncate font-semibold">{t("add")}</span>
+            </PickedCard>
+          )}
           <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
             <label className={fieldRow}>
               <span>
