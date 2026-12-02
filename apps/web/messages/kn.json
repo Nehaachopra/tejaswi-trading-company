@@ -1215,7 +1215,8 @@
         "balance": "{where} ಬಾಕಿ",
         "loanTaken": "ಸಾಲ ಪಡೆದದ್ದು",
         "loanReturned": "ಸಾಲ ಮರುಪಾವತಿ",
-        "interestReceived": "ಬಡ್ಡಿ ಬಂದಿದೆ"
+        "interestReceived": "ಬಡ್ಡಿ ಬಂದಿದೆ",
+        "incomeReceived": "ಆದಾಯ: {head} ಸ್ವೀಕೃತ"
       },
       "party": "ಪಾರ್ಟಿ",
       "finder": {

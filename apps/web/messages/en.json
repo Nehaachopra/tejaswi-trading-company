@@ -1215,7 +1215,8 @@
         "balance": "{where} balance",
         "loanTaken": "Loan received",
         "loanReturned": "Loan repaid",
-        "interestReceived": "Interest received"
+        "interestReceived": "Interest received",
+        "incomeReceived": "Income: {head} received"
       },
       "party": "Party",
       "finder": {

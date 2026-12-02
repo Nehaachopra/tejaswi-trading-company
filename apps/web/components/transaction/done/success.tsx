@@ -70,6 +70,8 @@ export function ReceiptSuccess({
       ? own(key as never, values as never)
       : base(key as never, values as never)) as typeof base;
   const tf = useTranslations("transactions.receipt.form");
+  // a scrap sale's name, as History's
+  const tkinds = useTranslations("history.receipt.kinds");
   const isPayment = flow === "payment";
   // a deposit, withdrawal or transfer: cash and an account, or two accounts; no voucher
   const isDeposit = flow === "deposit" || flow === "withdrawal" || flow === "transfer";
@@ -208,6 +210,15 @@ export function ReceiptSuccess({
       ? { head: paid.paidToName, booked: Math.round((paid.amount + (paid.tdsAmount ?? 0)) * 100) / 100 }
       : null;
 
+  // other income: which income (its head; a scrap sale by its own name, its row's name is the buyer's) and what came in
+  const income =
+    flow === "receipt" && receiptGet.saved?.receivedFor === "otherIncome"
+      ? {
+          head: receiptGet.saved.gst ? tkinds("scrap") : titleCase(receiptGet.saved.receivedFromName),
+          amount: receiptGet.saved.amount,
+        }
+      : null;
+
   return (
     <main className={`${PAGE} pb-28`}>
       <h1 className="sr-only">{t("title")}</h1>
@@ -331,6 +342,16 @@ export function ReceiptSuccess({
               <p className="flex items-baseline justify-between gap-4 py-3">
                 <span className="min-w-0 truncate text-sm font-semibold">{particulars("expensePaid", { head: titleCase(expense.head) })}</span>
                 <span className="shrink-0 font-heading text-xl font-bold">{rupees(expense.booked)}</span>
+              </p>
+            </div>
+          )}
+
+          {/* other income: which income and its amount, as an expense's row */}
+          {income && (
+            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
+              <p className="flex items-baseline justify-between gap-4 py-3">
+                <span className="min-w-0 truncate text-sm font-semibold">{base("incomeReceived", { head: income.head })}</span>
+                <span className="shrink-0 font-heading text-xl font-bold">{rupees(income.amount)}</span>
               </p>
             </div>
           )}

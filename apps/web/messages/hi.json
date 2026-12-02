@@ -1215,7 +1215,8 @@
         "balance": "{where} बैलेंस",
         "loanTaken": "कर्ज़ मिला",
         "loanReturned": "कर्ज़ चुकाया",
-        "interestReceived": "ब्याज मिला"
+        "interestReceived": "ब्याज मिला",
+        "incomeReceived": "आय: {head} प्राप्त"
       },
       "party": "पार्टी",
       "finder": {
