@@ -24,7 +24,7 @@ import { PlacePicker } from "../shared/place-picker";
 import { LandlordDetailForm } from "./landlord-detail-form";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm } from "./party-detail-form";
-import { NewLoanPart, SettleLoanPart } from "./lender-loan";
+import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
 import type { PendingEntity } from "./pending-entity";
 import { type NewLedger, useOtherEntry } from "./state";
 
@@ -76,6 +76,8 @@ export function JournalLedgerSearch({
   const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed, day, creditLoan, setCreditLoan, debitSettle, setDebitSettle } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
+  const tl = useTranslations("transactions.loan");
+  const termsText = useTermsText();
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
   const [head, setHead] = useState<Head | null>(() => made?.head ?? (madeEntity ? (madeEntity.entity === "party" || madeEntity.entity === "transporter" ? null : "liability") : null) ?? ledgers?.find((l) => l.id === value)?.head ?? null);
@@ -192,6 +194,24 @@ export function JournalLedgerSearch({
     setAdding(false);
     setEntityForm(null);
   };
+  // a lender's loan with its terms saved (in the form): Edit terms on the lender opens them again, kept to give back
+  const termsSaved = side === "credit" ? creditLoan.saved : debitSettle.adding && debitSettle.saved;
+  const editTerms = termsSaved
+    ? {
+        label: tl("editTerms"),
+        onClick: () =>
+          side === "credit" ? setCreditLoan((d) => ({ ...d, saved: false, before: d })) : setDebitSettle((d) => ({ ...d, saved: false, before: d })),
+      }
+    : undefined;
+  // a new loan's account and terms, under the lender's name once saved (an old loan added shows in its own card)
+  const loanLines =
+    side === "credit" && creditLoan.saved ? (
+      <>
+        <span className="block truncate text-xs">{creditLoan.account}</span>
+        <span className="block truncate text-xs">{termsText(creditLoan)}</span>
+      </>
+    ) : null;
+
   // the popup's form as typed, for Edit on the one not saved yet
   const pendingOf = <T,>(e: Entity) => (entityForm?.id === "pending" && madeEntity?.entity === e ? (madeEntity.draft as T) : undefined);
 
@@ -384,6 +404,7 @@ export function JournalLedgerSearch({
       {madeEntity && (
         <PickedCard
           aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
+          more={madeEntity.entity === "lender" ? editTerms : undefined}
           onEdit={() => setEntityForm({ entity: madeEntity.entity, id: "pending" })}
           onChange={change}
         >
@@ -395,6 +416,7 @@ export function JournalLedgerSearch({
                 <span className="min-w-0 truncate">{madeEntity.sub}</span>
               </span>
             )}
+            {madeEntity.entity === "lender" && loanLines}
           </span>
         </PickedCard>
       )}
@@ -404,6 +426,7 @@ export function JournalLedgerSearch({
       {picked && (
         <>
           <PickedCard
+            more={entityOf(picked) === "lender" ? editTerms : undefined}
             onEdit={
               entityOf(picked)
                 ? () => setEntityForm({ entity: entityOf(picked)!, id: picked.referenceId! })
@@ -413,7 +436,7 @@ export function JournalLedgerSearch({
             }
             onChange={change}
           >
-            <PickedAccount ledger={picked} name={nameOf(picked)} master={th(picked.head)} />
+            <PickedAccount ledger={picked} name={nameOf(picked)} master={th(picked.head)} extra={loanLines} />
           </PickedCard>
           {editingName && (
             <HeadEdit
@@ -520,10 +543,13 @@ function PickedAccount({
   ledger,
   name,
   master,
+  extra,
 }: {
   ledger: { masterKey: string | null; referenceId: string | null };
   name: string;
   master: string;
+  // a lender's: its new loan's account and terms, under its branch
+  extra?: React.ReactNode;
 }) {
   const entity = entityOf(ledger);
   const isParty = entity === "party" || entity === "landlord";
@@ -547,6 +573,7 @@ function PickedAccount({
             <span className="min-w-0 truncate">{lender.branch}</span>
           </span>
         )}
+        {extra}
       </span>
     );
   return <NameAndType name={name} type={master} />;

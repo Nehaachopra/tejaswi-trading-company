@@ -1985,7 +1985,8 @@
         "none": "No loans with this lender yet.",
         "add": "New loan",
         "amountLeft": "Amount left",
-        "onlyCan": "Only {amount} can be settled."
+        "onlyCan": "Only {amount} can be settled.",
+        "missingOld": "Fill in the amount left, when it was taken, the loan account number and its terms."
       },
       "addEntity": {
         "party": "New party",

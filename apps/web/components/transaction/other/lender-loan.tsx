@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ClearButton } from "~/components/ui/clear-button";
+import { FieldMessage } from "~/components/ui/field-message";
 import { DateInput } from "~/components/ui/date-input";
 import { MicButton } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
@@ -34,6 +35,10 @@ export type LenderLoanDraft = {
   dueOn: string;
   emi: string;
   emiCount: string;
+  // Save tapped under the terms: they fold away (Edit terms on the lender opens them again); `before`, while they're
+  // open again, is how they were, given back by Cancel. Kept in the form only: nothing is saved before the entry is
+  saved: boolean;
+  before: LenderLoanDraft | null;
 };
 
 export const emptyLenderLoan = (): LenderLoanDraft => ({
@@ -44,6 +49,8 @@ export const emptyLenderLoan = (): LenderLoanDraft => ({
   dueOn: "",
   emi: "",
   emiCount: "",
+  saved: false,
+  before: null,
 });
 
 // what's wrong with it, field by field (`from`: the day it was taken, never due back before it)
@@ -68,12 +75,58 @@ export const lenderLoanInput = (d: LenderLoanDraft) =>
     : { loanAccountNumber: d.account, ...loanInput(d.terms), dueOn: d.dueOn || null, emiAmount: null, emiCount: null };
 
 // a lender debited: the loan it settles, one still open or one from before the app added here
-export type SettleDraft = { dueId: string | null; left: number; adding: boolean; amount: string; dated: string; loan: LenderLoanDraft };
+// (one added: `saved` and `before` as a new loan's terms have them)
+export type SettleDraft = {
+  dueId: string | null;
+  left: number;
+  adding: boolean;
+  amount: string;
+  dated: string;
+  loan: LenderLoanDraft;
+  saved: boolean;
+  before: SettleDraft | null;
+};
 
-export const emptySettle = (): SettleDraft => ({ dueId: null, left: 0, adding: false, amount: "", dated: "", loan: emptyLenderLoan() });
+export const emptySettle = (): SettleDraft => ({ dueId: null, left: 0, adding: false, amount: "", dated: "", loan: emptyLenderLoan(), saved: false, before: null });
 
-export const settleOk = (d: SettleDraft, day: string) =>
-  d.dueId !== null || (d.adding && Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated));
+// an old loan added here: what's left, when it was taken (on or before the entry's day), its account and terms
+const oldLoanOk = (d: SettleDraft, day: string) => Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated);
+
+export const settleOk = (d: SettleDraft, day: string) => d.dueId !== null || (d.adding && d.saved && oldLoanOk(d, day));
+
+// a loan's terms in words, as its picked card shows them: its EMIs, or its rate and how often
+export function useTermsText() {
+  const tr = useTranslations("transactions.receipt.form");
+  const tloan = useTranslations("transactions.loan");
+  return (d: LenderLoanDraft) =>
+    d.repayment === "emi"
+      ? `${tr("repayments.emi")} ${rupees(Number(d.emi))} × ${d.emiCount}`
+      : d.repayment === "interest"
+        ? `${d.terms.rate}% ${d.terms.frequency ? tloan(`frequencies.${d.terms.frequency}`) : ""}`
+        : "";
+}
+
+// Cancel and Save under the terms, on the right (full width and stacked on a phone), and why Save didn't take
+function TermsButtons({ onCancel, onSave, wrong }: { onCancel: () => void; onSave: () => void; wrong: string | null }) {
+  const t = useTranslations("transactions.other");
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
+        >
+          {t("cancel")}
+        </button>
+        <button type="button" onClick={onSave} className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto">
+          {t("saveName")}
+        </button>
+      </div>
+      {wrong && <FieldMessage className="mt-0">{wrong}</FieldMessage>}
+    </div>
+  );
+}
 
 // the most it can settle: what's left on the loan picked, or on the old one being added
 export const settleCap = (d: SettleDraft) => (d.dueId !== null ? d.left : d.adding ? Number(d.amount) || 0 : 0);
@@ -220,13 +273,29 @@ export function LenderLoanFields({
   );
 }
 
-// a lender credited: the new loan under the Loan terms heading
+// a lender credited: the new loan under the Loan terms heading, then Cancel and Save. Save (once it's right) folds it
+// away, Edit terms on the lender opening it again; Cancel gives back what was saved (first time: empties it). Only
+// the form keeps it: the loan is made when the entry is saved
 export function NewLoanPart({ draft, onChange, tried, day }: { draft: LenderLoanDraft; onChange: (patch: Partial<LenderLoanDraft>) => void; tried: boolean; day: string }) {
   const tr = useTranslations("transactions.receipt.form");
+  const t = useTranslations("transactions.other");
+  // Save tapped with something wrong: it shows in red
+  const [mine, setMine] = useState(false);
+  if (draft.saved) return null;
+  const save = () => {
+    if (!lenderLoanOk(draft, day)) return setMine(true);
+    setMine(false);
+    onChange({ saved: true, before: null });
+  };
+  const cancel = () => {
+    setMine(false);
+    onChange(draft.before ? { ...draft.before, saved: true, before: null } : emptyLenderLoan());
+  };
   return (
     <div className="flex flex-col gap-3">
       <h3 className={cn(SECTION_TITLE, "pt-2")}>{tr("loanTermsHeading")}</h3>
-      <LenderLoanFields draft={draft} onChange={onChange} tried={tried} from={day} />
+      <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
+      <TermsButtons onCancel={cancel} onSave={save} wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null} />
     </div>
   );
 }
@@ -264,6 +333,21 @@ export function SettleLoanPart({
   const termsOf = (l: (typeof all)[number]) =>
     l.emiAmount !== null ? `${tr("repayments.emi")} ${rupees(l.emiAmount)}` : l.interestRate !== null ? `${l.interestRate}% ${l.frequency ? tloan(`frequencies.${l.frequency}`) : ""}` : "";
   const change = () => onChange(emptySettle());
+  const termsText = useTermsText();
+  // an old loan added: Save tapped with something wrong shows it in red; Save folds it into its card, Cancel gives back
+  // what was saved (first time: back to the loans, or for a new lender empty again). Only the form keeps it
+  const [mine, setMine] = useState(false);
+  const red = tried || mine;
+  const saveOld = () => {
+    if (!oldLoanOk(draft, day)) return setMine(true);
+    setMine(false);
+    onChange({ saved: true, before: null });
+  };
+  const cancelOld = () => {
+    setMine(false);
+    if (draft.before) return onChange({ ...draft.before, saved: true, before: null });
+    onChange(lenderId === null ? { ...emptySettle(), adding: true } : emptySettle());
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -282,9 +366,20 @@ export function SettleLoanPart({
 
       {/* one from before the app: "New loan" with Change (none for a new lender: it has no others to pick), then what's
           left and when it was taken, its account and terms */}
-      {draft.adding && (
+      {/* one added and saved: as a picked loan, its account and terms, what's left on the right (Change back to the
+          loans; a new lender's has none) */}
+      {draft.adding && draft.saved && (
+        <PickedCard aside={<span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>} onChange={lenderId !== null ? change : undefined}>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="min-w-0 truncate font-heading text-base font-bold">{draft.loan.account}</span>
+            <span className="text-xs">{termsText(draft.loan)}</span>
+          </span>
+        </PickedCard>
+      )}
+
+      {draft.adding && !draft.saved && (
         <>
-          {lenderId !== null && (
+          {lenderId !== null && !draft.before && (
             <PickedCard oneLine onChange={change}>
               <span className="min-w-0 flex-1 truncate font-semibold">{t("add")}</span>
             </PickedCard>
@@ -295,7 +390,7 @@ export function SettleLoanPart({
                 {t("amountLeft")}
                 <RequiredMark />
               </span>
-              <RupeeBox value={draft.amount} onChange={(amount) => onChange({ amount })} bad={tried && !(Number(draft.amount) > 0)} />
+              <RupeeBox value={draft.amount} onChange={(amount) => onChange({ amount })} bad={red && !(Number(draft.amount) > 0)} />
             </label>
             <label className={fieldRow}>
               <span>
@@ -309,12 +404,13 @@ export function SettleLoanPart({
                 calendar
                 calendarBeside
                 calendarLabel={tc("oldLoanTaken")}
-                aria-invalid={(tried && draft.dated === "") || undefined}
-                className={input(tried && draft.dated === "")}
+                aria-invalid={(red && draft.dated === "") || undefined}
+                className={input(red && draft.dated === "")}
               />
             </label>
           </div>
-          <LenderLoanFields draft={draft.loan} onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })} tried={tried} from={draft.dated} />
+          <LenderLoanFields draft={draft.loan} onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })} tried={red} from={draft.dated} />
+          <TermsButtons onCancel={cancelOld} onSave={saveOld} wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null} />
         </>
       )}
 

@@ -86,7 +86,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const debitIsLender = !!debitLender || debitNewLender;
   const creditIsLender = !!creditLender || creditNewLender;
   const debitDone = ((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit);
-  const creditDone = ((!!credit || !!newCreditEntity) && (!creditIsLender || lenderLoanOk(creditLoan, day))) || newDone(newCredit);
+  const creditDone = ((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) || newDone(newCredit);
   // a lender debited: never more than is left on the loan it settles
   const cap = debitIsLender ? settleCap(debitSettle) : null;
   const overCap = cap !== null && value > cap;
