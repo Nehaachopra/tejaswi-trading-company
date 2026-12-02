@@ -631,8 +631,14 @@ export function AddressFields({
   }, [address.city]);
 
   return (
-    // as rows its fields go two columns by its own width, not the screen's (a narrow sheet on a wide screen stays one)
-    <fieldset className="@container flex flex-col gap-4 rounded-control border border-chestnut/20 p-3">
+    // as rows its fields go two columns by its own width, not the screen's (a narrow sheet on a wide screen stays one);
+    // without its header (an Others entry's popup) it has no border, its fields in line with the rest
+    <fieldset
+      className={cn(
+        "@container flex flex-col gap-4",
+        !noHeader && "rounded-control border border-chestnut/20 p-3",
+      )}
+    >
       {/* which address, default or not, remove */}
       <legend className="sr-only">{t("addressN", { n: index + 1 })}</legend>
       {!single && !noHeader && (

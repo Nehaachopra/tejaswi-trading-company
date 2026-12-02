@@ -30,6 +30,7 @@ import {
   type PartyDraft,
   SECTION_TITLE,
   tdsOver,
+  upiKey,
 } from "../../account/party/party-fields";
 import { partyLabel } from "../../account/party/party-kinds";
 import { useSameNameConfirm } from "../../account/party/same-name";
@@ -40,14 +41,15 @@ import { MatchBox } from "../shared/customer-stage";
 const STEPS = ["personal", "address", "other"] as const;
 type Step = (typeof STEPS)[number];
 
-// a party's remarks: up to 500 (parties.remarks)
+// a party's remarks: up to 500 (parties.remarks); a UPI ID up to 255 (party_upi_ids)
 const REMARKS_MAX = 500;
+const UPI_MAX = 255;
 
 // an Others entry's party, as a popup over the page (as a product's details card): no type and no photo. Three parts
 // side by side that slide across as a product's Godowns does, Next at the bottom moving on once that part is right:
 // Personal details (the phone, optional: one of ours with it shows them instead, Use them or Change phone, as a
 // payment's new supplier; the full name, needed; short name; PAN), then Address details (the billing address with its
-// GSTIN, needed), then Other details (a transporter's 10 or fewer trucks; paid so far this year and the TDS already taken while TDS is on; remarks) with
+// GSTIN, needed), then Other details (a transporter's 10 or fewer trucks; UPI ID; paid so far this year and the TDS already taken while TDS is on; remarks) with
 // Save party. After the first part the full name takes the title's place, and each later part starts with a ‹ row
 // back. Saved, `onSaved` gets the party's id (its ledger is then picked); Use them gets the ledger already there. Edit
 // on a picked party opens the same popup with their details (`partyId`)
@@ -143,10 +145,15 @@ function PartyDetailBody({
   // whether each part is right: the personal details, the billing address complete, the TDS within what was paid
   const problems = draftProblems(draft, true, true);
   const right: Record<Step, boolean> = {
-    personal: !matched && Object.values(problems.party).every((bad) => !bad),
+    personal: !matched && Object.entries(problems.party).every(([field, bad]) => field === "upi" || !bad),
     address: !problems.addresses[0] || Object.values(problems.addresses[0]).every((bad) => !bad),
-    other: !tdsBad,
+    other: !tdsBad && !problems.party.upi,
   };
+
+  // the UPI ID they're paid on (one): the first, typed straight in; red once Save was tried on a wrong one
+  const upi = draft.upiIds[0]?.upiId ?? "";
+  const setUpi = (upiId: string) => set({ upiIds: upiId === "" ? [] : [{ key: draft.upiIds[0]?.key ?? upiKey(), upiId }] });
+  const upiWrong = tried.other && problems.party.upi;
 
   // the parts: as tall as the one showing, the others kept out of reach
   const paneRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -329,6 +336,20 @@ function PartyDetailBody({
                         <span className="text-xs text-chestnut/70">{t("paidBeforeHint")}</span>
                       </div>
                     )}
+                    {/* the UPI ID they're paid on (one), typed straight in */}
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={t("upiIds")} error={upiWrong && t("upiBad")}>
+                        <input
+                          value={upi}
+                          maxLength={UPI_MAX}
+                          autoCapitalize="none"
+                          onChange={(e) => setUpi(e.target.value.replace(/\s/g, "").toLowerCase())}
+                          placeholder="name@bank"
+                          aria-invalid={upiWrong || undefined}
+                          className={cn("min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60", fieldClass(upiWrong))}
+                        />
+                      </Field>
+                    </div>
                     <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                       <Field label={t("remarks")}>
                         <textarea
