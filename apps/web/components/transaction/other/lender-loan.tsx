@@ -264,8 +264,8 @@ export function SettleLoanPart({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* (a new lender: its loan straight away, under New loan) */}
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>{t(lenderId === null ? "newHeading" : "whichHeading")}</h3>
+      {/* (a new lender: its loan straight away, under Loan terms) */}
+      <h3 className={cn(SECTION_TITLE, "pt-2")}>{lenderId === null ? tr("loanTermsHeading") : t("whichHeading")}</h3>
 
       {/* one picked: its account and terms, what's left on the right, then Change */}
       {picked && (
