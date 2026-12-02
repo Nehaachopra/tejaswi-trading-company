@@ -848,8 +848,9 @@ export function useReceiptEntryState({
   // an advance in it: asked once before going on ("Did you receive ₹X as advance?"); asked again if the advance changes
   const [advanceOk, setAdvanceOk] = useState<number | null>(null);
   const [askingAdvance, setAskingAdvance] = useState<((go: boolean) => void) | null>(null);
+  // (never in an edit: the amount stays as saved, so its advance was answered when it was made)
   function confirmAdvance() {
-    if (advance <= 0 || advanceOk === advance) return Promise.resolve(true);
+    if (editing || advance <= 0 || advanceOk === advance) return Promise.resolve(true);
     return new Promise<boolean>((answer) =>
       setAskingAdvance(() => (go: boolean) => {
         setAskingAdvance(null);
