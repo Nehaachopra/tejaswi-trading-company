@@ -360,7 +360,9 @@ export function PaymentEntryView({ title }: { title?: string }) {
                   onChange={setDueOn}
                   calendarLabel={tc("q.dueOn")}
                   aria-invalid={(dueOn !== "" && dueOn < day) || undefined}
-                  placeholder="—"
+                  calendar
+                  calendarBeside
+                  clearLabel={t("clearDueOn")}
                   className={cn(input(dueOn !== "" && dueOn < day), "text-sm font-medium")}
                 />
               </label>

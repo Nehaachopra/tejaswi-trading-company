@@ -36,6 +36,7 @@ import { PartyPick } from "../pickers/party-finder";
 import { FailNote } from "../shared/bank-mode";
 import { PartyEditor } from "../shared/party-editor";
 import { PickedCard } from "../shared/picked-card";
+import { useLoanDueAside } from "../loans/loan-due-aside";
 import { LoanTermsEdit } from "../loans/loan-terms-edit";
 import { chip, LEDGER_KINDS, LENDERS, type Loan } from "./shared";
 import { useReceiptEntry } from "./state";
@@ -326,6 +327,8 @@ export function FromPicker() {
     editing,
   } = useReceiptEntry();
   const ownLedger = LEDGER_KINDS.includes(kind!);
+  // a loan received: what's left on each person's loans to us, beside them in the list and once picked
+  const loanDueOf = useLoanDueAside("loanTaken", kind === "loanTaken");
   return (
     <>
       <LedgerSearch
@@ -348,6 +351,7 @@ export function FromPicker() {
         }
         // an edit (History): who it came from stays, only their details change
         locked={editing}
+        asideOf={kind === "loanTaken" ? loanDueOf : undefined}
         placeholder={fromParty ? tc("hints.from") : tpf("searchLedger")}
       />
 
