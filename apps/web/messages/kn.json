@@ -1331,7 +1331,7 @@
       "remarks": "ಟಿಪ್ಪಣಿ",
       "for": "ಯಾವುದಕ್ಕೆ ಬಂತು",
       "particulars": {
-        "customer": "ಖಾತೆಗೆ ಜಮಾ",
+        "customer": "ಬಾಕಿ ಮರುಪಾವತಿ",
         "loan": "ಸಾಲ ಪಡೆದದ್ದು @ {rate}% ವರ್ಷಕ್ಕೆ, ಬಡ್ಡಿ {frequency}",
         "loanPlain": "ಸಾಲ ಪಡೆದದ್ದು",
         "loanReturned": "ಸಾಲ ಮರುಪಾವತಿ",

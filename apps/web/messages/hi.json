@@ -1331,7 +1331,7 @@
       "remarks": "टिप्पणी",
       "for": "किसलिए मिला",
       "particulars": {
-        "customer": "खाते में प्राप्त",
+        "customer": "बकाया चुकाया",
         "loan": "ऋण प्राप्त @ {rate}% सालाना, ब्याज {frequency}",
         "loanPlain": "ऋण प्राप्त",
         "loanReturned": "ऋण वापसी",

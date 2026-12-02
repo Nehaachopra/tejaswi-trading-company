@@ -1331,7 +1331,7 @@
       "remarks": "Remarks",
       "for": "Received for",
       "particulars": {
-        "customer": "Received towards account",
+        "customer": "Due repaid",
         "loan": "Loan received @ {rate}% a year, interest paid {frequency}",
         "loanPlain": "Loan received",
         "loanReturned": "Loan repaid",
