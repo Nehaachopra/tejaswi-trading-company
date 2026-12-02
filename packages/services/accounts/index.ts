@@ -628,9 +628,9 @@ export default class AccountsService {
         return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees");
       case "capital":
         return and(own, eq(ledgersTable.name, LEDGERS.capital.name));
-      // (never Trading: goods drawn post to it on their own screen)
+      // (never Trading, which goods drawn post to on their own screen, nor Interest received, a receipt kind of its own)
       case "otherIncome":
-        return and(own, eq(ledgerGroupsTable.type, "income"), ne(ledgersTable.name, LEDGERS.trading.name));
+        return and(own, eq(ledgerGroupsTable.type, "income"), notInArray(ledgersTable.name, [LEDGERS.trading.name, LEDGERS.interestReceived.name]));
     }
   }
 

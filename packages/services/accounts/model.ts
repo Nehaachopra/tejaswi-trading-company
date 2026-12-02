@@ -272,8 +272,8 @@ export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey:
   if (PARTY_RECEIPT_KINDS.includes(kind)) return party;
   if (l.masterKey !== null || l.referenceId !== null || (l.key !== null && OWN_SCREEN_LEDGERS.includes(l.key))) return false;
   if (kind === "capital") return l.key === "capital";
-  // (never Trading: goods drawn post to it on their own screen)
-  return kind === "otherIncome" && l.head === "income" && l.key !== "trading";
+  // (never Trading, which goods drawn post to on their own screen, nor Interest received, a receipt kind of its own)
+  return kind === "otherIncome" && l.head === "income" && l.key !== "trading" && l.key !== "interestReceived";
 }
 
 // what a payment can be for: a supplier, a loan we repay, the interest on one, a loan we give, an expense, a tax
