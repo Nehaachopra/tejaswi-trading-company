@@ -13,6 +13,7 @@ import { CreditNoteView } from "../transaction/sale-return/credit-note";
 import { ReceiptVoucher } from "../transaction/done/voucher";
 import { SalaryVoucher } from "../transaction/payment/salary/voucher";
 import { ContraVoucher } from "./contra-voucher";
+import { DrawingVoucher } from "./drawing-voucher";
 
 // /history/[id]: one transaction, shown its own way: a sale as its tax invoice, a sale return as its credit note, a
 // purchase laid out as the invoice, a purchase return as its debit note, a receipt or a payment as its voucher and
@@ -45,5 +46,7 @@ export function HistoryDetail({ id, isAdmin }: { id: string; isAdmin: boolean })
   // a deposit, withdrawal or interbank transfer: as a receipt's voucher, with no Paid from table
   if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
     return <ContraVoucher id={id} type={transaction.type} record={transaction} isAdmin={isAdmin} />;
+  // a drawing: money or goods, in the voucher's frame
+  if (transaction.type === "drawing") return <DrawingVoucher id={id} record={transaction} />;
   return <p className="mt-16 text-center text-ivory/70">{t("comingSoon")}</p>;
 }

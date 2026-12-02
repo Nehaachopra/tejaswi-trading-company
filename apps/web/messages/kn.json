@@ -3236,6 +3236,11 @@
         "gstFiled": "ಬದಲಿಸಲು ಆಗದು: ಈ ತಿಂಗಳ GSTR-1 ಫೈಲ್ ಆಗಿದೆ."
       }
     },
+    "drawing": {
+      "title": "ಸ್ವಂತ ಬಳಕೆ ವೋಚರ್",
+      "qty": "ಪ್ರಮಾಣ",
+      "amountDrawn": "ತೆಗೆದ ಮೊತ್ತ"
+    },
     "contra": {
       "editDeposit": "ಜಮೆ ಬದಲಿಸಿ",
       "editWithdrawal": "ಹಿಂಪಡೆತ ಬದಲಿಸಿ",

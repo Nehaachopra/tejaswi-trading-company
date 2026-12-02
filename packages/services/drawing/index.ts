@@ -19,6 +19,7 @@ import type { ActorModel, LedgerSummaryModel, PostingLine } from "../accounts/mo
 import { fromPaise, toPaise } from "../accounts/money";
 import StockEngine, { type Tx } from "../stock/engine";
 import { productNameSnapshot } from "../stock/index";
+import SettingService from "../setting";
 import TransactionService from "../transaction";
 import { settleLedger } from "../transaction/settle";
 import {
@@ -42,6 +43,7 @@ export default class DrawingService {
     private readonly accounts = new AccountsService(),
     private readonly transactions = new TransactionService(),
     private readonly stock = new StockEngine(),
+    private readonly settings = new SettingService(),
   ) {}
 
   async create(rawInput: CreateDrawingInputModel, actor: ActorModel): Promise<SavedDrawingModel> {
@@ -207,6 +209,7 @@ export default class DrawingService {
       remarks: t.remarks,
       referenceNumber: d.referenceNumber,
       createdByName: t.createdByName ?? "",
+      company: t.companySnapshot ?? (await this.settings.get("company")),
     };
   }
 

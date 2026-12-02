@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { amountModel, ledgerSummaryModel } from "../accounts/model";
 import { contraReferenceModel } from "../contra/model";
+import { companyModel } from "../setting/model";
 import { remarksModel } from "../transaction/model";
 
 const idModel = z.string().uuid();
@@ -76,6 +77,8 @@ export const drawingModel = z.object({
   // money drawn: its reference, when there is one
   referenceNumber: z.string().nullable(),
   createdByName: z.string(),
+  // our own details its voucher is headed with, as they were when it was saved
+  company: companyModel,
 });
 
 export type DrawingModel = z.infer<typeof drawingModel>;
