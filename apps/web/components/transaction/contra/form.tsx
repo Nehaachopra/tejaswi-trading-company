@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { type ContraKind, ContraProvider } from "~/providers/contra";
 
 import { EntryNote, EntryPage, NextButton, StepCard, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
@@ -32,21 +34,24 @@ function ContraEntry({ kind, isAdmin, onDiscard }: { kind: ContraKind; isAdmin: 
   );
 }
 
-// the page: what shows while it loads or can't, then the card on its own with the summary
-function ContraEntryView() {
-  const { t, tc, tpf, loading, loadFailed, retryLoad, value, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, summary, leaveDialog, show, next } =
+// the page: what shows while it loads or can't, then the card on its own with the summary (`title`: an edit's, from
+// History)
+export function ContraEntryView({ title: ownTitle }: { title?: string }) {
+  const { t, tc, tpf, loading, loadFailed, retryLoad, value, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, summary, leaveDialog, show, next, moneyChanges, askingMoney } =
     useContraEntry();
+  const te = useTranslations("history.contra.edit");
+  const title = ownTitle ?? t("title");
 
   // the bank accounts and balances first, so the account list shows what each holds from the start
   if (loading)
     return (
-      <EntryNote title={t("title")} loading>
+      <EntryNote title={title} loading>
         {tc("looking")}
       </EntryNote>
     );
   if (loadFailed)
     return (
-      <EntryNote title={t("title")} failed onRetry={retryLoad}>
+      <EntryNote title={title} failed onRetry={retryLoad}>
         {t("loadFailed")}
       </EntryNote>
     );
@@ -65,7 +70,7 @@ function ContraEntryView() {
   );
   return (
     <EntryPage
-      title={t("title")}
+      title={title}
       summaryLabel={tpf("summary")}
       showBar={value > 0}
       bar={
@@ -80,6 +85,29 @@ function ContraEntryView() {
       }
     >
       {leaveDialog}
+      {/* an edit changing the money: what changes, old to new, before it's saved */}
+      <ConfirmDialog
+        open={askingMoney !== null}
+        tone="plain"
+        title={te("confirmTitle")}
+        body={
+          <span className="flex flex-col gap-1.5">
+            {moneyChanges.map((c) => (
+              <span key={c.key} className="tabular flex flex-wrap items-baseline justify-between gap-x-4">
+                <span>{c.label}</span>
+                <span>
+                  <s className="opacity-60">{c.old}</s> <b>{c.now}</b>
+                </span>
+              </span>
+            ))}
+          </span>
+        }
+        confirmLabel={te("confirmYes")}
+        cancelLabel={te("confirmNo")}
+        busy={false}
+        onConfirm={() => askingMoney?.(true)}
+        onCancel={() => askingMoney?.(false)}
+      />
       <StepCard
         key={current}
         id={current}

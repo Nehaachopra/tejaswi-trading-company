@@ -3149,6 +3149,9 @@
     "editLog": {
       "title": "Edits",
       "fields": {
+        "depositedInto": "Deposited into",
+        "withdrawnFrom": "Withdrawn from",
+        "reference": "Reference",
         "date": "Date",
         "total": "Total",
         "paidTo": "Paid to",
@@ -3228,6 +3231,30 @@
       }
     },
     "contra": {
+      "editDeposit": "Edit deposit",
+      "edit": {
+        "title": {
+          "deposit": "Edit deposit",
+          "withdrawal": "Edit withdrawal"
+        },
+        "loading": "Loading…",
+        "loadFailed": "Couldn't load it. Check the connection and try again.",
+        "cancelled": "Can't edit: it's cancelled.",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "confirmTitle": "Change the money moved?",
+        "confirmYes": "Yes, save",
+        "confirmNo": "Go back",
+        "done": {
+          "deposit": "Deposit edited successfully",
+          "withdrawal": "Withdrawal edited successfully"
+        },
+        "view": {
+          "deposit": "View deposit",
+          "withdrawal": "View withdrawal"
+        },
+        "number": "Transaction ID"
+      },
       "title": "Contra Voucher",
       "type": "Type",
       "reference": "Reference",

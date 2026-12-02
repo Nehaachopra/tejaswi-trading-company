@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, Download, Mail, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Download, Mail, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -22,8 +22,9 @@ type ContraType = "deposit" | "withdrawal" | "transfer";
 // /history/[id] for a deposit, a withdrawal or an interbank transfer: as a receipt's or payment's voucher, with no Paid
 // from table. On the screen its details across the top (Type, Transaction ID, Dated, Reference, Remarks), then the
 // particulars, one line in the success card's words (Deposited into: SBI ••1234), and the amount; printed, the contra
-// voucher as issued, with our details and the amount in words. Back goes to History; Download prints it
-export function ContraVoucher({ id, type, record }: { id: string; type: ContraType; record: HistoryTransaction }) {
+// voucher as issued, with our details and the amount in words. Back goes to History; Download prints it; the admin's
+// Edit opens its edit form
+export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type: ContraType; record: HistoryTransaction; isAdmin: boolean }) {
   const t = useTranslations("transactions.voucher");
   const tc = useTranslations("history.contra");
   const th = useTranslations("history");
@@ -76,9 +77,18 @@ export function ContraVoucher({ id, type, record }: { id: string; type: ContraTy
         <Link href="/history" className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
           <ArrowLeft className="size-4" aria-hidden /> {th("title")}
         </Link>
-        <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
-          <Download className="size-4" aria-hidden /> {t("download")}
-        </button>
+        {/* (from History, on a phone the buttons sit two to a row) */}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center">
+          <button type="button" onClick={() => window.print()} className={pill}>
+            <Download className="size-4" aria-hidden /> {t("download")}
+          </button>
+          {/* Edit (the admin's): a deposit's for now */}
+          {isAdmin && !cancelled && type === "deposit" && (
+            <Link href={`/history/${id}/edit`} className={pill}>
+              <Pencil className="size-4" aria-hidden /> {tc("editDeposit")}
+            </Link>
+          )}
+        </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
       {cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}

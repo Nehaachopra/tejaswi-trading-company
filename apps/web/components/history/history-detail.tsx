@@ -44,6 +44,6 @@ export function HistoryDetail({ id, isAdmin }: { id: string; isAdmin: boolean })
   if (transaction.type === "salary") return <SalaryVoucher id={id} record={transaction} isAdmin={isAdmin} />;
   // a deposit, withdrawal or interbank transfer: as a receipt's voucher, with no Paid from table
   if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
-    return <ContraVoucher id={id} type={transaction.type} record={transaction} />;
+    return <ContraVoucher id={id} type={transaction.type} record={transaction} isAdmin={isAdmin} />;
   return <p className="mt-16 text-center text-ivory/70">{t("comingSoon")}</p>;
 }

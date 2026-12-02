@@ -53,13 +53,14 @@ import {
   writeOffInputModel,
 } from "@repo/services/due/model";
 import { contraIdInputModel, contraModel, type ContraKind, createContraInputModel, createTransferInputModel, savedContraModel } from "@repo/services/contra/model";
+import { contraForEditModel, editContraInputModel } from "@repo/services/contra/edit-model";
 import { createOtherInputModel, otherIdInputModel, otherModel, savedOtherModel } from "@repo/services/other/model";
 import { createDrawingInputModel, drawingIdInputModel, drawingModel, savedDrawingModel } from "@repo/services/drawing/model";
 import { paySalariesInputModel, paySalaryInputModel, salaryEmployeeModel, salaryIdInputModel, salaryPaymentModel, salaryVoucherModel } from "@repo/services/salary/model";
 import { editSalaryInputModel, salaryForEditModel } from "@repo/services/salary/edit-model";
 import { noteKey, opensNote, opensSale, opensVoucher, saleKey, voucherKey } from "@repo/services/transaction/share-link";
 
-import { accountsService, contraService, documentService, drawingService, dueService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
+import { accountsService, contraEditService, contraService, documentService, drawingService, dueService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../../trpc";
 import { checkDate, limitSaves, onceFor } from "../../guards";
 
@@ -519,6 +520,27 @@ const contraRouter = (kind: "deposit" | "withdrawal") =>
       .output(savedContraModel)
       .mutation(({ ctx, input }) => saveContra(ctx.session.user, input, () => contraService.create(kind, input, ctx.session.user)) as ReturnType<typeof contraService.create>),
     ...contraReads(kind),
+
+    // one as its edit form opens it (the admin's)
+    forEdit: adminProcedure
+      .meta({ openapi: { method: "GET", path: `/transactions/${kind}s/{transactionId}/edit`, tags: ["transactions"] } })
+      .input(contraIdInputModel)
+      .output(contraForEditModel)
+      .query(({ input }) => contraEditService.forEdit(kind, input)),
+
+    // an edit saved (the admin's): dated today or before, within the saves a minute, once per form
+    edit: adminProcedure
+      .meta({ openapi: { method: "POST", path: `/transactions/${kind}s/{transactionId}/edit`, tags: ["transactions"] } })
+      .input(editContraInputModel)
+      .output(z.object({ transactionId: z.string().uuid() }))
+      .mutation(({ ctx, input }) => {
+        checkDate(input.contra.dateTime, ctx.session.user.role);
+        const save = () => {
+          limitSaves(ctx.session.user.id);
+          return contraEditService.edit(kind, input, ctx.session.user);
+        };
+        return input.contra.saveKey ? onceFor(ctx.session.user.id, input.contra.saveKey, save) : save();
+      }),
   });
 
 // a transfer: from one of our bank accounts to another

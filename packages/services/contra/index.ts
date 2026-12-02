@@ -3,10 +3,12 @@ import { asc, db, eq, inArray, sql } from "@repo/database";
 import { bankDetailsTable, contrasTable, ledgerEntriesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import LedgerEngine from "../accounts/engine";
 import type { ActorModel, LedgerSummaryModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import SettingService from "../setting";
 import TransactionService from "../transaction";
+import type { Tx } from "../stock/engine";
 import { settleLedger } from "../transaction/settle";
 import {
   type ContraIdInputModel,
@@ -22,6 +24,9 @@ import {
 // what a ledger holds today, debit as plus (cash and bank accounts hold a debit balance)
 const held = (b: { amount: number; side: "debit" | "credit" } | undefined) => (b ? (b.side === "debit" ? 1 : -1) * b.amount : 0);
 
+// what a save takes: the day, the amount, its reference and remarks, and each side's bank account (null: cash)
+export type ContraSaveInput = { dateTime: Date; amount: number; referenceNumber: string | null; remarks: string | null; fromBankId: string | null; toBankId: string | null };
+
 // what each kind is called in a message
 const NAME: Record<ContraKind, string> = { deposit: "Deposit", withdrawal: "Withdrawal", transfer: "Interbank transfer" };
 
@@ -34,6 +39,7 @@ export default class ContraService {
     private readonly accounts = new AccountsService(),
     private readonly transactions = new TransactionService(),
     private readonly settings = new SettingService(),
+    private readonly engine = new LedgerEngine(),
   ) {}
 
   // a deposit (Bank up, Cash down) or a withdrawal (Cash up, Bank down) into or out of an active bank account
@@ -48,50 +54,43 @@ export default class ContraService {
     return this.save("transfer", { ...input, fromBankId: input.fromBankDetailsId, toBankId: input.toBankDetailsId }, actor);
   }
 
-  // saves one: each side's ledger (cash for an empty side), what the side it comes out of holds today, the transaction
-  // with its two lines, and the contra row
-  private async save(
-    kind: ContraKind,
-    input: { dateTime: Date; amount: number; referenceNumber: string | null; remarks: string | null; fromBankId: string | null; toBankId: string | null },
-    actor: ActorModel,
-  ): Promise<SavedContraModel> {
-    const saved = await db.transaction(async (tx) => {
-      const from = await settleLedger(tx, this.accounts, input.fromBankId ? "bank" : "cash", input.fromBankId);
-      const to = await settleLedger(tx, this.accounts, input.toBankId ? "bank" : "cash", input.toBankId);
-      const now = await this.accounts.balances([from]);
-      const has = toPaise(held(now.get(from)?.today));
-      if (toPaise(input.amount) > has) {
-        const where = input.fromBankId ? "in that account" : "in cash";
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Only ₹${(has / 100).toLocaleString("en-IN")} is ${where}.` });
-      }
-
-      const t = await this.transactions.create(
-        tx,
-        {
-          type: kind,
-          dateTime: input.dateTime,
-          amount: input.amount,
-          remarks: input.remarks,
-          lines: [
-            { ledgerId: to, side: "debit", amount: input.amount },
-            { ledgerId: from, side: "credit", amount: input.amount },
-          ],
-          isContra: true,
-        },
-        actor,
-      );
-      await tx.insert(contrasTable).values({
-        transactionId: t.id,
-        fromBankDetailsId: input.fromBankId,
-        toBankDetailsId: input.toBankId,
-        amount: fromPaise(toPaise(input.amount)),
-        referenceNumber: input.referenceNumber,
-      });
-      return t;
-    });
-
+  // saves one, then hands back it and the balances it moved
+  private async save(kind: ContraKind, input: ContraSaveInput, actor: ActorModel): Promise<SavedContraModel> {
+    const saved = await db.transaction((tx) => this.saveIn(tx, kind, input, actor, null));
     const [contra, balances] = await Promise.all([this.get(kind, { transactionId: saved.id }), this.balances({ transactionId: saved.id })]);
     return { ...contra, balances };
+  }
+
+  // the save itself, inside a transaction: each side's ledger (cash for an empty side), what the side it comes out of
+  // holds today, the transaction with its two lines, and the contra row. `over`: an edit, written again under its own
+  // id and number and posted on its (new) day
+  async saveIn(tx: Tx, kind: ContraKind, input: ContraSaveInput, actor: ActorModel, over: { id: string } | null) {
+    const from = await settleLedger(tx, this.accounts, input.fromBankId ? "bank" : "cash", input.fromBankId);
+    const to = await settleLedger(tx, this.accounts, input.toBankId ? "bank" : "cash", input.toBankId);
+    const now = await this.accounts.balances([from], tx);
+    const has = toPaise(held(now.get(from)?.today));
+    if (toPaise(input.amount) > has) {
+      const where = input.fromBankId ? "in that account" : "in cash";
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Only ₹${(has / 100).toLocaleString("en-IN")} is ${where}.` });
+    }
+
+    const lines = [
+      { ledgerId: to, side: "debit" as const, amount: input.amount },
+      { ledgerId: from, side: "credit" as const, amount: input.amount },
+    ];
+    const t = over ?? (await this.transactions.create(tx, { type: kind, dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines, isContra: true }, actor));
+    if (over) {
+      await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(toPaise(input.amount)), remarks: input.remarks }).where(eq(transactionsTable.id, over.id));
+      await this.engine.post(tx, { transactionId: over.id, dateTime: input.dateTime, lines, isContra: true });
+    }
+    await tx.insert(contrasTable).values({
+      transactionId: t.id,
+      fromBankDetailsId: input.fromBankId,
+      toBankDetailsId: input.toBankId,
+      amount: fromPaise(toPaise(input.amount)),
+      referenceNumber: input.referenceNumber,
+    });
+    return t;
   }
 
   // one's own details, each side's account (null for cash)

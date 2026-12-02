@@ -8,20 +8,42 @@ import { bankNameIn } from "~/lib/bank-names";
 import { rupees } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { type ContraKind, useContra } from "~/providers/contra";
+import { type ContraForEdit } from "~/providers/contra-edit";
 
 import { indiaDay } from "../../account/balance";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
-import { momentOf } from "../shared/form-basics";
+import { earliestDay, momentOf } from "../shared/form-basics";
 
 // the cards, in order: the amount with the account it goes into or comes out of, then the reference, the remarks and
 // Save
 export type ContraStep = "amount" | "details";
 const STEPS: ContraStep[] = ["amount", "details"];
 
+// a saved deposit or withdrawal being edited (from History): it as saved, and its own save over it
+export type ContraEdit = {
+  saved: ContraForEdit;
+  save: (input: { dateTime: Date; amount: number; bankDetailsId: string; referenceNumber: string | null; remarks: string; saveKey: string }) => Promise<unknown>;
+  saving: boolean;
+  done: boolean;
+};
+
 // everything the deposit, withdrawal or transfer form holds and works out: what's typed, what the server says, and the
 // moves between cards. Made once in ContraEntry; every card reads it with useContraEntry()
-export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: ContraKind; isAdmin: boolean; onDiscard: () => void }) {
+export function useContraEntryState({
+  kind,
+  isAdmin,
+  onDiscard,
+  edit,
+}: {
+  kind: ContraKind;
+  isAdmin: boolean;
+  onDiscard: () => void;
+  edit?: ContraEdit;
+}) {
+  // editing: the saved one, the form starting from its answers
+  const editing = !!edit;
+  const ed = edit?.saved;
   // its own words: a deposit's, a withdrawal's or a transfer's
   const t = useTranslations(`transactions.${kind}` as "transactions.deposit");
   const tr = useTranslations("transactions.receipt");
@@ -29,19 +51,21 @@ export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: Contra
   const tc = useTranslations("transactions.chat");
   const locale = useLocale();
   const router = useRouter();
-  const { banks, sources, loading, loadFailed, retryLoad, saveContra, saving: creating, saved } = useContra();
+  const { banks, sources, loading, loadFailed, retryLoad, saveContra, saving: newSaving, saved: newSaved } = useContra();
+  const creating = edit ? edit.saving : newSaving;
+  const saved = edit ? edit.done : newSaved;
 
   // the answers
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(ed ? String(ed.amount) : "");
   // the account it goes into (a deposit) or comes out of (a withdrawal, a transfer)
-  const [bankId, setBankId] = useState<string | null>(null);
+  const [bankId, setBankId] = useState<string | null>(ed?.bankDetailsId ?? null);
   // a transfer: the account it goes into (never the one it leaves)
   const [toBankId, setToBankId] = useState<string | null>(null);
   useEffect(() => {
     if (toBankId !== null && toBankId === bankId) setToBankId(null);
   }, [bankId, toBankId]);
-  const [reference, setReference] = useState("");
-  const [remarks, setRemarks] = useState("");
+  const [reference, setReference] = useState(ed?.referenceNumber ?? "");
+  const [remarks, setRemarks] = useState(ed?.remarks ?? "");
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
   const [saveKey] = useState(() => crypto.randomUUID());
   // the accounts' list opens by itself once the amount is in (back to 0 once one is picked)
@@ -55,7 +79,9 @@ export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: Contra
 
   // what's typed, worked out: the cash held today and what each account holds (null for staff), and the account picked
   const value = Number(amount) || 0;
-  const cashHeld = sources?.cash ?? null;
+  // (an edited deposit: the cash as it was before it, its own amount back in cash)
+  const cashHeld =
+    sources?.cash == null ? null : ed && kind === "deposit" ? Math.round((sources.cash + ed.amount) * 100) / 100 : sources.cash;
   const bank = banks?.find((b) => b.id === bankId);
   const toBank = banks?.find((b) => b.id === toBankId);
   const transfer = kind === "transfer";
@@ -75,7 +101,10 @@ export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: Contra
     return b ? `${bankNameIn(b.bankName, locale)} ••${b.last4}` : null;
   };
   // the day it was made: today to start with; an earlier one for one forgotten (staff a few days back at most)
-  const [day, setDay] = useState(() => indiaDay(new Date()));
+  const [day, setDay] = useState(() => (ed ? indiaDay(ed.dateTime) : indiaDay(new Date())));
+  // the days it can be dated: an edit within its own month; a new one today or before (staff a few days back)
+  const dayMin = ed?.dayMin ?? earliestDay(isAdmin) ?? "";
+  const dayMax = ed?.dayMax ?? indiaDay(new Date());
 
   // when each card is filled in
   const complete: Record<ContraStep, boolean> = {
@@ -144,7 +173,32 @@ export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: Contra
   ];
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && (value > 0 || bankId !== null || remarks !== ""), onDiscard);
+  // (an edit: once anything differs from how it opened)
+  const editKey = JSON.stringify([day, value, bankId, reference.trim(), remarks.trim()]);
+  const [openedKey] = useState(editKey);
+  const { dialog: leaveDialog } = useLeaveGuard(
+    !saved && (editing ? editKey !== openedKey : value > 0 || bankId !== null || remarks !== ""),
+    onDiscard,
+  );
+  // an edit that changes the money (the amount, or the account): asked before it's saved, with what changes
+  const moneyChanges = ed
+    ? [
+        ...(value !== ed.amount ? [{ key: "amount", label: tc("q.amount"), old: rupees(ed.amount), now: rupees(value) }] : []),
+        ...(bankId !== ed.bankDetailsId
+          ? [{ key: "account", label: t("into"), old: accountName(ed.bankDetailsId) ?? "", now: accountName(bankId) ?? "" }]
+          : []),
+      ]
+    : [];
+  const [askingMoney, setAskingMoney] = useState<((go: boolean) => void) | null>(null);
+  function confirmMoney() {
+    if (moneyChanges.length === 0) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingMoney(() => (go: boolean) => {
+        setAskingMoney(null);
+        answer(go);
+      }),
+    );
+  }
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
@@ -153,10 +207,14 @@ export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: Contra
       setAt(STEPS[firstOpen]!);
       return guide();
     }
+    // an edit changing the money: asked first
+    if (editing && !(await confirmMoney())) return;
     setSaving(true);
     setSaveError(null);
     try {
       const common = { saveKey, dateTime: momentOf(day), amount: value, referenceNumber: reference.trim() || null, remarks };
+      // an edit: saved over it, then on to Edit successful (or back to its page, nothing changed)
+      if (edit) return void (await edit.save({ ...common, bankDetailsId: bankId! }));
       const d = await saveContra(
         transfer ? { ...common, fromBankDetailsId: bankId!, toBankDetailsId: toBankId! } : { ...common, bankDetailsId: bankId! },
       );
@@ -180,6 +238,11 @@ export function useContraEntryState({ kind, isAdmin, onDiscard }: { kind: Contra
   }
 
   return {
+    editing,
+    dayMin,
+    dayMax,
+    moneyChanges,
+    askingMoney,
     kind,
     isAdmin,
     t,

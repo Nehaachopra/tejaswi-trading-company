@@ -161,10 +161,11 @@ export default class AccountsService {
   }
 
   // each ledger's balance as of today, and what its post-dated entries will add
-  async balances(ledgerIds: string[]): Promise<Map<string, LedgerBalanceModel>> {
+  // (`q`: inside a save, so what the save has posted so far counts)
+  async balances(ledgerIds: string[], q: Tx | typeof db = db): Promise<Map<string, LedgerBalanceModel>> {
     if (ledgerIds.length === 0) return new Map();
     const later = tomorrowInIndia();
-    const rows = await db
+    const rows = await q
       .select({
         id: ledgersTable.id,
         balance: ledgersTable.balance,

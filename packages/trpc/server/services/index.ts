@@ -3,6 +3,7 @@ import AccountsService from "@repo/services/accounts";
 import AuthService from "@repo/services/auth";
 import BankService from "@repo/services/bank";
 import ContraService from "@repo/services/contra";
+import ContraEditService from "@repo/services/contra/edit";
 import DrawingService from "@repo/services/drawing";
 import DocumentService from "@repo/services/document";
 import DueService from "@repo/services/due";
@@ -71,6 +72,7 @@ export const paymentService = new PaymentService(accountsService, transactionSer
 export const paymentEditService = new PaymentEditService(accountsService, transactionService, partyService);
 
 export const contraService = new ContraService(accountsService, transactionService);
+export const contraEditService = new ContraEditService(accountsService, transactionService, contraService);
 
 export const drawingService = new DrawingService(accountsService, transactionService);
 

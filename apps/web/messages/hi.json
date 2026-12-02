@@ -3149,6 +3149,9 @@
     "editLog": {
       "title": "बदलाव",
       "fields": {
+        "depositedInto": "किसमें जमा",
+        "withdrawnFrom": "किससे निकाला",
+        "reference": "संदर्भ",
         "date": "तारीख़",
         "total": "कुल",
         "paidTo": "किसे दिया",
@@ -3228,6 +3231,30 @@
       }
     },
     "contra": {
+      "editDeposit": "जमा बदलें",
+      "edit": {
+        "title": {
+          "deposit": "जमा बदलें",
+          "withdrawal": "निकासी बदलें"
+        },
+        "loading": "लोड हो रहा है…",
+        "loadFailed": "लोड नहीं हो सका। कनेक्शन देखें और फिर कोशिश करें।",
+        "cancelled": "बदल नहीं सकते: यह रद्द है।",
+        "save": "बदलाव सेव करें",
+        "saving": "सेव हो रहा है…",
+        "confirmTitle": "पैसे की राशि बदलें?",
+        "confirmYes": "हाँ, सेव करें",
+        "confirmNo": "वापस जाएँ",
+        "done": {
+          "deposit": "जमा सफलतापूर्वक बदला गया",
+          "withdrawal": "निकासी सफलतापूर्वक बदली गई"
+        },
+        "view": {
+          "deposit": "जमा देखें",
+          "withdrawal": "निकासी देखें"
+        },
+        "number": "ट्रांज़ैक्शन ID"
+      },
       "title": "कॉन्ट्रा वाउचर",
       "type": "प्रकार",
       "reference": "संदर्भ",

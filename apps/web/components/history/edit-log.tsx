@@ -100,6 +100,10 @@ export function EditLog({
     const from = c("paidFrom") ?? c("receivedIn");
     if (from) rows.push(...paidFromRows(`${key}-from`, from.old as LoggedPaidFrom, from.new as LoggedPaidFrom));
     add("cashReference", plain);
+    // a deposit's or withdrawal's account and its reference
+    add("depositedInto", plain);
+    add("withdrawnFrom", plain);
+    add("reference", plain);
     add("remarks", plain);
     return rows;
   };
