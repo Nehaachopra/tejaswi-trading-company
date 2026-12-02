@@ -1216,6 +1216,7 @@
         "loanTaken": "Loan received",
         "loanReturned": "Loan repaid",
         "interestReceived": "Interest received",
+        "capital": "Capital received",
         "incomeReceived": "Income: {head} received"
       },
       "party": "Party",

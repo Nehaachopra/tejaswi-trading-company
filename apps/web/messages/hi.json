@@ -1216,6 +1216,7 @@
         "loanTaken": "कर्ज़ मिला",
         "loanReturned": "कर्ज़ चुकाया",
         "interestReceived": "ब्याज मिला",
+        "capital": "पूँजी प्राप्त",
         "incomeReceived": "आय: {head} प्राप्त"
       },
       "party": "पार्टी",
