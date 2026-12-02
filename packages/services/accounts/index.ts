@@ -516,14 +516,17 @@ export default class AccountsService {
   async pickable(rawInput: PickLedgersInputModel): Promise<PickedLedgerModel[]> {
     const input = pickLedgersInputModel.parse(rawInput);
     // what money can come from or go to: not cash or a bank, not profit or loss; a payment never to an employee
-    // or drawings (salary and drawings have their own screens)
+    // or drawings (salary and drawings have their own screens), but a loan can be given to anyone, an employee too
     const allowed = (l: LedgerSummaryModel) =>
       l.isActive &&
       l.key !== "cash" &&
       l.masterKey !== "bank" &&
       l.head !== "profit" &&
       l.head !== "loss" &&
-      (input.purpose === "receipt" || input.payee === "employee" || (l.masterKey !== "employees" && l.key !== "drawings")) &&
+      (input.purpose === "receipt" ||
+        input.payee === "employee" ||
+        (input.paymentKind === "loanGiven" && l.masterKey === "employees") ||
+        (l.masterKey !== "employees" && l.key !== "drawings")) &&
       (input.receiptKind === null || fitsReceiptKind(input.receiptKind, l)) &&
       // an expense's payee (professional, advocate, labour, a broker…) is anyone in Others or Agents, whatever the
       // payment's kind
@@ -618,10 +621,11 @@ export default class AccountsService {
     switch (kind) {
       case "customer":
         return inMaster("debtors", "debtorCreditors");
+      // a loan, from any individual: customers, suppliers, employees and other parties
       case "loanTaken":
       case "loanReturned":
       case "interestReceived":
-        return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents");
+        return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees");
       case "capital":
         return and(own, eq(ledgersTable.name, LEDGERS.capital.name));
       case "otherIncome":
@@ -635,10 +639,11 @@ export default class AccountsService {
     switch (kind) {
       case "supplier":
         return inMaster("creditors", "debtorCreditors");
+      // a loan, to any individual: customers, suppliers, employees and other parties
       case "loanRepaid":
       case "interestPaid":
       case "loanGiven":
-        return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents");
+        return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees");
       case "taxPaid":
         return and(
           isNull(ledgersTable.ledgerMasterId),
