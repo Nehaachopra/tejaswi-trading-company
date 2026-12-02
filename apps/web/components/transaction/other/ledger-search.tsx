@@ -120,7 +120,12 @@ export function JournalLedgerSearch({
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   // (a party's list is a transporter's too: both are parties)
   const fitsKind = (l: (typeof matching)[number]) =>
-    !entityHead || (kind === "entity" ? entityOf(l) === (entity === "transporter" ? "party" : entity) : entityOf(l) === null);
+    !entityHead ||
+    (kind === "entity"
+      ? entity === "transporter" || entity === "party"
+        ? entityOf(l) === "party" && l.transporter === (entity === "transporter")
+        : entityOf(l) === entity
+      : entityOf(l) === null);
   const shown = matching.filter((l) => l.head === head && fitsKind(l));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type)
   const canList = !!head && (!entityHead || kind === "none" || (kind === "entity" && entity !== null));

@@ -249,6 +249,11 @@ export const OWN_SCREEN_LEDGERS = ["sale", "purchase", "saleReturn", "purchaseRe
 // whether a journal entry (Others) can use a ledger: our own heads and every entity's (a party, landlord, lender or
 // employee). Never cash or a bank account (their own pages move money), never one only its own page posts to, nor
 // Drawings (its own page)
+// one the Others form lists: a ledger, and whether its party is a transporter
+export const journalLedgerModel = ledgerSummaryModel.extend({ transporter: z.boolean() });
+
+export type JournalLedgerModel = z.infer<typeof journalLedgerModel>;
+
 export function fitsJournal(l: { masterKey: string | null; key: string | null; referenceId: string | null }) {
   if (l.masterKey === "bank") return false;
   return l.key === null || !(OWN_SCREEN_LEDGERS.includes(l.key) || l.key === "cash" || l.key === "drawings");

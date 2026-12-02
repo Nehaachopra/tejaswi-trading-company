@@ -21,6 +21,7 @@ import {
   type LedgerBalanceModel,
   type LedgerIdInputModel,
   type LedgerModel,
+  type JournalLedgerModel,
   type LedgerSummaryModel,
   type OpeningBalanceModel,
   type OpeningSheetModel,
@@ -396,9 +397,17 @@ export default class AccountsService {
     return { ...ledger, openingBalance, hasEntries: withEntries.has(ledger.id) };
   }
 
-  // the ledgers a journal entry (Others) can use: our own heads only, active ones (see fitsJournal), by name
-  async journalLedgers(): Promise<LedgerSummaryModel[]> {
-    return (await this.summaries()).filter((l) => l.isActive && fitsJournal(l));
+  // the ledgers a journal entry (Others) can use: our own heads only, active ones (see fitsJournal), by name; a
+  // party's marked when it's a transporter, so Entity type Transporter lists only them (and Party the rest)
+  async journalLedgers(): Promise<JournalLedgerModel[]> {
+    const [ledgers, transporters] = await Promise.all([
+      this.summaries(),
+      db.select({ id: partiesTable.id }).from(partiesTable).where(sql`'transporter' = any(${partiesTable.types})`),
+    ]);
+    const isTransporter = new Set(transporters.map((p) => p.id));
+    return ledgers
+      .filter((l) => l.isActive && fitsJournal(l))
+      .map((l) => ({ ...l, transporter: l.referenceId !== null && isTransporter.has(l.referenceId) }));
   }
 
   // one sub-group's ledgers (bank loans, rent payable, employees), with a party's full name (its ledger is named by

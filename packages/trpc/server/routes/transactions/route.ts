@@ -13,7 +13,7 @@ import {
   historyMonthModel,
 } from "@repo/services/transaction/model";
 
-import { ledgerSummaryModel } from "@repo/services/accounts/model";
+import { journalLedgerModel, ledgerSummaryModel } from "@repo/services/accounts/model";
 import { attachBillInputModel, createPurchaseInputModel, purchaseIdInputModel, purchaseModel, savedPurchaseModel } from "@repo/services/purchase/model";
 import { editSaleInputModel, saleForEditModel } from "@repo/services/sale/edit-model";
 import { editPurchaseInputModel, purchaseForEditModel } from "@repo/services/purchase/edit-model";
@@ -630,7 +630,7 @@ const otherRouter = router({
   // the ledgers it can use: our own heads only, with their balances
   ledgers: adminProcedure
     .meta({ openapi: { method: "GET", path: "/transactions/others/ledgers", tags: ["transactions"] } })
-    .output(z.array(ledgerSummaryModel))
+    .output(z.array(journalLedgerModel))
     .query(() => accountsService.journalLedgers()),
 
   // whether a ledger already has a new one's name (cash and banks too)
