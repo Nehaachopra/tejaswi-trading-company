@@ -5,6 +5,7 @@ import { bankDetailsTable, contrasTable, ledgerEntriesTable, transactionsTable }
 import AccountsService from "../accounts";
 import type { ActorModel, LedgerSummaryModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
+import SettingService from "../setting";
 import TransactionService from "../transaction";
 import { settleLedger } from "../transaction/settle";
 import {
@@ -32,6 +33,7 @@ export default class ContraService {
   constructor(
     private readonly accounts = new AccountsService(),
     private readonly transactions = new TransactionService(),
+    private readonly settings = new SettingService(),
   ) {}
 
   // a deposit (Bank up, Cash down) or a withdrawal (Cash up, Bank down) into or out of an active bank account
@@ -119,6 +121,7 @@ export default class ContraService {
       referenceNumber: c.referenceNumber,
       remarks: t.remarks,
       createdByName: t.createdByName,
+      company: t.companySnapshot ?? (await this.settings.get("company")),
     };
   }
 

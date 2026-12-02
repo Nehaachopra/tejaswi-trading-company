@@ -3227,6 +3227,15 @@
         "gstFiled": "ಬದಲಿಸಲು ಆಗದು: ಈ ತಿಂಗಳ GSTR-1 ಫೈಲ್ ಆಗಿದೆ."
       }
     },
+    "contra": {
+      "title": "ಕಾಂಟ್ರಾ ವೋಚರ್",
+      "type": "ಬಗೆ",
+      "reference": "ಉಲ್ಲೇಖ",
+      "amountDeposited": "ಜಮೆ ಮೊತ್ತ",
+      "amountWithdrawn": "ತೆಗೆದ ಮೊತ್ತ",
+      "amountTransferred": "ವರ್ಗಾವಣೆ ಮೊತ್ತ",
+      "enteredBy": "ನಮೂದಿಸಿದವರು"
+    },
     "payment": {
       "title": "ಪಾವತಿ",
       "edit": {

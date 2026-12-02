@@ -3227,6 +3227,15 @@
         "gstFiled": "Can't edit: this month's GSTR-1 is filed."
       }
     },
+    "contra": {
+      "title": "Contra Voucher",
+      "type": "Type",
+      "reference": "Reference",
+      "amountDeposited": "Amount deposited",
+      "amountWithdrawn": "Amount withdrawn",
+      "amountTransferred": "Amount transferred",
+      "enteredBy": "Entered by"
+    },
     "payment": {
       "title": "Payment",
       "edit": {

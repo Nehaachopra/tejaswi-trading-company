@@ -12,10 +12,11 @@ import { SaleInvoice } from "../transaction/sale/invoice";
 import { CreditNoteView } from "../transaction/sale-return/credit-note";
 import { ReceiptVoucher } from "../transaction/done/voucher";
 import { SalaryVoucher } from "../transaction/payment/salary/voucher";
+import { ContraVoucher } from "./contra-voucher";
 
 // /history/[id]: one transaction, shown its own way: a sale as its tax invoice, a sale return as its credit note, a
 // purchase laid out as the invoice, a purchase return as its debit note, a receipt or a payment as its voucher and
-// a salary as a payment's. The other types come one at a time
+// a salary as a payment's, a deposit, withdrawal or transfer as a contra voucher. The other types come one at a time
 export function HistoryDetail({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   const t = useTranslations("history");
   const { transaction, loading, notFound } = useHistoryTransaction(id);
@@ -41,5 +42,8 @@ export function HistoryDetail({ id, isAdmin }: { id: string; isAdmin: boolean })
   if (transaction.type === "payment") return <ReceiptVoucher id={id} flow="payment" history={{ record: transaction, isAdmin }} />;
   // a salary or advance: as a payment's voucher (it's paid from Payment)
   if (transaction.type === "salary") return <SalaryVoucher id={id} record={transaction} isAdmin={isAdmin} />;
+  // a deposit, withdrawal or interbank transfer: as a receipt's voucher, with no Paid from table
+  if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
+    return <ContraVoucher id={id} type={transaction.type} record={transaction} />;
   return <p className="mt-16 text-center text-ivory/70">{t("comingSoon")}</p>;
 }

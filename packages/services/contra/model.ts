@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { amountModel, ledgerSummaryModel } from "../accounts/model";
+import { companyModel } from "../setting/model";
 import { remarksModel } from "../transaction/model";
 
 const idModel = z.string().uuid();
@@ -67,6 +68,8 @@ export const contraModel = z.object({
   referenceNumber: z.string().nullable(),
   remarks: z.string().nullable(),
   createdByName: z.string(),
+  // our own details its voucher is headed with, as they were when it was saved
+  company: companyModel,
 });
 
 export type ContraModel = z.infer<typeof contraModel>;

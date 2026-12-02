@@ -3227,6 +3227,15 @@
         "gstFiled": "नहीं बदल सकते: इस महीने का GSTR-1 फ़ाइल हो चुका है।"
       }
     },
+    "contra": {
+      "title": "कॉन्ट्रा वाउचर",
+      "type": "प्रकार",
+      "reference": "संदर्भ",
+      "amountDeposited": "जमा राशि",
+      "amountWithdrawn": "निकाली गई राशि",
+      "amountTransferred": "ट्रांसफ़र राशि",
+      "enteredBy": "दर्ज किया"
+    },
     "payment": {
       "title": "भुगतान",
       "edit": {
