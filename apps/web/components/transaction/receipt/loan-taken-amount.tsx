@@ -30,7 +30,8 @@ export function LoanTakenAmount() {
   const after = Math.round((before + value) * 100) / 100;
   // the cards, their meter outside them, once it's coming into a bank (no account kept: all cash, no cards)
   const cardsApi = { ...useReceiptCards(), meterOutside: true };
-  const usesBank = into === "bank" || into === "both";
+  // (an edit always shows them, all cash too: the places as saved)
+  const usesBank = into === "bank" || into === "both" || editing;
   const placed = Math.round(gridPlaces.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
 
   return (

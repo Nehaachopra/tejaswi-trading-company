@@ -98,7 +98,8 @@ function seedOf(e: ReceiptEdit | undefined) {
   return {
     into,
     gridTexts: {
-      ...(into === "both" ? { cash: String(s.cashAmount) } : {}),
+      // (all cash: its one card holds all of it)
+      ...(into === "both" ? { cash: String(s.cashAmount) } : into === "cash" ? { cash: String(s.amount) } : {}),
       ...Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, String(b.amount)])),
     } as Record<string, string>,
     gridModes: Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, b.mode])) as Record<string, BankMode | null>,
@@ -546,7 +547,11 @@ export function useReceiptEntryState({
   const usesGrid = into === "bank" || into === "both";
   const [gridTexts, setGridTexts] = useState<Record<string, string>>(seed?.gridTexts ?? {});
   const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>(seed?.gridModes ?? {});
-  const gridIds = [...(into === "both" ? ["cash"] : []), ...(banks ?? []).map((b) => b.id)];
+  // (an edit that came in all cash: its cash card alone, locked as the others are)
+  const gridIds =
+    editing && into === "cash"
+      ? ["cash"]
+      : [...(into === "both" ? ["cash"] : []), ...(banks ?? []).map((b) => b.id)];
   const gridPlaces: GridPlace[] = gridIds.map((id) => {
     const b = banks?.find((x) => x.id === id);
     return {
