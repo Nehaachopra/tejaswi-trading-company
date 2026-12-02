@@ -1947,7 +1947,9 @@
         "next": "Next",
         "save": "Save party",
         "party": "Party details",
-        "transporter": "Transporter details"
+        "transporter": "Transporter details",
+        "landlord": "Landlord details",
+        "saveLandlord": "Save landlord"
       },
       "saveName": "Save",
       "newTag": "New",

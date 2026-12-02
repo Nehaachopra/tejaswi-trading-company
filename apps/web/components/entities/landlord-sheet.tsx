@@ -37,6 +37,7 @@ import { partyLabel } from "../account/party/party-kinds";
 const SHORT_NAME = /^[A-Z0-9][A-Z0-9 &.-]{0,19}$/;
 
 // a landlord as typed: their one address and UPI ID too
+export type LandlordDraft = Draft;
 type Draft = {
   name: string;
   shortName: string;
@@ -50,7 +51,7 @@ type Draft = {
   upiIds: PartyDraft["upiIds"];
 };
 
-const emptyDraft = (): Draft => ({
+export const emptyDraft = (): Draft => ({
   name: "",
   shortName: "",
   phone: "",
@@ -66,7 +67,7 @@ const emptyDraft = (): Draft => ({
 type Saved = RouterOutputs["accounts"]["landlord"]["get"];
 
 // a saved landlord as the form starts from it
-const draftOf = (l: Saved): Draft => ({
+export const draftOf = (l: Saved): Draft => ({
   name: l.name,
   shortName: l.shortName ?? "",
   phone: l.phone ?? "",
@@ -101,7 +102,7 @@ const addressUsed = (d: Draft) => d.registered || !blank(d.address);
 
 // what's missing or wrong: the name is a must; the GSTIN when registered (its state the address's); the address in full
 // when it's used; a UPI ID as name@bank
-function problems(d: Draft) {
+export function problems(d: Draft) {
   const a = addressUsed(d) ? addressProblems(d.address) : null;
   return {
     address: !!a && Object.values(a).some(Boolean),
@@ -119,7 +120,7 @@ function problems(d: Draft) {
 }
 
 // what a failed save means, for the message under the form
-function errorKey(err: unknown) {
+export function errorKey(err: unknown) {
   const data = (err as { data?: { code?: string } })?.data;
   if (!data) return "network";
   if (data.code === "CONFLICT") {
@@ -139,7 +140,7 @@ const input = (bad: boolean) =>
   `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
 // a landlord's details as the API takes them
-const detailsOf = (d: Draft) => ({
+export const detailsOf = (d: Draft) => ({
   name: d.name.trim(),
   shortName: d.shortName.trim() || null,
   phone: d.phone,
