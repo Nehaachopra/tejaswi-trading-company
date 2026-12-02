@@ -92,7 +92,8 @@ export function HistoryList() {
       ) : rows.length === 0 ? (
         <p className="mt-16 text-center text-ivory/70">{t("empty")}</p>
       ) : (
-        <div className={cn("flex max-w-2xl flex-col", list.stale && "opacity-60")}>
+        // the list, narrower than the page, centred on it
+        <div className={cn("mx-auto flex w-full max-w-2xl flex-col", list.stale && "opacity-60")}>
           {byMonth(rows).map((g) => (
             <section key={g.month} aria-label={monthName(g.month, locale)}>
               {/* the month, stuck under the filters (the header's 4rem and the filters' 3.25rem) */}

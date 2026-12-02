@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CalendarDays, ChevronRight, Clock, Hash, Package, Wallet } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, Hash, IndianRupee, Package, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -73,7 +73,7 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
             {/* a drawing: Money or Goods, beside when */}
             {row.drawnAs && (
               <span className="flex items-center gap-1">
-                {row.drawnAs === "goods" ? <Package className="size-3.5" aria-hidden /> : <Banknote className="size-3.5" aria-hidden />}
+                {row.drawnAs === "goods" ? <Package className="size-3.5" aria-hidden /> : <IndianRupee className="size-3.5" aria-hidden />}
                 {td(row.drawnAs)}
               </span>
             )}
