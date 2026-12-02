@@ -18,8 +18,9 @@ import { useOpenLoansOf } from "~/providers/dues";
 
 import { SECTION_TITLE } from "../../account/party/party-fields";
 import { emptyLoan, type LoanDraft, loanInput, loanProblems, LoanTerms } from "../loans/loan-terms";
-import { chip, fieldRow, input } from "../shared/form-basics";
+import { fieldRow, input, pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
+import { PlacePicker } from "../shared/place-picker";
 
 const ACCOUNT_MAX = 30;
 const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
@@ -27,7 +28,8 @@ const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
 // a lender's loan as Others asks it: its account there, then interest (rate, how often, due back by) or EMIs
 export type LenderLoanDraft = {
   account: string;
-  repayment: "interest" | "emi";
+  // none until picked: no terms show before it
+  repayment: "interest" | "emi" | null;
   terms: LoanDraft;
   dueOn: string;
   emi: string;
@@ -36,7 +38,7 @@ export type LenderLoanDraft = {
 
 export const emptyLenderLoan = (): LenderLoanDraft => ({
   account: "",
-  repayment: "interest",
+  repayment: null,
   // a bank's interest is usually monthly; it can still be changed
   terms: { ...emptyLoan(), frequency: "monthly" },
   dueOn: "",
@@ -49,6 +51,7 @@ export const lenderLoanProblems = (d: LenderLoanDraft, from: string) => {
   const terms = loanProblems(d.terms);
   return {
     account: !ACCOUNT_RE.test(d.account),
+    repayment: d.repayment === null,
     rate: d.repayment === "interest" && terms.rate,
     frequency: d.repayment === "interest" && terms.frequency,
     dueOn: d.repayment === "interest" && d.dueOn !== "" && from !== "" && d.dueOn < from,
@@ -123,8 +126,8 @@ export function LenderLoanFields({
   const show = (k: keyof typeof bad) => tried && bad[k];
   return (
     <div className="flex flex-col gap-3">
-      {/* the account number: capitals, digits, / and - only */}
-      <div className="grid gap-x-6 sm:grid-cols-2">
+      {/* the account number (capitals, digits, / and - only), Loan type beside it */}
+      <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
         <label className={fieldRow}>
           <span>
             {tl("account")}
@@ -139,23 +142,23 @@ export function LenderLoanFields({
             className={cn(input(show("account")), "tabular uppercase")}
           />
         </label>
-      </div>
-
-      {/* how it's paid back, as buttons */}
-      <div className={fieldRow}>
-        <span>
-          {tr("loanType")}
-          <RequiredMark />
-        </span>
-        <div role="radiogroup" aria-label={tr("loanType")} className="flex flex-wrap gap-2">
-          {(["interest", "emi"] as const).map((r) => (
-            <button key={r} type="button" role="radio" aria-checked={draft.repayment === r} onClick={() => onChange({ repayment: r })} className={chip(draft.repayment === r)}>
-              {tr(`repayments.${r}`)}
-            </button>
-          ))}
+        {/* how it's paid back, beside it: an accordion, nothing picked to start with */}
+        <div className={pickRow}>
+          <span>
+            {tr("loanType")}
+            <RequiredMark />
+          </span>
+          <PlacePicker
+            label={tr("loanType")}
+            places={(["interest", "emi"] as const).map((r) => ({ id: r, name: tr(`repayments.${r}`), disabled: false }))}
+            value={draft.repayment}
+            onPick={(repayment) => onChange({ repayment })}
+            invalid={show("repayment")}
+          />
         </div>
       </div>
 
+      {/* its terms, once the loan type is picked */}
       {draft.repayment === "emi" ? (
         // EMIs: the EMI and how many
         <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -191,7 +194,7 @@ export function LenderLoanFields({
             </span>
           </label>
         </div>
-      ) : (
+      ) : draft.repayment === "interest" ? (
         <>
           <LoanTerms draft={draft.terms} onChange={(patch) => onChange({ terms: { ...draft.terms, ...patch } })} tried={tried} />
           {/* Due back by, on the app's calendar (its × takes it off) */}
@@ -212,7 +215,7 @@ export function LenderLoanFields({
             </label>
           </div>
         </>
-      )}
+      ) : null}
     </div>
   );
 }
