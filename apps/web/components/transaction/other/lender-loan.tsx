@@ -340,9 +340,8 @@ export function SettleLoanPart({
   // a loan's terms in words: its EMIs, or its rate and how often
   const termsOf = (l: (typeof all)[number]) =>
     l.emiAmount !== null ? `${tr("repayments.emi")} ${rupees(l.emiAmount)}` : l.interestRate !== null ? `${l.interestRate}% ${l.frequency ? tloan(`frequencies.${l.frequency}`) : ""}` : "";
+  // Change (back to the loans and + New loan) whenever the lender has a loan saved
   const change = () => onChange(emptySettle());
-  // Change only when the lender has another loan to pick instead
-  const others = all.some((l) => l.id !== draft.dueId);
   const termsText = useTermsText();
   const tag = useTranslations("transactions.other");
   // a picked loan's terms as the form takes them, from the loan as saved
@@ -393,7 +392,7 @@ export function SettleLoanPart({
         <PickedCard
           aside={<span className="shrink-0 tabular font-semibold">{rupees(picked.left)}</span>}
           more={draft.termsOpen ? undefined : { label: tloan("editTerms"), onClick: () => onChange({ termsOpen: true, before: draft, loan: draft.termsEdited ? draft.loan : draftOf(picked) }) }}
-          onChange={others ? change : undefined}
+          onChange={change}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="min-w-0 truncate font-heading text-base font-bold">{draft.termsEdited ? draft.loan.account : picked.loanAccountNumber}</span>
@@ -417,7 +416,7 @@ export function SettleLoanPart({
         <PickedCard
           aside={<span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>}
           more={{ label: tloan("editTerms"), onClick: () => onChange({ saved: false, before: draft }) }}
-          onChange={lenderId !== null ? change : undefined}
+          onChange={all.length > 0 ? change : undefined}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="min-w-0 truncate font-heading text-base font-bold">{draft.loan.account}</span>
