@@ -85,7 +85,7 @@ export function DateInput({
             picker.current?.focus();
           }
         }}
-        className="grid size-11 shrink-0 place-items-center rounded-control bg-chestnut text-ivory transition-opacity hover:opacity-90"
+        className="grid size-11 shrink-0 place-items-center rounded-control transition-opacity hover:bg-chestnut/20"
       >
         <CalendarIcon className="size-5" aria-hidden />
       </button>
