@@ -13,7 +13,7 @@ import { cn } from "~/lib/utils";
 import { useLenderActions, useLenders } from "~/providers/entities";
 
 import { Field, FieldRows } from "../../account/party/party-fields";
-import { type BankLender, BankNamePick, lenderLabel } from "../loans/lender-fields";
+import { type BankLender, BankSearchList, BranchPick, lenderLabel } from "../loans/lender-fields";
 import { chip, fieldRow } from "../shared/form-basics";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
@@ -66,7 +66,9 @@ function LenderDetailBody({
   // what's wrong: the name is a must; an NBFC's PAN, when typed, as ABCDE1234F
   const noName = name.trim() === "";
   const badPan = type === "nbfc" && pan !== "" && !PAN_RE.test(pan);
-  const wrong = noName || badPan;
+  // a bank's branch is a must too (a bank has many)
+  const noBranch = type === "bank" && branch.trim() === "";
+  const wrong = noName || badPan || noBranch;
 
   // Save lender: added, or its details changed (its type stays as it was set)
   async function save(e: React.FormEvent) {
@@ -119,12 +121,36 @@ function LenderDetailBody({
               )}
             </div>
 
-            {/* the name: a bank picked from the list, an NBFC's typed (or spoken) */}
+            {/* a bank: its name searched over every bank and picked from the list, then its branch (a must) from that
+                bank's branches */}
+            {type === "bank" && (
+              <>
+                <Field label={tf("name")} required error={tried && noName && ta("required")}>
+                  <BankSearchList
+                    value={name}
+                    // (another bank: its branch picked again)
+                    onChange={(v) => {
+                      if (v !== name) setBranch("");
+                      setName(v);
+                    }}
+                    invalid={tried && noName}
+                  />
+                </Field>
+                {!noName && (
+                  <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                    <Field label={tf("branchRequired")} required error={tried && noBranch && tf("branchMissing")}>
+                      <BranchPick bank={name} value={branch} onChange={setBranch} invalid={tried && noBranch} />
+                    </Field>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* an NBFC: its name typed (or spoken), and where it is */}
+            {type === "nbfc" && (
             <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
               <Field label={tf("name")} required error={tried && noName && ta("required")}>
-                {type === "bank" ? (
-                  <BankNamePick value={name} onChange={setName} invalid={tried && noName} />
-                ) : (
+                {(
                   <MicField
                     beside
                     onText={(said) => setName(lenderNameChars(name.trim() ? `${name.trim()} ${said}` : said).slice(0, MAX.name))}
@@ -156,6 +182,7 @@ function LenderDetailBody({
                 </MicField>
               </Field>
             </div>
+            )}
 
             {/* an NBFC's PAN (a bank's isn't asked) */}
             {type === "nbfc" && (

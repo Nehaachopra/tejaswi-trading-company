@@ -8,6 +8,38 @@ const idModel = z.string().uuid();
 // are first needed)
 const newLedgerModel = z.object({ name: ledgerNameModel, head: customHeadModel });
 
+const dayModel = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+// a lender's loan as Others asks it: its account there (as dues.loan_account_number, 30), then interest (the rate, how
+// often, when due back) or EMIs (the EMI and how many), never both
+const lenderLoanTermsModel = z
+  .object({
+    loanAccountNumber: z.string().trim().toUpperCase().min(1, "Type the loan account number.").max(30).regex(/^[A-Z0-9/-]+$/, "Letters, digits, / and - only."),
+    interestRate: z.number().min(0).max(100).multipleOf(0.01).nullable().default(null),
+    frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]).nullable().default(null),
+    dueOn: dayModel.nullable().default(null),
+    emiAmount: amountModel.nullable().default(null),
+    emiCount: z.number().int().min(1).max(600).nullable().default(null),
+  })
+  .refine(
+    (l) =>
+      l.emiCount !== null
+        ? l.emiAmount !== null && l.interestRate === null && l.frequency === null && l.dueOn === null
+        : l.emiAmount === null && l.interestRate !== null && l.frequency !== null,
+    { message: "A loan has its interest, or its EMIs.", path: ["interestRate"] },
+  );
+
+export type LenderLoanTermsModel = z.infer<typeof lenderLoanTermsModel>;
+
+// a lender debited: the loan it settles, one still open, or one from before the app added in the same save (what was
+// left on it, the day it was taken, its account and terms)
+const settleLoanModel = z
+  .object({
+    dueId: z.string().uuid().nullable().default(null),
+    oldLoan: z.object({ amount: amountModel, dated: dayModel, terms: lenderLoanTermsModel }).nullable().default(null),
+  })
+  .refine((s) => (s.dueId === null) !== (s.oldLoan === null), { message: "Pick the loan, or add it.", path: ["dueId"] });
+
 // a journal entry for anything no other page covers (Others): one ledger (our own head or an entity's) debited and
 // another credited with the same amount, each an existing one or a new one made in the same save; dated as a receipt is, with the reason why
 // (required, 100 like transactions.remarks)
@@ -22,6 +54,10 @@ export const createOtherInputModel = z
     newCreditLedger: newLedgerModel.nullable().default(null),
     amount: amountModel,
     remarks: z.string().trim().min(1, "Say why.").max(100),
+    // a lender credited: the new loan's account and terms (the amount and day are the entry's)
+    newLoan: lenderLoanTermsModel.nullable().default(null),
+    // a lender debited: the loan it settles
+    settleLoan: settleLoanModel.nullable().default(null),
   })
   .refine((o) => (o.debitLedgerId === null) !== (o.newDebitLedger === null), { message: "Pick the ledger to debit, or add one.", path: ["debitLedgerId"] })
   .refine((o) => (o.creditLedgerId === null) !== (o.newCreditLedger === null), { message: "Pick the ledger to credit, or add one.", path: ["creditLedgerId"] })

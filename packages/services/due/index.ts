@@ -419,8 +419,15 @@ export default class DueService {
   // a due from before the app: posted against Capital on the day it was taken or billed (what we're owed up, Capital
   // up; what we owe up, Capital down), numbered OT, and made a due. A new party is made in the same save
   async addOld(rawInput: AddOldDueInputModel, actor: ActorModel): Promise<DueModel> {
+    const id = await db.transaction((tx) => this.addOldIn(tx, rawInput, actor));
+    const [due] = await this.open(db, eq(duesTable.id, id));
+    return due!;
+  }
+
+  // inside a save: the same, giving back the new due's id (Others adds an old loan it settles right away)
+  async addOldIn(tx: Tx, rawInput: AddOldDueInputModel, actor: ActorModel): Promise<string> {
     const input = addOldDueInputModel.parse(rawInput);
-    const id = await db.transaction(async (tx) => {
+    {
       const lent = input.lender ? await this.lenderIn(tx, input.lender) : null;
       const ledgerId =
         lent?.ledgerId ??
@@ -458,8 +465,6 @@ export default class DueService {
         terms: isLoan(input.kind) && input.emiCount === null ? { interestRate: input.interestRate!, frequency: input.frequency!, lenderType: input.lenderType } : null,
         emiCount: input.emiCount,
       });
-    });
-    const [due] = await this.open(db, eq(duesTable.id, id));
-    return due!;
+    }
   }
 }

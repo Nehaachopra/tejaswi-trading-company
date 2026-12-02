@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { titleCase } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { useOther } from "~/providers/other";
 
@@ -13,6 +13,7 @@ import { useLedgerName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
+import { emptyLenderLoan, emptySettle, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
 export type NewLedger = { name: string; head: "asset" | "liability" | "income" | "expense" | "profit" | "loss" | null };
@@ -39,6 +40,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const [newDebit, setNewDebit] = useState<NewLedger | null>(null);
   const [newCredit, setNewCredit] = useState<NewLedger | null>(null);
   const [remarks, setRemarks] = useState("");
+  // a lender credited: its new loan; a lender debited: the loan it settles
+  const [creditLoan, setCreditLoan] = useState<LenderLoanDraft>(emptyLenderLoan);
+  const [debitSettle, setDebitSettle] = useState<SettleDraft>(emptySettle);
   // the day it's for: today to start with (the admin may go back as far as needed)
   const [day, setDay] = useState(() => indiaDay(new Date()));
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
@@ -47,6 +51,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
   useEffect(() => setTried(false), [amount, debitId, creditId, newDebit, newCredit]);
+  // another ledger on a side: its loan part starts again
+  useEffect(() => setDebitSettle(emptySettle()), [debitId]);
+  useEffect(() => setCreditLoan(emptyLenderLoan()), [creditId]);
   // the debit picked as the credit: the credit starts again (never the same ledger on both sides)
   useEffect(() => {
     if (creditId !== null && creditId === debitId) setCreditId(null);
@@ -63,8 +70,16 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   };
   // a side is done with a ledger picked, or a new one with its head and a name no ledger has
   const newDone = (made: NewLedger | null) => !!made?.head && made.name.trim() !== "" && !nameTaken(made.name);
-  const debitDone = !!debit || newDone(newDebit);
-  const creditDone = !!credit || newDone(newCredit);
+  // a lender's ledger: the lender it is (its loans are on it)
+  const lenderOf = (l: typeof debit) => (l && l.masterKey === "lenders" && l.referenceId ? l.referenceId : null);
+  const debitLender = lenderOf(debit);
+  const creditLender = lenderOf(credit);
+  // a lender's side is done once its loan is: the one settled, or the new one's account and terms
+  const debitDone = (!!debit && (!debitLender || settleOk(debitSettle, day))) || newDone(newDebit);
+  const creditDone = (!!credit && (!creditLender || lenderLoanOk(creditLoan, day))) || newDone(newCredit);
+  // a lender debited: never more than is left on the loan it settles
+  const cap = debitLender ? settleCap(debitSettle) : null;
+  const overCap = cap !== null && value > cap;
   // what a side reads as in the summary
   const sideName = (picked: typeof debit, made: NewLedger | null) => (picked ? nameOf(picked) : made?.name.trim() ? titleCase(made.name.trim()) : null);
 
@@ -72,7 +87,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const complete: Record<OtherStep, boolean> = {
     debit: debitDone,
     credit: creditDone,
-    amount: value > 0,
+    amount: value > 0 && !overCap,
     details: remarks.trim() !== "" && day !== "",
   };
   const [at, setAt] = useState<OtherStep>("debit");
@@ -122,17 +137,21 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // one picked from the list moves on by itself; a new one waits for its head and Next
   function pickDebit(id: string | null) {
     setDebitId(id);
-    if (id !== null) show("credit");
+    // (a lender's waits for the loan it settles)
+    if (id !== null && !lenderOf(ledgers?.find((l) => l.id === id))) show("credit");
   }
   function pickCredit(id: string | null) {
     setCreditId(id);
-    if (id !== null) show("amount");
+    // (a lender's waits for its loan's account and terms)
+    if (id !== null && !lenderOf(ledgers?.find((l) => l.id === id))) show("amount");
   }
 
   const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
   const missingOf = (s: OtherStep) => {
     if (s === "details") return t("missing.remarks");
-    if (s === "amount") return t("missing.amount");
+    if (s === "amount") return overCap ? t("loan.onlyCan", { amount: rupees(cap!) }) : t("missing.amount");
+    if (s === "debit" && debit && debitLender) return t("missing.settle");
+    if (s === "credit" && credit && creditLender) return t("missing.loan");
     const made = s === "debit" ? newDebit : newCredit;
     if (!made) return t(`missing.${s}`);
     return made.name.trim() === "" ? t("missing.name") : nameTaken(made.name) ? t("errors.taken") : t("missing.head");
@@ -167,6 +186,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
         newCreditLedger: newCredit ? { name: newCredit.name.trim(), head: newCredit.head! } : null,
         amount: value,
         remarks,
+        newLoan: creditLender ? lenderLoanInput(creditLoan) : null,
+        settleLoan: debitLender
+          ? debitSettle.dueId !== null
+            ? { dueId: debitSettle.dueId, oldLoan: null }
+            : { dueId: null, oldLoan: { amount: Number(debitSettle.amount), dated: debitSettle.dated, terms: lenderLoanInput(debitSettle.loan) } }
+          : null,
       });
       // on to its own page; replace, so going back doesn't land on the filled form
       router.replace(`/transaction/other/${o.transactionId}`);
@@ -221,6 +246,13 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     debit,
     credit,
     debitDone,
+    debitLender,
+    creditLender,
+    creditLoan,
+    setCreditLoan,
+    debitSettle,
+    setDebitSettle,
+    cap,
     complete,
     steps: STEPS,
     current,

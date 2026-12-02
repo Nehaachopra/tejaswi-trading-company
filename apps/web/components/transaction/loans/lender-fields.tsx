@@ -114,9 +114,73 @@ export function BankNamePick({
   );
 }
 
+// a bank's name as a search over every bank, listed in two columns as the lender search lists them; one the list
+// doesn't have is used as typed. Picked, it shows as a picked card with Change
+export function BankSearchList({
+  value,
+  onChange,
+  invalid,
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  invalid: boolean;
+}) {
+  const t = useTranslations("transactions.lender");
+  const tf = useTranslations("accounts.party.form");
+  const directory = useBankDirectory(false);
+  const [search, setSearch] = useState("");
+  const names: readonly string[] =
+    directory.bankNames && directory.bankNames.length > 0 ? directory.bankNames : BANKS;
+  const needle = search.trim().toLowerCase();
+  const shown = names.filter((n) => needle === "" || n.toLowerCase().includes(needle));
+  const exact = shown.some((n) => n.toLowerCase() === needle);
+
+  // picked: its name, Change back to the search
+  if (value.trim() !== "")
+    return (
+      <PickedCard oneLine onChange={() => onChange("")}>
+        <span className="min-w-0 flex-1 truncate font-semibold">{value}</span>
+      </PickedCard>
+    );
+
+  return (
+    <div className="flex flex-col gap-2">
+      {/* the search, its mic beside */}
+      <label className={cn(PICK_SEARCH, fieldClass(invalid))}>
+        <Search className="size-4 shrink-0" aria-hidden />
+        <input
+          type="search"
+          value={search}
+          maxLength={NAME_MAX}
+          aria-label={t("searchBank")}
+          placeholder={t("searchBank")}
+          onChange={(e) => setSearch(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-chestnut/60"
+        />
+        <MicButton onText={setSearch} />
+      </label>
+      {/* every bank matching it, two to a line; one not listed used as typed */}
+      <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
+        {shown.map((n) => (
+          <button key={n} type="button" onClick={() => onChange(titleCase(n.toLowerCase()))} className={PICK_ROW}>
+            <span className="min-w-0 flex-1 truncate font-semibold">{titleCase(n.toLowerCase())}</span>
+          </button>
+        ))}
+        {needle !== "" && !exact && (
+          <div className={PICK_NEW}>
+            <button type="button" onClick={() => onChange(search.trim().slice(0, NAME_MAX))} className={ADD_ON_IVORY}>
+              <Plus className="size-4" aria-hidden /> {tf("useTyped", { text: search.trim() })}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // a bank's branch, from the branches the directory has for it, searched as typed (by branch or city); one it doesn't
 // list can be typed into the search and used as it is
-function BranchPick({
+export function BranchPick({
   bank,
   value,
   onChange,

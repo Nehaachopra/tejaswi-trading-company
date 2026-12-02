@@ -1,9 +1,12 @@
 "use client";
 
 import { IndianRupee } from "lucide-react";
+import { useState } from "react";
 
+import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
+import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { fieldRow, input } from "../shared/form-basics";
@@ -22,11 +25,19 @@ export function CreditCard() {
   return <JournalLedgerSearch side="credit" value={creditId} onPick={pickCredit} made={newCredit} onMade={setNewCredit} except={debitId} />;
 }
 
-// the amount, a row: its name on the left, the box on the right (half the width on a wider screen)
+// the amount, a row: its name on the left, the box on the right (half the width on a wider screen). A lender debited:
+// cut at what's left on the loan it settles while typing, with a line saying so
 export function AmountCard() {
-  const { tc, amount, setAmount, value, tried } = useOtherEntry();
+  const { t, tc, amount, setAmount, value, tried, cap } = useOtherEntry();
+  const [capped, setCapped] = useState(false);
   const filled = value > 0;
+  const type = (v: string) => {
+    const over = cap !== null && Number(v) > cap;
+    setCapped(over);
+    setAmount(over ? String(cap) : v);
+  };
   return (
+    <>
     <label className={cn(fieldRow, "sm:w-[calc(50%-0.75rem)]")}>
       <span>
         {tc("q.amount")}
@@ -39,7 +50,7 @@ export function AmountCard() {
           <NumberInput
             id="amount-field"
             value={amount}
-            onChange={setAmount}
+            onChange={type}
             decimals={2}
             maxDigits={13}
             placeholder="0"
@@ -49,5 +60,7 @@ export function AmountCard() {
         </div>
       </div>
     </label>
+    {(capped || (cap !== null && value > cap)) && <FieldMessage className="mt-0">{t("loan.onlyCan", { amount: rupees(cap!) })}</FieldMessage>}
+    </>
   );
 }

@@ -1814,7 +1814,6 @@
       "branchMissing": "Pick the branch.",
       "location": "Location (optional)",
       "nbfcNameMissing": "Enter the lender's name.",
-      "panBad": "A PAN looks like ABCDE1234F.",
       "cancel": "Cancel",
       "fillMarked": "Fill in what's marked in red."
     },
@@ -1919,7 +1918,11 @@
         "credit": "Pick the ledger to credit.",
         "remarks": "Write the narration: why this entry is made.",
         "head": "Pick the type the new ledger sits under.",
-        "name": "Type the new ledger’s name."
+        "name": "Type the new ledger’s name.",
+        "loan": "Fill in the loan account number and its terms.",
+        "settle": "Pick the loan this settles, or add it.",
+        "kind": "Pick the account type.",
+        "entity": "Pick the entity type."
       },
       "debit": "Debit",
       "credit": "Credit",
@@ -1971,7 +1974,22 @@
         "lender": "Lender"
       },
       "cancel": "Cancel",
-      "otherHeads": "Under other heads"
+      "otherHeads": "Under other heads",
+      "loan": {
+        "newHeading": "New loan",
+        "whichHeading": "Which loan",
+        "search": "Search loans",
+        "none": "No loans with this lender yet.",
+        "add": "New loan",
+        "amountLeft": "Amount left",
+        "onlyCan": "Only {amount} can be settled."
+      },
+      "addEntity": {
+        "party": "New party",
+        "transporter": "New transporter",
+        "landlord": "New landlord",
+        "lender": "New lender"
+      }
     },
     "salary": {
       "voucher": {

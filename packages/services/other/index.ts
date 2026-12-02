@@ -1,13 +1,25 @@
 import { TRPCError } from "@trpc/server";
 import { asc, db, eq, sql } from "@repo/database";
-import { ledgerEntriesTable, ledgersTable, othersTable, transactionsTable } from "@repo/database/schema";
+import { ledgerEntriesTable, ledgersTable, lendersTable, othersTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import DueService from "../due";
 import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type LenderLoanTermsModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
+
+// a day in India, as YYYY-MM-DD
+const indiaDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+
+// a lender loan's terms as the dues take them: interest (rate, how often, due back by), or EMIs
+const termsOf = (l: LenderLoanTermsModel) => ({
+  dueOn: l.emiCount === null ? l.dueOn : null,
+  interestRate: l.emiCount === null ? l.interestRate : null,
+  frequency: l.emiCount === null ? l.frequency : null,
+  emiCount: l.emiCount,
+});
 
 // Others: a journal entry for anything no other page covers (depreciation, a provision, GST set off, a correction): one
 // ledger debited and another credited with the same amount: our own heads or any entity's. Dated as a receipt is
@@ -17,7 +29,15 @@ export default class OtherService {
   constructor(
     private readonly accounts = new AccountsService(),
     private readonly transactions = new TransactionService(),
+    private readonly dues = new DueService(),
   ) {}
+
+  // the bank or NBFC a ledger is, if it's a lender's
+  private async lenderOf(tx: Tx, ledger: { referenceTable: string | null; referenceId: string | null }) {
+    if (ledger.referenceTable !== "lenders" || !ledger.referenceId) return null;
+    const [lender] = await tx.select().from(lendersTable).where(eq(lendersTable.id, ledger.referenceId));
+    return lender ?? null;
+  }
 
   // a ledger an entry can use: active and one of our own heads
   private async journalLedgerIn(tx: Tx, id: string) {
@@ -49,6 +69,17 @@ export default class OtherService {
       const debitId = input.debitLedgerId ?? (await this.accounts.createLedgerIn(tx, input.newDebitLedger!));
       const creditId = input.creditLedgerId ?? (await this.accounts.createLedgerIn(tx, input.newCreditLedger!));
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
+      // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans
+      const [debitLender, creditLender] = [await this.lenderOf(tx, debit), await this.lenderOf(tx, credit)];
+      if (!!creditLender !== !!input.newLoan)
+        throw new TRPCError({ code: "BAD_REQUEST", message: creditLender ? "A loan from a lender needs its account number and terms." : "Only a lender credited takes a loan." });
+      if (!!debitLender !== !!input.settleLoan)
+        throw new TRPCError({ code: "BAD_REQUEST", message: debitLender ? "Pick the loan this settles." : "Only a lender debited settles a loan." });
+      const day = indiaDay(input.dateTime);
+      if (input.newLoan?.dueOn && input.newLoan.dueOn < day) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
+      const old = input.settleLoan?.oldLoan;
+      if (old && old.dated > day) throw new TRPCError({ code: "BAD_REQUEST", message: "An old loan is taken on or before the entry's day." });
+      if (old?.terms.dueOn && old.terms.dueOn < old.dated) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
       const t = await this.transactions.create(
         tx,
         {
@@ -63,6 +94,45 @@ export default class OtherService {
         },
         actor,
       );
+      // a lender credited: the loan it took, made by this entry
+      if (creditLender && input.newLoan) {
+        const l = input.newLoan;
+        const terms = termsOf(l);
+        await this.dues.createIn(tx, {
+          kind: "loanTaken",
+          party: null,
+          lender: { id: creditLender.id, name: creditLender.name, type: creditLender.type, loanAccountNumber: l.loanAccountNumber, emiAmount: l.emiAmount },
+          transactionId: t.id,
+          amount: input.amount,
+          dueOn: terms.dueOn,
+          terms: terms.emiCount === null ? { interestRate: terms.interestRate!, frequency: terms.frequency!, lenderType: creditLender.type } : null,
+          emiCount: terms.emiCount,
+        });
+      }
+      // a lender debited: the loan it settles (one from before the app added first), never by more than is left
+      if (debitLender && input.settleLoan) {
+        const s = input.settleLoan;
+        const dueId =
+          s.dueId ??
+          (await this.dues.addOldIn(
+            tx,
+            {
+              kind: "loanTaken",
+              partyLedgerId: null,
+              newParty: null,
+              lender: { lenderId: debitLender.id, newLender: null, loanAccountNumber: s.oldLoan!.terms.loanAccountNumber, emiAmount: s.oldLoan!.terms.emiAmount },
+              amount: s.oldLoan!.amount,
+              dated: s.oldLoan!.dated,
+              ...termsOf(s.oldLoan!.terms),
+              lenderType: debitLender.type,
+              remarks: null,
+            },
+            actor,
+          ));
+        const { due } = await this.dues.loanIn(tx, dueId, "loanTaken");
+        if (due.lenderId !== debitLender.id) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this lender's." });
+        await this.dues.settleLoanIn(tx, due, t.id, input.amount);
+      }
       // the two ledgers' names as they are now, so it reads the same on any later date
       await tx.insert(othersTable).values({
         transactionId: t.id,
