@@ -49,6 +49,9 @@ export function ReceiptSuccess({
   const tVoucher = useTranslations("transactions.voucher");
   // TDS, as the forms name it
   const tChat = useTranslations("transactions.chat");
+  // where money moved, named once: Cash, Bank, or Cash + Bank (never account by account)
+  const placeLabel = (settledIn: "cash" | "bank" | "cashAndBank") =>
+    settledIn === "cash" ? tVoucher("cash") : settledIn === "bank" ? tVoucher("bank") : `${tVoucher("cash")} + ${tVoucher("bank")}`;
   // a loan given, an expense and a tax: named as on the payment's voucher (Loan given, Expense: Electricity paid, Tax:
   // CGST paid)
   const particulars = useTranslations("transactions.payment.voucher.particulars");
@@ -175,13 +178,41 @@ export function ReceiptSuccess({
   // what was handed over (paid, or received from a customer), and with more than was owed, its parts as the voucher
   // has them: towards the due (its TDS taken out, so the parts add up to what was handed over) and the advance
   // (a supplier's or customer's always shows both parts: nothing past the due is an advance of 0)
+  // With TDS taken out, the row is all it settles (TDS included) and flows into what moved (Cash, Bank or Cash + Bank,
+  // named once), the TDS and any advance, as an expense's
   const handedOf = (
     label: string,
-    r: { amount: number; tdsAmount: number | null; split: { due: number; advance: number } | null },
+    r: {
+      amount: number;
+      tdsAmount: number | null;
+      settledIn: "cash" | "bank" | "cashAndBank";
+      split: { due: number; advance: number } | null;
+    },
     withParts: boolean,
   ) => {
-    const due = r.split ? Math.max(0, Math.round((r.split.due - (r.tdsAmount ?? 0)) * 100) / 100) : r.amount;
-    return { label, amount: r.amount, parts: withParts ? { due, advance: Math.round((r.amount - due) * 100) / 100 } : null };
+    const tds = r.tdsAmount ?? 0;
+    const due = r.split ? Math.max(0, Math.round((r.split.due - tds) * 100) / 100) : r.amount;
+    const advance = withParts ? Math.round((r.amount - due) * 100) / 100 : 0;
+    if (tds > 0)
+      return {
+        label,
+        amount: Math.round((r.amount + tds) * 100) / 100,
+        parts: [
+          { key: "place", label: placeLabel(r.settledIn), amount: Math.round((r.amount - advance) * 100) / 100 },
+          { key: "tds", label: tChat("sum.tds"), amount: tds },
+          ...(advance > 0 ? [{ key: "advance", label: tf("advancePart"), amount: advance }] : []),
+        ],
+      };
+    return {
+      label,
+      amount: r.amount,
+      parts: withParts
+        ? [
+            { key: "due", label: tf("due"), amount: due },
+            { key: "advance", label: tf("advancePart"), amount: advance },
+          ]
+        : null,
+    };
   };
   // a loan received, or a loan repaid to us: its amount, as a loan repaid's row
   const loanTaken = flow === "receipt" && receiptGet.saved?.receivedFor === "loanTaken" ? receiptGet.saved : null;
@@ -224,12 +255,7 @@ export function ReceiptSuccess({
               ? [
                   {
                     key: "paid",
-                    label:
-                      paid.settledIn === "cash"
-                        ? tVoucher("cash")
-                        : paid.settledIn === "bank"
-                          ? tVoucher("bank")
-                          : `${tVoucher("cash")} + ${tVoucher("bank")}`,
+                    label: placeLabel(paid.settledIn),
                     amount: paid.amount,
                   },
                   { key: "tds", label: tChat("sum.tds"), amount: paid.tdsAmount ?? 0 },
@@ -329,14 +355,7 @@ export function ReceiptSuccess({
                 <span className="text-sm font-semibold">{handed.label}</span>
                 <span className="font-heading text-xl font-bold">{rupees(handed.amount)}</span>
               </p>
-              {handed.parts && (
-                <FlowParts
-                  parts={[
-                    { key: "due", label: tf("due"), amount: handed.parts.due },
-                    { key: "advance", label: tf("advancePart"), amount: handed.parts.advance },
-                  ]}
-                />
-              )}
+              {handed.parts && <FlowParts parts={handed.parts} />}
             </div>
           )}
 
