@@ -114,18 +114,19 @@ export function BankNamePick({
   );
 }
 
-// what's picked from a search list, as a filled box with a × at its end (as a date's) that takes it off
+// what's picked from a search list, as a box filled chestnut (as a pick is) with a × at its end (as a date's) that
+// takes it off
 function PickedBox({ value, clearLabel, onClear }: { value: string; clearLabel: string; onClear: () => void }) {
   return (
-    <span className="relative block">
-      <span className={cn("flex min-h-11 w-full items-center px-3 pr-11 text-base", fieldClass(false))}>
+    <span className="relative block text-ivory">
+      <span className="flex min-h-11 w-full items-center rounded-control bg-chestnut px-3 pr-11 text-base font-semibold">
         <span className="min-w-0 truncate">{value}</span>
       </span>
       <button
         type="button"
         onClick={onClear}
         aria-label={clearLabel}
-        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control hover:bg-chestnut/10"
+        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control hover:bg-ivory/15"
       >
         <X className="size-4" aria-hidden />
       </button>
