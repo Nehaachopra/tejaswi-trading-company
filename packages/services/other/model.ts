@@ -58,9 +58,12 @@ export type LenderLoanTermsModel = z.infer<typeof lenderLoanTermsModel>;
 const settleLoanModel = z
   .object({
     dueId: z.string().uuid().nullable().default(null),
+    // the picked loan's terms changed with Edit terms: rewritten when the entry is saved
+    terms: lenderLoanTermsModel.nullable().default(null),
     oldLoan: z.object({ amount: amountModel, dated: dayModel, terms: lenderLoanTermsModel }).nullable().default(null),
   })
-  .refine((s) => (s.dueId === null) !== (s.oldLoan === null), { message: "Pick the loan, or add it.", path: ["dueId"] });
+  .refine((s) => (s.dueId === null) !== (s.oldLoan === null), { message: "Pick the loan, or add it.", path: ["dueId"] })
+  .refine((s) => s.terms === null || s.dueId !== null, { message: "Only a picked loan's terms change.", path: ["terms"] });
 
 // a journal entry for anything no other page covers (Others): one ledger (our own head or an entity's) debited and
 // another credited with the same amount, each an existing one or a new one made in the same save; dated as a receipt is, with the reason why

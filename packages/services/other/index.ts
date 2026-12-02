@@ -166,6 +166,8 @@ export default class OtherService {
           ));
         const { due } = await this.dues.loanIn(tx, dueId, "loanTaken");
         if (due.lenderId !== debitLender.id) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this lender's." });
+        // its terms changed with Edit terms in the form: rewritten now, with the entry
+        if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });
         await this.dues.settleLoanIn(tx, due, t.id, input.amount);
       }
       // the two ledgers' names as they are now, so it reads the same on any later date

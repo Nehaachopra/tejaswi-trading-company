@@ -170,6 +170,28 @@ export default class DueService {
     return { ...due, left, overdue: left > 0 && due.dueOn !== null && due.dueOn < todayInIndia() };
   }
 
+  // inside a save: an open lender's loan given new terms (Others: Edit terms on the loan it settles), its account and
+  // either its interest (rate, how often, due back by) or its EMIs
+  async retermIn(tx: Tx, dueId: string, t: { loanAccountNumber: string; interestRate: number | null; frequency: "monthly" | "quarterly" | "half_yearly" | "yearly" | null; dueOn: string | null; emiAmount: number | null; emiCount: number | null }) {
+    const [due] = await this.open(tx, eq(duesTable.id, dueId), true);
+    if (!due || due.lenderId === null) throw new TRPCError({ code: "NOT_FOUND", message: "That loan isn't open." });
+    const emi = t.emiCount !== null;
+    const taken = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(due.dated);
+    if (!emi && t.dueOn !== null && t.dueOn < taken) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
+    await tx
+      .update(duesTable)
+      .set({
+        loanAccountNumber: t.loanAccountNumber,
+        repayment: emi ? "emi" : "interest",
+        emiAmount: emi && t.emiAmount !== null ? fromPaise(toPaise(t.emiAmount)) : null,
+        emiCount: emi ? t.emiCount : null,
+        interestRate: !emi && t.interestRate !== null ? t.interestRate.toFixed(2) : null,
+        frequency: emi ? null : t.frequency,
+        dueOn: emi ? null : t.dueOn,
+      })
+      .where(eq(duesTable.id, dueId));
+  }
+
   // the dues matching `where`, with what's left of each (settled ones too)
   private async dues(q: Tx | typeof db, where: SQL | undefined, lock = false) {
     const query = q
@@ -194,6 +216,7 @@ export default class DueService {
           branch,
           loanAccountNumber: d.loanAccountNumber,
           emiAmount: d.emiAmount === null ? null : Number(d.emiAmount),
+          emiCount: d.emiCount,
           transactionId: d.transactionId,
           assignedId: t.assignedId,
           dated: t.dateTime,

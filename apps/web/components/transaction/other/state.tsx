@@ -171,7 +171,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     if (s === "amount") return overCap ? t("loan.onlyCan", { amount: rupees(cap!) }) : t("missing.amount");
     // (a loan filled in but its terms not saved: Save them first)
     if (s === "debit" && (debit || newDebitEntity) && debitIsLender)
-      return debitSettle.adding && !debitSettle.saved && oldLoanOk(debitSettle, day) ? t("loan.saveFirst") : t("missing.settle");
+      return (debitSettle.adding && !debitSettle.saved && oldLoanOk(debitSettle, day)) || (debitSettle.dueId !== null && debitSettle.termsOpen)
+        ? t("loan.saveFirst")
+        : t("missing.settle");
     if (s === "credit" && (credit || newCreditEntity) && creditIsLender)
       return !creditLoan.saved && lenderLoanOk(creditLoan, day) ? t("loan.saveFirst") : t("missing.loan");
     const made = s === "debit" ? newDebit : newCredit;
@@ -215,7 +217,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
         newLoan: creditIsLender ? lenderLoanInput(creditLoan) : null,
         settleLoan: debitIsLender
           ? debitSettle.dueId !== null
-            ? { dueId: debitSettle.dueId, oldLoan: null }
+            ? { dueId: debitSettle.dueId, terms: debitSettle.termsEdited ? lenderLoanInput(debitSettle.loan) : null, oldLoan: null }
             : { dueId: null, oldLoan: { amount: Number(debitSettle.amount), dated: debitSettle.dated, terms: lenderLoanInput(debitSettle.loan) } }
           : null,
       });

@@ -85,14 +85,17 @@ export type SettleDraft = {
   loan: LenderLoanDraft;
   saved: boolean;
   before: SettleDraft | null;
+  // a picked loan's terms: open under it (Edit terms), and changed (kept in `loan`, sent with the entry)
+  termsOpen: boolean;
+  termsEdited: boolean;
 };
 
-export const emptySettle = (): SettleDraft => ({ dueId: null, left: 0, adding: false, amount: "", dated: "", loan: emptyLenderLoan(), saved: false, before: null });
+export const emptySettle = (): SettleDraft => ({ dueId: null, left: 0, adding: false, amount: "", dated: "", loan: emptyLenderLoan(), saved: false, before: null, termsOpen: false, termsEdited: false });
 
 // an old loan added here: what's left, when it was taken (on or before the entry's day), its account and terms
 export const oldLoanOk = (d: SettleDraft, day: string) => Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated);
 
-export const settleOk = (d: SettleDraft, day: string) => d.dueId !== null || (d.adding && d.saved && oldLoanOk(d, day));
+export const settleOk = (d: SettleDraft, day: string) => (d.dueId !== null && !d.termsOpen) || (d.adding && d.saved && oldLoanOk(d, day));
 
 // a loan's terms in words, as its picked card shows them: its EMIs, or its rate and how often
 export function useTermsText() {
@@ -339,6 +342,28 @@ export function SettleLoanPart({
     l.emiAmount !== null ? `${tr("repayments.emi")} ${rupees(l.emiAmount)}` : l.interestRate !== null ? `${l.interestRate}% ${l.frequency ? tloan(`frequencies.${l.frequency}`) : ""}` : "";
   const change = () => onChange(emptySettle());
   const termsText = useTermsText();
+  const tag = useTranslations("transactions.other");
+  // a picked loan's terms as the form takes them, from the loan as saved
+  const draftOf = (l: (typeof all)[number]): LenderLoanDraft => ({
+    ...emptyLenderLoan(),
+    account: l.loanAccountNumber ?? "",
+    repayment: l.emiAmount !== null ? "emi" : "interest",
+    terms: { rate: l.interestRate === null ? "" : String(l.interestRate), frequency: l.frequency },
+    dueOn: l.dueOn ?? "",
+    emi: l.emiAmount === null ? "" : String(l.emiAmount),
+    emiCount: l.emiCount === null ? "" : String(l.emiCount),
+  });
+  const takenDay = picked ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(picked.dated)) : day;
+  // Save under a picked loan's terms: kept (they're rewritten with the entry); Cancel gives back how they were
+  const savePicked = () => {
+    if (!lenderLoanOk(draft.loan, takenDay)) return setMine(true);
+    setMine(false);
+    onChange({ termsOpen: false, termsEdited: true, before: null });
+  };
+  const cancelPicked = () => {
+    setMine(false);
+    onChange(draft.before ? { ...draft.before, termsOpen: false, before: null } : { termsOpen: false });
+  };
   // an old loan added: Save tapped with something wrong shows it in red; Save folds it into its card, Cancel gives back
   // what was saved (first time: back to the loans, or for a new lender empty again). Only the form keeps it
   const [mine, setMine] = useState(false);
@@ -360,13 +385,26 @@ export function SettleLoanPart({
       <h3 className={cn(SECTION_TITLE, "pt-2")}>{lenderId === null ? tr("loanTermsHeading") : t("whichHeading")}</h3>
 
       {/* one picked: its account and terms, what's left on the right, then Change */}
+      {/* (Edit terms beside Change: its terms open under it, kept in the form and changed only with the entry; once
+          changed, the new ones show with Edited) */}
       {picked && (
-        <PickedCard aside={<span className="shrink-0 tabular font-semibold">{rupees(picked.left)}</span>} onChange={change}>
+        <PickedCard
+          aside={<span className="shrink-0 tabular font-semibold">{rupees(picked.left)}</span>}
+          more={draft.termsOpen ? undefined : { label: tloan("editTerms"), onClick: () => onChange({ termsOpen: true, before: draft, loan: draft.termsEdited ? draft.loan : draftOf(picked) }) }}
+          onChange={change}
+        >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">{picked.loanAccountNumber}</span>
-            <span className="text-xs">{termsOf(picked)}</span>
+            <span className="min-w-0 truncate font-heading text-base font-bold">{draft.termsEdited ? draft.loan.account : picked.loanAccountNumber}</span>
+            <span className="text-xs">{draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}</span>
+            {draft.termsEdited && <span className="text-xs opacity-80">{tag("editedTag")}</span>}
           </span>
         </PickedCard>
+      )}
+      {picked && draft.termsOpen && (
+        <>
+          <LenderLoanFields draft={draft.loan} onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })} tried={red} from={takenDay} />
+          <TermsButtons onCancel={cancelPicked} onSave={savePicked} wrong={mine && !lenderLoanOk(draft.loan, takenDay) ? tag("missing.loan") : null} nudge={tried && lenderLoanOk(draft.loan, takenDay)} />
+        </>
       )}
 
       {/* one from before the app: "New loan" with Change (none for a new lender: it has no others to pick), then what's

@@ -67,6 +67,8 @@ export const dueModel = z.object({
   branch: z.string().nullable(),
   loanAccountNumber: z.string().nullable(),
   emiAmount: z.number().nullable(),
+  // an EMI loan's number of EMIs
+  emiCount: z.number().nullable(),
   // the transaction that made it (an old due's is OT…), and its date
   transactionId: idModel,
   assignedId: z.string(),
