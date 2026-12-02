@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronRight, Clock, Hash, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, ChevronRight, Clock, Hash, Package, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -23,6 +23,7 @@ const when = (at: Date, locale: string) => {
 export function HistoryRow({ row }: { row: HistoryRowData }) {
   const t = useTranslations("history");
   const tt = useTranslations("accounts.types");
+  const td = useTranslations("transactions.drawing.kinds");
   const locale = useLocale();
   const cancelled = row.status === "cancelled";
   return (
@@ -67,6 +68,13 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
               <span className="flex items-center gap-1">
                 {row.transactedIn === "credit" ? <Clock className="size-3.5" aria-hidden /> : <Wallet className="size-3.5" aria-hidden />}
                 {t(row.transactedIn === "credit" ? "paidCredit" : "paidCash")}
+              </span>
+            )}
+            {/* a drawing: Money or Goods, beside when */}
+            {row.drawnAs && (
+              <span className="flex items-center gap-1">
+                {row.drawnAs === "goods" ? <Package className="size-3.5" aria-hidden /> : <Banknote className="size-3.5" aria-hidden />}
+                {td(row.drawnAs)}
               </span>
             )}
           </span>

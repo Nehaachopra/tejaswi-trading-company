@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, db, desc, eq, gte, ilike, inArray, lt, lte, ne, or, sql } from "@repo/database";
-import { dueSettlementsTable, duesTable, gstReturnFilingsTable, ledgerEntriesTable, ledgersTable, productGodownsTable, receiptsTable, saleOrderProductsTable, saleOrdersTable, purchaseProductsTable, purchaseReturnProductsTable, purchaseReturnsTable, purchasesTable, returnDeliveriesTable, saleProductsTable, saleReturnProductsTable, saleReturnsTable, salesTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
+import { drawingsTable, dueSettlementsTable, duesTable, gstReturnFilingsTable, ledgerEntriesTable, ledgersTable, productGodownsTable, receiptsTable, saleOrderProductsTable, saleOrdersTable, purchaseProductsTable, purchaseReturnProductsTable, purchaseReturnsTable, purchasesTable, returnDeliveriesTable, saleProductsTable, saleReturnProductsTable, saleReturnsTable, salesTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 
 import LedgerEngine from "../accounts/engine";
 import type { ActorModel, PostingLine } from "../accounts/model";
@@ -337,6 +337,7 @@ export default class TransactionService {
       ...(await this.purchaseReturnedOf(rows.filter((t) => t.type === "purchase").map((t) => t.id))),
     ]);
     const paidIn = await this.paidInOf(rows);
+    const drawn = await this.drawnAsOf(rows);
     return rows.map((t) => ({
       id: t.id,
       type: t.type,
@@ -351,6 +352,7 @@ export default class TransactionService {
       lastEditedByName: edits.get(t.id)?.by ?? null,
       returned: returned.get(t.id) ?? null,
       transactedIn: paidIn.get(t.id) ?? null,
+      drawnAs: drawn.get(t.id) ?? null,
       salaryPaid: t.type === "salary" && t.subType === "salary",
     }));
   }
@@ -366,6 +368,16 @@ export default class TransactionService {
     if (purchaseIds.length)
       for (const p of await db.select({ id: purchasesTable.transactionId, kind: purchasesTable.transactedIn }).from(purchasesTable).where(inArray(purchasesTable.transactionId, purchaseIds)))
         out.set(p.id, p.kind as "cash" | "credit");
+    return out;
+  }
+
+  // each drawing's kind: money or goods (other types: none)
+  private async drawnAsOf(rows: { id: string; type: string }[]) {
+    const out = new Map<string, "money" | "goods">();
+    const ids = rows.filter((t) => t.type === "drawing").map((t) => t.id);
+    if (ids.length)
+      for (const d of await db.select({ id: drawingsTable.transactionId, type: drawingsTable.drawingType }).from(drawingsTable).where(inArray(drawingsTable.transactionId, ids)))
+        out.set(d.id, d.type === "cash" ? "money" : "goods");
     return out;
   }
 
@@ -796,6 +808,7 @@ export default class TransactionService {
             ? ((await this.purchaseReturnedOf([t.id])).get(t.id) ?? null)
             : null,
       transactedIn: (await this.paidInOf([t])).get(t.id) ?? null,
+      drawnAs: (await this.drawnAsOf([t])).get(t.id) ?? null,
       salaryPaid: t.type === "salary" && t.subType === "salary",
       returns: t.type === "sale" ? await this.returnsOf(t.id) : t.type === "purchase" ? await this.purchaseReturnsOf(t.id) : [],
       replacementFor: await this.replacementFor(t.id, t.type),
