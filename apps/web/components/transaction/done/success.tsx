@@ -58,6 +58,8 @@ export function ReceiptSuccess({
   const particulars = useTranslations("transactions.payment.voucher.particulars");
   const ownDrawing = useTranslations("transactions.drawing.success");
   const tdr = useTranslations("transactions.drawing");
+  // a goods drawing's Items, as a sale's cart names them
+  const tSale = useTranslations("transactions.sale");
   const own =
     flow === "drawing"
       ? ownDrawing
@@ -412,16 +414,12 @@ export function ReceiptSuccess({
             </div>
           )}
 
-          {/* goods drawn: their cost and the GST reversed on them, a row each in one box */}
+          {/* goods drawn: only how many items (pack sizes) were taken */}
           {dr && dr.kind === "goods" && (
             <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
-              <p className="flex items-baseline justify-between gap-4 border-b border-chestnut/15 py-3">
-                <span className="text-sm font-semibold">{tdr("cost")}</span>
-                <span className="font-heading text-xl font-bold">{rupees(dr.cost)}</span>
-              </p>
               <p className="flex items-baseline justify-between gap-4 py-3">
-                <span className="text-sm font-semibold">{tdr("gstReversed")}</span>
-                <span className="font-heading text-xl font-bold">{rupees(dr.itcReversal)}</span>
+                <span className="text-sm font-semibold">{tSale("items")}</span>
+                <span className="font-heading text-xl font-bold">{new Set(dr.lines.map((l) => l.productId)).size}</span>
               </p>
             </div>
           )}
