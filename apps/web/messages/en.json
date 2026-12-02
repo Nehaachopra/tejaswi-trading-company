@@ -1917,7 +1917,7 @@
         "amount": "Enter the amount.",
         "debit": "Pick the ledger to debit.",
         "credit": "Pick the ledger to credit.",
-        "remarks": "Say why this entry is made.",
+        "remarks": "Write the narration: why this entry is made.",
         "head": "Pick the head the new ledger sits under.",
         "name": "Type the new ledger’s name."
       },
@@ -1926,7 +1926,7 @@
       "pickLedger": "Pick a ledger",
       "searchLedger": "Search ledgers",
       "noLedger": "No ledger by that name.",
-      "why": "Why",
+      "why": "Narration",
       "whyHint": "e.g. Depreciation on the scale for 2026-27",
       "saving": "Saving…",
       "save": "Save entry",

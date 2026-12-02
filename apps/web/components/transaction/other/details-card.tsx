@@ -9,15 +9,15 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { indiaDay } from "../../account/balance";
-import { input, REMARKS_MAX } from "../shared/form-basics";
+import { fieldRow, input, REMARKS_MAX } from "../shared/form-basics";
 import { useOtherEntry } from "./state";
 
-// why the entry is made (required: a journal needs its reason)
+// the narration: why the entry is made (required: a journal needs its reason), a row as a sale's remarks
 export function DetailsCard() {
   const { t, remarks, setRemarks, tried } = useOtherEntry();
   const bad = tried && remarks.trim() === "";
   return (
-    <label className="flex flex-col gap-2.5 text-xs font-semibold">
+    <label className={fieldRow}>
       <span>
         {t("why")}
         <RequiredMark />
@@ -40,19 +40,22 @@ export function DetailsCard() {
   );
 }
 
-// the day (today to start with; never after it), then Save with the amount on it, and why a save failed
+// the day as a row, on the app's calendar (today to start with; never after it), then Save with the amount on it, and
+// why a save failed
 export function SaveBlock() {
   const { t, tc, day, setDay, tried, value, saving, creating, save, saveError } = useOtherEntry();
   const busy = saving || creating;
   const today = indiaDay(new Date());
   return (
     <>
-      <label className="mb-3 flex flex-col gap-2.5 text-xs font-semibold sm:max-w-72">
+      <label className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
         <span>
           {tc("q.date")}
           <RequiredMark />
         </span>
         <DateInput
+          calendar
+          calendarBeside
           value={day}
           max={today}
           // a day after today is left as it was

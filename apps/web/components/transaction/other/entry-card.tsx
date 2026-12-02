@@ -9,18 +9,18 @@ import { RequiredMark } from "~/components/ui/required-mark";
 import { cn } from "~/lib/utils";
 
 import { signed } from "../../account/balance";
-import { chip, input } from "../shared/form-basics";
+import { chip, fieldRow, input, pickRowTwo } from "../shared/form-basics";
 import { type NewLedger, useOtherEntry } from "./state";
 
-// the Entry card, laid out like a receipt's Amount card: on a phone one column; on a wider screen the amount on the
-// left, and the ledger debited and the one credited on the right, one under the other
+// the Entry card, every value a row (its name on the left, its box on the right): the amount first (half the width on
+// a wider screen), then the ledger debited and the one credited beside each other (one under the other on a phone)
 export function EntryCard() {
-  const { t, tc, amount, setAmount, value, tried, debitId, setDebitId, creditId, setCreditId, debit, credit, debitDone, newDebit, setNewDebit, newCredit, setNewCredit } =
+  const { t, tc, amount, setAmount, value, tried, debitId, setDebitId, creditId, setCreditId, debit, credit, newDebit, setNewDebit, newCredit, setNewCredit } =
     useOtherEntry();
   const filled = value > 0;
   return (
-    <div className="grid gap-4 sm:grid-cols-2 sm:items-start sm:gap-x-6">
-      <label className="flex min-w-0 flex-col gap-2.5 text-xs font-semibold">
+    <div className="flex flex-col gap-4">
+      <label className={cn(fieldRow, "sm:w-[calc(50%-0.75rem)]")}>
         <span>
           {tc("q.amount")}
           <RequiredMark />
@@ -37,27 +37,24 @@ export function EntryCard() {
               maxDigits={13}
               placeholder="0"
               aria-invalid={(tried && value === 0) || undefined}
-              className={cn(input(tried && value === 0), "min-h-14 pl-10 pr-3.5 font-heading text-2xl font-bold", filled && "bg-chestnut text-ivory caret-ivory")}
+              className={cn(input(tried && value === 0), "min-h-12 pl-10 pr-3.5 text-right font-heading text-xl font-bold tabular", filled && "bg-chestnut text-ivory caret-ivory")}
             />
           </div>
         </div>
       </label>
 
-      {/* the ledger debited, then (once it's picked, or a new one has its name and head) the one credited, any but the
-          debited one */}
-      <div className="flex min-w-0 flex-col gap-4">
-        <LedgerPick label={t("debit")} value={debitId} onPick={setDebitId} made={newDebit} onMade={setNewDebit} invalid={tried && !debit} />
-        {debitDone && (
+      {/* the ledger debited and the one credited (any but the debited one), beside each other */}
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-start sm:gap-x-6">
+        <LedgerPick label={t("debit")} value={debitId} onPick={setDebitId} made={newDebit} onMade={setNewDebit} invalid={tried && !debit && !newDebit} />
         <LedgerPick
           label={t("credit")}
           value={creditId}
           onPick={setCreditId}
           made={newCredit}
           onMade={setNewCredit}
-          invalid={tried && !credit}
+          invalid={tried && !credit && !newCredit}
           except={debitId}
         />
-        )}
       </div>
     </div>
   );
@@ -95,7 +92,8 @@ function LedgerPick({
 
   const nameBad = tried && !!made && made.name.trim() === "";
   return (
-    <div className="flex flex-col gap-2.5 text-xs font-semibold">
+    // a row: its name on the left, the dropdown on the right; a new ledger's name and head under the dropdown
+    <div className={pickRowTwo}>
       <span>
         {label}
         <RequiredMark />
