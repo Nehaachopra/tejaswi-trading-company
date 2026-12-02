@@ -1188,7 +1188,6 @@
         "loanTaken": "मिला ऋण",
         "loanReturned": "ऋण वापसी",
         "capital": "पूँजी",
-        "refund": "रिफ़ंड",
         "otherIncome": "अन्य आय",
         "interestReceived": "ब्याज मिला"
       },
@@ -1337,7 +1336,6 @@
         "loanPlain": "ऋण प्राप्त",
         "loanReturned": "ऋण वापसी",
         "capital": "पूँजी लगाई",
-        "refund": "रिफ़ंड प्राप्त",
         "interestReceived": "ब्याज मिला",
         "trading": "ट्रेडिंग",
         "advance": "अग्रिम प्राप्त",
@@ -1526,7 +1524,6 @@
         "loanGiven": "कर्ज़ दिया",
         "expense": "खर्च",
         "taxPaid": "टैक्स",
-        "refund": "रिफ़ंड",
         "interestPaid": "ब्याज दिया"
       },
       "chat": {
@@ -1602,7 +1599,6 @@
           "dueBy": "{date} तक लौटाना",
           "loanRepaid": "कर्ज़ चुकाया",
           "interest": "ब्याज दिया",
-          "refund": "रिफ़ंड दिया",
           "expensePaid": "खर्च: {head} का भुगतान",
           "taxPaid": "टैक्स: {head} का भुगतान",
           "advance": "अग्रिम भुगतान"

@@ -1188,7 +1188,6 @@
         "loanTaken": "ಪಡೆದ ಸಾಲ",
         "loanReturned": "ಕೊಟ್ಟ ಸಾಲ ವಾಪಸ್",
         "capital": "ಬಂಡವಾಳ",
-        "refund": "ರೀಫಂಡ್",
         "otherIncome": "ಇತರ ಆದಾಯ",
         "interestReceived": "ಬಡ್ಡಿ ಬಂದಿದೆ"
       },
@@ -1337,7 +1336,6 @@
         "loanPlain": "ಸಾಲ ಪಡೆದದ್ದು",
         "loanReturned": "ಸಾಲ ಮರುಪಾವತಿ",
         "capital": "ಬಂಡವಾಳ ಹಾಕಿದ್ದು",
-        "refund": "ರೀಫಂಡ್ ಬಂತು",
         "interestReceived": "ಬಡ್ಡಿ ಬಂದಿದೆ",
         "trading": "ಟ್ರೇಡಿಂಗ್",
         "advance": "ಮುಂಗಡ ಸ್ವೀಕೃತ",
@@ -1526,7 +1524,6 @@
         "loanGiven": "ಸಾಲ ಕೊಟ್ಟಿದ್ದು",
         "expense": "ಖರ್ಚು",
         "taxPaid": "ತೆರಿಗೆ",
-        "refund": "ಮರುಪಾವತಿ",
         "interestPaid": "ಬಡ್ಡಿ ಕೊಟ್ಟಿದ್ದು"
       },
       "chat": {
@@ -1602,7 +1599,6 @@
           "dueBy": "{date} ರೊಳಗೆ ಹಿಂತಿರುಗಿಸಬೇಕು",
           "loanRepaid": "ಸಾಲ ಮರುಪಾವತಿ",
           "interest": "ಬಡ್ಡಿ ಪಾವತಿ",
-          "refund": "ಮರುಪಾವತಿ ಕೊಟ್ಟಿದ್ದು",
           "expensePaid": "ಖರ್ಚು: {head} ಪಾವತಿ",
           "taxPaid": "ತೆರಿಗೆ: {head} ಪಾವತಿ",
           "advance": "ಮುಂಗಡ ಪಾವತಿ"

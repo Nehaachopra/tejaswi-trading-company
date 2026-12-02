@@ -676,13 +676,11 @@ export function usePaymentEntryState({
         ? "lenderUpi"
         : kind === "loanGiven"
           ? "borrowerUpi"
-          : kind === "refund"
-            ? "customerUpi"
-            : rent
-              ? "landlordUpi"
-              : headKey === "transport"
-                ? "transporterUpi"
-                : "payeeUpi";
+          : rent
+            ? "landlordUpi"
+            : headKey === "transport"
+              ? "transporterUpi"
+              : "payeeUpi";
   // their UPI ID for the QR: filled in with the one saved on them, or typed (a new one is saved on them with the payment)
   const [typedUpi, setTypedUpi] = useState("");
   const savedUpis = qrParty?.upiIds ?? [];

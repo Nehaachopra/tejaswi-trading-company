@@ -30,10 +30,9 @@ export const KINDS: ReceiptKind[] = [
   "interestReceived",
   "capital",
   "otherIncome",
-  "refund",
 ];
 export const PARTY_KINDS: ReceiptKind[] = ["customer", "loanTaken"];
-export const LEDGER_KINDS: ReceiptKind[] = ["otherIncome", "refund"];
+export const LEDGER_KINDS: ReceiptKind[] = ["otherIncome"];
 export const LOAN_KINDS: ReceiptKind[] = ["loanReturned", "interestReceived"];
 
 // who gave a loan we took: a bank or NBFC is a lender, never a party

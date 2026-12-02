@@ -72,7 +72,7 @@ const RCM_SPLITS = [
   { payable: "rcmIgstPayable", input: "inputIgst", part: "whole", supply: "inter" },
 ] as const;
 
-// money going out: to a supplier, a lender, a borrower, an expense head, a tax or a customer being refunded, from
+// money going out: to a supplier, a lender, a borrower, an expense head, or a tax, from
 // cash or one bank account, on any date. A supplier's TDS (section 194Q) is worked out here; they go down by what
 // was paid plus the TDS, and the TDS goes to TDS payable; it settles the supplier's dues oldest first. A loan repaid brings the loan picked
 // down (never below nothing); its interest is a payment of its own, to Interest paid. A loan given becomes a due. A

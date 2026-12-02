@@ -626,8 +626,6 @@ export default class AccountsService {
         return and(own, eq(ledgersTable.name, LEDGERS.capital.name));
       case "otherIncome":
         return and(own, eq(ledgerGroupsTable.type, "income"));
-      case "refund":
-        return and(own, inArray(ledgerGroupsTable.type, ["asset", "expense"]), ne(ledgersTable.name, LEDGERS.cash.name));
     }
   }
 
@@ -640,7 +638,6 @@ export default class AccountsService {
       case "loanRepaid":
       case "interestPaid":
       case "loanGiven":
-      case "refund":
         return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents");
       case "taxPaid":
         return and(

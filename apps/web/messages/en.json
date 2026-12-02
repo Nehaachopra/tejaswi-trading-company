@@ -1188,7 +1188,6 @@
         "loanTaken": "Loan received",
         "loanReturned": "Loan repaid",
         "capital": "Capital",
-        "refund": "Refund",
         "otherIncome": "Other income",
         "interestReceived": "Interest received"
       },
@@ -1337,7 +1336,6 @@
         "loanPlain": "Loan received",
         "loanReturned": "Loan repaid",
         "capital": "Capital introduced",
-        "refund": "Refund received",
         "interestReceived": "Interest received",
         "trading": "Trading",
         "advance": "Advance received",
@@ -1526,7 +1524,6 @@
         "loanGiven": "Loan given",
         "expense": "Expense",
         "taxPaid": "Tax",
-        "refund": "Refund",
         "interestPaid": "Interest paid"
       },
       "chat": {
@@ -1602,7 +1599,6 @@
           "dueBy": "due by {date}",
           "loanRepaid": "Loan repaid",
           "interest": "Interest paid",
-          "refund": "Refund paid",
           "expensePaid": "Expense: {head} paid",
           "taxPaid": "Tax: {head} paid",
           "advance": "Advance paid"

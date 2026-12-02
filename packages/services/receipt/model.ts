@@ -13,10 +13,9 @@ const idModel = z.string().uuid();
 // a TDS rate: up to 100, two decimals
 const rateModel = z.number().positive().max(100).multipleOf(0.01);
 
-// where a plain ledger made from a receipt goes: a refund to an asset, other income to income. A payment or a loan
+// where a plain ledger made from a receipt goes: other income to income. A payment or a loan
 // comes from a party (newParty when they're not in the app yet), and Capital is built in, so those never make one
 export const NEW_LEDGER_FOR: Partial<Record<ReceiptKind, { head: "asset" | "income" }>> = {
-  refund: { head: "asset" },
   otherIncome: { head: "income" },
 };
 
@@ -31,7 +30,6 @@ export const RECEIVED_FOR_DB = {
   loanReturned: "loan_repaid",
   interestReceived: "interest_received",
   capital: "capital",
-  refund: "refund",
   otherIncome: "other_income",
 } as const satisfies Record<ReceiptKind, string>;
 

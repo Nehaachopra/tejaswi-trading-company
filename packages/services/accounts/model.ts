@@ -233,9 +233,8 @@ export type SaveOpeningInputModel = z.infer<typeof saveOpeningInputModel>;
 // the ledgers a receipt can come from or a payment go to: every active one but cash and the bank accounts (a payment
 // also leaves out employees and Drawings, which have their own pages)
 // what money comes in for: a customer's payment, a loan received or a loan repaid to us (all three credit the party's
-// own ledger), the owner putting money in (Capital), a refund (an asset or expense of our own: TDS, a
-// deposit), or other income (scrap sale, insurance claim, interest). A receipt keeps which it was
-export const receiptKindModel = z.enum(["customer", "loanTaken", "loanReturned", "interestReceived", "capital", "refund", "otherIncome"]);
+// own ledger), the owner putting money in (Capital), or other income (scrap sale, insurance claim, interest). A receipt keeps which it was
+export const receiptKindModel = z.enum(["customer", "loanTaken", "loanReturned", "interestReceived", "capital", "otherIncome"]);
 
 export type ReceiptKind = z.infer<typeof receiptKindModel>;
 
@@ -263,7 +262,7 @@ export const PARTY_RECEIPT_KINDS: ReceiptKind[] = ["customer", "loanTaken", "loa
 export const LOAN_RECEIPT_KINDS: ReceiptKind[] = ["loanReturned", "interestReceived"];
 
 // whether a ledger can take money in for a kind: a party's ledger for a payment or a loan; Capital for capital; any
-// income head of our own for other income; any asset or expense head of our own (not cash) for a refund
+// income head of our own for other income
 export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey: string | null; key: string | null; referenceId: string | null }) {
   const party = PARTY_MASTERS.includes(l.masterKey ?? "");
   // a loan received can come from a bank or NBFC
@@ -273,18 +272,16 @@ export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey:
   if (PARTY_RECEIPT_KINDS.includes(kind)) return party;
   if (l.masterKey !== null || l.referenceId !== null || (l.key !== null && OWN_SCREEN_LEDGERS.includes(l.key))) return false;
   if (kind === "capital") return l.key === "capital";
-  if (kind === "otherIncome") return l.head === "income";
-  return (l.head === "asset" || l.head === "expense") && l.key !== "cash";
+  return kind === "otherIncome" && l.head === "income";
 }
 
-// what a payment can be for: a supplier, a loan we repay, the interest on one, a loan we give, an expense, a tax, a
-// customer refunded
-export const paymentKindModel = z.enum(["supplier", "loanRepaid", "interestPaid", "loanGiven", "expense", "taxPaid", "refund"]);
+// what a payment can be for: a supplier, a loan we repay, the interest on one, a loan we give, an expense, a tax
+export const paymentKindModel = z.enum(["supplier", "loanRepaid", "interestPaid", "loanGiven", "expense", "taxPaid"]);
 
 export type PaymentKind = z.infer<typeof paymentKindModel>;
 
 // the payment kinds that go to a party's ledger
-export const PARTY_PAYMENT_KINDS: PaymentKind[] = ["supplier", "loanRepaid", "interestPaid", "loanGiven", "refund"];
+export const PARTY_PAYMENT_KINDS: PaymentKind[] = ["supplier", "loanRepaid", "interestPaid", "loanGiven"];
 
 // the kinds that name a loan instead of a ledger: the loan we repay, or the interest on it
 export const LOAN_PAYMENT_KINDS: PaymentKind[] = ["loanRepaid", "interestPaid"];
@@ -292,7 +289,7 @@ export const LOAN_PAYMENT_KINDS: PaymentKind[] = ["loanRepaid", "interestPaid"];
 // the built-in ledgers a tax is paid into: TDS we deducted, TCS, output GST and reverse-charge GST
 export const TAX_LEDGERS = ["tdsPayable", "tcs", "outputCgst", "outputSgst", "outputIgst", "rcmCgstPayable", "rcmSgstPayable", "rcmIgstPayable"];
 
-// whether a ledger can take money paid out for a kind: a party's ledger for a supplier, a loan or a refund; a tax
+// whether a ledger can take money paid out for a kind: a party's ledger for a supplier or a loan; a tax
 // ledger for a tax; any expense head of our own (not salary, purchase or a sale return) for an expense
 export function fitsPaymentKind(kind: PaymentKind, l: { head: string; masterKey: string | null; key: string | null; referenceId: string | null }) {
   const party = PARTY_MASTERS.includes(l.masterKey ?? "");

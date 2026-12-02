@@ -16,7 +16,6 @@ export const PAID_FOR_DB = {
   loanGiven: "loan_given",
   expense: "expense",
   taxPaid: "tax_paid",
-  refund: "refund",
 } as const satisfies Record<PaymentKind, string>;
 
 // how many months' rent a payment covers: rent's TDS limit is a month's
@@ -137,7 +136,7 @@ export const createPaymentInputModel = z
   })
   .refine((p) => (p.dueId !== null) === LOAN_PAYMENT_KINDS.includes(p.paidFor), { message: "Pick the loan.", path: ["dueId"] })
   .refine((p) => p.newParty === null || p.newParty.addresses.length > 0, { message: "A new party needs an address.", path: ["newParty"] })
-  .refine((p) => p.newParty === null || PARTY_PAYMENT_KINDS.includes(p.paidFor), { message: "Only a supplier, a loan or a refund goes to a new party.", path: ["newParty"] })
+  .refine((p) => p.newParty === null || PARTY_PAYMENT_KINDS.includes(p.paidFor), { message: "Only a supplier or a loan goes to a new party.", path: ["newParty"] })
   .refine((p) => p.newLedger === null || p.paidFor === "expense", { message: "Only an expense makes a new ledger.", path: ["newLedger"] })
   .refine((p) => p.gst === null || p.paidFor === "expense", { message: "Only an expense carries GST here.", path: ["gst"] })
   .refine((p) => (p.paidFor === "loanGiven") === (p.loan !== null), { message: "A loan given needs its terms.", path: ["loan"] })
