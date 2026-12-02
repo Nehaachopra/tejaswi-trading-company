@@ -3264,7 +3264,8 @@
           "withdrawal": "ಹಿಂಪಡೆತ ನೋಡಿ",
           "transfer": "ವರ್ಗಾವಣೆ ನೋಡಿ"
         },
-        "number": "ವಹಿವಾಟು ID"
+        "number": "ವಹಿವಾಟು ID",
+        "originalAmount": "ಮೂಲ ಮೊತ್ತ"
       },
       "title": "ಕಾಂಟ್ರಾ ವೋಚರ್",
       "type": "ಬಗೆ",

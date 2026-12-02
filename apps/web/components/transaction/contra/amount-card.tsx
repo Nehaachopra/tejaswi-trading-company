@@ -1,6 +1,7 @@
 "use client";
 
 import { IndianRupee } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
@@ -33,13 +34,18 @@ export function AmountCard() {
     transfer,
     bank,
     toBank,
+    originalAmount,
   } = useContraEntry();
+  const te = useTranslations("history.contra.edit");
   // the cash in hand: a deposit's alone (no account's balance is shown: it would only mislead)
   const cashHeld = kind === "deposit" ? held : null;
   return (
     <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
       {/* the cash there is today (the admin only); room under it */}
       {cashHeld !== null && <Plain label={t("cashHeld")} figure={cashHeld} room />}
+
+      {/* an edit: what it was saved with, right above the box */}
+      {originalAmount !== null && <Plain label={te("originalAmount")} figure={originalAmount} />}
 
       {/* the amount: the box on the right, what's typed at its right end */}
       <div className="flex min-w-0 items-center justify-between gap-3">

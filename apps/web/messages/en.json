@@ -3264,7 +3264,8 @@
           "withdrawal": "View withdrawal",
           "transfer": "View transfer"
         },
-        "number": "Transaction ID"
+        "number": "Transaction ID",
+        "originalAmount": "Original amount"
       },
       "title": "Contra Voucher",
       "type": "Type",

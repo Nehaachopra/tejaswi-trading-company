@@ -262,6 +262,8 @@ export function useContraEntryState({
 
   return {
     editing,
+    // an edit: the amount it was saved with
+    originalAmount: ed ? ed.amount : null,
     dayMin,
     dayMax,
     moneyChanges,
