@@ -1910,7 +1910,6 @@
       "title": "Others",
       "loadFailed": "Couldn't load the ledgers. Check your connection and try again.",
       "steps": {
-        "entry": "Entry",
         "details": "Details"
       },
       "missing": {

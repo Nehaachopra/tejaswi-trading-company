@@ -17,9 +17,9 @@ import { momentOf } from "../shared/form-basics";
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
 export type NewLedger = { name: string; head: "asset" | "liability" | "income" | "expense" | "profit" | "loss" | null };
 
-// the cards, in order: the amount with the ledger debited and the one credited, then why, the day and Save
-export type OtherStep = "entry" | "details";
-const STEPS: OtherStep[] = ["entry", "details"];
+// the cards, in order: the ledger debited, the one credited, the amount, then why, the day and Save
+export type OtherStep = "debit" | "credit" | "amount" | "details";
+const STEPS: OtherStep[] = ["debit", "credit", "amount", "details"];
 
 // everything the Others form holds and works out: what's typed, what the server says, and the moves between cards.
 // Made once in OtherEntry; every card reads it with useOtherEntry()
@@ -29,7 +29,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const tpf = useTranslations("transactions.payment.form");
   const nameOf = useLedgerName();
   const router = useRouter();
-  const { ledgers, loading, loadFailed, retryLoad, saveOther, saving: creating, saved } = useOther();
+  const { ledgers, loading, loadFailed, retryLoad, refreshLedgers, saveOther, saving: creating, saved } = useOther();
 
   // the answers
   const [amount, setAmount] = useState("");
@@ -64,10 +64,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
 
   // when each card is filled in
   const complete: Record<OtherStep, boolean> = {
-    entry: value > 0 && debitDone && creditDone,
+    debit: debitDone,
+    credit: creditDone,
+    amount: value > 0,
     details: remarks.trim() !== "" && day !== "",
   };
-  const [at, setAt] = useState<OtherStep>("entry");
+  const [at, setAt] = useState<OtherStep>("debit");
   const current = at;
   const index = STEPS.indexOf(current);
   const firstOpen = STEPS.findIndex((s) => !complete[s]);
@@ -76,13 +78,13 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // phones: the summary folded into a bar above the card
   const [summaryOpen, setSummaryOpen] = useState(false);
 
-  // the Entry card opens with its amount ready to type in
+  // the Amount card opens with its amount ready to type in
   useEffect(() => {
-    if (current === "entry") document.getElementById("amount-field")?.focus({ preventScroll: true });
+    if (current === "amount") document.getElementById("amount-field")?.focus({ preventScroll: true });
   }, [current]);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<OtherStep>("entry", (card) => {
+  const remember = useCardHistory<OtherStep>("debit", (card) => {
     moveCard(() => {
       setTried(false);
       setAt(card);
@@ -111,26 +113,28 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     show(STEPS[index + 1]!);
   }
 
-  const stepName = (s: OtherStep) => t(`steps.${s}`);
-  const missingOf = (s: OtherStep) =>
-    s === "details"
-      ? t("missing.remarks")
-      : t(
-          value === 0
-            ? "missing.amount"
-            : !debitDone
-              ? newDebit
-                ? newDebit.name.trim() === "" ? "missing.name" : "missing.head"
-                : "missing.debit"
-              : newCredit && !creditDone
-                ? newCredit.name.trim() === "" ? "missing.name" : "missing.head"
-                : "missing.credit",
-        );
+  // one picked from the list moves on by itself; a new one waits for its head and Next
+  function pickDebit(id: string | null) {
+    setDebitId(id);
+    if (id !== null) show("credit");
+  }
+  function pickCredit(id: string | null) {
+    setCreditId(id);
+    if (id !== null) show("amount");
+  }
+
+  const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
+  const missingOf = (s: OtherStep) => {
+    if (s === "details") return t("missing.remarks");
+    if (s === "amount") return t("missing.amount");
+    const made = s === "debit" ? newDebit : newCredit;
+    return t(made ? (made.name.trim() === "" ? "missing.name" : "missing.head") : `missing.${s}`);
+  };
 
   // what's answered so far, a line each, for the summary
   const summary: SummaryItem<OtherStep>[] = [
-    { key: "debit", step: "entry", heading: t("debit"), value: sideName(debit, newDebit) },
-    { key: "credit", step: "entry", heading: t("credit"), value: sideName(credit, newCredit) },
+    { key: "debit", step: "debit", heading: t("debit"), value: sideName(debit, newDebit) },
+    { key: "credit", step: "credit", heading: t("credit"), value: sideName(credit, newCredit) },
     { key: "details", step: "details", heading: stepName("details"), value: remarks.trim() || null },
   ];
 
@@ -185,6 +189,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     loadFailed,
     retryLoad,
     ledgers,
+    refreshLedgers,
     creating,
     amount,
     setAmount,
@@ -192,6 +197,8 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setDebitId,
     creditId,
     setCreditId,
+    pickDebit,
+    pickCredit,
     newDebit,
     setNewDebit,
     newCredit,

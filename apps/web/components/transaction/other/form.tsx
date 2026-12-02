@@ -6,12 +6,12 @@ import { OtherProvider } from "~/providers/other";
 
 import { EntryNote, EntryPage, NextButton, StepCard, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
 import { DetailsCard, SaveBlock } from "./details-card";
-import { EntryCard } from "./entry-card";
+import { AmountCard, CreditCard, DebitCard } from "./entry-card";
 import { type OtherStep, OtherEntryProvider, useOtherEntry, useOtherEntryState } from "./state";
 
 // /transaction/other, the admin's: a journal entry for anything no other page covers, laid out like a receipt: one card
-// at a time with Back and Next, and a summary that goes back to any card. 1 the amount, the ledger debited and the one
-// credited (our own heads only); 2 why (required), the day and Save. A save goes to its own page. Discarding to open a
+// at a time with Back and Next, and a summary that goes back to any card. 1 the ledger debited, 2 the one credited (our
+// own heads only, searched as a payment's Paid to), 3 the amount, 4 why (required), the day and Save. A save goes to its own page. Discarding to open a
 // menu starts the form again
 export function OtherForm() {
   const [round, setRound] = useState(0);
@@ -87,7 +87,7 @@ function OtherEntryView() {
         missing={tried && !complete[current] ? missingOf(current) : null}
         end={current === "details" ? <SaveBlock /> : <NextButton onClick={next} />}
       >
-        {current === "entry" ? <EntryCard /> : <DetailsCard />}
+        {current === "debit" ? <DebitCard /> : current === "credit" ? <CreditCard /> : current === "amount" ? <AmountCard /> : <DetailsCard />}
       </StepCard>
     </EntryPage>
   );

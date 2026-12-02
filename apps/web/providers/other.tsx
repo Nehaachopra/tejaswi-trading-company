@@ -29,6 +29,8 @@ function useOtherData() {
     loading: ledgers.isPending,
     loadFailed: ledgers.isError,
     retryLoad: () => void ledgers.refetch(),
+    // a ledger renamed right in the form: the list asked again
+    refreshLedgers: () => void utils.transactions.other.ledgers.invalidate(),
     saveOther,
     saving: create.isPending,
     saved: create.isSuccess,
