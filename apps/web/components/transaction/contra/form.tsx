@@ -88,8 +88,16 @@ export function ContraEntryView({ title: ownTitle }: { title?: string }) {
       {/* an edit changing the money: what changes, old to new, before it's saved */}
       <ConfirmDialog
         open={askingMoney !== null}
-        tone="plain"
-        title={te("confirmTitle")}
+        // red Yes beside Go back: the money moved changes
+        tone="danger"
+        // named for what changed: the amount, the bank, or both
+        title={te(
+          moneyChanges.length > 1
+            ? "confirmTitle.both"
+            : moneyChanges[0]?.key === "account"
+              ? "confirmTitle.account"
+              : "confirmTitle.amount",
+        )}
         body={
           <span className="flex flex-col gap-1.5">
             {moneyChanges.map((c) => (

@@ -3242,7 +3242,11 @@
         "cancelled": "Can't edit: it's cancelled.",
         "save": "Save changes",
         "saving": "Saving…",
-        "confirmTitle": "Change the money moved?",
+        "confirmTitle": {
+          "amount": "Change amount?",
+          "account": "Change bank?",
+          "both": "Change amount and bank?"
+        },
         "confirmYes": "Yes, save",
         "confirmNo": "Go back",
         "done": {
