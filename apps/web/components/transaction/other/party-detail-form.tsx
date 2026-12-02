@@ -3,6 +3,7 @@
 import { ChevronLeft, IndianRupee } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -46,7 +47,7 @@ const REMARKS_MAX = 500;
 // side by side that slide across as a product's Godowns does, Next at the bottom moving on once that part is right:
 // Personal details (the phone, optional: one of ours with it shows them instead, Use them or Change phone, as a
 // payment's new supplier; the full name, needed; short name; PAN), then Address details (the billing address with its
-// GSTIN, needed), then Other details (paid so far this year and the TDS already taken while TDS is on; remarks) with
+// GSTIN, needed), then Other details (a transporter's 10 or fewer trucks; paid so far this year and the TDS already taken while TDS is on; remarks) with
 // Save party. After the first part the full name takes the title's place, and each later part starts with a ‹ row
 // back. Saved, `onSaved` gets the party's id (its ledger is then picked); Use them gets the ledger already there. Edit
 // on a picked party opens the same popup with their details (`partyId`)
@@ -237,6 +238,7 @@ function PartyDetailBody({
                     tried={tried.personal}
                     rows
                     phoneFirst
+                    micBeside
                     phoneOptional
                     onlyPhone={!!matched}
                     belowPhone={
@@ -256,7 +258,7 @@ function PartyDetailBody({
                     asksEmail={false}
                     asksAddresses={false}
                     asksPan
-                    transporter={transporter}
+                    transporter={false}
                     asksRemarks={false}
                   />
                 </div>
@@ -274,6 +276,7 @@ function PartyDetailBody({
                   <FieldRows>
                     <AddressFields
                       noHeader
+                      micBeside
                       required
                       address={billing}
                       index={0}
@@ -287,7 +290,7 @@ function PartyDetailBody({
                   </FieldRows>
                 </div>
 
-                {/* Other details: paid so far this year and the TDS already taken (while TDS is on), then remarks */}
+                {/* Other details: a transporter's 10 or fewer trucks, paid so far this year and the TDS already taken (while TDS is on), then remarks */}
                 <div
                   ref={(el) => {
                     paneRefs.current[2] = el;
@@ -298,6 +301,21 @@ function PartyDetailBody({
                   {backRow(2)}
                   <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("other")}</h3>
                   <FieldRows>
+                    {/* a transporter: owns 10 or fewer trucks (their PAN and a declaration in writing, so no TDS) */}
+                    {transporter && (
+                      <label className="flex min-h-11 items-start gap-3 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={draft.transportDeclaration}
+                          onChange={(e) => set({ transportDeclaration: e.target.checked })}
+                          className="mt-0.5 size-5 shrink-0 accent-chestnut"
+                        />
+                        <span className="flex flex-col gap-0.5">
+                          <span>{t("transportDeclaration")}</span>
+                          <span className="text-xs text-chestnut/70">{t("transportDeclarationHint")}</span>
+                        </span>
+                      </label>
+                    )}
                     {asksTds && (
                       <div className="flex flex-col gap-1.5">
                         <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
@@ -338,8 +356,9 @@ function PartyDetailBody({
           )}
         </form>
       </Sheet>
-      {/* above the popup: the same name in the same town, asked before saving */}
-      {sameName.dialog}
+      {/* above the popup: the same name in the same town, asked before saving (put at the page's end, after the
+          popup, so it shows on top of it rather than hidden behind) */}
+      {createPortal(sameName.dialog, document.body)}
     </>
   );
 }

@@ -35,7 +35,7 @@ import { MicButton, MicField } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { noDigits, titleCase } from "~/lib/format";
+import { nameChars, placeChars, placeFilled, titleCase } from "~/lib/format";
 import { indiaPostPlace, indiaPostTownPin } from "~/lib/india-post";
 import { cn } from "~/lib/utils";
 import { useSavedPlaces, useShortNameCheck } from "~/providers/accounts";
@@ -436,7 +436,7 @@ function NameBox({
       rows={1}
       value={value}
       maxLength={MAX.name}
-      onChange={(e) => onType(noDigits(e.target.value.replace(/\s*[\r\n]+\s*/g, " ")))}
+      onChange={(e) => onType(nameChars(e.target.value.replace(/\s*[\r\n]+\s*/g, " ")))}
       onBlur={onDone}
       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), onDone())}
       className={cn(
@@ -466,10 +466,13 @@ export function AddressFields({
   onRestart,
   single = false,
   noHeader = false,
+  micBeside = false,
 }: {
   single?: boolean;
   // no name, use or default row, but its GSTIN stays (a sale's cash buyer: one billing address)
   noHeader?: boolean;
+  // each mic just outside its box, on the right (an Others entry's party popup); otherwise inside it
+  micBeside?: boolean;
   address: AddressDraft;
   index: number;
   count: number;
@@ -559,8 +562,8 @@ export function AddressFields({
       const typedTown = address.city.trim() !== "" && address.city !== townFromPin.current;
       if (!typedTown) townFromPin.current = place.city;
       onChange({
-        ...(typedTown ? {} : { city: place.city }),
-        district: place.district,
+        ...(typedTown ? {} : { city: placeFilled(place.city) }),
+        district: placeFilled(place.district),
         state: place.state,
         stateCode: place.stateCode,
       });
@@ -604,7 +607,7 @@ export function AddressFields({
         pinFromTown.current = place.postalCode;
         onChange({
           postalCode: place.postalCode,
-          district: place.district,
+          district: placeFilled(place.district),
           ...(place.stateCode ? { state: place.state, stateCode: place.stateCode } : {}),
         });
       };
@@ -715,9 +718,10 @@ export function AddressFields({
           error={show("city") && t("required")}
         >
           <MicField
+            beside={micBeside}
             onText={(said) =>
               setCity(
-                noDigits(address.city.trim() ? `${address.city.trim()} ${said}` : said).slice(
+                placeChars(address.city.trim() ? `${address.city.trim()} ${said}` : said).slice(
                   0,
                   MAX.place,
                 ),
@@ -727,7 +731,7 @@ export function AddressFields({
             <input
               value={address.city}
               maxLength={MAX.place}
-              onChange={(e) => setCity(noDigits(e.target.value))}
+              onChange={(e) => setCity(placeChars(e.target.value))}
               aria-invalid={show("city") || undefined}
               className={cn(input(show("city")), "pr-11")}
             />
@@ -817,9 +821,10 @@ export function AddressFields({
           {/* picked from the state's districts; a state with no list, like Other Territory, has it typed */}
           {address.stateCode && !districts ? (
             <MicField
+              beside={micBeside}
               onText={(said) =>
                 onChange({
-                  district: noDigits(
+                  district: placeChars(
                     address.district.trim() ? `${address.district.trim()} ${said}` : said,
                   ).slice(0, MAX.place),
                 })
@@ -828,7 +833,7 @@ export function AddressFields({
               <input
                 value={address.district}
                 maxLength={MAX.place}
-                onChange={(e) => onChange({ district: noDigits(e.target.value) })}
+                onChange={(e) => onChange({ district: placeChars(e.target.value) })}
                 aria-invalid={show("district") || undefined}
                 className={cn(input(show("district")), "pr-11")}
               />
@@ -846,7 +851,7 @@ export function AddressFields({
               searchable
               searchLabel={t("searchDistrict")}
               noMatch={t("noDistrict")}
-              onTyped={(typed) => setDistrict(noDigits(typed).slice(0, MAX.place))}
+              onTyped={(typed) => setDistrict(placeChars(typed).slice(0, MAX.place))}
               typedLabel={(text) => t("useTyped", { text })}
             />
           )}
@@ -862,6 +867,7 @@ export function AddressFields({
       >
         <Field icon={House} label={t("line1")}>
           <MicField
+            beside={micBeside}
             onText={(said) =>
               onChange({
                 addressLine1: (address.addressLine1.trim()
@@ -881,6 +887,7 @@ export function AddressFields({
         </Field>
         <Field icon={Landmark} label={t("landmark")}>
           <MicField
+            beside={micBeside}
             onText={(said) =>
               onChange({
                 landmark: (address.landmark.trim()
@@ -953,6 +960,7 @@ export function PartyFields({
   photo = !rows,
   fixedName = false,
   phoneFirst = false,
+  micBeside = false,
   asksAddresses = true,
 }: {
   draft: PartyDraft;
@@ -997,6 +1005,8 @@ export function PartyFields({
   fixedName?: boolean;
   // rows: the phone alone on top, then the name and short name side by side (a sale's new customer on credit)
   phoneFirst?: boolean;
+  // every mic just outside its box, on the right (an Others entry's party popup); otherwise inside it
+  micBeside?: boolean;
   // the addresses come from elsewhere (a walk-in sale put on credit keeps the sale's): not shown
   asksAddresses?: boolean;
 }) {
@@ -1108,17 +1118,20 @@ export function PartyFields({
       label={t(phoneOptional ? "phone" : "phoneRequired")}
       required={!phoneOptional}
     >
-      <span className={cn("flex min-h-11 items-center gap-2 px-3", fieldClass(phoneBad))}>
-        <span className="text-chestnut/70">+91</span>
-        <input
-          autoFocus={!rows || phoneFirst}
-          aria-invalid={phoneBad || undefined}
-          value={draft.phone}
-          inputMode="tel"
-          onChange={(e) => onChange({ phone: capPhone(e.target.value) })}
-          className="tabular min-w-0 flex-1 bg-transparent text-base outline-none"
-        />
-        {/* spoken digit by digit: it listens through pauses until all 10 are in, adding to a part already there */}
+      <span className={cn("relative flex items-center", micBeside ? "gap-2" : cn("min-h-11 gap-2 px-3", fieldClass(phoneBad)))}>
+        <span className={cn("flex min-w-0 flex-1 items-center gap-2", micBeside && cn("min-h-11 px-3", fieldClass(phoneBad)))}>
+          <span className="text-chestnut/70">+91</span>
+          <input
+            autoFocus={!rows || phoneFirst}
+            aria-invalid={phoneBad || undefined}
+            value={draft.phone}
+            inputMode="tel"
+            onChange={(e) => onChange({ phone: capPhone(e.target.value) })}
+            className="tabular min-w-0 flex-1 bg-transparent text-base outline-none"
+          />
+        </span>
+        {/* spoken digit by digit: it listens through pauses until all 10 are in, adding to a part already there
+            (inside the box, or beside it) */}
         <MicButton
           onText={(said) => onChange({ phone: capPhone(phoneSoFar + spokenDigits(said)) })}
           until={(heard) => wholePhone(heard, phoneSoFar)}
@@ -1130,6 +1143,13 @@ export function PartyFields({
     </Field>
   );
 
+  // a spoken name adds to what's typed, keeping only a name's characters
+  const sayName = (said: string) => {
+    const name = nameChars(draft.name.trim() ? `${draft.name.trim()} ${said}` : said).slice(0, MAX.name);
+    onChange({ name });
+    if (name.trim()) setNameDone(true);
+  };
+
   // the full name (only shown when it's set elsewhere; the cursor starts here unless the phone comes first)
   const nameField = fixedName ? (
     <Field icon={User} label={t("name")}>
@@ -1137,13 +1157,7 @@ export function PartyFields({
     </Field>
   ) : (
     <Field icon={User} label={t("name")} required error={show("name") && t("required")}>
-      <MicField
-        onText={(said) => {
-          const name = noDigits(draft.name.trim() ? `${draft.name.trim()} ${said}` : said).slice(0, MAX.name);
-          onChange({ name });
-          if (name.trim()) setNameDone(true);
-        }}
-      >
+      <MicField onText={sayName} beside={micBeside}>
         <NameBox
           autoFocus={!phoneFirst}
           value={draft.name}
@@ -1284,7 +1298,7 @@ export function PartyFields({
                     >
                       <MicField
                         onText={(said) => {
-                          const name = noDigits(
+                          const name = nameChars(
                             draft.name.trim() ? `${draft.name.trim()} ${said}` : said,
                           ).slice(0, MAX.name);
                           onChange({ name });

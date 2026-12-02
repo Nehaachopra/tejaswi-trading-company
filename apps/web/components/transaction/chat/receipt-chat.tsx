@@ -9,7 +9,7 @@ import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { MicButton } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { noDigits, rupees, titleCase } from "~/lib/format";
+import { nameChars, rupees, titleCase } from "~/lib/format";
 import { indiaPostPlace } from "~/lib/india-post";
 import { spokenDigits, wholePhone, wordsToNumber } from "~/lib/number-words";
 import { cn } from "~/lib/utils";
@@ -545,7 +545,7 @@ function MoneyChat({
       }
       case "name":
         if (!text) return bad("required");
-        setParty((p) => ({ ...p, name: noDigits(text).trim().slice(0, 150) }));
+        setParty((p) => ({ ...p, name: nameChars(text).trim().slice(0, 150) }));
         return answered("name");
       // the town, district and state come from the PIN: an address already saved with it (taken as is), else India
       // Post's free PIN directory (asked, filled in, to change if needed); unknown → typed in
@@ -1456,7 +1456,7 @@ function MoneyChat({
                       active === "phone" || active === "pin"
                         ? e.target.value.replace(/\D/g, "")
                         : active === "name"
-                          ? noDigits(e.target.value)
+                          ? nameChars(e.target.value)
                           : e.target.value,
                     )
                   }

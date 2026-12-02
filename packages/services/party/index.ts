@@ -447,9 +447,10 @@ export default class PartyService {
 
   // a new party, its addresses and its ledger, saved together or not at all (its opening balance is set on the
   // Opening balances page)
-  async create(rawInput: CreatePartyInputModel, actor: ActorModel): Promise<PartyModel> {
-    const input = createPartyInputModel.parse(rawInput);
-    const { partyId } = await db.transaction((tx) => this.createIn(tx, input)).catch((error: unknown) => {
+  async create(rawInput: CreatePayeeInputModel, actor: ActorModel): Promise<PartyModel> {
+    // the phone is optional here (an Others entry's party or transporter may have none); Entities asks it on screen
+    const input = createPayeeInputModel.parse(rawInput);
+    const { partyId } = await db.transaction((tx) => this.createIn(tx, input, null, true)).catch((error: unknown) => {
       if (isUniqueViolation(error)) throw violated(error).includes("phone") ? phoneTaken(input.details.phone ?? "", "another party") : shortNameTaken(input.details.shortName);
       throw error;
     });

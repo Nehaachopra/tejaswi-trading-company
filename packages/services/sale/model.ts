@@ -35,8 +35,8 @@ export type SaleLineInputModel = z.infer<typeof saleLineInputModel>;
 export const saleAddressInputModel = z.object({
   addressLine1: z.string().trim().max(200).default(""),
   landmark: z.string().trim().max(150).default(""),
-  city: z.string().trim().min(1).max(100).regex(/^\D*$/, "A town has no numbers."),
-  district: z.string().trim().min(1).max(100).regex(/^\D*$/, "A district has no numbers."),
+  city: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9 .-]*$/, "A town has only letters, spaces, - and ."),
+  district: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9 .-]*$/, "A district has only letters, spaces, - and ."),
   state: z.string().trim().min(1).max(100),
   stateCode: stateCodeModel,
   postalCode: z.string().trim().regex(/^\d{6}$/, "A PIN code is 6 digits."),
@@ -103,7 +103,7 @@ export const createSaleInputModel = z
     // cash: who bought it, both optional
     buyer: z
       .object({
-        name: z.string().trim().max(150).regex(/^\D*$/, "A name has no numbers.").default(""),
+        name: z.string().trim().max(150).regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces.").default(""),
         phone: z
           .string()
           .trim()

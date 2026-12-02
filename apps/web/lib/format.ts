@@ -1,6 +1,13 @@
 // names are stored lowercase and shown in Title Case: "sona masoori" → "Sona Masoori"
-// a name of a person or place has no digits: they're dropped as it's typed or spoken
-export const noDigits = (v: string) => v.replace(/\d/g, "");
+// a person's or party's name: English letters and spaces only; anything else is dropped as it's typed or spoken (the
+// server holds the same rule)
+export const nameChars = (v: string) => v.replace(/[^a-zA-Z ]/g, "");
+
+// a town or district typed or spoken: letters, spaces, - and . ("Didwana-Kuchaman", "Dr. B.R. Ambedkar Konaseema")
+export const placeChars = (v: string) => v.replace(/[^a-zA-Z .-]/g, "");
+
+// one filled from a PIN or the district list: digits kept too ("North 24 Parganas")
+export const placeFilled = (v: string) => v.replace(/[^a-zA-Z0-9 .-]/g, "");
 
 export const titleCase = (name: string) => name.replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase());
 

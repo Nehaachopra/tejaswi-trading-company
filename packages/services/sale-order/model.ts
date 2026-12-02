@@ -32,7 +32,7 @@ export const orderCustomerInputModel = z.object({
     stateCode: a.stateCode,
     postalCode: a.postalCode,
   }),
-  name: z.string().trim().min(1).max(150).regex(/^\D*$/, "A name has no numbers."),
+  name: z.string().trim().min(1).max(150).regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces."),
   // optional: asked when the order is shared if left out
   phone: z
     .string()

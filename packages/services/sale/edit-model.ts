@@ -45,7 +45,7 @@ export const editSaleInputModel = z
     // a walk-in's name and phone, as on a new sale
     buyer: z
       .object({
-        name: z.string().trim().max(150).regex(/^\D*$/, "A name has no numbers.").default(""),
+        name: z.string().trim().max(150).regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces.").default(""),
         phone: z
           .string()
           .trim()

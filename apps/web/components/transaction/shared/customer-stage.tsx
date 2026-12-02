@@ -8,7 +8,7 @@ import { fieldClass } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { RequiredMark } from "~/components/ui/required-mark";
-import { noDigits } from "~/lib/format";
+import { nameChars } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { type AddressDraft, AddressFields, emptyAddress, FieldRows, SECTION_TITLE } from "../../account/party/party-fields";
@@ -180,7 +180,7 @@ export function PersonalRows({
           autoFocus={focusName}
           value={name}
           maxLength={150}
-          onChange={(e) => setName(noDigits(e.target.value))}
+          onChange={(e) => setName(nameChars(e.target.value))}
           aria-invalid={nameBad || undefined}
           className={cn(fieldClass(nameBad), "min-h-11 min-w-0 px-3 text-base")}
         />

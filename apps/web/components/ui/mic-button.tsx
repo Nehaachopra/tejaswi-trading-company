@@ -68,8 +68,16 @@ export function MicButton({ onText, className, until, throughPauses, above = fal
   );
 }
 
-// a field with a mic at its right edge (give the field room: pr-11)
-export function MicField({ onText, children, until, throughPauses }: { onText: (text: string) => void; children: React.ReactNode } & SpeechOptions) {
+// a field with a mic at its right edge (give the field room: pr-11); `beside`: the mic just outside the box, on its
+// right (the box's pr-11 room is taken back)
+export function MicField({ onText, children, until, throughPauses, beside = false }: { onText: (text: string) => void; children: React.ReactNode; beside?: boolean } & SpeechOptions) {
+  if (beside)
+    return (
+      <div className="relative flex items-center gap-2">
+        <div className="min-w-0 flex-1 [&>*]:!pr-3">{children}</div>
+        <MicButton onText={onText} until={until} throughPauses={throughPauses} />
+      </div>
+    );
   return (
     <div className="relative">
       {children}

@@ -29,7 +29,7 @@ import {
   updateBankAccountInputModel,
 } from "@repo/services/bank/model";
 import {
-  createPartyInputModel,
+  createPayeeInputModel,
   listPartiesInputModel,
   partyIdInputModel,
   partyModel,
@@ -153,7 +153,7 @@ const partyRouter = router({
 
   create: adminProcedure
     .meta({ openapi: { method: "POST", path: "/accounts/parties", tags: ["accounts"] } })
-    .input(createPartyInputModel)
+    .input(createPayeeInputModel)
     .output(partyModel)
     .mutation(({ ctx, input }) => partyService.create(input, ctx.session.user)),
 

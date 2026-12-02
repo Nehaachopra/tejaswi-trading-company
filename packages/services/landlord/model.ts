@@ -17,7 +17,7 @@ const optionalText = (max: number) =>
 // GSTIN 15. Only the name is a must; no GSTIN means unregistered, so we pay reverse-charge GST on their rent. One address,
 // optional, and needed once there's a GSTIN (which is kept on it, as a party's is); one UPI ID, optional
 export const landlordInputModel = z.object({
-  name: z.string().trim().min(1).max(150).regex(/^\D*$/, "A name has no numbers."),
+  name: z.string().trim().min(1).max(150).regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces."),
   shortName: shortNameModel.nullable().default(null),
   phone: z
     .string()

@@ -12,7 +12,7 @@ import { Sheet } from "~/components/ui/sheet";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { Switch } from "~/components/ui/switch";
 import { toast } from "~/components/ui/toast";
-import { noDigits } from "~/lib/format";
+import { nameChars } from "~/lib/format";
 import { capPhone, phoneStartsBad } from "~/lib/number-words";
 import { cn } from "~/lib/utils";
 import { useLandlord, useLandlordActions } from "~/providers/entities";
@@ -210,7 +210,7 @@ function LandlordFields({
                 autoFocus
                 value={draft.name}
                 maxLength={150}
-                onChange={(e) => set({ name: noDigits(e.target.value) })}
+                onChange={(e) => set({ name: nameChars(e.target.value) })}
                 aria-invalid={show("name") || undefined}
                 className={input(show("name"))}
               />

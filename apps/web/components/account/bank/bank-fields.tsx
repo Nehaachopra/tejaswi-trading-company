@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { fieldClass } from "~/components/ui/card-form";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { noDigits, titleCase } from "~/lib/format";
+import { nameChars, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useBankDirectory, useIfsc } from "~/providers/accounts";
 import {
@@ -369,7 +369,7 @@ export function BankFields({
           value={draft.accountHolderName}
           maxLength={HOLDER_MAX}
           autoCapitalize="words"
-          onChange={(e) => onChange({ accountHolderName: noDigits(e.target.value) })}
+          onChange={(e) => onChange({ accountHolderName: nameChars(e.target.value) })}
           aria-invalid={show("accountHolderName") || undefined}
           className={input(show("accountHolderName"))}
         />

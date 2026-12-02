@@ -63,8 +63,8 @@ export const partyAddressInputModel = z
     addressLine1: z.string().trim().max(200).default(""),
     addressLine2: optionalText(200),
     landmark: optionalText(150),
-    city: z.string().trim().min(1).max(100).regex(/^\D*$/, "A town has no numbers."),
-    district: z.string().trim().min(1).max(100).regex(/^\D*$/, "A district has no numbers."),
+    city: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9 .-]*$/, "A town has only letters, spaces, - and ."),
+    district: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9 .-]*$/, "A district has only letters, spaces, - and ."),
     state: z.string().trim().min(1).max(100),
     stateCode: stateCodeModel,
     postalCode: z.string().trim().regex(/^\d{6}$/, "A PIN code is 6 digits."),
@@ -107,8 +107,13 @@ export const shortNameModel = z
 export const PHONE_PATTERN = /^([6-9]\d{9}|0\d{10,11})$/;
 
 export const partyDetailsInputModel = z.object({
-  // a full name has no digits (the short name may: "SRT2")
-  name: z.string().trim().min(1).max(150).regex(/^\D*$/, "A name has no numbers."),
+  // a full name: English letters and spaces only (the short name may have digits: "SRT2")
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(150)
+    .regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces."),
   shortName: shortNameModel.nullable().default(null),
   phone: z.string().trim().regex(PHONE_PATTERN, "A 10-digit mobile, or a landline with its STD code."),
   email: z
@@ -201,8 +206,8 @@ export const createPayeeInputModel = createPartyInputModel.extend({
 export type CreatePayeeInputModel = z.infer<typeof createPayeeInputModel>;
 
 // the full set of addresses replaces the old one: kept ones carry their id, new ones none, and the ones left out
-// are retired (kept for the sales and purchases that used them)
-export const updatePartyInputModel = createPartyInputModel.extend({ id: idModel });
+// are retired (kept for the sales and purchases that used them); the phone is optional, as on a new one
+export const updatePartyInputModel = createPayeeInputModel.extend({ id: idModel });
 
 export type UpdatePartyInputModel = z.infer<typeof updatePartyInputModel>;
 
