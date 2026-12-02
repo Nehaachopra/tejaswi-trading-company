@@ -417,7 +417,7 @@ export function SettleLoanPart({
         <PickedCard
           aside={<span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>}
           more={{ label: tloan("editTerms"), onClick: () => onChange({ saved: false, before: draft }) }}
-          onChange={all.length > 0 ? change : undefined}
+          onChange={lenderId !== null ? change : undefined}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="min-w-0 truncate font-heading text-base font-bold">{draft.loan.account}</span>
