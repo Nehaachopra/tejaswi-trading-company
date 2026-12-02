@@ -260,7 +260,7 @@ export default class ReceiptService {
             .from(partyAddressesTable)
             .where(and(eq(partyAddressesTable.partyId, party.id), eq(partyAddressesTable.isActive, true), eq(partyAddressesTable.isDefault, true)))
         : Promise.resolve([]),
-      db.select({ interestRate: duesTable.interestRate, frequency: duesTable.frequency }).from(duesTable).where(eq(duesTable.transactionId, r.transactionId)),
+      db.select({ interestRate: duesTable.interestRate, frequency: duesTable.frequency, dueOn: duesTable.dueOn }).from(duesTable).where(eq(duesTable.transactionId, r.transactionId)),
       db.select({ amount: sql<string>`coalesce(sum(${dueSettlementsTable.amount}), 0)` }).from(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, r.transactionId)),
     ]);
     // a customer's receipt: what it settled of their dues, the rest an advance (only when there is one)
@@ -315,7 +315,7 @@ export default class ReceiptService {
               : null,
           }
         : null,
-      loan: loan?.interestRate != null && loan.frequency ? { interestRate: Number(loan.interestRate), frequency: loan.frequency } : null,
+      loan: loan?.interestRate != null && loan.frequency ? { interestRate: Number(loan.interestRate), frequency: loan.frequency, dueOn: loan.dueOn } : null,
       company: t.companySnapshot ?? (await this.settings.get("company")),
       settledIn: SETTLED_OF[r.settledIn]!,
       cashAmount: (toPaise(r.amount) - toPaise(bankAmount)) / 100,

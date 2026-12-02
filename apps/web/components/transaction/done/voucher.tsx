@@ -209,8 +209,13 @@ function useParticulars() {
             frequency: tf(r.loan.frequency).toLowerCase(),
           })
         : words("loanPlain");
+    // a loan's terms, then its due date when it has one ("…, due by 31-03-2027"), a loan given's and received's alike
+    const withDueBy = (terms: string) => {
+      const dueOn = r.loan && "dueOn" in r.loan ? r.loan.dueOn : null;
+      return dueOn ? `${terms}, ${tp("dueBy", { date: dated(`${dueOn}T12:00:00+05:30`) })}` : terms;
+    };
     if (r.flow === "receipt") {
-      if (r.kind === "loanTaken") return [[loan(t), r.amount]];
+      if (r.kind === "loanTaken") return [[withDueBy(loan(t)), r.amount]];
       // a scrap sale: the dust at its price before GST (the GST has its own rows under the lines)
       if (r.kind === "otherIncome" && r.gst) return [[t("scrap"), r.gst.taxable]];
       if (r.kind === "otherIncome") return [[titleCase(r.counterName), r.amount]];
@@ -236,11 +241,9 @@ function useParticulars() {
       ];
     }
     switch (r.kind) {
-      // a loan given: its terms, then its due date when it has one ("…, due by 31-03-2027")
-      case "loanGiven": {
-        const dueOn = r.loan && "dueOn" in r.loan ? r.loan.dueOn : null;
-        return [[dueOn ? `${loan(tp)}, ${tp("dueBy", { date: dated(`${dueOn}T12:00:00+05:30`) })}` : loan(tp), r.amount]];
-      }
+      // a loan given: its terms, then its due date
+      case "loanGiven":
+        return [[withDueBy(loan(tp)), r.amount]];
       case "loanRepaid":
         return [[tp("loanRepaid"), r.amount]];
       case "interestPaid":
@@ -710,8 +713,8 @@ export function ReceiptVoucher({
           <div className="grid border-t border-chestnut/40 sm:flex sm:justify-end">
             <Breakup
               rows={breakup}
-              // every payment: Amount paid, on the screen and printed
-              label={isPayment ? ownWords("amountPaid") : h ? ti("amount") : base("amountIn")}
+              // Amount paid / Amount received, on the screen and printed
+              label={isPayment ? ownWords("amountPaid") : base("amountIn")}
               amount={`₹${money(r.amount)}`}
             />
           </div>
