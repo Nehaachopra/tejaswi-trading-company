@@ -11,6 +11,7 @@ import { type QrItem } from "../shared/qr-spot";
 import { type GridPlace } from "../shared/split-grid";
 import { rupees, titleCase } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
+import { usePickableLedgers } from "~/providers/accounts";
 import { useLoansGiven, useReceipt } from "~/providers/receipt";
 import {
   appOfUpi,
@@ -95,6 +96,9 @@ export function useReceiptEntryState({
 
   // the answers
   const [kind, setKind] = useState<ReceiptKind | null>(null);
+  // capital: the Capital ledger's balance loaded as soon as it's picked, so the Amount stage's Capital breakup is
+  // there when it opens (the admin only: staff see no balances)
+  usePickableLedgers({ purpose: "receipt", receiptKind: "capital" }, isAdmin && kind === "capital");
   const [from, setFrom] = useState<LedgerChoice>(null);
   // a scrap sale: the party who bought it, picked under Scrap sale, or a new one's details
   const [buyer, setBuyer] = useState<LedgerChoice>(null);

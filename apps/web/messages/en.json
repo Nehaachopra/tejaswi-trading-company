@@ -1298,6 +1298,8 @@
         "toReceive": "To receive",
         "dueBreakup": "Due breakup",
         "toReceiveBreakup": "To receive breakup",
+        "capitalNow": "Capital",
+        "oldCapital": "Old capital",
         "loanType": "Loan type",
         "loanTermsHeading": "Loan terms",
         "repayments": {

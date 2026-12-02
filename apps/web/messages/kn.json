@@ -1298,6 +1298,8 @@
         "toReceive": "ಪಡೆಯಬೇಕಾದದ್ದು",
         "dueBreakup": "ಬಾಕಿ ವಿವರ",
         "toReceiveBreakup": "ಪಡೆಯಬೇಕಾದ ಮೊತ್ತದ ವಿವರ",
+        "capitalNow": "ಬಂಡವಾಳ",
+        "oldCapital": "ಹಳೆಯ ಬಂಡವಾಳ",
         "loanType": "ಸಾಲದ ಬಗೆ",
         "loanTermsHeading": "ಸಾಲದ ಷರತ್ತುಗಳು",
         "repayments": {
