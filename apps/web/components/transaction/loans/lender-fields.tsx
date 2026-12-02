@@ -114,8 +114,7 @@ export function BankNamePick({
   );
 }
 
-// a bank's name as a search over every bank, listed one to a line; one the list doesn't have is used as typed.
-// Picked, it shows as a picked card with Change
+// a bank's name as a search over every bank, listed one to a line. Picked, it shows as a picked card with Change
 export function BankSearchList({
   value,
   onChange,
@@ -126,14 +125,12 @@ export function BankSearchList({
   invalid: boolean;
 }) {
   const t = useTranslations("transactions.lender");
-  const tf = useTranslations("accounts.party.form");
   const directory = useBankDirectory(false);
   const [search, setSearch] = useState("");
   const names: readonly string[] =
     directory.bankNames && directory.bankNames.length > 0 ? directory.bankNames : BANKS;
   const needle = search.trim().toLowerCase();
   const shown = names.filter((n) => needle === "" || n.toLowerCase().includes(needle));
-  const exact = shown.some((n) => n.toLowerCase() === needle);
 
   // picked: its name, Change back to the search
   if (value.trim() !== "")
@@ -159,20 +156,13 @@ export function BankSearchList({
         />
         <MicButton onText={setSearch} />
       </label>
-      {/* every bank matching it, one to a line; one not listed used as typed */}
+      {/* every bank matching it, one to a line */}
       <div className={PICK_LIST}>
         {shown.map((n) => (
           <button key={n} type="button" onClick={() => onChange(titleCase(n.toLowerCase()))} className={PICK_ROW}>
             <span className="min-w-0 flex-1 truncate font-semibold">{titleCase(n.toLowerCase())}</span>
           </button>
         ))}
-        {needle !== "" && !exact && (
-          <div className={PICK_NEW}>
-            <button type="button" onClick={() => onChange(search.trim().slice(0, NAME_MAX))} className={ADD_ON_IVORY}>
-              <Plus className="size-4" aria-hidden /> {tf("useTyped", { text: search.trim() })}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
