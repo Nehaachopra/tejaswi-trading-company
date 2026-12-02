@@ -169,8 +169,8 @@ export function BankSearchList({
 }
 
 // a bank's branch as a search right in the form (no dropdown): the branches the directory has for that bank, by
-// branch or city, once two letters are typed, one to a line with its town on the right; one it doesn't list is used
-// as typed. Picked, it shows as a picked card with Change
+// branch or city, once two letters are typed, one to a line with its town on the right. Picked, it shows as a picked
+// card with Change
 export function BranchSearchList({
   bank,
   value,
@@ -183,7 +183,6 @@ export function BranchSearchList({
   invalid: boolean;
 }) {
   const t = useTranslations("transactions.lender");
-  const tf = useTranslations("accounts.party.form");
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   // searched once typing pauses
@@ -201,8 +200,6 @@ export function BranchSearchList({
       }),
     ).values(),
   ];
-  const needle = typed.trim().toLowerCase();
-  const exact = options.some((o) => o.name.toLowerCase() === needle);
 
   // picked: its name, Change back to the search
   if (value.trim() !== "")
@@ -229,7 +226,7 @@ export function BranchSearchList({
         />
         <MicButton onText={setTyped} />
       </label>
-      {/* the branches matching it, one to a line; one not listed used as typed */}
+      {/* the branches matching it, one to a line */}
       <div className={PICK_LIST}>
         {search.length >= 2 &&
           options.map((o) => (
@@ -240,13 +237,6 @@ export function BranchSearchList({
           ))}
         {(search.length < 2 || (options.length === 0 && !found.fetching)) && (
           <p className="px-1 py-2 text-sm">{search.length >= 2 ? t("noBranch") : t("typeBranch")}</p>
-        )}
-        {needle !== "" && !exact && (
-          <div className={PICK_NEW}>
-            <button type="button" onClick={() => onChange(typed.trim().slice(0, BRANCH_MAX))} className={ADD_ON_IVORY}>
-              <Plus className="size-4" aria-hidden /> {tf("useTyped", { text: typed.trim() })}
-            </button>
-          </div>
         )}
       </div>
     </div>
