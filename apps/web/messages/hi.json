@@ -1815,7 +1815,9 @@
       "nbfcNameMissing": "ऋणदाता का नाम लिखें।",
       "panBad": "PAN ऐसा दिखता है: ABCDE1234F।",
       "cancel": "रद्द करें",
-      "fillMarked": "लाल निशान वाले खाने भरें।"
+      "fillMarked": "लाल निशान वाले खाने भरें।",
+      "clearBank": "बैंक हटाएँ",
+      "clearBranch": "ब्रांच हटाएँ"
     },
     "deposit": {
       "title": "जमा",

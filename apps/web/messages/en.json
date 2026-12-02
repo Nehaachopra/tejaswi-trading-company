@@ -1815,7 +1815,9 @@
       "location": "Location (optional)",
       "nbfcNameMissing": "Enter the lender's name.",
       "cancel": "Cancel",
-      "fillMarked": "Fill in what's marked in red."
+      "fillMarked": "Fill in what's marked in red.",
+      "clearBank": "Take off the bank",
+      "clearBranch": "Take off the branch"
     },
     "deposit": {
       "title": "Deposit",

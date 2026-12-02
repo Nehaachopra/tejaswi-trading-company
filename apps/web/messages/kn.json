@@ -1815,7 +1815,9 @@
       "nbfcNameMissing": "ಸಾಲದಾತರ ಹೆಸರು ನಮೂದಿಸಿ.",
       "panBad": "PAN ಹೀಗಿರುತ್ತದೆ: ABCDE1234F.",
       "cancel": "ರದ್ದು",
-      "fillMarked": "ಕೆಂಪು ಗುರುತಿನವನ್ನು ತುಂಬಿ."
+      "fillMarked": "ಕೆಂಪು ಗುರುತಿನವನ್ನು ತುಂಬಿ.",
+      "clearBank": "ಬ್ಯಾಂಕ್ ತೆಗೆಯಿರಿ",
+      "clearBranch": "ಶಾಖೆ ತೆಗೆಯಿರಿ"
     },
     "deposit": {
       "title": "ಠೇವಣಿ",

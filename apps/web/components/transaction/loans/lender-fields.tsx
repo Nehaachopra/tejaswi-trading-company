@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Plus, Search } from "lucide-react";
+import { MapPin, Plus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -114,7 +114,26 @@ export function BankNamePick({
   );
 }
 
-// a bank's name as a search over every bank, listed one to a line. Picked, it shows as a picked card with Change
+// what's picked from a search list, as a filled box with a × at its end (as a date's) that takes it off
+function PickedBox({ value, clearLabel, onClear }: { value: string; clearLabel: string; onClear: () => void }) {
+  return (
+    <span className="relative block">
+      <span className={cn("flex min-h-11 w-full items-center px-3 pr-11 text-base", fieldClass(false))}>
+        <span className="min-w-0 truncate">{value}</span>
+      </span>
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label={clearLabel}
+        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control hover:bg-chestnut/10"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </span>
+  );
+}
+
+// a bank's name as a search over every bank, listed one to a line. Picked, it shows in a box with a × to take it off
 export function BankSearchList({
   value,
   onChange,
@@ -132,13 +151,8 @@ export function BankSearchList({
   const needle = search.trim().toLowerCase();
   const shown = names.filter((n) => needle === "" || n.toLowerCase().includes(needle));
 
-  // picked: its name, Change back to the search
-  if (value.trim() !== "")
-    return (
-      <PickedCard oneLine onChange={() => onChange("")}>
-        <span className="min-w-0 flex-1 truncate font-semibold">{value}</span>
-      </PickedCard>
-    );
+  // picked: its name in a box, its × going back to the search
+  if (value.trim() !== "") return <PickedBox value={value} clearLabel={t("clearBank")} onClear={() => onChange("")} />;
 
   return (
     <div className="flex flex-col gap-2">
@@ -170,7 +184,7 @@ export function BankSearchList({
 
 // a bank's branch as a search right in the form (no dropdown): the branches the directory has for that bank, by
 // branch or city, once two letters are typed, one to a line with its town on the right. Picked, it shows as a picked
-// card with Change
+// box with a × to take it off
 export function BranchSearchList({
   bank,
   value,
@@ -201,13 +215,8 @@ export function BranchSearchList({
     ).values(),
   ];
 
-  // picked: its name, Change back to the search
-  if (value.trim() !== "")
-    return (
-      <PickedCard oneLine onChange={() => onChange("")}>
-        <span className="min-w-0 flex-1 truncate font-semibold">{value}</span>
-      </PickedCard>
-    );
+  // picked: its name in a box, its × going back to the search
+  if (value.trim() !== "") return <PickedBox value={value} clearLabel={t("clearBranch")} onClear={() => onChange("")} />;
 
   return (
     <div className="flex flex-col gap-2">
