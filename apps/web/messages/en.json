@@ -2013,6 +2013,7 @@
       "entityYes": "Entity",
       "entityNo": "Not an entity",
       "whichEntity": "Entity type",
+      "lenderType": "Lender type",
       "entities": {
         "party": "Party",
         "transporter": "Transporter",

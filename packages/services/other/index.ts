@@ -91,10 +91,11 @@ export default class OtherService {
   }
 
   // inside the save: an entity added in its popup, made now with its ledger, whose id comes back
-  private async entityIn(tx: Tx, e: NewEntityModel, actor: ActorModel) {
+  // (`lends`: a new party added as an individual lender, given the lender role as a receipt's loan from them does)
+  private async entityIn(tx: Tx, e: NewEntityModel, actor: ActorModel, lends = false) {
     // a party or transporter, with what's between us on 1 April when given
     if (e.kind === "party") {
-      const made = await this.parties.createIn(tx, e.party, null, true);
+      const made = await this.parties.createIn(tx, e.party, lends ? "lender" : null, true);
       if (e.openingBalance)
         await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.party.details.shortName ?? e.party.details.name }, { ...e.openingBalance, date: fyStart() }, actor);
       return made.ledgerId;
@@ -116,6 +117,16 @@ export default class OtherService {
     if (ledger.referenceTable !== "lenders" || !ledger.referenceId) return null;
     const [lender] = await tx.select().from(lendersTable).where(eq(lendersTable.id, ledger.referenceId));
     return lender ?? null;
+  }
+
+  // the individual a ledger is, if it's a party's (never a landlord's): one who may lend to us, as a receipt allows
+  private async individualOf(tx: Tx, ledger: { referenceTable: string | null; referenceId: string | null }) {
+    if (ledger.referenceTable !== "parties" || !ledger.referenceId) return null;
+    const [party] = await tx
+      .select({ id: partiesTable.id, name: partiesTable.name, phone: partiesTable.phone, type: partiesTable.type })
+      .from(partiesTable)
+      .where(eq(partiesTable.id, ledger.referenceId));
+    return party && party.type !== "landlord" ? { id: party.id, name: party.name, phone: party.phone } : null;
   }
 
   // a ledger an entry can use: active and one of our own heads
@@ -148,24 +159,32 @@ export default class OtherService {
       // (an entity from its popup is made only now, with the entry)
       const debitId =
         input.debitLedgerId ??
-        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity, actor) : await this.ledgerIn(tx, input.newDebitLedger!, actor));
+        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity, actor, !!input.settleLoan) : await this.ledgerIn(tx, input.newDebitLedger!, actor));
       const creditId =
         input.creditLedgerId ??
-        (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity, actor) : await this.ledgerIn(tx, input.newCreditLedger!, actor));
+        (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity, actor, !!input.newLoan) : await this.ledgerIn(tx, input.newCreditLedger!, actor));
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
       if (input.debitPlacesEdit) await this.placesIn(tx, debitId, input.debitPlacesEdit);
       if (input.creditPlacesEdit) await this.placesIn(tx, creditId, input.creditPlacesEdit);
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
-      // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans
+      // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans.
+      // A party may be an individual lender: credited with a loan's terms (no account, no EMIs) it takes a new loan,
+      // debited with a loan named it settles one; without them it's a plain entry
       const [debitLender, creditLender] = [await this.lenderOf(tx, debit), await this.lenderOf(tx, credit)];
-      if (!!creditLender !== !!input.newLoan)
+      const debitPerson = !debitLender && input.settleLoan ? await this.individualOf(tx, debit) : null;
+      const creditPerson = !creditLender && input.newLoan ? await this.individualOf(tx, credit) : null;
+      if (creditLender ? !input.newLoan?.loanAccountNumber : input.newLoan && !creditPerson)
         throw new TRPCError({ code: "BAD_REQUEST", message: creditLender ? "A loan from a lender needs its account number and terms." : "Only a lender credited takes a loan." });
-      if (!!debitLender !== !!input.settleLoan)
+      if (debitLender ? !input.settleLoan : input.settleLoan && !debitPerson)
         throw new TRPCError({ code: "BAD_REQUEST", message: debitLender ? "Pick the loan this settles." : "Only a lender debited settles a loan." });
-      // one ledger on both sides: only a lender's, a new loan credited and another of its loans settled
-      if (debit.id === credit.id && !debitLender) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick two different ledgers." });
+      // an individual's loan: interest only, never an account or EMIs
+      const personal = (l: LenderLoanTermsModel | null | undefined) => !l || (l.loanAccountNumber === null && l.emiCount === null);
+      if ((creditPerson && !personal(input.newLoan)) || (debitPerson && !personal(input.settleLoan?.terms ?? input.settleLoan?.oldLoan?.terms)))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "An individual's loan has only its interest." });
+      // one ledger on both sides: only a lender's (or an individual's), a new loan credited and another of its loans settled
+      if (debit.id === credit.id && !(input.newLoan && input.settleLoan)) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick two different ledgers." });
       const day = indiaDay(input.dateTime);
       if (input.newLoan?.dueOn && input.newLoan.dueOn < day) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
       const old = input.settleLoan?.oldLoan;
@@ -185,23 +204,23 @@ export default class OtherService {
         },
         actor,
       );
-      // a lender credited: the loan it took, made by this entry
-      if (creditLender && input.newLoan) {
+      // a lender (or an individual) credited: the loan it took, made by this entry
+      if ((creditLender || creditPerson) && input.newLoan) {
         const l = input.newLoan;
         const terms = termsOf(l);
         await this.dues.createIn(tx, {
           kind: "loanTaken",
-          party: null,
-          lender: { id: creditLender.id, name: creditLender.name, type: creditLender.type, loanAccountNumber: l.loanAccountNumber, emiAmount: l.emiAmount },
+          party: creditPerson,
+          lender: creditLender && { id: creditLender.id, name: creditLender.name, type: creditLender.type, loanAccountNumber: l.loanAccountNumber!, emiAmount: l.emiAmount },
           transactionId: t.id,
           amount: input.amount,
           dueOn: terms.dueOn,
-          terms: terms.emiCount === null ? { interestRate: terms.interestRate!, frequency: terms.frequency!, lenderType: creditLender.type } : null,
+          terms: terms.emiCount === null ? { interestRate: terms.interestRate!, frequency: terms.frequency!, lenderType: creditLender?.type ?? "individual" } : null,
           emiCount: terms.emiCount,
         });
       }
       // a lender debited: the loan it settles (one from before the app added first), never by more than is left
-      if (debitLender && input.settleLoan) {
+      if ((debitLender || debitPerson) && input.settleLoan) {
         const s = input.settleLoan;
         const dueId =
           s.dueId ??
@@ -209,22 +228,24 @@ export default class OtherService {
             tx,
             {
               kind: "loanTaken",
-              partyLedgerId: null,
+              // an individual's: on their own ledger; a bank's or NBFC's: on the lender, with its account
+              partyLedgerId: debitPerson ? debit.id : null,
               newParty: null,
-              lender: { lenderId: debitLender.id, newLender: null, loanAccountNumber: s.oldLoan!.terms.loanAccountNumber, emiAmount: s.oldLoan!.terms.emiAmount },
+              lender: debitLender && { lenderId: debitLender.id, newLender: null, loanAccountNumber: s.oldLoan!.terms.loanAccountNumber!, emiAmount: s.oldLoan!.terms.emiAmount },
               amount: s.oldLoan!.amount,
               dated: s.oldLoan!.dated,
               ...termsOf(s.oldLoan!.terms),
-              lenderType: debitLender.type,
+              lenderType: debitLender?.type ?? "individual",
               remarks: null,
             },
             actor,
           ));
         const { due } = await this.dues.loanIn(tx, dueId, "loanTaken");
-        if (due.lenderId !== debitLender.id) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this lender's." });
-        // the same lender credited: its new loan is never the one this settles
+        if (debitLender ? due.lenderId !== debitLender.id : due.lenderId !== null || due.partyId !== debitPerson!.id)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this lender's." });
+        // the same lender credited: its new loan is never the one this settles (an individual's new loan is always another)
         const settledAccount = (s.terms?.loanAccountNumber ?? due.loanAccountNumber ?? "").toUpperCase();
-        if (debit.id === credit.id && input.newLoan && input.newLoan.loanAccountNumber.toUpperCase() === settledAccount)
+        if (debitLender && debit.id === credit.id && input.newLoan && (input.newLoan.loanAccountNumber ?? "").toUpperCase() === settledAccount)
           throw new TRPCError({ code: "BAD_REQUEST", message: "The new loan can't be the loan it settles." });
         // its terms changed with Edit terms in the form: rewritten now, with the entry
         if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });

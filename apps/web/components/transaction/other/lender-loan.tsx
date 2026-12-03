@@ -36,6 +36,8 @@ const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
 
 // a lender's loan as Others asks it: its account there, then interest (rate, how often, due back by) or EMIs
 export type LenderLoanDraft = {
+  // an individual's (a party lending to us): no account and interest only, as a receipt's loan from one
+  individual: boolean;
   account: string;
   // none until picked: no terms show before it
   repayment: "interest" | "emi" | null;
@@ -49,9 +51,10 @@ export type LenderLoanDraft = {
   before: LenderLoanDraft | null;
 };
 
-export const emptyLenderLoan = (): LenderLoanDraft => ({
+export const emptyLenderLoan = (individual = false): LenderLoanDraft => ({
+  individual,
   account: "",
-  repayment: null,
+  repayment: individual ? "interest" : null,
   // nothing picked to start with
   terms: emptyLoan(),
   dueOn: "",
@@ -65,7 +68,7 @@ export const emptyLenderLoan = (): LenderLoanDraft => ({
 export const lenderLoanProblems = (d: LenderLoanDraft, from: string) => {
   const terms = loanProblems(d.terms);
   return {
-    account: !ACCOUNT_RE.test(d.account),
+    account: !d.individual && !ACCOUNT_RE.test(d.account),
     repayment: d.repayment === null,
     rate: d.repayment === "interest" && terms.rate,
     frequency: d.repayment === "interest" && terms.frequency,
@@ -81,7 +84,7 @@ export const lenderLoanOk = (d: LenderLoanDraft, from: string) =>
 export const lenderLoanInput = (d: LenderLoanDraft) =>
   d.repayment === "emi"
     ? {
-        loanAccountNumber: d.account,
+        loanAccountNumber: d.individual ? null : d.account,
         interestRate: null,
         frequency: null,
         dueOn: null,
@@ -89,7 +92,7 @@ export const lenderLoanInput = (d: LenderLoanDraft) =>
         emiCount: Number(d.emiCount),
       }
     : {
-        loanAccountNumber: d.account,
+        loanAccountNumber: d.individual ? null : d.account,
         ...loanInput(d.terms),
         dueOn: d.dueOn || null,
         emiAmount: null,
@@ -112,13 +115,13 @@ export type SettleDraft = {
   termsEdited: boolean;
 };
 
-export const emptySettle = (): SettleDraft => ({
+export const emptySettle = (individual = false): SettleDraft => ({
   dueId: null,
   left: 0,
   adding: false,
   amount: "",
   dated: "",
-  loan: emptyLenderLoan(),
+  loan: emptyLenderLoan(individual),
   saved: false,
   before: null,
   termsOpen: false,
@@ -264,6 +267,8 @@ export function LenderLoanFields({
     <div className="flex flex-col gap-3">
       {/* each on a whole row: the account number (capitals, digits, / and - only), anything after it, then Loan type */}
       <div className="grid items-start gap-y-3">
+        {/* (an individual's loan has no account, and only interest: neither is asked) */}
+        {!draft.individual && (
         <label className={fieldRow}>
           <span>
             {tl("account")}
@@ -280,8 +285,10 @@ export function LenderLoanFields({
             className={cn(input(show("account")), "tabular uppercase")}
           />
         </label>
+        )}
         {afterAccount}
         {/* how it's paid back: an accordion, nothing picked to start with */}
+        {!draft.individual && (
         <div className={pickRow}>
           <span>
             {tr("loanType")}
@@ -299,6 +306,7 @@ export function LenderLoanFields({
             invalid={show("repayment")}
           />
         </div>
+        )}
       </div>
 
       {/* its terms, once the loan type is picked */}
@@ -408,10 +416,15 @@ export function NewLoanPart({
               onEditTerms ? onEditTerms() : onChange({ saved: false, before: draft }),
           }}
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">{draft.account}</span>
-            <span className="text-xs">{termsText(draft)}</span>
-          </span>
+          {/* (an individual's has no account: its terms alone) */}
+          {draft.individual ? (
+            <span className="min-w-0 flex-1 truncate font-heading text-base font-bold">{termsText(draft)}</span>
+          ) : (
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="min-w-0 truncate font-heading text-base font-bold">{draft.account}</span>
+              <span className="text-xs">{termsText(draft)}</span>
+            </span>
+          )}
         </PickedCard>
       </div>
     );
@@ -423,7 +436,7 @@ export function NewLoanPart({
   const cancel = () => {
     setMine(false);
     if (draft.before) return onChange({ ...draft.before, saved: true, before: null });
-    onChange(emptyLenderLoan());
+    onChange(emptyLenderLoan(draft.individual));
     setClosed(true);
   };
   if (closed)
@@ -452,6 +465,7 @@ export function NewLoanPart({
 // account and terms
 export function SettleLoanPart({
   lenderId,
+  partyId = null,
   draft,
   onChange,
   tried,
@@ -460,6 +474,8 @@ export function SettleLoanPart({
 }: {
   // none: a lender added with this entry, not saved yet (no loans, only + New loan)
   lenderId: string | null;
+  // an individual (a party lending to us): their loans, in place of a bank's or NBFC's
+  partyId?: string | null;
   // Edit terms on an old loan added, in place of its own popup (a new lender's: its popup's Loan terms)
   onEditTerms?: () => void;
   draft: SettleDraft;
@@ -472,16 +488,20 @@ export function SettleLoanPart({
   const tcm = useTranslations("common");
   const tloan = useTranslations("transactions.loan");
   const tr = useTranslations("transactions.receipt.form");
-  const { loans, loading } = useOpenLoansOf(
-    { kind: "loanTaken", partyId: null },
-    lenderId !== null,
-  );
+  const individual = draft.loan.individual;
+  const whose = individual ? partyId : lenderId;
+  const { loans, loading } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, whose !== null);
   const [search, setSearch] = useState("");
-  const all = lenderId === null ? [] : (loans ?? []).filter((l) => l.lenderId === lenderId);
+  const all =
+    whose === null
+      ? []
+      : (loans ?? []).filter((l) =>
+          individual ? l.lenderId === null && l.partyId === whose : l.lenderId === whose,
+        );
+  // a loan named by its account there, an individual's (none) by the ID of what made it
+  const nameOfLoan = (l: (typeof all)[number]) => l.loanAccountNumber ?? l.assignedId;
   const q = search.trim().toLowerCase();
-  const shown = all.filter(
-    (l) => q === "" || (l.loanAccountNumber ?? "").toLowerCase().includes(q),
-  );
+  const shown = all.filter((l) => q === "" || nameOfLoan(l).toLowerCase().includes(q));
   const picked = all.find((l) => l.id === draft.dueId);
   // a loan's terms in words: its EMIs, or its rate and how often
   const termsOf = (l: (typeof all)[number]) =>
@@ -491,12 +511,12 @@ export function SettleLoanPart({
         ? `${l.interestRate}% ${l.frequency ? tloan(`frequencies.${l.frequency}`) : ""}`
         : "";
   // Change (back to the loans and + New loan) whenever the lender has a loan saved
-  const change = () => onChange(emptySettle());
+  const change = () => onChange(emptySettle(individual));
   const termsText = useTermsText();
   const tag = useTranslations("transactions.other");
   // a picked loan's terms as the form takes them, from the loan as saved
   const draftOf = (l: (typeof all)[number]): LenderLoanDraft => ({
-    ...emptyLenderLoan(),
+    ...emptyLenderLoan(individual),
     account: l.loanAccountNumber ?? "",
     repayment: l.emiAmount !== null ? "emi" : "interest",
     terms: { rate: l.interestRate === null ? "" : String(l.interestRate), frequency: l.frequency },
@@ -532,7 +552,7 @@ export function SettleLoanPart({
     setMine(false);
     if (draft.before) return onChange({ ...draft.before, saved: true, before: null });
     // (back to the loans, + New loan last: a new lender's list is empty)
-    onChange(emptySettle());
+    onChange(emptySettle(individual));
   };
 
   return (
@@ -562,7 +582,7 @@ export function SettleLoanPart({
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="min-w-0 truncate font-heading text-base font-bold">
-              {draft.termsEdited ? draft.loan.account : picked.loanAccountNumber}
+              {draft.termsEdited && !individual ? draft.loan.account : nameOfLoan(picked)}
             </span>
             <span className="text-xs">
               {draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}
@@ -603,17 +623,18 @@ export function SettleLoanPart({
           onChange={all.length > 0 ? change : undefined}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* (an individual's has no account: its terms alone) */}
             <span className="min-w-0 truncate font-heading text-base font-bold">
-              {draft.loan.account}
+              {individual ? termsText(draft.loan) : draft.loan.account}
             </span>
-            <span className="text-xs">{termsText(draft.loan)}</span>
+            {!individual && <span className="text-xs">{termsText(draft.loan)}</span>}
           </span>
         </PickedCard>
       )}
 
       {draft.adding && !draft.saved && (
         <>
-          {lenderId !== null && !draft.before && (
+          {whose !== null && !draft.before && (
             <PickedCard oneLine onChange={change}>
               <span className="min-w-0 flex-1 truncate font-semibold">{t("add")}</span>
             </PickedCard>
@@ -662,19 +683,19 @@ export function SettleLoanPart({
                 className={PICK_ROW}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{l.loanAccountNumber}</span>
+                  <span className="truncate font-semibold">{nameOfLoan(l)}</span>
                   <span className="text-xs opacity-70">{termsOf(l)}</span>
                 </span>
                 <span className="shrink-0 tabular text-sm font-semibold">{rupees(l.left)}</span>
               </button>
             ))}
-            {shown.length === 0 && (lenderId === null || !loading) && (
+            {shown.length === 0 && (whose === null || !loading) && (
               <p className="col-span-full px-1 py-2 text-sm">{t("none")}</p>
             )}
             <div className={PICK_NEW}>
               <button
                 type="button"
-                onClick={() => onChange({ ...emptySettle(), adding: true })}
+                onClick={() => onChange({ ...emptySettle(individual), adding: true })}
                 className={ADD_ON_IVORY}
               >
                 <Plus className="size-4" aria-hidden /> {t("add")}

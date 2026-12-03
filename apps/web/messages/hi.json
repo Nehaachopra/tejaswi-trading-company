@@ -2010,6 +2010,7 @@
       "entityYes": "इकाई",
       "entityNo": "इकाई नहीं",
       "whichEntity": "इकाई का प्रकार",
+      "lenderType": "लेंडर का प्रकार",
       "entities": {
         "party": "पार्टी",
         "transporter": "ट्रांसपोर्टर",

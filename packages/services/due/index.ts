@@ -172,10 +172,13 @@ export default class DueService {
 
   // inside a save: an open lender's loan given new terms (Others: Edit terms on the loan it settles), its account and
   // either its interest (rate, how often, due back by) or its EMIs
-  async retermIn(tx: Tx, dueId: string, t: { loanAccountNumber: string; interestRate: number | null; frequency: "monthly" | "quarterly" | "half_yearly" | "yearly" | null; dueOn: string | null; emiAmount: number | null; emiCount: number | null }) {
+  async retermIn(tx: Tx, dueId: string, t: { loanAccountNumber: string | null; interestRate: number | null; frequency: "monthly" | "quarterly" | "half_yearly" | "yearly" | null; dueOn: string | null; emiAmount: number | null; emiCount: number | null }) {
     const [due] = await this.open(tx, eq(duesTable.id, dueId), true);
-    if (!due || due.lenderId === null) throw new TRPCError({ code: "NOT_FOUND", message: "That loan isn't open." });
+    if (!due || due.kind !== "loanTaken") throw new TRPCError({ code: "NOT_FOUND", message: "That loan isn't open." });
     const emi = t.emiCount !== null;
+    // a bank's or NBFC's has its account there and may be on EMIs; an individual's has neither
+    if (due.lenderId !== null && !t.loanAccountNumber) throw new TRPCError({ code: "BAD_REQUEST", message: "Type the loan account number." });
+    if (due.lenderId === null && (emi || t.loanAccountNumber)) throw new TRPCError({ code: "BAD_REQUEST", message: "An individual's loan has only its interest." });
     const taken = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(due.dated);
     if (!emi && t.dueOn !== null && t.dueOn < taken) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
     await tx

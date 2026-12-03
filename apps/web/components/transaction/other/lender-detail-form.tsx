@@ -60,6 +60,7 @@ export type NewLenderLoan = {
 
 export function LenderDetailForm({
   lenderId,
+  type,
   pending,
   onClose,
   onSaved,
@@ -68,6 +69,8 @@ export function LenderDetailForm({
   loan,
 }: {
   lenderId?: string;
+  // a new one's Bank or NBFC, as picked in Lender type (its row isn't asked again)
+  type?: BankLender;
   pending?: LenderDraft;
   // a new one's loan (none: a picked one, whose terms have their own popup)
   loan?: NewLenderLoan;
@@ -83,6 +86,7 @@ export function LenderDetailForm({
   return (
     <LenderDetailBody
       lender={lender ?? null}
+      preset={type}
       pending={pending}
       onClose={onClose}
       onSaved={onSaved}
@@ -96,6 +100,7 @@ export function LenderDetailForm({
 // the popup's form: a new one (`lender` null) or one being edited, started once from what's saved
 function LenderDetailBody({
   lender,
+  preset,
   pending,
   onClose,
   onSaved,
@@ -110,6 +115,7 @@ function LenderDetailBody({
     branch: string | null;
     pan: string | null;
   } | null;
+  preset?: BankLender;
   loan?: NewLenderLoan;
   pending?: LenderDraft;
   onClose: () => void;
@@ -125,7 +131,7 @@ function LenderDetailBody({
   const { create, update, refreshLenders } = useLenderActions();
   const { lenders } = useLenders(true);
   // as typed before (a new one, or a picked one's changes), else as saved
-  const [type, setType] = useState<BankLender>(lender?.type ?? pending?.type ?? "bank");
+  const [type, setType] = useState<BankLender>(lender?.type ?? preset ?? pending?.type ?? "bank");
   const [name, setName] = useState(pending?.name ?? lender?.name ?? "");
   const [branch, setBranch] = useState(pending?.branch ?? lender?.branch ?? "");
   const [pan, setPan] = useState(pending?.pan ?? lender?.pan ?? "");
@@ -258,7 +264,9 @@ function LenderDetailBody({
           )}
         >
           <FieldRows>
-            {/* Bank or NBFC, as buttons beside the label; set once, so a saved one only shows it */}
+            {/* Bank or NBFC, as buttons beside the label; set once, so a saved one only shows it (a new one's picked
+                in Lender type before: not asked again) */}
+            {(lender || !preset) && (
             <div className={fieldRow}>
               <span>{tl("lender")}</span>
               {lender ? (
@@ -286,6 +294,7 @@ function LenderDetailBody({
                 </div>
               )}
             </div>
+            )}
 
             {/* a bank: its name searched over every bank and picked from the list, then its branch (a must) from that
                 bank's branches */}

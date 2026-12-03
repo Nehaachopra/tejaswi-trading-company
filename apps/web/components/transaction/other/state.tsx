@@ -61,8 +61,11 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   }, [creditId]);
   const [remarks, setRemarks] = useState("");
   // a lender credited: its new loan; a lender debited: the loan it settles
-  const [creditLoan, setCreditLoan] = useState<LenderLoanDraft>(emptyLenderLoan);
-  const [debitSettle, setDebitSettle] = useState<SettleDraft>(emptySettle);
+  const [creditLoan, setCreditLoan] = useState<LenderLoanDraft>(() => emptyLenderLoan());
+  const [debitSettle, setDebitSettle] = useState<SettleDraft>(() => emptySettle());
+  // each side: the party picked or added is an individual lender (Lender type Individual): its loans as a lender's
+  const [debitIndividual, setDebitIndividual] = useState(false);
+  const [creditIndividual, setCreditIndividual] = useState(false);
   // the day it's for: today to start with (the admin may go back as far as needed)
   const [day, setDay] = useState(() => indiaDay(new Date()));
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
@@ -75,17 +78,19 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const debitNewLender = newDebitEntity?.entity === "lender";
   const creditNewLender = newCreditEntity?.entity === "lender";
   // (a new lender's loan comes with it, from its popup's Loan terms, so it isn't cleared then)
+  // (an individual's: no account, interest only)
   useEffect(() => {
-    if (!debitNewLender) setDebitSettle(emptySettle());
-  }, [debitId, debitNewLender]);
+    if (!debitNewLender) setDebitSettle(emptySettle(debitIndividual));
+  }, [debitId, debitNewLender, debitIndividual]);
   useEffect(() => {
-    if (!creditNewLender) setCreditLoan(emptyLenderLoan());
-  }, [creditId, creditNewLender]);
+    if (!creditNewLender) setCreditLoan(emptyLenderLoan(creditIndividual));
+  }, [creditId, creditNewLender, creditIndividual]);
   // the debit picked as the credit: the credit starts again (never the same ledger on both sides, but for a lender's:
   // a new loan credited, another of its loans settled)
   useEffect(() => {
-    if (creditId !== null && creditId === debitId && ledgers?.find((l) => l.id === creditId)?.masterKey !== "lenders") setCreditId(null);
-  }, [debitId, creditId, ledgers]);
+    if (creditId !== null && creditId === debitId && ledgers?.find((l) => l.id === creditId)?.masterKey !== "lenders" && !(debitIndividual && creditIndividual))
+      setCreditId(null);
+  }, [debitId, creditId, ledgers, debitIndividual, creditIndividual]);
 
   // what's typed, worked out
   const value = Number(amount) || 0;
@@ -104,8 +109,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const creditLender = lenderOf(credit);
   // a lender's side is done once its loan is: the one settled, or the new one's account and terms
   // (a lender added in its popup too)
-  const debitIsLender = !!debitLender || debitNewLender;
-  const creditIsLender = !!creditLender || creditNewLender;
+  // (an individual's too)
+  const debitIsLender = !!debitLender || debitNewLender || (debitIndividual && (!!debit || !!newDebitEntity));
+  const creditIsLender = !!creditLender || creditNewLender || (creditIndividual && (!!credit || !!newCreditEntity));
   // a new ledger (or a new party, transporter, landlord or lender) on both sides that is the same one: neither side
   // is done, whichever was made first
   const sameNew =
@@ -178,17 +184,20 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   }
 
   // one picked from the list moves on by itself; a new one waits for its head and Next
-  function pickDebit(id: string | null) {
+  // (`individual`: a party picked as an individual lender)
+  function pickDebit(id: string | null, individual = false) {
     setDebitId(id);
+    setDebitIndividual(id !== null && individual);
     if (id !== null) setNewDebitEntity(null);
     // (a lender's waits for the loan it settles)
-    if (id !== null && !lenderOf(ledgers?.find((l) => l.id === id))) show("credit");
+    if (id !== null && !individual && !lenderOf(ledgers?.find((l) => l.id === id))) show("credit");
   }
-  function pickCredit(id: string | null) {
+  function pickCredit(id: string | null, individual = false) {
     setCreditId(id);
+    setCreditIndividual(id !== null && individual);
     if (id !== null) setNewCreditEntity(null);
     // (a lender's waits for its loan's account and terms)
-    if (id !== null && !lenderOf(ledgers?.find((l) => l.id === id))) show("amount");
+    if (id !== null && !individual && !lenderOf(ledgers?.find((l) => l.id === id))) show("amount");
   }
 
   const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
@@ -323,6 +332,10 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setCreditLoan,
     debitSettle,
     setDebitSettle,
+    debitIndividual,
+    setDebitIndividual,
+    creditIndividual,
+    setCreditIndividual,
     cap,
     complete,
     steps: STEPS,

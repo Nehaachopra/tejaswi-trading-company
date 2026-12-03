@@ -70,10 +70,11 @@ export type PlacesEditModel = z.infer<typeof placesEditModel>;
 const dayModel = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 // a lender's loan as Others asks it: its account there (as dues.loan_account_number, 30), then interest (the rate, how
-// often, when due back) or EMIs (the EMI and how many), never both
+// often, when due back) or EMIs (the EMI and how many), never both. An individual's (a party lending to us) has no
+// account and only interest, as a receipt's loan from an individual
 const lenderLoanTermsModel = z
   .object({
-    loanAccountNumber: z.string().trim().toUpperCase().min(1, "Type the loan account number.").max(30).regex(/^[A-Z0-9/-]+$/, "Letters, digits, / and - only."),
+    loanAccountNumber: z.string().trim().toUpperCase().min(1, "Type the loan account number.").max(30).regex(/^[A-Z0-9/-]+$/, "Letters, digits, / and - only.").nullable().default(null),
     interestRate: z.number().min(0).max(100).multipleOf(0.01).nullable().default(null),
     frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]).nullable().default(null),
     dueOn: dayModel.nullable().default(null),

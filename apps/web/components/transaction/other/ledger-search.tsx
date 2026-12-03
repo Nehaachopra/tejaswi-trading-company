@@ -50,6 +50,9 @@ const ENTITY_HEADS: Head[] = ["asset", "liability"];
 // bank or NBFC we borrow from (each in its own Entities form)
 const ENTITIES = ["party", "transporter", "landlord", "lender"] as const;
 type Entity = (typeof ENTITIES)[number];
+// a lender: a bank or NBFC (each in the lenders table), or an individual (any party, as a receipt's loan allows)
+const LENDER_TYPES = ["bank", "nbfc", "individual"] as const;
+type LenderType = (typeof LENDER_TYPES)[number];
 
 // a new ledger's name: letters, digits, spaces and & . - ( ) / only, up to 150 (ledgers.name)
 const ledgerName = (raw: string) =>
@@ -79,6 +82,8 @@ export function JournalLedgerSearch({
   side,
   value,
   onPick,
+  individual,
+  onIndividual,
   made,
   onMade,
   madeEntity,
@@ -91,7 +96,11 @@ export function JournalLedgerSearch({
 }: {
   side: "debit" | "credit";
   value: string | null;
-  onPick: (id: string | null) => void;
+  // (`individual`: a party picked as an individual lender)
+  onPick: (id: string | null, individual?: boolean) => void;
+  // the party picked or added is an individual lender: its loans as a lender's
+  individual: boolean;
+  onIndividual: (on: boolean) => void;
   made: NewLedger | null;
   onMade: (made: NewLedger | null) => void;
   // a party, transporter, landlord or lender added in its popup: made only when the entry is saved
@@ -130,13 +139,14 @@ export function JournalLedgerSearch({
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const tp = useTranslations("transactions.other.partyForm");
+  const tl = useTranslations("transactions.loan");
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
   const [head, setHead] = useState<Head | null>(
     () =>
       made?.head ??
       (madeEntity
-        ? madeEntity.entity === "party" || madeEntity.entity === "transporter"
+        ? (madeEntity.entity === "party" && !individual) || madeEntity.entity === "transporter"
           ? null
           : "liability"
         : null) ??
@@ -156,7 +166,17 @@ export function JournalLedgerSearch({
   });
   const [entity, setEntity] = useState<Entity | null>(() => {
     const l = ledgers?.find((x) => x.id === value);
+    // (an individual lender is a party, picked as a lender)
+    if (individual) return "lender";
     return madeEntity ? madeEntity.entity : l ? entityOf(l) : null;
+  });
+  // a lender's type, asked once Entity type is Lender: the list shows only those, + New lender opens that one's popup
+  const { lenders } = useLenders(true);
+  const [lenderType, setLenderType] = useState<LenderType | null>(() => {
+    if (individual) return "individual";
+    if (madeEntity?.entity === "lender") return (madeEntity.draft as LenderDraft).type;
+    const l = ledgers?.find((x) => x.id === value);
+    return (l && entityOf(l) === "lender" && lenders?.find((x) => x.id === l.referenceId)?.type) || null;
   });
   // the name as typed, saved by Save (checked against every ledger, cash and banks too)
   const [typed, setTyped] = useState("");
@@ -176,11 +196,12 @@ export function JournalLedgerSearch({
   const [editingName, setEditingName] = useState(false);
   // this side tried to be the other side's own (Use them on it, or a new one just like its new one): said under the list
   const [sameAsOther, setSameAsOther] = useState(false);
-  // a ledger from a popup's Use them: never the other side's
+  // a ledger from a popup's Use them: never the other side's (an individual lender's may be, for two of their loans)
+  const asIndividual = entity === "lender" && lenderType === "individual";
   const pickLedger = (id: string) => {
-    if (id === except) return setSameAsOther(true);
+    if (id === except && !asIndividual) return setSameAsOther(true);
     setSameAsOther(false);
-    onPick(id);
+    onPick(id, asIndividual);
   };
   // a picked landlord's Edit rent details open
   const [editingRent, setEditingRent] = useState(false);
@@ -191,25 +212,39 @@ export function JournalLedgerSearch({
   // (the list stays under the New ledger popup)
   const listing = !picked && !made && !madeEntity;
   const entityHead = !!head && ENTITY_HEADS.includes(head);
+  // a lender picked or added (a bank's, an NBFC's or an individual's): its loan part shows under it
+  const lenderSide =
+    (!!picked && entityOf(picked) === "lender") ||
+    madeEntity?.entity === "lender" ||
+    (individual && (!!picked || madeEntity?.entity === "party"));
 
   // the matches: any but the other side's (a lender's may be on both, for two of its loans), by name; the head's own, and (once something's typed) those under others
   const q = search.trim().toLowerCase();
   const matching = (ledgers ?? [])
-    .filter((l) => (l.id !== except || entityOf(l) === "lender") && (q === "" || nameOf(l).toLowerCase().includes(q)))
+    .filter((l) => (l.id !== except || entityOf(l) === "lender" || asIndividual) && (q === "" || nameOf(l).toLowerCase().includes(q)))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   // (a party's list is a transporter's too: both are parties)
+  // (a lender's by its type: a bank's or NBFC's from the lenders, an individual any party under any head)
   const fitsKind = (l: (typeof matching)[number]) =>
     !entityHead ||
     (kind === "entity"
       ? entity === "transporter" || entity === "party"
         ? entityOf(l) === "party" && l.transporter === (entity === "transporter")
-        : entityOf(l) === entity
+        : entity === "lender"
+          ? lenderType === "individual"
+            ? entityOf(l) === "party"
+            : entityOf(l) === "lender" && lenders?.find((x) => x.id === l.referenceId)?.type === lenderType
+          : entityOf(l) === entity
       : entityOf(l) === null);
-  const shown = matching.filter((l) => l.head === head && fitsKind(l));
-  // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type)
+  const shown = matching.filter((l) => (l.head === head || asIndividual) && fitsKind(l));
+  // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
+  // and a lender's type)
   const canList =
-    !!head && (!entityHead || kind === "none" || (kind === "entity" && entity !== null));
-  const elsewhere = q === "" ? [] : matching.filter((l) => l.head !== head);
+    !!head &&
+    (!entityHead ||
+      kind === "none" ||
+      (kind === "entity" && entity !== null && (entity !== "lender" || lenderType !== null)));
+  const elsewhere = q === "" || asIndividual ? [] : matching.filter((l) => l.head !== head);
 
   // + New ledger: the name box starts with what was searched
   const startNew = () => {
@@ -261,6 +296,7 @@ export function JournalLedgerSearch({
     setHead(h);
     setKind(null);
     setEntity(null);
+    setLenderType(null);
   };
 
   // Save: a name typed that no ledger has (cash and banks too, asked of the server), then it shows as picked
@@ -306,6 +342,8 @@ export function JournalLedgerSearch({
     onPick(null);
     onMade(null);
     onMadeEntity(p);
+    // (a party added under Lender type Individual: an individual lender)
+    onIndividual(p.entity === "party" && asIndividual);
     setAdding(false);
     setEntityForm(null);
   };
@@ -354,8 +392,11 @@ export function JournalLedgerSearch({
                 }))}
                 value={kind}
                 onPick={(k) => {
-                  // another Account type: Entity type starts again
-                  if (k !== kind) setEntity(null);
+                  // another Account type: Entity type (and Lender type) start again
+                  if (k !== kind) {
+                    setEntity(null);
+                    setLenderType(null);
+                  }
                   setKind(k);
                 }}
                 invalid={tried && kind === null}
@@ -372,8 +413,28 @@ export function JournalLedgerSearch({
                 label={t("whichEntity")}
                 places={ENTITIES.map((e) => ({ id: e, name: t(`entities.${e}`), disabled: false }))}
                 value={entity}
-                onPick={setEntity}
+                onPick={(e) => {
+                  // another Entity type: Lender type starts again
+                  if (e !== entity) setLenderType(null);
+                  setEntity(e);
+                }}
                 invalid={tried && entity === null}
+              />
+            </div>
+          )}
+          {/* a lender: Bank, NBFC or Individual, beside Entity type */}
+          {listing && entityHead && kind === "entity" && entity === "lender" && (
+            <div className={pickRow}>
+              <span>
+                {t("lenderType")}
+                <RequiredMark />
+              </span>
+              <PlacePicker
+                label={t("lenderType")}
+                places={LENDER_TYPES.map((k) => ({ id: k, name: tl(`lenders.${k}`), disabled: false }))}
+                value={lenderType}
+                onPick={setLenderType}
+                invalid={tried && lenderType === null}
               />
             </div>
           )}
@@ -413,7 +474,7 @@ export function JournalLedgerSearch({
               other ledger its name and balance */}
           {shown.map((l) =>
             l.party ? (
-              <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
+              <button key={l.id} type="button" onClick={() => onPick(l.id, asIndividual)} className={PICK_ROW}>
                 <PartyFace
                   name={l.party.name}
                   shortName={l.party.shortName}
@@ -467,7 +528,8 @@ export function JournalLedgerSearch({
               type="button"
               onClick={
                 entityHead && kind === "entity" && entity
-                  ? () => setEntityForm({ entity, id: "new" })
+                  ? // (an individual lender: a new party, in the party popup)
+                    () => setEntityForm({ entity: asIndividual ? "party" : entity, id: "new" })
                   : startNew
               }
               className={ADD_ON_IVORY}
@@ -571,7 +633,7 @@ export function JournalLedgerSearch({
             <PartyFace
               {...faceOf(madeEntity)}
               types={[]}
-              labels={[t(`entities.${madeEntity.entity}`)]}
+              labels={[individual ? tl("lenders.individual") : t(`entities.${madeEntity.entity}`)]}
             />
           ) : (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -697,8 +759,7 @@ export function JournalLedgerSearch({
 
       {/* a lender picked (or added): credited, its new loan's account and terms; debited, the loan it settles (a new
           lender has none yet, only + New loan) */}
-      {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") &&
-        side === "credit" && (
+      {lenderSide && side === "credit" && (
           <NewLoanPart
             draft={creditLoan}
             onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))}
@@ -711,10 +772,10 @@ export function JournalLedgerSearch({
             }
           />
         )}
-      {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") &&
-        side === "debit" && (
+      {lenderSide && side === "debit" && (
           <SettleLoanPart
-            lenderId={picked?.referenceId ?? null}
+            lenderId={picked && entityOf(picked) === "lender" ? picked.referenceId : null}
+            partyId={individual && picked ? picked.referenceId : null}
             draft={debitSettle}
             onChange={(patch) => setDebitSettle((d) => ({ ...d, ...patch }))}
             tried={tried}
@@ -783,6 +844,7 @@ export function JournalLedgerSearch({
       )}
       {entityForm?.entity === "lender" && (
         <LenderDetailForm
+          type={lenderType === "bank" || lenderType === "nbfc" ? lenderType : undefined}
           lenderId={
             entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id
           }

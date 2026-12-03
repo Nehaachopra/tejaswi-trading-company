@@ -2010,6 +2010,7 @@
       "entityYes": "ಘಟಕ",
       "entityNo": "ಘಟಕ ಅಲ್ಲ",
       "whichEntity": "ಘಟಕದ ಪ್ರಕಾರ",
+      "lenderType": "ಸಾಲದಾತರ ಪ್ರಕಾರ",
       "entities": {
         "party": "ಪಾರ್ಟಿ",
         "transporter": "ಸಾಗಣೆದಾರ",
