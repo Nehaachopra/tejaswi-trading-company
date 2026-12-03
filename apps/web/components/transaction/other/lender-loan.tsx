@@ -159,7 +159,7 @@ function TermsPopup({
   const tc = useTranslations("common");
   return (
     <Sheet popup open title={title} closeLabel={tc("close")} onClose={onClose}>
-      <div className="@container flex flex-col gap-3 px-5 pb-5">{children}</div>
+      <div className="@container flex flex-col gap-3 px-5 py-5">{children}</div>
     </Sheet>
   );
 }
