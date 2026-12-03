@@ -9,7 +9,14 @@ import { MicButton } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { Sheet } from "~/components/ui/sheet";
-import { ADD_ON_IVORY, PICK_LIST, PICK_NEW, PICK_ROW, PICK_SEARCH, PICK_TWO_COLUMNS } from "~/components/ui/page-styles";
+import {
+  ADD_ON_IVORY,
+  PICK_LIST,
+  PICK_NEW,
+  PICK_ROW,
+  PICK_SEARCH,
+  PICK_TWO_COLUMNS,
+} from "~/components/ui/page-styles";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty } from "~/providers/accounts";
@@ -44,11 +51,21 @@ const ENTITIES = ["party", "transporter", "landlord", "lender"] as const;
 type Entity = (typeof ENTITIES)[number];
 
 // a new ledger's name: letters, digits, spaces and & . - ( ) / only, up to 150 (ledgers.name)
-const ledgerName = (raw: string) => raw.replace(/[^\p{L}\p{N} &.\-()/]/gu, "").replace(/\s{2,}/g, " ").slice(0, 150);
+const ledgerName = (raw: string) =>
+  raw
+    .replace(/[^\p{L}\p{N} &.\-()/]/gu, "")
+    .replace(/\s{2,}/g, " ")
+    .slice(0, 150);
 
 // which entity a ledger belongs to, by the sub-group it sits in (none: one of our own heads)
 const entityOf = (l: { masterKey: string | null; referenceId: string | null }): Entity | null =>
-  l.referenceId === null ? null : l.masterKey === "lenders" ? "lender" : l.masterKey === "rentPayable" ? "landlord" : "party";
+  l.referenceId === null
+    ? null
+    : l.masterKey === "lenders"
+      ? "lender"
+      : l.masterKey === "rentPayable"
+        ? "landlord"
+        : "party";
 
 // one side of the entry: first its Type (the six heads as buttons beside the label), then under Account that head's
 // ledgers searched right in the card as a payment's Paid to is: the search box, the matches under it (two columns on a wide
@@ -87,7 +104,21 @@ export function JournalLedgerSearch({
   onPlacesEdit: (edit: PlacesEdit | null) => void;
   except?: string | null;
 }) {
-  const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed, day, creditLoan, setCreditLoan, debitSettle, setDebitSettle, markStarted } = useOtherEntry();
+  const {
+    t,
+    nameOf,
+    ledgers,
+    tried,
+    refreshLedgers,
+    nameTaken,
+    nameUsed,
+    day,
+    creditLoan,
+    setCreditLoan,
+    debitSettle,
+    setDebitSettle,
+    markStarted,
+  } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const tl = useTranslations("transactions.loan");
@@ -95,7 +126,17 @@ export function JournalLedgerSearch({
   const termsText = useTermsText();
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
-  const [head, setHead] = useState<Head | null>(() => made?.head ?? (madeEntity ? (madeEntity.entity === "party" || madeEntity.entity === "transporter" ? null : "liability") : null) ?? ledgers?.find((l) => l.id === value)?.head ?? null);
+  const [head, setHead] = useState<Head | null>(
+    () =>
+      made?.head ??
+      (madeEntity
+        ? madeEntity.entity === "party" || madeEntity.entity === "transporter"
+          ? null
+          : "liability"
+        : null) ??
+      ledgers?.find((l) => l.id === value)?.head ??
+      null,
+  );
   // a type picked for the debit side: the entry has started (leaving now asks first)
   useEffect(() => {
     if (side === "debit" && head) markStarted();
@@ -120,7 +161,10 @@ export function JournalLedgerSearch({
   // a new one saved, opened again by Edit: given back on Cancel
   const [before, setBefore] = useState<NewLedger | null>(null);
   // an entity's form open: a new one, the one added and not saved yet ("pending"), or the picked one's details
-  const [entityForm, setEntityForm] = useState<{ entity: Entity; id: string | "new" | "pending" } | null>(null);
+  const [entityForm, setEntityForm] = useState<{
+    entity: Entity;
+    id: string | "new" | "pending";
+  } | null>(null);
   const [editingName, setEditingName] = useState(false);
   // a picked landlord's Edit rent details open
   const [editingRent, setEditingRent] = useState(false);
@@ -147,7 +191,8 @@ export function JournalLedgerSearch({
       : entityOf(l) === null);
   const shown = matching.filter((l) => l.head === head && fitsKind(l));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type)
-  const canList = !!head && (!entityHead || kind === "none" || (kind === "entity" && entity !== null));
+  const canList =
+    !!head && (!entityHead || kind === "none" || (kind === "entity" && entity !== null));
   const elsewhere = q === "" ? [] : matching.filter((l) => l.head !== head);
 
   // + New ledger: the name box starts with what was searched
@@ -215,7 +260,12 @@ export function JournalLedgerSearch({
       setChecking(false);
     }
     onPick(null);
-    onMade({ name, head, openingBalance: (head === "asset" || head === "liability") && Number(balance) > 0 ? Number(balance) : null });
+    onMade({
+      name,
+      head,
+      openingBalance:
+        (head === "asset" || head === "liability") && Number(balance) > 0 ? Number(balance) : null,
+    });
     setBefore(null);
     setAdding(false);
   }
@@ -237,7 +287,10 @@ export function JournalLedgerSearch({
   // back (an old loan added when debited has it on its own card)
   const editTerms =
     side === "credit" && creditLoan.saved
-      ? { label: tl("editTerms"), onClick: () => setCreditLoan((d) => ({ ...d, saved: false, before: d })) }
+      ? {
+          label: tl("editTerms"),
+          onClick: () => setCreditLoan((d) => ({ ...d, saved: false, before: d })),
+        }
       : undefined;
   // a new loan's account and terms, under the lender's name once saved (an old loan added shows in its own card)
   const loanLines =
@@ -249,7 +302,8 @@ export function JournalLedgerSearch({
     ) : null;
 
   // the popup's form as typed, for Edit on the one not saved yet
-  const pendingOf = <T,>(e: Entity) => (entityForm?.id === "pending" && madeEntity?.entity === e ? (madeEntity.draft as T) : undefined);
+  const pendingOf = <T,>(e: Entity) =>
+    entityForm?.id === "pending" && madeEntity?.entity === e ? (madeEntity.draft as T) : undefined;
   // a picked one's changes as typed before, for Edit again (none: its saved details)
   const editedOf = <T,>() => (entityEdit ? (entityEdit.draft as T) : undefined);
   // a picked one's changes from its popup: kept in the form, the popup closed
@@ -285,7 +339,11 @@ export function JournalLedgerSearch({
               </span>
               <PlacePicker
                 label={t("accountType")}
-                places={(["entity", "none"] as const).map((k) => ({ id: k, name: t(k === "entity" ? "entityYes" : "entityNo"), disabled: false }))}
+                places={(["entity", "none"] as const).map((k) => ({
+                  id: k,
+                  name: t(k === "entity" ? "entityYes" : "entityNo"),
+                  disabled: false,
+                }))}
                 value={kind}
                 onPick={(k) => {
                   // another Account type: Entity type starts again
@@ -315,7 +373,9 @@ export function JournalLedgerSearch({
       )}
 
       {/* Account: the search and list under it, or the new one, or the one picked */}
-      {((canList && listing) || isNew || made || madeEntity || picked) && <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("accountHeading")}</h3>}
+      {((canList && listing) || isNew || made || madeEntity || picked) && (
+        <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("accountHeading")}</h3>
+      )}
 
       {/* the search, only while choosing, once the head is picked */}
       {listing && canList && (
@@ -330,7 +390,9 @@ export function JournalLedgerSearch({
             aria-invalid={tried || undefined}
             className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-chestnut/60"
           />
-          {search && <ClearButton onClear={() => setSearch("")} label={tc("clearSearch")} surface="ivory" />}
+          {search && (
+            <ClearButton onClear={() => setSearch("")} label={tc("clearSearch")} surface="ivory" />
+          )}
           <MicButton onText={setSearch} />
         </label>
       )}
@@ -344,27 +406,47 @@ export function JournalLedgerSearch({
           {shown.map((l) =>
             l.party ? (
               <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
-                <PartyFace name={l.party.name} shortName={l.party.shortName} types={l.party.types} phone={l.party.phone} city={l.party.city} />
+                <PartyFace
+                  name={l.party.name}
+                  shortName={l.party.shortName}
+                  types={l.party.types}
+                  phone={l.party.phone}
+                  city={l.party.city}
+                />
                 <PartyOwesAside ledger={l} />
               </button>
             ) : (
               <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
                 <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(l)}</span>
-                {l.balance.today.amount !== 0 && <SignedAmount balance={l.balance.today} head={l.head} className="shrink-0 text-sm" />}
+                {l.balance.today.amount !== 0 && (
+                  <SignedAmount
+                    balance={l.balance.today}
+                    head={l.head}
+                    className="shrink-0 text-sm"
+                  />
+                )}
               </button>
             ),
           )}
           {shown.length === 0 && <p className="col-span-full px-1 py-2 text-sm">{t("noLedger")}</p>}
           {elsewhere.length > 0 && (
             <>
-              <h3 className="col-span-full px-1 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{t("otherHeads")}</h3>
+              <h3 className="col-span-full px-1 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
+                {t("otherHeads")}
+              </h3>
               {elsewhere.map((l) => (
                 <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{nameOf(l)}</span>
                     <span className="text-xs opacity-70">{th(l.head)}</span>
                   </span>
-                  {l.balance.today.amount !== 0 && <SignedAmount balance={l.balance.today} head={l.head} className="shrink-0 text-sm" />}
+                  {l.balance.today.amount !== 0 && (
+                    <SignedAmount
+                      balance={l.balance.today}
+                      head={l.head}
+                      className="shrink-0 text-sm"
+                    />
+                  )}
                 </button>
               ))}
             </>
@@ -374,10 +456,17 @@ export function JournalLedgerSearch({
           <div className={PICK_NEW}>
             <button
               type="button"
-              onClick={entityHead && kind === "entity" && entity ? () => setEntityForm({ entity, id: "new" }) : startNew}
+              onClick={
+                entityHead && kind === "entity" && entity
+                  ? () => setEntityForm({ entity, id: "new" })
+                  : startNew
+              }
               className={ADD_ON_IVORY}
             >
-              <Plus className="size-4" aria-hidden /> {entityHead && kind === "entity" && entity ? t(`addEntity.${entity}`) : t("addLedger")}
+              <Plus className="size-4" aria-hidden />{" "}
+              {entityHead && kind === "entity" && entity
+                ? t(`addEntity.${entity}`)
+                : t("addLedger")}
             </button>
           </div>
         </div>
@@ -396,7 +485,11 @@ export function JournalLedgerSearch({
           >
             <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
               <FieldRows>
-                <Field label={t("ledgerName")} required error={!!nameError && t(nameError === "taken" ? "errors.taken" : "missing.name")}>
+                <Field
+                  label={t("ledgerName")}
+                  required
+                  error={!!nameError && t(nameError === "taken" ? "errors.taken" : "missing.name")}
+                >
                   <input
                     autoFocus
                     value={typed}
@@ -406,7 +499,10 @@ export function JournalLedgerSearch({
                       setTyped(ledgerName(e.target.value));
                     }}
                     aria-invalid={!!nameError || undefined}
-                    className={cn("min-h-11 w-full min-w-0 px-3 text-base", fieldClass(!!nameError))}
+                    className={cn(
+                      "min-h-11 w-full min-w-0 px-3 text-base",
+                      fieldClass(!!nameError),
+                    )}
                   />
                 </Field>
                 {(head === "asset" || head === "liability") && (
@@ -425,7 +521,11 @@ export function JournalLedgerSearch({
 
       {/* a new one saved: its name with its type beside, "new" on the right, then Edit and Change */}
       {made && (
-        <PickedCard aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>} onEdit={editNew} onChange={change}>
+        <PickedCard
+          aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
+          onEdit={editNew}
+          onChange={change}
+        >
           <NameAndType name={made.name} type={made.head ? th(made.head) : ""} />
         </PickedCard>
       )}
@@ -445,16 +545,26 @@ export function JournalLedgerSearch({
           onEdit={() => setEntityForm({ entity: madeEntity.entity, id: "pending" })}
           onChange={change}
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <NameAndType name={madeEntity.name} type={t(`entities.${madeEntity.entity}`)} />
-            {madeEntity.sub && (
-              <span className="flex items-center gap-1 text-xs">
-                <MapPin className="size-3.5 shrink-0" aria-hidden />
-                <span className="min-w-0 truncate">{madeEntity.sub}</span>
-              </span>
-            )}
-            {madeEntity.entity === "lender" && loanLines}
-          </span>
+          {/* a party, transporter or landlord as a picked party shows: names, phone and town (its kind in the chip);
+              a lender its name and branch */}
+          {madeEntity.entity !== "lender" ? (
+            <PartyFace
+              {...faceOf(madeEntity)}
+              types={[]}
+              labels={[t(`entities.${madeEntity.entity}`)]}
+            />
+          ) : (
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <NameAndType name={madeEntity.name} type={t(`entities.${madeEntity.entity}`)} />
+              {madeEntity.sub && (
+                <span className="flex items-center gap-1 text-xs">
+                  <MapPin className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 truncate">{madeEntity.sub}</span>
+                </span>
+              )}
+              {loanLines}
+            </span>
+          )}
         </PickedCard>
       )}
       {/* a landlord added in this entry: its places, all new, changed or added more in the same Rent details popup */}
@@ -470,8 +580,16 @@ export function JournalLedgerSearch({
             const [first, ...more] = rows.map((r) => r.draft);
             onMadeEntity({
               ...madeEntity,
-              input: { ...madeEntity.input, place: placeInput(first!), morePlaces: more.map(placeInput) },
-              draft: { ...(madeEntity.draft as LandlordPopupDraft), place: first, morePlaces: more },
+              input: {
+                ...madeEntity.input,
+                place: placeInput(first!),
+                morePlaces: more.map(placeInput),
+              },
+              draft: {
+                ...(madeEntity.draft as LandlordPopupDraft),
+                place: first,
+                morePlaces: more,
+              },
             });
           }}
         />
@@ -498,20 +616,30 @@ export function JournalLedgerSearch({
             }
             onChange={change}
             // a party or landlord, as a payment's Paid to shows them: what's due or in advance on the right
-            aside={entityOf(picked) === "party" || entityOf(picked) === "landlord" ? <PartyOwesAside ledger={picked} picked /> : undefined}
+            aside={
+              entityOf(picked) === "party" || entityOf(picked) === "landlord" ? (
+                <PartyOwesAside ledger={picked} picked />
+              ) : undefined
+            }
           >
             {/* its details changed here and not saved yet: a party or landlord as it now reads, "edited" under it; a
                 lender its new name and branch */}
-            {entityEdit && (entityEdit.entity === "party" || entityEdit.entity === "transporter" || entityEdit.entity === "landlord") ? (
+            {entityEdit &&
+            (entityEdit.entity === "party" ||
+              entityEdit.entity === "transporter" ||
+              entityEdit.entity === "landlord") ? (
               <PickedAccount
                 ledger={picked}
                 name={entityEdit.name}
                 master={th(picked.head)}
+                kind={picked.transporter ? t("entities.transporter") : undefined}
                 edited={faceOf(entityEdit)}
                 extra={
                   <>
                     <span className="block text-xs opacity-80">{t("editedTag")}</span>
-                    {placesEdit && <span className="block text-xs opacity-80">{tp("rentEdited")}</span>}
+                    {placesEdit && (
+                      <span className="block text-xs opacity-80">{tp("rentEdited")}</span>
+                    )}
                     {loanLines}
                   </>
                 }
@@ -534,6 +662,7 @@ export function JournalLedgerSearch({
                 ledger={picked}
                 name={nameOf(picked)}
                 master={th(picked.head)}
+                kind={picked.transporter ? t("entities.transporter") : undefined}
                 extra={
                   placesEdit ? (
                     <>
@@ -573,35 +702,43 @@ export function JournalLedgerSearch({
 
       {/* a lender picked (or added): credited, its new loan's account and terms; debited, the loan it settles (a new
           lender has none yet, only + New loan) */}
-      {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") && side === "credit" && (
-        <NewLoanPart draft={creditLoan} onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))} tried={tried} day={day} />
-      )}
-      {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") && side === "debit" && (
-        <SettleLoanPart
-          lenderId={picked?.referenceId ?? null}
-          draft={debitSettle}
-          onChange={(patch) => setDebitSettle((d) => ({ ...d, ...patch }))}
-          tried={tried}
-          day={day}
-        />
-      )}
+      {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") &&
+        side === "credit" && (
+          <NewLoanPart
+            draft={creditLoan}
+            onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))}
+            tried={tried}
+            day={day}
+          />
+        )}
+      {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") &&
+        side === "debit" && (
+          <SettleLoanPart
+            lenderId={picked?.referenceId ?? null}
+            draft={debitSettle}
+            onChange={(patch) => setDebitSettle((d) => ({ ...d, ...patch }))}
+            tried={tried}
+            day={day}
+          />
+        )}
 
       {/* a new party or transporter (or the one added, opened again): Others' own party detail form, as a popup;
           Save party hands it back, made with the entry */}
-      {(entityForm?.entity === "party" || entityForm?.entity === "transporter") && (entityForm.id === "new" || entityForm.id === "pending") && (
-        <PartyDetailForm
-          transporter={entityForm.entity === "transporter"}
-          pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
-          onClose={() => setEntityForm(null)}
-          onSaved={() => undefined}
-          onDraft={madeIt}
-          onUse={(ledgerId) => {
-            setAdding(false);
-            onMadeEntity(null);
-            void refreshLedgers().then(() => onPick(ledgerId));
-          }}
-        />
-      )}
+      {(entityForm?.entity === "party" || entityForm?.entity === "transporter") &&
+        (entityForm.id === "new" || entityForm.id === "pending") && (
+          <PartyDetailForm
+            transporter={entityForm.entity === "transporter"}
+            pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
+            onClose={() => setEntityForm(null)}
+            onSaved={() => undefined}
+            onDraft={madeIt}
+            onUse={(ledgerId) => {
+              setAdding(false);
+              onMadeEntity(null);
+              void refreshLedgers().then(() => onPick(ledgerId));
+            }}
+          />
+        )}
 
       {/* a picked party's details: the same popup, filled with them, saved at once */}
       {entityForm?.entity === "party" && entityForm.id !== "new" && entityForm.id !== "pending" && (
@@ -618,8 +755,16 @@ export function JournalLedgerSearch({
       {/* a landlord or a bank or NBFC: its own form, as a popup too (a new one made with the entry) */}
       {entityForm?.entity === "landlord" && (
         <LandlordDetailForm
-          landlordId={entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id}
-          pending={entityForm.id === "pending" ? pendingOf<LandlordPopupDraft>("landlord") : entityForm.id === "new" ? undefined : editedOf<LandlordPopupDraft>()}
+          landlordId={
+            entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id
+          }
+          pending={
+            entityForm.id === "pending"
+              ? pendingOf<LandlordPopupDraft>("landlord")
+              : entityForm.id === "new"
+                ? undefined
+                : editedOf<LandlordPopupDraft>()
+          }
           onClose={() => setEntityForm(null)}
           onSaved={() => void entitySaved()}
           onDraft={madeIt}
@@ -633,8 +778,16 @@ export function JournalLedgerSearch({
       )}
       {entityForm?.entity === "lender" && (
         <LenderDetailForm
-          lenderId={entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id}
-          pending={entityForm.id === "pending" ? pendingOf<LenderDraft>("lender") : entityForm.id === "new" ? undefined : editedOf<LenderDraft>()}
+          lenderId={
+            entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id
+          }
+          pending={
+            entityForm.id === "pending"
+              ? pendingOf<LenderDraft>("lender")
+              : entityForm.id === "new"
+                ? undefined
+                : editedOf<LenderDraft>()
+          }
           onClose={() => setEntityForm(null)}
           onSaved={() => {
             setEntityForm(null);
@@ -654,7 +807,11 @@ function NameAndType({ name, type }: { name: string; type: string }) {
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="flex items-center gap-2">
         <span className="min-w-0 truncate font-heading text-base font-bold">{name}</span>
-        {type && <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{type}</span>}
+        {type && (
+          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {type}
+          </span>
+        )}
       </span>
     </span>
   );
@@ -668,8 +825,11 @@ function PickedAccount({
   master,
   extra,
   edited,
+  kind,
 }: {
   ledger: { masterKey: string | null; referenceId: string | null };
+  // the chip's word in place of its types (a transporter)
+  kind?: string;
   name: string;
   master: string;
   // a party's or landlord's details as changed in its popup (not saved yet), shown in place of the saved ones
@@ -683,8 +843,22 @@ function PickedAccount({
   const { lenders } = useLenders(true);
   if (isParty && party) {
     // as a payment's Paid to shows them: their types in the chips, not the head
-    const f = edited ?? { name: party.name, shortName: party.shortName, phone: party.phone, city: party.city };
-    const face = <PartyFace name={f.name} shortName={f.shortName} types={party.types} phone={f.phone} city={f.city} />;
+    const f = edited ?? {
+      name: party.name,
+      shortName: party.shortName,
+      phone: party.phone,
+      city: party.city,
+    };
+    const face = (
+      <PartyFace
+        name={f.name}
+        shortName={f.shortName}
+        types={party.types}
+        phone={f.phone}
+        city={f.city}
+        labels={kind ? [kind] : undefined}
+      />
+    );
     // a line under it (a landlord's Rent details edited)
     return extra ? (
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -695,13 +869,16 @@ function PickedAccount({
       face
     );
   }
-  const lender = entity === "lender" ? lenders?.find((l) => l.id === ledger.referenceId) : undefined;
+  const lender =
+    entity === "lender" ? lenders?.find((l) => l.id === ledger.referenceId) : undefined;
   if (lender)
     return (
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span className="min-w-0 truncate font-heading text-base font-bold">{lender.name}</span>
-          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{master}</span>
+          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {master}
+          </span>
         </span>
         {lender.branch && (
           <span className="flex items-center gap-1 text-xs">
@@ -728,17 +905,31 @@ function PickedAccount({
 function newLandlordPlaces(made: PendingEntity) {
   const d = made.draft as LandlordPopupDraft;
   const all = d.place ? [d.place, ...(d.morePlaces ?? [])] : [];
-  return { input: { edits: [], added: [] }, rows: all.map((draft, i) => ({ key: `new-${i}`, id: null, saved: null, draft })) };
+  return {
+    input: { edits: [], added: [] },
+    rows: all.map((draft, i) => ({ key: `new-${i}`, id: null, saved: null, draft })),
+  };
 }
 
 // a party's or landlord's face: names, phone and town
 type Face = { name: string; shortName: string | null; phone: string | null; city: string | null };
 
 // a picked party's or landlord's changes, as its card shows them: from its popup's form as typed
-function faceOf(e: PendingEdit): Face {
-  const d = e.draft as { name: string; shortName: string; phone: string; addresses?: { city: string }[]; address?: { city: string } };
+function faceOf(e: Pick<PendingEdit, "draft">): Face {
+  const d = e.draft as {
+    name: string;
+    shortName: string;
+    phone: string;
+    addresses?: { city: string }[];
+    address?: { city: string };
+  };
   const city = d.addresses?.[0]?.city ?? d.address?.city ?? "";
-  return { name: d.name.trim(), shortName: d.shortName.trim() || null, phone: d.phone || null, city: city || null };
+  return {
+    name: d.name.trim(),
+    shortName: d.shortName.trim() || null,
+    phone: d.phone || null,
+    city: city || null,
+  };
 }
 
 // what's due or in advance with a party or landlord, on the right of its picked card as a payment's Paid to has it:
@@ -756,7 +947,12 @@ function PartyOwesAside({
   if (b.amount <= 0) return null;
   const due = b.side === (ledger.head === "asset" ? "debit" : "credit");
   return (
-    <span className={cn("flex shrink-0 flex-col items-end gap-0.5 text-right", picked && "justify-between self-stretch")}>
+    <span
+      className={cn(
+        "flex shrink-0 flex-col items-end gap-0.5 text-right",
+        picked && "justify-between self-stretch",
+      )}
+    >
       <span className="tabular text-sm font-semibold">{rupees(b.amount)}</span>
       <span className="text-xs opacity-70">{due ? t("due") : t("advance")}</span>
     </span>
