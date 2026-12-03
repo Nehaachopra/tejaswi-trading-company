@@ -33,7 +33,7 @@ import { PlacePicker } from "../shared/place-picker";
 import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-form";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
-import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
+import { NewLoanPart, SettleLoanPart } from "./lender-loan";
 import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
 import { placeInput, RupeeBox } from "./rent-details-fields";
@@ -122,9 +122,7 @@ export function JournalLedgerSearch({
   } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
-  const tl = useTranslations("transactions.loan");
   const tp = useTranslations("transactions.other.partyForm");
-  const termsText = useTermsText();
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
   const [head, setHead] = useState<Head | null>(
@@ -289,28 +287,6 @@ export function JournalLedgerSearch({
     setAdding(false);
     setEntityForm(null);
   };
-  // a new loan (credited) with its terms saved in the form: Edit terms on the lender opens them again, kept to give
-  // back (an old loan added when debited has it on its own card)
-  // (a lender added in this entry: its own popup, on its Loan terms)
-  const editTerms =
-    side === "credit" && creditLoan.saved
-      ? {
-          label: tl("editTerms"),
-          onClick: () =>
-            madeEntity?.entity === "lender"
-              ? setEntityForm({ entity: "lender", id: "pending", atTerms: true })
-              : setCreditLoan((d) => ({ ...d, saved: false, before: d })),
-        }
-      : undefined;
-  // a new loan's account and terms, under the lender's name once saved (an old loan added shows in its own card)
-  const loanLines =
-    side === "credit" && creditLoan.saved ? (
-      <>
-        <span className="block truncate text-xs">{creditLoan.account}</span>
-        <span className="block truncate text-xs">{termsText(creditLoan)}</span>
-      </>
-    ) : null;
-
   // the popup's form as typed, for Edit on the one not saved yet
   const pendingOf = <T,>(e: Entity) =>
     entityForm?.id === "pending" && madeEntity?.entity === e ? (madeEntity.draft as T) : undefined;
@@ -556,9 +532,7 @@ export function JournalLedgerSearch({
         <PickedCard
           aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
           more={
-            madeEntity.entity === "lender"
-              ? editTerms
-              : madeEntity.entity === "landlord"
+            madeEntity.entity === "landlord"
                 ? { label: tp("editRent"), onClick: () => setEditingRent(true) }
                 : undefined
           }
@@ -582,7 +556,6 @@ export function JournalLedgerSearch({
                   <span className="min-w-0 truncate">{madeEntity.sub}</span>
                 </span>
               )}
-              {loanLines}
             </span>
           )}
         </PickedCard>
@@ -621,9 +594,7 @@ export function JournalLedgerSearch({
         <>
           <PickedCard
             more={
-              entityOf(picked) === "lender"
-                ? editTerms
-                : entityOf(picked) === "landlord"
+              entityOf(picked) === "landlord"
                   ? { label: tp("editRent"), onClick: () => setEditingRent(true) }
                   : undefined
             }
@@ -654,7 +625,6 @@ export function JournalLedgerSearch({
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
                 edited={faceOf(entityEdit)}
-                extra={loanLines}
               />
             ) : entityEdit ? (
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -665,15 +635,13 @@ export function JournalLedgerSearch({
                     <span className="min-w-0 truncate">{entityEdit.sub}</span>
                   </span>
                 )}
-                {loanLines}
-              </span>
+                </span>
             ) : (
               <PickedAccount
                 ledger={picked}
                 name={nameOf(picked)}
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
-                extra={loanLines}
               />
             )}
           </PickedCard>
@@ -710,6 +678,11 @@ export function JournalLedgerSearch({
             onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))}
             tried={tried}
             day={day}
+            onEditTerms={
+              madeEntity?.entity === "lender"
+                ? () => setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+                : undefined
+            }
           />
         )}
       {((picked && entityOf(picked) === "lender") || madeEntity?.entity === "lender") &&

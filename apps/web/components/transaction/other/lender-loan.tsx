@@ -378,7 +378,10 @@ export function NewLoanPart({
   onChange,
   tried,
   day,
+  onEditTerms,
 }: {
+  // Edit loan terms in place of its own popup (a new lender's: its popup's Loan terms)
+  onEditTerms?: () => void;
   draft: LenderLoanDraft;
   onChange: (patch: Partial<LenderLoanDraft>) => void;
   tried: boolean;
@@ -390,7 +393,28 @@ export function NewLoanPart({
   const [mine, setMine] = useState(false);
   // the popup closed before its terms were ever saved: a button in the form opens it again
   const [closed, setClosed] = useState(false);
-  if (draft.saved) return null;
+  const tl = useTranslations("transactions.other.loan");
+  const tloan = useTranslations("transactions.loan");
+  const termsText = useTermsText();
+  // saved: on its own card under the lender's, as a debited loan shows, its account and terms with Edit loan terms
+  if (draft.saved)
+    return (
+      <div className="flex flex-col gap-3">
+        <h3 className={cn(SECTION_TITLE, "pt-2")}>{tl("whichHeading")}</h3>
+        <PickedCard
+          more={{
+            label: tloan("editTerms"),
+            onClick: () =>
+              onEditTerms ? onEditTerms() : onChange({ saved: false, before: draft }),
+          }}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="min-w-0 truncate font-heading text-base font-bold">{draft.account}</span>
+            <span className="text-xs">{termsText(draft)}</span>
+          </span>
+        </PickedCard>
+      </div>
+    );
   const save = () => {
     if (!lenderLoanOk(draft, day)) return setMine(true);
     setMine(false);
