@@ -1947,6 +1947,7 @@
         "failed": "Couldn't save the entry. Try again.",
         "taken": "A ledger with that name already exists.",
         "sameBoth": "Debit and credit can't be the same ledger.",
+        "sameLoan": "The new loan can't be the loan the debit settles. Use its own account number.",
         "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again."
       },
       "success": {

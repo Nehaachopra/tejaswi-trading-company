@@ -133,7 +133,11 @@ export const createOtherInputModel = z
   .refine((o) => o.creditEntityEdit === null || o.creditLedgerId !== null, { message: "Only a picked entity's details change.", path: ["creditEntityEdit"] })
   .refine((o) => o.debitPlacesEdit === null || o.debitLedgerId !== null, { message: "Only a picked landlord's places change.", path: ["debitPlacesEdit"] })
   .refine((o) => o.creditPlacesEdit === null || o.creditLedgerId !== null, { message: "Only a picked landlord's places change.", path: ["creditPlacesEdit"] })
-  .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId, { message: "Pick two different ledgers.", path: ["creditLedgerId"] })
+  // (one lender on both sides is fine when the loans differ: a new loan credited, another settled; checked in the save)
+  .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId || (o.newLoan !== null && o.settleLoan !== null), {
+    message: "Pick two different ledgers.",
+    path: ["creditLedgerId"],
+  })
   .refine(
     (o) => !o.newDebitLedger || !o.newCreditLedger || o.newDebitLedger.name.toLowerCase() !== o.newCreditLedger.name.toLowerCase(),
     { message: "Pick two different ledgers.", path: ["newCreditLedger"] },

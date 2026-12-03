@@ -192,10 +192,10 @@ export function JournalLedgerSearch({
   const listing = !picked && !made && !madeEntity;
   const entityHead = !!head && ENTITY_HEADS.includes(head);
 
-  // the matches: any but the other side's, by name; the head's own, and (once something's typed) those under others
+  // the matches: any but the other side's (a lender's may be on both, for two of its loans), by name; the head's own, and (once something's typed) those under others
   const q = search.trim().toLowerCase();
   const matching = (ledgers ?? [])
-    .filter((l) => l.id !== except && (q === "" || nameOf(l).toLowerCase().includes(q)))
+    .filter((l) => (l.id !== except || entityOf(l) === "lender") && (q === "" || nameOf(l).toLowerCase().includes(q)))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   // (a party's list is a transporter's too: both are parties)
   const fitsKind = (l: (typeof matching)[number]) =>

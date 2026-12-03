@@ -164,6 +164,8 @@ export default class OtherService {
         throw new TRPCError({ code: "BAD_REQUEST", message: creditLender ? "A loan from a lender needs its account number and terms." : "Only a lender credited takes a loan." });
       if (!!debitLender !== !!input.settleLoan)
         throw new TRPCError({ code: "BAD_REQUEST", message: debitLender ? "Pick the loan this settles." : "Only a lender debited settles a loan." });
+      // one ledger on both sides: only a lender's, a new loan credited and another of its loans settled
+      if (debit.id === credit.id && !debitLender) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick two different ledgers." });
       const day = indiaDay(input.dateTime);
       if (input.newLoan?.dueOn && input.newLoan.dueOn < day) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
       const old = input.settleLoan?.oldLoan;
@@ -220,6 +222,10 @@ export default class OtherService {
           ));
         const { due } = await this.dues.loanIn(tx, dueId, "loanTaken");
         if (due.lenderId !== debitLender.id) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this lender's." });
+        // the same lender credited: its new loan is never the one this settles
+        const settledAccount = (s.terms?.loanAccountNumber ?? due.loanAccountNumber ?? "").toUpperCase();
+        if (debit.id === credit.id && input.newLoan && input.newLoan.loanAccountNumber.toUpperCase() === settledAccount)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The new loan can't be the loan it settles." });
         // its terms changed with Edit terms in the form: rewritten now, with the entry
         if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });
         await this.dues.settleLoanIn(tx, due, t.id, input.amount);

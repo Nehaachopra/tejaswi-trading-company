@@ -658,7 +658,7 @@ export function SettleLoanPart({
               <button
                 key={l.id}
                 type="button"
-                onClick={() => onChange({ dueId: l.id, left: l.left, adding: false })}
+                onClick={() => onChange({ dueId: l.id, left: l.left, adding: false, loan: draftOf(l) })}
                 className={PICK_ROW}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
