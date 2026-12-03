@@ -196,6 +196,7 @@ function TermsButtons({
     <div className="flex flex-col gap-1.5">
       <button
         type="button"
+        data-recheck
         onClick={onSave}
         className={cn(
           "min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory",

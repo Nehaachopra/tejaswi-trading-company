@@ -70,6 +70,7 @@ export function NewPartySave({
         </button>
         <button
           type="button"
+          data-recheck
           onClick={() => void save()}
           aria-busy={savingParty}
           className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"

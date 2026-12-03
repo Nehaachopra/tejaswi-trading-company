@@ -609,6 +609,7 @@ function NewBankLender({
           </button>
           <button
             type="button"
+            data-recheck
             onClick={() => void save()}
             aria-busy={create.isPending}
             className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
@@ -726,6 +727,7 @@ function NewNbfcLender({
           </button>
           <button
             type="button"
+            data-recheck
             onClick={() => void save()}
             aria-busy={create.isPending}
             className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory aria-busy:opacity-80 sm:w-auto"
