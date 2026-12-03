@@ -223,7 +223,11 @@ function PartyDetailBody({
     setTried((all) => ({ ...all, [step]: true }));
     if (!right[step]) return;
     if (step !== "other") return slide(STEPS[at + 1]!);
-    if (!(await sameName.confirm(draft, party?.id ?? null))) return;
+    // the same name in the same town: asked for a new one, and for one being edited only when its name or town changed
+    const cityOf = (d: PartyDraft) => ((d.addresses.find((x) => x.isDefault) ?? d.addresses[0])?.city ?? "").trim().toLowerCase();
+    const before = party ? draftFrom(party) : null;
+    const sameAsSaved = !!before && before.name.trim().toLowerCase() === draft.name.trim().toLowerCase() && cityOf(before) === cityOf(draft);
+    if (!sameAsSaved && !(await sameName.confirm(draft, party?.id ?? null))) return;
     try {
       // a new one has no type; one being edited keeps theirs
       const details = {
