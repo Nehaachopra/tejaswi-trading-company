@@ -265,9 +265,11 @@ export function LenderLoanFields({
   from,
   afterAccount,
   taken = false,
+  takenWhy,
 }: {
-  // the account number is one of the lender's other loans': red, with why under it
+  // the account number is one of the lender's other loans' (or the debit's loan's): red, with why under it
   taken?: boolean;
+  takenWhy?: string;
   draft: LenderLoanDraft;
   onChange: (patch: Partial<LenderLoanDraft>) => void;
   tried: boolean;
@@ -303,7 +305,7 @@ export function LenderLoanFields({
             aria-invalid={show("account") || taken || undefined}
             className={cn(input(show("account") || taken), "tabular uppercase")}
           />
-          {taken && <FieldMessage className="mt-0">{to("accountTaken")}</FieldMessage>}
+          {taken && <FieldMessage className="mt-0">{takenWhy ?? to("accountTaken")}</FieldMessage>}
         </label>
         )}
         {afterAccount}
@@ -408,9 +410,12 @@ export function NewLoanPart({
   tried,
   day,
   onEditTerms,
+  debitAccount = "",
 }: {
   // Edit loan terms in place of its own popup (a new lender's: its popup's Loan terms)
   onEditTerms?: () => void;
+  // the same lender debited: the account of the loan it settles, which this new loan can't have
+  debitAccount?: string;
   // a picked bank or NBFC: its loans, whose account numbers the new one can't have
   lenderId?: string | null;
   draft: LenderLoanDraft;
@@ -428,7 +433,10 @@ export function NewLoanPart({
   const tloan = useTranslations("transactions.loan");
   const termsText = useTermsText();
   const { loans } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, lenderId !== null);
-  const taken = accountUsed(loans, lenderId, draft.account);
+  // (the debit's loan's account: red, as one of its loans' is, with its own reason)
+  const asDebit = debitAccount !== "" && draft.account.trim().toUpperCase() === debitAccount;
+  const taken = accountUsed(loans, lenderId, draft.account) || asDebit;
+  const takenWhy = asDebit ? t("errors.sameLoan") : tl("accountTaken");
   // saved: on its own card under the lender's, as a debited loan shows, its account and terms with Edit loan terms
   if (draft.saved)
     return (
@@ -479,10 +487,10 @@ export function NewLoanPart({
       </div>
       {!closed && (
         <TermsPopup title={draft.before ? t("editLoanTerms") : tr("loanTermsHeading")} onClose={cancel}>
-          <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} taken={taken} />
+          <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} taken={taken} takenWhy={takenWhy} />
           <TermsButtons
             onSave={save}
-            wrong={mine && taken ? tl("accountTaken") : mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
+            wrong={mine && taken ? takenWhy : mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
             nudge={tried && lenderLoanOk(draft, day)}
           />
         </TermsPopup>

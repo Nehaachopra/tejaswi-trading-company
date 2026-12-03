@@ -280,10 +280,15 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     }
   }
 
+  // the loan the debit settles: its lender and account, which the credit's new loan from that lender can't have
+  const debitLoanAccount = debitIsLender ? debitSettle.loan.account.trim().toUpperCase() : "";
+
   return {
     t,
     tc,
     tpf,
+    debitLender,
+    debitLoanAccount,
     nameOf,
     loading,
     loadFailed,

@@ -130,6 +130,8 @@ export function JournalLedgerSearch({
     markStarted,
     newDebit,
     newDebitEntity,
+    debitLender,
+    debitLoanAccount,
   } = useOtherEntry();
   // the credit: never the debit's new ledger or new entity (the debit takes anything; the credit's Next checks again)
   const otherNew = side === "credit" ? newDebit : null;
@@ -796,6 +798,7 @@ export function JournalLedgerSearch({
           <NewLoanPart
             lenderId={picked && entityOf(picked) === "lender" ? picked.referenceId : null}
             draft={creditLoan}
+            debitAccount={picked && entityOf(picked) === "lender" && picked.referenceId === debitLender ? debitLoanAccount : ""}
             onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))}
             tried={tried}
             day={day}
@@ -920,6 +923,8 @@ export function JournalLedgerSearch({
             credit: creditLoan,
             debit: debitSettle,
             atTerms: !!entityForm.atTerms,
+            // the credit's new lender, the same as the debit's new one: never the debit's loan's account
+            debitLoan: side === "credit" ? { lender: newDebitEntity, account: debitLoanAccount } : null,
             onSave: (l) => ("credit" in l ? setCreditLoan(l.credit) : setDebitSettle(l.debit)),
           }}
         />

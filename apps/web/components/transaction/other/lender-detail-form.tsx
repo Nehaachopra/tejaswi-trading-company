@@ -31,7 +31,7 @@ import {
   oldLoanOk,
   type SettleDraft,
 } from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther, sameNewLender } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
@@ -55,6 +55,8 @@ export type NewLenderLoan = {
   credit: LenderLoanDraft;
   debit: SettleDraft;
   atTerms: boolean;
+  // the credit's: the debit's new lender and the account of the loan it settles (the same lender can't have it twice)
+  debitLoan?: { lender: PendingEntity | null; account: string } | null;
   onSave: (loan: { credit: LenderLoanDraft } | { debit: SettleDraft }) => void;
 };
 
@@ -162,6 +164,19 @@ function LenderDetailBody({
   // a bank's branch is a must too (a bank has many)
   const noBranch = type === "bank" && branch.trim() === "";
   const wrong = noName || badPan || noBranch;
+  // the same new lender as the debit's, with the account of the loan the debit settles: red, why under it and Save
+  const asTypedLender: PendingEntity = {
+    entity: "lender",
+    name: name.trim(),
+    sub: branch.trim() || null,
+    input: { kind: "lender", lender: { name: name.trim(), branch: branch.trim(), pan: "", type } },
+    draft: null,
+  };
+  const sameDebitLoan =
+    !!loan?.debitLoan &&
+    loan.debitLoan.account !== "" &&
+    credit.account.trim().toUpperCase() === loan.debitLoan.account &&
+    sameNewLender(asTypedLender, loan.debitLoan.lender);
 
   // the debit's own (the credit's popup): said above Save, back on the lender's details with everything kept as typed
   // (its name and branch red until either is changed)
@@ -183,7 +198,7 @@ function LenderDetailBody({
     if (loan && step === "details") return setStep("terms");
     if (loan) {
       setTermsTried(true);
-      if (!loanOk) return;
+      if (!loanOk || sameDebitLoan) return;
     }
     const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
     // this name and branch another lender has: refused here
@@ -265,6 +280,8 @@ function LenderDetailBody({
                 onChange={(patch) => setCredit((d) => ({ ...d, ...patch }))}
                 tried={termsTried}
                 from={loan.day}
+                taken={sameDebitLoan}
+                takenWhy={to("errors.sameLoan")}
               />
             ) : (
               <OldLoanFields
@@ -424,6 +441,9 @@ function LenderDetailBody({
             {loan && step === "details" ? tp("next") : t("save")}
           </SubmitButton>
           {tried && wrong && <FieldMessage className="mt-0">{ta("errors.fill")}</FieldMessage>}
+          {loan && step === "terms" && termsTried && sameDebitLoan && (
+            <FieldMessage className="mt-0">{to("errors.sameLoan")}</FieldMessage>
+          )}
           {loan && step === "terms" && termsTried && !loanOk && (
             <FieldMessage className="mt-0">
               {to(loan.side === "credit" ? "missing.loan" : "loan.missingOld")}
