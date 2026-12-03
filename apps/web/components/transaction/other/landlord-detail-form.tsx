@@ -505,6 +505,7 @@ function LandlordDetailBody({
                           picked={place.every === null ? null : String(place.every)}
                           onPick={(every) => setPlace({ every: Number(every) as PlaceDraft["every"] })}
                           matchWidth
+                          inFlow
                           invalid={showRent("every")}
                         />
                       </Field>
@@ -518,6 +519,7 @@ function LandlordDetailBody({
                           onChange={(usedFrom) => setPlace({ usedFrom: usedFrom !== "" && usedFrom > today ? place.usedFrom : usedFrom })}
                           calendar
                           calendarBeside
+                          calendarInFlow
                           calendarLabel={tp("rentedFrom")}
                           aria-invalid={showRent("usedFrom") || undefined}
                           className={input(showRent("usedFrom"))}

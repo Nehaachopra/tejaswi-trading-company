@@ -15,7 +15,8 @@ export function dayInWords(day: string, locale: string) {
 // invisibly over it, so a tap or click opens it. The value in and out is "yyyy-mm-dd". With `calendarLabel` a calendar
 // button beside it opens the picker too. With `calendar` the app's own Calendar opens under the field instead of the
 // browser's picker; with `calendarBeside` too, its calendar mark is a button beside the field (where a mic sits beside
-// other boxes) instead of inside it
+// other boxes) instead of inside it; with `calendarInFlow` too, the calendar opens in the page's flow, pushing what's below
+// down, for a box that clips what overflows it (a popup's sliding parts)
 export function DateInput({
   value,
   onChange,
@@ -24,6 +25,7 @@ export function DateInput({
   calendarLabel,
   calendar = false,
   calendarBeside = false,
+  calendarInFlow = false,
   clearLabel,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
@@ -32,6 +34,7 @@ export function DateInput({
   calendarLabel?: string;
   calendar?: boolean;
   calendarBeside?: boolean;
+  calendarInFlow?: boolean;
   // an optional day: an × at the field's end, once a day is picked, takes it off (its label read out)
   clearLabel?: string;
 }) {
@@ -46,6 +49,7 @@ export function DateInput({
         placeholder={placeholder}
         calendarLabel={calendarLabel}
         beside={calendarBeside}
+        inFlow={calendarInFlow}
         clearLabel={clearLabel}
         {...rest}
       />
@@ -106,6 +110,7 @@ function CalendarField({
   id,
   disabled,
   beside = false,
+  inFlow = false,
   clearLabel,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
@@ -114,6 +119,8 @@ function CalendarField({
   calendarLabel?: string;
   // the calendar mark as its own button beside the field
   beside?: boolean;
+  // the calendar pushes what's below down instead of opening over it
+  inFlow?: boolean;
   clearLabel?: string;
 }) {
   const locale = useLocale();
@@ -138,7 +145,7 @@ function CalendarField({
     };
   }, [open]);
   return (
-    <span ref={box} className={beside ? "relative flex min-w-0 items-center gap-2" : "relative block"}>
+    <span ref={box} className={beside ? `relative flex min-w-0 items-center gap-2 ${inFlow ? "flex-wrap" : ""}` : "relative block"}>
       {/* the field, with the × that takes an optional day off at its end */}
       <span className={beside ? "relative block min-w-0 flex-1" : "relative block"}>
         <button
@@ -183,7 +190,7 @@ function CalendarField({
         </button>
       )}
       {open && (
-        <span className="absolute left-0 top-full z-30 mt-2 block w-full max-w-80">
+        <span className={inFlow ? "mt-2 block w-full max-w-80 basis-full" : "absolute left-0 top-full z-30 mt-2 block w-full max-w-80"}>
           <Calendar
             value={value}
             min={typeof min === "string" ? min : undefined}
