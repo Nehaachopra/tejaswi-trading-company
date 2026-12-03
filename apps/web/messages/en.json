@@ -1388,7 +1388,7 @@
       "rate": "Interest % per year",
       "lender": "Who gave the loan",
       "lenderPart": "Lender",
-      "editTerms": "Edit terms",
+      "editTerms": "Edit loan terms",
       "termsFailed": "Couldn't save the terms. Try again.",
       "source": "Source",
       "lenders": {
