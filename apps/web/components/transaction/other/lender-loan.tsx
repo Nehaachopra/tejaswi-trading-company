@@ -438,9 +438,12 @@ export function SettleLoanPart({
   onChange,
   tried,
   day,
+  onEditTerms,
 }: {
   // none: a lender added with this entry, not saved yet (no loans, only + New loan)
   lenderId: string | null;
+  // Edit terms on an old loan added, in place of its own popup (a new lender's: its popup's Loan terms)
+  onEditTerms?: () => void;
   draft: SettleDraft;
   onChange: (patch: Partial<SettleDraft>) => void;
   tried: boolean;
@@ -448,7 +451,6 @@ export function SettleLoanPart({
   day: string;
 }) {
   const t = useTranslations("transactions.other.loan");
-  const tc = useTranslations("transactions.chat");
   const tcm = useTranslations("common");
   const tloan = useTranslations("transactions.loan");
   const tr = useTranslations("transactions.receipt.form");
@@ -517,9 +519,7 @@ export function SettleLoanPart({
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>
-        {t("whichHeading")}
-      </h3>
+      <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("whichHeading")}</h3>
 
       {/* one picked: its account and terms, what's left on the right, then Change */}
       {/* (Edit terms beside Change: its terms open under it, kept in the form and changed only with the entry; once
@@ -581,7 +581,8 @@ export function SettleLoanPart({
           }
           more={{
             label: tloan("editTerms"),
-            onClick: () => onChange({ saved: false, before: draft }),
+            onClick: () =>
+              onEditTerms ? onEditTerms() : onChange({ saved: false, before: draft }),
           }}
           onChange={all.length > 0 ? change : undefined}
         >
@@ -602,44 +603,7 @@ export function SettleLoanPart({
             </PickedCard>
           )}
           <TermsPopup title={t("add")} onClose={cancelOld}>
-            <div className="grid items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-              <label className={fieldRow}>
-                <span>
-                  {t("amountLeft")}
-                  <RequiredMark />
-                </span>
-                <RupeeBox
-                  value={draft.amount}
-                  onChange={(amount) => onChange({ amount })}
-                  bad={red && !(Number(draft.amount) > 0)}
-                />
-              </label>
-              <label className={fieldRow}>
-                <span>
-                  {tc("oldLoanTaken")}
-                  <RequiredMark />
-                </span>
-                <DateInput
-                  value={draft.dated}
-                  max={day}
-                  onChange={(dated) =>
-                    onChange({ dated: dated !== "" && dated > day ? draft.dated : dated })
-                  }
-                  calendar
-                  calendarBeside
-                  calendarInFlow
-                  calendarLabel={tc("oldLoanTaken")}
-                  aria-invalid={(red && draft.dated === "") || undefined}
-                  className={input(red && draft.dated === "")}
-                />
-              </label>
-            </div>
-            <LenderLoanFields
-              draft={draft.loan}
-              onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
-              tried={red}
-              from={draft.dated}
-            />
+            <OldLoanFields draft={draft} onChange={onChange} red={red} day={day} />
             <TermsButtons
               onCancel={cancelOld}
               onSave={saveOld}
@@ -705,5 +669,64 @@ export function SettleLoanPart({
         </>
       )}
     </div>
+  );
+}
+
+// an old loan from before the app: what's left and when it was taken (on or before the entry's day), then its account
+// and terms. In the Old loan popup and a new lender's Loan terms
+export function OldLoanFields({
+  draft,
+  onChange,
+  red,
+  day,
+}: {
+  draft: SettleDraft;
+  onChange: (patch: Partial<SettleDraft>) => void;
+  red: boolean;
+  day: string;
+}) {
+  const t = useTranslations("transactions.other.loan");
+  const tc = useTranslations("transactions.chat");
+  return (
+    <>
+      <div className="grid items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+        <label className={fieldRow}>
+          <span>
+            {t("amountLeft")}
+            <RequiredMark />
+          </span>
+          <RupeeBox
+            value={draft.amount}
+            onChange={(amount) => onChange({ amount })}
+            bad={red && !(Number(draft.amount) > 0)}
+          />
+        </label>
+        <label className={fieldRow}>
+          <span>
+            {tc("oldLoanTaken")}
+            <RequiredMark />
+          </span>
+          <DateInput
+            value={draft.dated}
+            max={day}
+            onChange={(dated) =>
+              onChange({ dated: dated !== "" && dated > day ? draft.dated : dated })
+            }
+            calendar
+            calendarBeside
+            calendarInFlow
+            calendarLabel={tc("oldLoanTaken")}
+            aria-invalid={(red && draft.dated === "") || undefined}
+            className={input(red && draft.dated === "")}
+          />
+        </label>
+      </div>
+      <LenderLoanFields
+        draft={draft.loan}
+        onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
+        tried={red}
+        from={draft.dated}
+      />
+    </>
   );
 }

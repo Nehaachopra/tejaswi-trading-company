@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -13,21 +14,49 @@ import { cn } from "~/lib/utils";
 import { useLenderActions, useLenders } from "~/providers/entities";
 
 import { Field, FieldRows } from "../../account/party/party-fields";
-import { type BankLender, BankSearchList, BranchSearchList, lenderLabel } from "../loans/lender-fields";
+import {
+  type BankLender,
+  BankSearchList,
+  BranchSearchList,
+  lenderLabel,
+} from "../loans/lender-fields";
 import { chip, fieldRow } from "../shared/form-basics";
+import {
+  emptyLenderLoan,
+  emptySettle,
+  type LenderLoanDraft,
+  LenderLoanFields,
+  lenderLoanOk,
+  OldLoanFields,
+  oldLoanOk,
+  type SettleDraft,
+} from "./lender-loan";
 import type { PendingEdit, PendingEntity } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
 const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
 
-const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
+const input = (bad: boolean) =>
+  `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
 // an Others entry's bank or NBFC, as a popup over the page laid out as its party popup but in one part (only four
 // fields): Lender (Bank or NBFC, set once: its loans' TDS follows it), the name (a bank picked from the list, an NBFC's
 // typed), the branch, and an NBFC's PAN; then Save lender. Edit on a picked lender opens it filled. A new one
 // (`onDraft`) isn't saved: Save lender hands it back, to be made with the entry (`pending`: it as typed before)
 export type LenderDraft = { type: BankLender; name: string; branch: string; pan: string };
+
+// a new lender's loan, asked on the popup's second part (Next): credited, a new loan's account and terms; debited, an
+// old loan's amount left, day taken, account and terms. Given back with Save lender (`onSave`); `atTerms`: opened there
+// (Edit terms)
+export type NewLenderLoan = {
+  side: "credit" | "debit";
+  day: string;
+  credit: LenderLoanDraft;
+  debit: SettleDraft;
+  atTerms: boolean;
+  onSave: (loan: { credit: LenderLoanDraft } | { debit: SettleDraft }) => void;
+};
 
 export function LenderDetailForm({
   lenderId,
@@ -36,9 +65,12 @@ export function LenderDetailForm({
   onSaved,
   onDraft,
   onEditDraft,
+  loan,
 }: {
   lenderId?: string;
   pending?: LenderDraft;
+  // a new one's loan (none: a picked one, whose terms have their own popup)
+  loan?: NewLenderLoan;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
   onDraft?: (made: PendingEntity) => void;
@@ -48,7 +80,17 @@ export function LenderDetailForm({
   const { lenders } = useLenders(true);
   const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
   if (lenderId && !lender) return null;
-  return <LenderDetailBody lender={lender ?? null} pending={pending} onClose={onClose} onSaved={onSaved} onDraft={lenderId ? undefined : onDraft} onEditDraft={lenderId ? onEditDraft : undefined} />;
+  return (
+    <LenderDetailBody
+      lender={lender ?? null}
+      pending={pending}
+      onClose={onClose}
+      onSaved={onSaved}
+      onDraft={lenderId ? undefined : onDraft}
+      onEditDraft={lenderId ? onEditDraft : undefined}
+      loan={lenderId ? undefined : loan}
+    />
+  );
 }
 
 // the popup's form: a new one (`lender` null) or one being edited, started once from what's saved
@@ -59,8 +101,16 @@ function LenderDetailBody({
   onSaved,
   onDraft,
   onEditDraft,
+  loan,
 }: {
-  lender: { id: string; type: BankLender; name: string; branch: string | null; pan: string | null } | null;
+  lender: {
+    id: string;
+    type: BankLender;
+    name: string;
+    branch: string | null;
+    pan: string | null;
+  } | null;
+  loan?: NewLenderLoan;
   pending?: LenderDraft;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
@@ -81,6 +131,18 @@ function LenderDetailBody({
   const [pan, setPan] = useState(pending?.pan ?? lender?.pan ?? "");
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const tr = useTranslations("transactions.receipt.form");
+  const to = useTranslations("transactions.other");
+  const tol = useTranslations("transactions.other.loan");
+  // a new one's two parts: its details, then (Next) its loan; copies of the loan, given back only with Save lender
+  const [step, setStep] = useState<"details" | "terms">(loan?.atTerms ? "terms" : "details");
+  const [credit, setCredit] = useState<LenderLoanDraft>(() => loan?.credit ?? emptyLenderLoan());
+  const [debit, setDebit] = useState<SettleDraft>(() =>
+    loan ? (loan.debit.adding ? loan.debit : { ...emptySettle(), adding: true }) : emptySettle(),
+  );
+  const [termsTried, setTermsTried] = useState(false);
+  const loanOk =
+    !loan || (loan.side === "credit" ? lenderLoanOk(credit, loan.day) : oldLoanOk(debit, loan.day));
 
   // what's wrong: the name is a must; an NBFC's PAN, when typed, as ABCDE1234F
   const noName = name.trim() === "";
@@ -95,10 +157,19 @@ function LenderDetailBody({
     setTried(true);
     setFailed(null);
     if (wrong) return;
+    // a new one with its loan: Next to its Loan terms first, then Save lender once they're right
+    if (loan && step === "details") return setStep("terms");
+    if (loan) {
+      setTermsTried(true);
+      if (!loanOk) return;
+    }
     const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
     // this name and branch another lender has: refused here
-    const same = (a: string | null, b: string) => (a ?? "").trim().toLowerCase() === b.toLowerCase();
-    const clash = (lenders ?? []).some((l) => l.id !== lender?.id && same(l.name, details.name) && same(l.branch, details.branch));
+    const same = (a: string | null, b: string) =>
+      (a ?? "").trim().toLowerCase() === b.toLowerCase();
+    const clash = (lenders ?? []).some(
+      (l) => l.id !== lender?.id && same(l.name, details.name) && same(l.branch, details.branch),
+    );
     // a picked one's changes: handed back as typed, saved only with the entry
     if (onEditDraft && lender) {
       if (clash) return setFailed(t("duplicate"));
@@ -113,7 +184,16 @@ function LenderDetailBody({
     }
     // a new one: handed back, made only with the entry
     if (onDraft) {
-      if (clash) return setFailed(t("duplicate"));
+      if (clash) {
+        setStep("details");
+        return setFailed(t("duplicate"));
+      }
+      if (loan)
+        loan.onSave(
+          loan.side === "credit"
+            ? { credit: { ...credit, saved: true, before: null } }
+            : { debit: { ...debit, adding: true, saved: true, before: null } },
+        );
       onDraft({
         entity: "lender",
         name: details.name,
@@ -124,7 +204,9 @@ function LenderDetailBody({
       return onClose();
     }
     try {
-      const saved = lender ? await update.mutateAsync({ id: lender.id, ...details }) : await create.mutateAsync({ ...details, type });
+      const saved = lender
+        ? await update.mutateAsync({ id: lender.id, ...details })
+        : await create.mutateAsync({ ...details, type });
       toast.success(ta(lender ? "toast.saved" : "toast.added", { name: lenderLabel(saved) }));
       refreshLenders();
       onSaved(saved.id);
@@ -138,13 +220,51 @@ function LenderDetailBody({
   return (
     <Sheet popup open title={tp("lender")} closeLabel={t("close")} onClose={onClose}>
       <form onSubmit={(e) => void save(e)} noValidate className="flex min-h-0 flex-1 flex-col">
-        <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+        {/* a new one's second part: Back to its details, then its loan */}
+        {loan && step === "terms" && (
+          <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-5">
+            <button
+              type="button"
+              onClick={() => setStep("details")}
+              className="flex min-h-12 w-full items-center gap-1.5 border-b border-chestnut/15 text-left text-sm font-semibold"
+            >
+              <ChevronLeft className="size-5 shrink-0" aria-hidden />
+              {tp("lender")}
+            </button>
+            <h3 className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
+              {loan.side === "credit" ? tr("loanTermsHeading") : tol("add")}
+            </h3>
+            {loan.side === "credit" ? (
+              <LenderLoanFields
+                draft={credit}
+                onChange={(patch) => setCredit((d) => ({ ...d, ...patch }))}
+                tried={termsTried}
+                from={loan.day}
+              />
+            ) : (
+              <OldLoanFields
+                draft={debit}
+                onChange={(patch) => setDebit((d) => ({ ...d, ...patch }))}
+                red={termsTried}
+                day={loan.day}
+              />
+            )}
+          </div>
+        )}
+        <div
+          className={cn(
+            "@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5",
+            loan && step === "terms" && "hidden",
+          )}
+        >
           <FieldRows>
             {/* Bank or NBFC, as buttons beside the label; set once, so a saved one only shows it */}
             <div className={fieldRow}>
               <span>{tl("lender")}</span>
               {lender ? (
-                <span className="flex min-h-11 items-center text-base">{tl(`lenders.${lender.type}`)}</span>
+                <span className="flex min-h-11 items-center text-base">
+                  {tl(`lenders.${lender.type}`)}
+                </span>
               ) : (
                 <div role="radiogroup" aria-label={tl("lender")} className="flex flex-wrap gap-2">
                   {(["bank", "nbfc"] as const).map((k) => (
@@ -183,8 +303,17 @@ function LenderDetailBody({
                   />
                 </Field>
                 {!noName && (
-                  <Field label={tf("branchRequired")} required error={tried && noBranch && tf("branchMissing")}>
-                    <BranchSearchList bank={name} value={branch} onChange={setBranch} invalid={tried && noBranch} />
+                  <Field
+                    label={tf("branchRequired")}
+                    required
+                    error={tried && noBranch && tf("branchMissing")}
+                  >
+                    <BranchSearchList
+                      bank={name}
+                      value={branch}
+                      onChange={setBranch}
+                      invalid={tried && noBranch}
+                    />
                   </Field>
                 )}
               </>
@@ -192,40 +321,54 @@ function LenderDetailBody({
 
             {/* an NBFC: its name typed (or spoken), and where it is */}
             {type === "nbfc" && (
-            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-              <Field label={tf("name")} required error={tried && noName && ta("required")}>
-                {(
+              <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                <Field label={tf("name")} required error={tried && noName && ta("required")}>
+                  {
+                    <MicField
+                      beside
+                      onText={(said) =>
+                        setName(
+                          lenderNameChars(name.trim() ? `${name.trim()} ${said}` : said).slice(
+                            0,
+                            MAX.name,
+                          ),
+                        )
+                      }
+                    >
+                      <input
+                        autoFocus
+                        value={name}
+                        maxLength={MAX.name}
+                        placeholder={tf("namePlaceholder")}
+                        onChange={(e) => setName(lenderNameChars(e.target.value))}
+                        aria-invalid={(tried && noName) || undefined}
+                        className={input(tried && noName)}
+                      />
+                    </MicField>
+                  }
+                </Field>
+                {/* the branch: a town's letters, space, - and . */}
+                <Field label={tf("branch")}>
                   <MicField
                     beside
-                    onText={(said) => setName(lenderNameChars(name.trim() ? `${name.trim()} ${said}` : said).slice(0, MAX.name))}
+                    onText={(said) =>
+                      setBranch(
+                        placeChars(branch.trim() ? `${branch.trim()} ${said}` : said).slice(
+                          0,
+                          MAX.branch,
+                        ),
+                      )
+                    }
                   >
                     <input
-                      autoFocus
-                      value={name}
-                      maxLength={MAX.name}
-                      placeholder={tf("namePlaceholder")}
-                      onChange={(e) => setName(lenderNameChars(e.target.value))}
-                      aria-invalid={(tried && noName) || undefined}
-                      className={input(tried && noName)}
+                      value={branch}
+                      maxLength={MAX.branch}
+                      onChange={(e) => setBranch(placeChars(e.target.value))}
+                      className={input(false)}
                     />
                   </MicField>
-                )}
-              </Field>
-              {/* the branch: a town's letters, space, - and . */}
-              <Field label={tf("branch")}>
-                <MicField
-                  beside
-                  onText={(said) => setBranch(placeChars(branch.trim() ? `${branch.trim()} ${said}` : said).slice(0, MAX.branch))}
-                >
-                  <input
-                    value={branch}
-                    maxLength={MAX.branch}
-                    onChange={(e) => setBranch(placeChars(e.target.value))}
-                    className={input(false)}
-                  />
-                </MicField>
-              </Field>
-            </div>
+                </Field>
+              </div>
             )}
 
             {/* an NBFC's PAN (a bank's isn't asked) */}
@@ -249,8 +392,15 @@ function LenderDetailBody({
 
         {/* Save lender, the one line saying what's wrong under it */}
         <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
-          <SubmitButton busy={create.isPending || update.isPending}>{t("save")}</SubmitButton>
+          <SubmitButton busy={create.isPending || update.isPending}>
+            {loan && step === "details" ? tp("next") : t("save")}
+          </SubmitButton>
           {tried && wrong && <FieldMessage className="mt-0">{ta("errors.fill")}</FieldMessage>}
+          {loan && step === "terms" && termsTried && !loanOk && (
+            <FieldMessage className="mt-0">
+              {to(loan.side === "credit" ? "missing.loan" : "loan.missingOld")}
+            </FieldMessage>
+          )}
           {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
         </footer>
       </form>

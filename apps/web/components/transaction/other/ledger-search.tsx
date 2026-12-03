@@ -161,9 +161,11 @@ export function JournalLedgerSearch({
   // a new one saved, opened again by Edit: given back on Cancel
   const [before, setBefore] = useState<NewLedger | null>(null);
   // an entity's form open: a new one, the one added and not saved yet ("pending"), or the picked one's details
+  // (`atTerms`: a new lender's opened on its Loan terms, by Edit terms)
   const [entityForm, setEntityForm] = useState<{
     entity: Entity;
     id: string | "new" | "pending";
+    atTerms?: boolean;
   } | null>(null);
   const [editingName, setEditingName] = useState(false);
   // a picked landlord's Edit rent details open
@@ -285,11 +287,15 @@ export function JournalLedgerSearch({
   };
   // a new loan (credited) with its terms saved in the form: Edit terms on the lender opens them again, kept to give
   // back (an old loan added when debited has it on its own card)
+  // (a lender added in this entry: its own popup, on its Loan terms)
   const editTerms =
     side === "credit" && creditLoan.saved
       ? {
           label: tl("editTerms"),
-          onClick: () => setCreditLoan((d) => ({ ...d, saved: false, before: d })),
+          onClick: () =>
+            madeEntity?.entity === "lender"
+              ? setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+              : setCreditLoan((d) => ({ ...d, saved: false, before: d })),
         }
       : undefined;
   // a new loan's account and terms, under the lender's name once saved (an old loan added shows in its own card)
@@ -720,6 +726,11 @@ export function JournalLedgerSearch({
             onChange={(patch) => setDebitSettle((d) => ({ ...d, ...patch }))}
             tried={tried}
             day={day}
+            onEditTerms={
+              madeEntity?.entity === "lender"
+                ? () => setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+                : undefined
+            }
           />
         )}
 
@@ -796,6 +807,15 @@ export function JournalLedgerSearch({
           }}
           onDraft={madeIt}
           onEditDraft={edited}
+          // a new one's loan: asked on its second part, given back with Save lender
+          loan={{
+            side,
+            day,
+            credit: creditLoan,
+            debit: debitSettle,
+            atTerms: !!entityForm.atTerms,
+            onSave: (l) => ("credit" in l ? setCreditLoan(l.credit) : setDebitSettle(l.debit)),
+          }}
         />
       )}
     </div>

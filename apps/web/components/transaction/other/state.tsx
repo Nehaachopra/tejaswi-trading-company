@@ -74,9 +74,13 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // another ledger on a side: its loan part starts again
   const debitNewLender = newDebitEntity?.entity === "lender";
   const creditNewLender = newCreditEntity?.entity === "lender";
-  // (a new lender has no loans: its loan from before the app is asked straight away)
-  useEffect(() => setDebitSettle(debitNewLender ? { ...emptySettle(), adding: true } : emptySettle()), [debitId, debitNewLender]);
-  useEffect(() => setCreditLoan(emptyLenderLoan()), [creditId, creditNewLender]);
+  // (a new lender's loan comes with it, from its popup's Loan terms, so it isn't cleared then)
+  useEffect(() => {
+    if (!debitNewLender) setDebitSettle(emptySettle());
+  }, [debitId, debitNewLender]);
+  useEffect(() => {
+    if (!creditNewLender) setCreditLoan(emptyLenderLoan());
+  }, [creditId, creditNewLender]);
   // the debit picked as the credit: the credit starts again (never the same ledger on both sides)
   useEffect(() => {
     if (creditId !== null && creditId === debitId) setCreditId(null);
