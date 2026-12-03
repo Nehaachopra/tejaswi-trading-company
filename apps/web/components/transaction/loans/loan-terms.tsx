@@ -75,7 +75,7 @@ export function LoanTerms({
               max={100}
               placeholder="0"
               aria-invalid={show("rate") || undefined}
-              className={cn(input(show("rate")), "tabular pr-8 text-right")}
+              className={cn(input(show("rate")), "tabular pr-8")}
             />
             <span
               className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-semibold"
