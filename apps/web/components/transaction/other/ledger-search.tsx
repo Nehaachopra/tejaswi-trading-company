@@ -18,7 +18,7 @@ import {
   PICK_SEARCH,
   PICK_TWO_COLUMNS,
 } from "~/components/ui/page-styles";
-import { rupees } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty } from "~/providers/accounts";
 import { useLenders } from "~/providers/entities";
@@ -358,6 +358,9 @@ export function JournalLedgerSearch({
   // a picked lender's Bank or NBFC
   const lenderTypeOf = (l: { masterKey: string | null; referenceId: string | null }) =>
     entityOf(l) === "lender" ? lenders?.find((x) => x.id === l.referenceId)?.type : undefined;
+  // a bank's or NBFC's ledger: its lender (name and branch apart)
+  const lenderOfLedger = (l: { masterKey: string | null; referenceId: string | null }) =>
+    entityOf(l) === "lender" ? lenders?.find((x) => x.id === l.referenceId) : undefined;
   // a picked one's changes from its popup: kept in the form, the popup closed
   const edited = (e: PendingEdit) => {
     onEntityEdit(e);
@@ -493,7 +496,19 @@ export function JournalLedgerSearch({
               </button>
             ) : (
               <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
-                <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(l)}</span>
+                {/* a bank or NBFC: its name, its branch under it with a pin (as a party's town); any other ledger its name */}
+                {lenderOfLedger(l) ? (
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate font-semibold">{titleCase(lenderOfLedger(l)!.name)}</span>
+                    {lenderOfLedger(l)!.branch && (
+                      <span className="flex items-center gap-1 text-xs">
+                        <MapPin className="size-3.5" aria-hidden /> {titleCase(lenderOfLedger(l)!.branch!)}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(l)}</span>
+                )}
                 {l.balance.today.amount !== 0 && (
                   <SignedAmount
                     balance={l.balance.today}
