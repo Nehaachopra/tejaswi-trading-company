@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { asc, db, eq, sql } from "@repo/database";
-import { ledgerEntriesTable, ledgersTable, lendersTable, othersTable, transactionsTable } from "@repo/database/schema";
+import { and, asc, db, eq, sql } from "@repo/database";
+import { ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
 import DueService from "../due";
@@ -12,7 +12,7 @@ import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accoun
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type OtherIdInputModel, type PlacesEditModel, type OtherModel, type SavedOtherModel } from "./model";
 
 // a day in India, as YYYY-MM-DD
 // a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
@@ -52,6 +52,21 @@ export default class OtherService {
     if (e.kind === "party") return this.parties.updateIn(tx, e.party, actor);
     if (e.kind === "landlord") return this.landlords.updateIn(tx, e.landlord);
     await this.lenders.updateIn(tx, e.lender);
+  }
+
+  // inside the save: a picked landlord's places changed in Edit rent details (only that landlord's), then the ones added
+  private async placesIn(tx: Tx, ledgerId: string, e: PlacesEditModel) {
+    const [ledger] = await tx
+      .select({ referenceId: ledgersTable.referenceId, referenceTable: ledgersTable.referenceTable })
+      .from(ledgersTable)
+      .where(eq(ledgersTable.id, ledgerId));
+    const [landlord] =
+      ledger?.referenceTable === "parties" && ledger.referenceId
+        ? await tx.select({ id: partiesTable.id }).from(partiesTable).where(and(eq(partiesTable.id, ledger.referenceId), eq(partiesTable.type, "landlord")))
+        : [];
+    if (!landlord) throw new TRPCError({ code: "BAD_REQUEST", message: "Those places aren't this ledger's." });
+    for (const { id, place } of e.edits) await this.godowns.updateRentedIn(tx, landlord.id, id, place);
+    for (const place of e.added) await this.godowns.createRentedIn(tx, landlord.id, place);
   }
 
   // inside the save: an entity added in its popup, made now with its ledger, whose id comes back
@@ -110,6 +125,8 @@ export default class OtherService {
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
+      if (input.debitPlacesEdit) await this.placesIn(tx, debitId, input.debitPlacesEdit);
+      if (input.creditPlacesEdit) await this.placesIn(tx, creditId, input.creditPlacesEdit);
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
       // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans
       const [debitLender, creditLender] = [await this.lenderOf(tx, debit), await this.lenderOf(tx, credit)];

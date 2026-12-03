@@ -52,6 +52,7 @@ import {
   setLandlordActiveInputModel,
   updateLandlordInputModel,
 } from "@repo/services/landlord/model";
+import { rentedPlaceModel } from "@repo/services/godown/model";
 import {
   lenderInputModel,
   lenderModel,
@@ -60,7 +61,7 @@ import {
   updateLenderInputModel,
 } from "@repo/services/lender/model";
 
-import { accountsService, bankService, landlordService, lenderService, partyService } from "../../services";
+import { accountsService, bankService, godownService, landlordService, lenderService, partyService } from "../../services";
 import { adminProcedure, protectedProcedure, router } from "../../trpc";
 
 // bank accounts: only the admin sees or changes them (and their balances)
@@ -213,6 +214,13 @@ const landlordRouter = router({
     .input(landlordIdInputModel)
     .output(landlordModel)
     .query(({ input }) => landlordService.get(input)),
+
+  // the godowns and offices rented from them, with the rent for a month, for Edit rent details
+  places: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/accounts/landlords/{id}/places", tags: ["accounts"] } })
+    .input(landlordIdInputModel)
+    .output(z.array(rentedPlaceModel))
+    .query(({ input }) => godownService.placesOf(input.id)),
 
   create: adminProcedure
     .meta({ openapi: { method: "POST", path: "/accounts/landlords", tags: ["accounts"] } })

@@ -13,6 +13,7 @@ import {
   type ListGodownsInputModel,
   type RentedPlaceInputModel,
   rentedPlaceInputModel,
+  type RentedPlaceModel,
   type SetGodownActiveInputModel,
   type UpdateGodownInputModel,
   updateGodownInputModel,
@@ -112,6 +113,51 @@ export default class GodownService {
       rent: details.rent == null ? null : details.rent.toFixed(2),
       securityDeposit: details.securityDeposit == null ? details.securityDeposit : details.securityDeposit.toFixed(2),
     };
+  }
+
+  // a landlord's active rented godowns and offices, by name, each with its rent for a month
+  async placesOf(landlordId: string): Promise<RentedPlaceModel[]> {
+    const rows = await db
+      .select()
+      .from(godownsTable)
+      .where(and(eq(godownsTable.landlordId, landlordId), eq(godownsTable.isActive, true), eq(godownsTable.ownership, "rented")))
+      .orderBy(asc(godownsTable.godownName));
+    return rows.map((g) => ({
+      id: g.id,
+      type: g.type,
+      name: g.godownName,
+      monthlyRent: g.rent == null ? null : Math.round((Number(g.rent) / (g.rentTimingInMonths ?? 1)) * 100) / 100,
+      rentTimingInMonths: g.rentTimingInMonths,
+      usedFrom: g.usedFrom,
+      securityDeposit: num(g.securityDeposit),
+    }));
+  }
+
+  // a landlord's place changed in Edit rent details, inside the Others save: only one of theirs, its name still its own
+  async updateRentedIn(tx: Tx, landlordId: string, id: string, rawInput: RentedPlaceInputModel) {
+    const p = rentedPlaceInputModel.parse(rawInput);
+    const [row] = await tx
+      .select({ id: godownsTable.id })
+      .from(godownsTable)
+      .where(and(eq(godownsTable.id, id), eq(godownsTable.landlordId, landlordId)))
+      .for("update");
+    if (!row) throw notFound();
+    const [clash] = await tx
+      .select({ id: godownsTable.id })
+      .from(godownsTable)
+      .where(and(eq(sql`lower(${godownsTable.godownName})`, p.name.toLowerCase()), ne(godownsTable.id, id)));
+    if (clash) throw nameTaken();
+    await tx
+      .update(godownsTable)
+      .set({
+        godownName: p.name,
+        type: p.type,
+        rent: (Math.round(p.monthlyRent * p.rentTimingInMonths * 100) / 100).toFixed(2),
+        rentTimingInMonths: p.rentTimingInMonths,
+        usedFrom: p.usedFrom,
+        securityDeposit: p.securityDeposit == null ? null : p.securityDeposit.toFixed(2),
+      })
+      .where(eq(godownsTable.id, id));
   }
 
   // a new landlord's place, made inside their save (an Others entry): a rented godown or office with that landlord. Its

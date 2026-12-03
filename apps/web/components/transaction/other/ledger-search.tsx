@@ -25,7 +25,8 @@ import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-f
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
-import type { PendingEdit, PendingEntity } from "./pending-entity";
+import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
+import { RentDetailsForm } from "./rent-details-form";
 import { type NewLedger, useOtherEntry } from "./state";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
@@ -63,6 +64,8 @@ export function JournalLedgerSearch({
   onMadeEntity,
   entityEdit,
   onEntityEdit,
+  placesEdit,
+  onPlacesEdit,
   except = null,
 }: {
   side: "debit" | "credit";
@@ -76,12 +79,16 @@ export function JournalLedgerSearch({
   // the picked entity's details changed in its popup: saved only with the entry
   entityEdit: PendingEdit | null;
   onEntityEdit: (edited: PendingEdit | null) => void;
+  // a picked landlord's places changed or added in Edit rent details: saved only with the entry
+  placesEdit: PlacesEdit | null;
+  onPlacesEdit: (edit: PlacesEdit | null) => void;
   except?: string | null;
 }) {
   const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed, day, creditLoan, setCreditLoan, debitSettle, setDebitSettle, markStarted } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const tl = useTranslations("transactions.loan");
+  const tp = useTranslations("transactions.other.partyForm");
   const termsText = useTermsText();
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
@@ -110,6 +117,8 @@ export function JournalLedgerSearch({
   // an entity's form open: a new one, the one added and not saved yet ("pending"), or the picked one's details
   const [entityForm, setEntityForm] = useState<{ entity: Entity; id: string | "new" | "pending" } | null>(null);
   const [editingName, setEditingName] = useState(false);
+  // a picked landlord's Edit rent details open
+  const [editingRent, setEditingRent] = useState(false);
 
   const picked = ledgers?.find((l) => l.id === value);
   // a new one being added: out of the list, on its own; one saved shows as a pick does
@@ -153,6 +162,7 @@ export function JournalLedgerSearch({
     onMade(null);
     onMadeEntity(null);
     onEntityEdit(null);
+    onPlacesEdit(null);
     onPick(null);
   };
 
@@ -445,7 +455,13 @@ export function JournalLedgerSearch({
       {picked && (
         <>
           <PickedCard
-            more={entityOf(picked) === "lender" ? editTerms : undefined}
+            more={
+              entityOf(picked) === "lender"
+                ? editTerms
+                : entityOf(picked) === "landlord"
+                  ? { label: tp("editRent"), onClick: () => setEditingRent(true) }
+                  : undefined
+            }
             onEdit={
               entityOf(picked)
                 ? () => setEntityForm({ entity: entityOf(picked)!, id: picked.referenceId! })
@@ -466,12 +482,37 @@ export function JournalLedgerSearch({
                   </span>
                 )}
                 <span className="text-xs opacity-80">{t("editedTag")}</span>
+                {placesEdit && <span className="text-xs opacity-80">{tp("rentEdited")}</span>}
                 {loanLines}
               </span>
             ) : (
-              <PickedAccount ledger={picked} name={nameOf(picked)} master={th(picked.head)} extra={loanLines} />
+              <PickedAccount
+                ledger={picked}
+                name={nameOf(picked)}
+                master={th(picked.head)}
+                extra={
+                  placesEdit ? (
+                    <>
+                      <span className="block text-xs opacity-80">{tp("rentEdited")}</span>
+                      {loanLines}
+                    </>
+                  ) : (
+                    loanLines
+                  )
+                }
+              />
             )}
           </PickedCard>
+          {/* a picked landlord's godowns and offices: changed or added in their popup, saved with the entry */}
+          {editingRent && entityOf(picked) === "landlord" && (
+            <RentDetailsForm
+              landlordId={picked.referenceId!}
+              name={entityEdit?.name ?? nameOf(picked)}
+              pending={placesEdit}
+              onClose={() => setEditingRent(false)}
+              onDone={onPlacesEdit}
+            />
+          )}
           {editingName && (
             <HeadEdit
               ledgerId={picked.id}
@@ -586,17 +627,25 @@ function PickedAccount({
   ledger: { masterKey: string | null; referenceId: string | null };
   name: string;
   master: string;
-  // a lender's: its new loan's account and terms, under its branch
+  // a lender's: its new loan's account and terms, under its branch; a landlord's: Rent details edited
   extra?: React.ReactNode;
 }) {
   const entity = entityOf(ledger);
   const isParty = entity === "party" || entity === "landlord";
   const { party } = useParty(ledger.referenceId ?? "", isParty);
   const { lenders } = useLenders(true);
-  if (isParty && party)
-    return (
-      <PartyFace name={party.name} shortName={party.shortName} types={party.types} phone={party.phone} city={party.city} labels={[master]} />
+  if (isParty && party) {
+    const face = <PartyFace name={party.name} shortName={party.shortName} types={party.types} phone={party.phone} city={party.city} labels={[master]} />;
+    // a line under it (a landlord's Rent details edited)
+    return extra ? (
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {face}
+        {extra}
+      </span>
+    ) : (
+      face
     );
+  }
   const lender = entity === "lender" ? lenders?.find((l) => l.id === ledger.referenceId) : undefined;
   if (lender)
     return (
@@ -611,6 +660,14 @@ function PickedAccount({
             <span className="min-w-0 truncate">{lender.branch}</span>
           </span>
         )}
+        {extra}
+      </span>
+    );
+  // a line under it (a landlord's Rent details edited)
+  if (extra)
+    return (
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <NameAndType name={name} type={master} />
         {extra}
       </span>
     );

@@ -47,12 +47,26 @@ export const rentedPlaceInputModel = z.object({
   type: z.enum(["godown", "office"]),
   name: godownNameModel,
   monthlyRent: rentModel,
-  rentTimingInMonths: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]),
+  // picked from 1, 3, 6 or 12 months; a godown saved before may have another
+  rentTimingInMonths: z.number().int().positive().max(120),
   usedFrom: z.coerce.date(),
   securityDeposit: rentModel.nullable().default(null),
 });
 
 export type RentedPlaceInputModel = z.input<typeof rentedPlaceInputModel>;
+
+// a landlord's rented place as its Edit rent details shows it: the rent for a month (what's kept is per payment)
+export const rentedPlaceModel = z.object({
+  id: idModel,
+  type: z.enum(["godown", "office"]),
+  name: z.string(),
+  monthlyRent: z.number().nullable(),
+  rentTimingInMonths: z.number().int().nullable(),
+  usedFrom: z.date().nullable(),
+  securityDeposit: z.number().nullable(),
+});
+
+export type RentedPlaceModel = z.infer<typeof rentedPlaceModel>;
 
 // the stock already sitting in a new godown, entered as it is added: whole packs per pack size.
 // Quantities only; the stock's overall opening value comes later with the other opening balances

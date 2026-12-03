@@ -1972,7 +1972,17 @@
         "months": "{count, plural, =1 {1 month} other {# months}}",
         "rentedFrom": "Rented from",
         "deposit": "Security deposit",
-        "amountBad": "Must be more than ₹0."
+        "amountBad": "Must be more than ₹0.",
+        "editRent": "Edit rent details",
+        "rentEdited": "Rent details edited",
+        "rentPerMonth": "Rent / month",
+        "open": "Open",
+        "newPlace": "New place",
+        "noPlaces": "No godown or office is rented from them yet.",
+        "addPlace": "Place",
+        "savePlace": "Save place",
+        "done": "Done",
+        "fillPlace": "Fill in the highlighted fields."
       },
       "saveName": "Save",
       "newTag": "New",

@@ -22,6 +22,12 @@ export function useLandlord(id: string | null) {
   return { landlord: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
+// the godowns and offices rented from a landlord, each with its rent for a month (asked only once there's one)
+export function useLandlordPlaces(id: string | null) {
+  const q = trpc.accounts.landlord.places.useQuery({ id: id ?? "" }, { enabled: !!id });
+  return { places: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
 // a landlord's saves: add, details, make active or inactive
 export function useLandlordActions() {
   const utils = trpc.useUtils();

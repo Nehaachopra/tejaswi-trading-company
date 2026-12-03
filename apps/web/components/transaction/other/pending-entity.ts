@@ -1,4 +1,5 @@
 import type { RouterInputs } from "@repo/trpc/client";
+import type { PlaceDraft } from "./rent-details-fields";
 
 type NewEntityIn = NonNullable<RouterInputs["transactions"]["other"]["create"]["newDebitEntity"]>;
 type EntityEditIn = NonNullable<RouterInputs["transactions"]["other"]["create"]["debitEntityEdit"]>;
@@ -23,3 +24,13 @@ export type PendingEdit = {
   input: EntityEditIn;
   draft: unknown;
 };
+
+type PlacesEditIn = NonNullable<RouterInputs["transactions"]["other"]["create"]["debitPlacesEdit"]>;
+
+// one row of a picked landlord's Edit rent details: a saved place (`id`, `saved` as it was) or one added (no id), and
+// its fields as typed
+export type PlaceRow = { key: string; id: string | null; saved: PlaceDraft | null; draft: PlaceDraft };
+
+// a picked landlord's places changed or added in Edit rent details: changed only when the entry is saved. The table as
+// it was left (to open again), and what the save sends
+export type PlacesEdit = { input: PlacesEditIn; rows: PlaceRow[] };
