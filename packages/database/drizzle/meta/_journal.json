@@ -407,6 +407,13 @@
       "when": 1796195927893,
       "tag": "0057_chubby_wolfsbane",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796266432566,
+      "tag": "0058_late_the_leader",
+      "breakpoints": true
     }
   ]
 }

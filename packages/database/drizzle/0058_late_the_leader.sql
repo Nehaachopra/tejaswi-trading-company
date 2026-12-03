@@ -1,0 +1,1 @@
+ALTER TYPE "public"."party_type" ADD VALUE 'transporter';
