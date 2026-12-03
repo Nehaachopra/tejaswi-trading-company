@@ -1996,6 +1996,8 @@
         "weOweThem": "We owe them"
       },
       "saveName": "Save",
+      "editLoanTerms": "Edit loan terms",
+      "saveLoanTerms": "Save loan terms",
       "newTag": "New",
       "accountType": "Account type",
       "newLedgerTitle": "New ledger",

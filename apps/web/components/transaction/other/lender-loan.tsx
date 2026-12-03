@@ -185,7 +185,7 @@ function TermsButtons({
           nudge && "ring-2 ring-danger ring-offset-2 ring-offset-ivory",
         )}
       >
-        {t("saveName")}
+        {t("saveLoanTerms")}
       </button>
       {(wrong ?? nudge) && (
         <FieldMessage className="mt-0">{wrong ?? t("loan.saveFirst")}</FieldMessage>
@@ -412,7 +412,7 @@ export function NewLoanPart({
       </div>
     );
   return (
-    <TermsPopup title={tr("loanTermsHeading")} onClose={cancel}>
+    <TermsPopup title={draft.before ? t("editLoanTerms") : tr("loanTermsHeading")} onClose={cancel}>
       <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
       <TermsButtons
         onSave={save}
@@ -515,7 +515,7 @@ export function SettleLoanPart({
       )}
 
       {picked && draft.termsOpen && (
-        <TermsPopup title={tloan("editTerms")} onClose={cancelPicked}>
+        <TermsPopup title={tag("editLoanTerms")} onClose={cancelPicked}>
           <LenderLoanFields
             draft={draft.loan}
             onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
@@ -537,7 +537,7 @@ export function SettleLoanPart({
               <span className="min-w-0 flex-1 truncate font-semibold">{t("add")}</span>
             </PickedCard>
           )}
-          <TermsPopup title={t("add")} onClose={cancelOld}>
+          <TermsPopup title={draft.before ? tag("editLoanTerms") : t("add")} onClose={cancelOld}>
             <OldLoanFields draft={draft} onChange={onChange} red={red} day={day} />
             <TermsButtons
               onSave={saveOld}

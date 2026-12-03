@@ -1993,6 +1993,8 @@
         "weOweThem": "ನಾವು ಅವರಿಗೆ ಕೊಡಬೇಕು"
       },
       "saveName": "ಉಳಿಸಿ",
+      "editLoanTerms": "ಸಾಲದ ನಿಯಮಗಳನ್ನು ಬದಲಿಸಿ",
+      "saveLoanTerms": "ಸಾಲದ ನಿಯಮಗಳನ್ನು ಉಳಿಸಿ",
       "newTag": "ಹೊಸದು",
       "accountType": "ಖಾತೆಯ ಪ್ರಕಾರ",
       "newLedgerTitle": "ಹೊಸ ಲೆಡ್ಜರ್",
