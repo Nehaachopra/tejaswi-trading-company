@@ -484,6 +484,22 @@ export function ReceiptSuccess({
             </div>
           )}
 
+          {/* a journal entry (Others): its amount, then its narration below, in a payment's row box */}
+          {isOther && otherGet.saved && (
+            <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
+              <p className="flex items-baseline justify-between gap-4 py-3">
+                <span className="text-sm font-semibold">{ownOther("amount")}</span>
+                <span className="font-heading text-xl font-bold">{rupees(otherGet.saved.amount)}</span>
+              </p>
+              {otherGet.saved.remarks && (
+                <p className="flex items-baseline justify-between gap-4 border-t border-chestnut/15 py-3">
+                  <span className="shrink-0 text-sm font-semibold">{ownOther("narration")}</span>
+                  <span className="min-w-0 break-words text-right text-sm">{otherGet.saved.remarks}</span>
+                </p>
+              )}
+            </div>
+          )}
+
           {/* on to the next one */}
           <Link
             href={NEW_TRANSACTION_HREF}

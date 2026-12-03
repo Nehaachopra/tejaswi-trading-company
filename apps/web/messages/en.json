@@ -1951,9 +1951,11 @@
         "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again."
       },
       "success": {
-        "title": "Entry successfully created",
+        "title": "Entry created successfully",
         "loading": "Loading the entry…",
-        "loadError": "Couldn't load the entry. Check your connection and try again."
+        "loadError": "Couldn't load the entry. Check your connection and try again.",
+        "amount": "Amount",
+        "narration": "Narration"
       },
       "head": "Type",
       "accountHeading": "Account",
