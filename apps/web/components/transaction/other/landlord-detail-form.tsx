@@ -440,6 +440,21 @@ function LandlordDetailBody({
                 {backRow(STEPS.indexOf("other"))}
                 <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("other")}</h3>
                 <FieldRows>
+                  {/* a new one: the rent owed to them on 1 April */}
+                  {!landlordId && (
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={tp("balance")}>
+                        <RupeeBox
+                          value={balance}
+                          onChange={(v) => {
+                            setError(null);
+                            setBalance(v);
+                          }}
+                          bad={false}
+                        />
+                      </Field>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                     <Field label={t("upiIds")} error={show("upi", "other") && t("upiBad")}>
                       <input
@@ -464,21 +479,6 @@ function LandlordDetailBody({
                       />
                     </Field>
                   </div>
-                  {/* a new one: the rent owed to them on 1 April */}
-                  {!landlordId && (
-                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                      <Field label={tp("balance")}>
-                        <RupeeBox
-                          value={balance}
-                          onChange={(v) => {
-                            setError(null);
-                            setBalance(v);
-                          }}
-                          bad={false}
-                        />
-                      </Field>
-                    </div>
-                  )}
                 </FieldRows>
               </div>
             </div>

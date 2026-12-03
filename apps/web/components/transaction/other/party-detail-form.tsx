@@ -390,6 +390,53 @@ function PartyDetailBody({
                   {backRow(2)}
                   <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("other")}</h3>
                   <FieldRows>
+                    {/* what's between us on 1 April, then which way once an amount is typed; shown as plain text once
+                        they have other entries (it can't change then) */}
+                    {balanceLocked && (
+                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                        <div className={fieldRow}>
+                          <span>{tp("balance")}</span>
+                          <span className="tabular flex min-h-11 items-center">{rupees(saved?.amount ?? 0)}</span>
+                        </div>
+                        {saved && (
+                          <div className={fieldRow}>
+                            <span>{tp("balanceSide")}</span>
+                            <span className="flex min-h-11 items-center">{tp(saved.side === "debit" ? "theyOweUs" : "weOweThem")}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {!balanceLocked && (
+                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                        <Field label={tp("balance")}>
+                          <RupeeBox
+                            value={balance}
+                            onChange={(v) => {
+                              setError(null);
+                              setBalance(v);
+                            }}
+                            bad={false}
+                          />
+                        </Field>
+                        {hasBalance && (
+                          // (a row of its own, not a label: a tap beside the chips mustn't pick one)
+                          <div role="group" aria-label={tp("balanceSide")} className={fieldRow}>
+                            <span>
+                              {tp("balanceSide")}
+                              <RequiredMark />
+                            </span>
+                            <span className="flex flex-wrap gap-2">
+                              {(["debit", "credit"] as const).map((s) => (
+                                <button key={s} type="button" aria-pressed={balanceSide === s} onClick={() => setBalanceSide(s)} className={chip(balanceSide === s)}>
+                                  {tp(s === "debit" ? "theyOweUs" : "weOweThem")}
+                                </button>
+                              ))}
+                            </span>
+                            {tried.other && sideMissing && <FieldMessage className="mt-0">{t("required")}</FieldMessage>}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {/* a transporter: owns 10 or fewer trucks (their PAN and a declaration in writing, so no TDS) */}
                     {transporter && (
                       <label className="flex min-h-11 items-start gap-3 text-sm">
@@ -458,53 +505,6 @@ function PartyDetailBody({
                         />
                       </Field>
                     </div>
-                    {/* what's between us on 1 April, then which way once an amount is typed; shown as plain text once
-                        they have other entries (it can't change then) */}
-                    {balanceLocked && (
-                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                        <div className={fieldRow}>
-                          <span>{tp("balance")}</span>
-                          <span className="tabular flex min-h-11 items-center">{rupees(saved?.amount ?? 0)}</span>
-                        </div>
-                        {saved && (
-                          <div className={fieldRow}>
-                            <span>{tp("balanceSide")}</span>
-                            <span className="flex min-h-11 items-center">{tp(saved.side === "debit" ? "theyOweUs" : "weOweThem")}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {!balanceLocked && (
-                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                        <Field label={tp("balance")}>
-                          <RupeeBox
-                            value={balance}
-                            onChange={(v) => {
-                              setError(null);
-                              setBalance(v);
-                            }}
-                            bad={false}
-                          />
-                        </Field>
-                        {hasBalance && (
-                          // (a row of its own, not a label: a tap beside the chips mustn't pick one)
-                          <div role="group" aria-label={tp("balanceSide")} className={fieldRow}>
-                            <span>
-                              {tp("balanceSide")}
-                              <RequiredMark />
-                            </span>
-                            <span className="flex flex-wrap gap-2">
-                              {(["debit", "credit"] as const).map((s) => (
-                                <button key={s} type="button" aria-pressed={balanceSide === s} onClick={() => setBalanceSide(s)} className={chip(balanceSide === s)}>
-                                  {tp(s === "debit" ? "theyOweUs" : "weOweThem")}
-                                </button>
-                              ))}
-                            </span>
-                            {tried.other && sideMissing && <FieldMessage className="mt-0">{t("required")}</FieldMessage>}
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </FieldRows>
                 </div>
               </div>
