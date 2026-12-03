@@ -13,7 +13,7 @@ import { useLedgerName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
-import { type PendingEdit, type PendingEntity, type PlacesEdit, samePending } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type PlacesEdit, samePending, sameNewLender } from "./pending-entity";
 import { emptyLenderLoan, emptySettle, oldLoanOk, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
@@ -113,12 +113,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const twoLoans = (!!debitLender && debitLender === creditLender) || (debitIndividual && creditIndividual);
   const sameNew =
     (!!newDebit && !!newCredit && newDebit.name.trim().toLowerCase() === newCredit.name.trim().toLowerCase()) ||
-    samePending(newDebitEntity, newCreditEntity) ||
+    (samePending(newDebitEntity, newCreditEntity) && !sameNewLender(newDebitEntity, newCreditEntity)) ||
     (debitId !== null && debitId === creditId && !twoLoans);
   // one lender on both sides: its new loan's account never the one the debit settles
+  // (the same new bank or NBFC added on both sides too)
   const sameLoan =
-    !!debitLender &&
-    debitLender === creditLender &&
+    ((!!debitLender && debitLender === creditLender) || sameNewLender(newDebitEntity, newCreditEntity)) &&
     creditLoan.account.trim() !== "" &&
     creditLoan.account.trim().toUpperCase() === debitSettle.loan.account.trim().toUpperCase();
   const debitDone = (((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit));

@@ -46,6 +46,17 @@ export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
   return name(a) === name(b) || (phoneOf(a) !== "" && phoneOf(a) === phoneOf(b));
 }
 
+// the same new bank or NBFC on both sides (name, branch and type): allowed, made once, for two of its loans (a new
+// one credited, another settled), never with the same account number
+export function sameNewLender(a: PendingEntity | null, b: PendingEntity | null) {
+  return (
+    samePending(a, b) &&
+    a!.input.kind === "lender" &&
+    b!.input.kind === "lender" &&
+    a!.input.lender.type === b!.input.lender.type
+  );
+}
+
 // the credit's popup: never the debit's own (a new one just like the debit's new one, or Use them on the debit's
 // ledger). `entity` and `ledger` say when it would be
 export type SameAsOther = { entity: (p: PendingEntity) => boolean; ledger: (id: string) => boolean };

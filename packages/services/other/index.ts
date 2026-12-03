@@ -172,9 +172,19 @@ export default class OtherService {
       const debitId =
         input.debitLedgerId ??
         (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity, actor, !!input.settleLoan) : await this.ledgerIn(tx, input.newDebitLedger!, actor));
+      // the same new bank or NBFC on both sides (name and branch): made once, a new loan credited and another settled
+      const dc = [input.newDebitEntity, input.newCreditEntity];
+      const sameNewLender =
+        dc[0]?.kind === "lender" &&
+        dc[1]?.kind === "lender" &&
+        dc[0].lender.name.toLowerCase() === dc[1].lender.name.toLowerCase() &&
+        (dc[0].lender.branch ?? "").toLowerCase() === (dc[1].lender.branch ?? "").toLowerCase();
+      if (sameNewLender && (dc[0] as { lender: { type: string } }).lender.type !== (dc[1] as { lender: { type: string } }).lender.type)
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The same lender can't be a bank on one side and an NBFC on the other." });
       const creditId =
         input.creditLedgerId ??
-        (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity, actor, !!input.newLoan) : await this.ledgerIn(tx, input.newCreditLedger!, actor));
+        (sameNewLender ? debitId : null) ??
+        (input.newCreditEntity ?await this.entityIn(tx, input.newCreditEntity, actor, !!input.newLoan) : await this.ledgerIn(tx, input.newCreditLedger!, actor));
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);

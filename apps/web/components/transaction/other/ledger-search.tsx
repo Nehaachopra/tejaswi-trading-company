@@ -35,7 +35,7 @@ import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-f
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type PlacesEdit, type SameAsOther, samePending } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type PlacesEdit, type SameAsOther, samePending, sameNewLender } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
 import { placeInput, RupeeBox } from "./rent-details-fields";
 import { type NewLedger, useOtherEntry } from "./state";
@@ -205,7 +205,7 @@ export function JournalLedgerSearch({
   // stays open with its fields started again)
   const sameInPopup: SameAsOther | undefined =
     side === "credit"
-      ? { entity: (p) => samePending(p, otherNewEntity), ledger: (id) => id === except && !asIndividual }
+      ? { entity: (p) => samePending(p, otherNewEntity) && !sameNewLender(p, otherNewEntity), ledger: (id) => id === except && !asIndividual }
       : undefined;
   // a picked landlord's Edit rent details open
   const [editingRent, setEditingRent] = useState(false);
