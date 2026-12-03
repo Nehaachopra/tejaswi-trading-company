@@ -240,7 +240,10 @@ export function JournalLedgerSearch({
             : entityOf(l) === "lender" && lenders?.find((x) => x.id === l.referenceId)?.type === lenderType
           : entityOf(l) === entity
       : entityOf(l) === null);
-  const shown = matching.filter((l) => (l.head === head || asIndividual) && fitsKind(l));
+  // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. landlords and bank loans are
+  // Liability, a transporter with no other role Asset)
+  const anyHead = asIndividual || (entityHead && kind === "entity");
+  const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
   // and a lender's type)
   const canList =
@@ -248,7 +251,7 @@ export function JournalLedgerSearch({
     (!entityHead ||
       kind === "none" ||
       (kind === "entity" && entity !== null && (entity !== "lender" || lenderType !== null)));
-  const elsewhere = q === "" || asIndividual ? [] : matching.filter((l) => l.head !== head);
+  const elsewhere = q === "" || anyHead ? [] : matching.filter((l) => l.head !== head);
 
   // + New ledger: the name box starts with what was searched
   const startNew = () => {
@@ -501,7 +504,7 @@ export function JournalLedgerSearch({
               </button>
             ),
           )}
-          {shown.length === 0 && <p className="col-span-full px-1 py-2 text-sm">{t("noLedger")}</p>}
+          {shown.length === 0 && <p className="col-span-full px-1 py-2 text-sm">{t(q === "" ? "noneYet" : "noLedger")}</p>}
           {elsewhere.length > 0 && (
             <>
               <h3 className="col-span-full px-1 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
