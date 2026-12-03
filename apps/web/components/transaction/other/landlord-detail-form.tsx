@@ -31,7 +31,7 @@ import {
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
 import type { PendingEdit, PendingEntity } from "./pending-entity";
-import { emptyPlace, type PlaceDraft, placeInput, placeOk, placeProblems, RentDetailsFields, useTakenPlaceNames } from "./rent-details-fields";
+import { emptyPlace, type PlaceDraft, placeInput, placeOk, placeProblems, RentDetailsFields, RupeeBox, useTakenPlaceNames } from "./rent-details-fields";
 import { Hint } from "~/components/ui/hint";
 
 // the parts, side by side, one showing at a time: a new landlord's has Rent details (the place they rent to us); an
@@ -45,7 +45,8 @@ const MAX = { name: 150, shortName: 20, pan: 10, gstin: 15, upi: 255, remarks: 5
 
 // the popup's form: the landlord as typed, and (a new one) the place they rent to us, with any more added in its Edit
 // rent details
-export type LandlordPopupDraft = LandlordDraft & { place?: PlaceDraft; morePlaces?: PlaceDraft[] };
+// rent details, and the rent owed to them on 1 April
+export type LandlordPopupDraft = LandlordDraft & { place?: PlaceDraft; morePlaces?: PlaceDraft[]; balance?: string };
 
 const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
@@ -139,6 +140,8 @@ function LandlordDetailBody({
   const STEPS: readonly Step[] = landlordId || start.place ? EDIT_STEPS : NEW_STEPS;
   // a new one's places added in Edit rent details, kept as they are
   const morePlaces = start.morePlaces ?? [];
+  // a new one only: the rent owed to them on 1 April
+  const [balance, setBalance] = useState(start.balance ?? "");
   const [step, setStep] = useState<Step>("personal");
   const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, rent: false, other: false });
   const at = STEPS.indexOf(step);
@@ -198,8 +201,9 @@ function LandlordDetailBody({
           landlord: detailsOf(draft),
           place: placeInput(place),
           morePlaces: morePlaces.map(placeInput),
+          openingBalance: Number(balance) > 0 ? Number(balance) : null,
         },
-        draft: { ...draft, place, morePlaces } satisfies LandlordPopupDraft,
+        draft: { ...draft, place, morePlaces, balance } satisfies LandlordPopupDraft,
       });
       return onClose();
     }
@@ -460,6 +464,21 @@ function LandlordDetailBody({
                       />
                     </Field>
                   </div>
+                  {/* a new one: the rent owed to them on 1 April */}
+                  {!landlordId && (
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={tp("balance")}>
+                        <RupeeBox
+                          value={balance}
+                          onChange={(v) => {
+                            setError(null);
+                            setBalance(v);
+                          }}
+                          bad={false}
+                        />
+                      </Field>
+                    </div>
+                  )}
                 </FieldRows>
               </div>
             </div>

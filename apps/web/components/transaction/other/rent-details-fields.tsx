@@ -157,7 +157,7 @@ export function RentDetailsFields({
 }
 
 // a money box: ₹ at its left, grouped the Indian way, and the mic beside it taking an amount said
-function RupeeBox({ value, onChange, bad }: { value: string; onChange: (v: string) => void; bad: boolean }) {
+export function RupeeBox({ value, onChange, bad }: { value: string; onChange: (v: string) => void; bad: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="relative block min-w-0 flex-1">

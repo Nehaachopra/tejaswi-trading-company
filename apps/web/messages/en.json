@@ -1982,11 +1982,16 @@
         "addPlace": "Place",
         "savePlace": "Save place",
         "done": "Done",
-        "fillPlace": "Fill in the highlighted fields."
+        "fillPlace": "Fill in the highlighted fields.",
+        "balance": "Balance",
+        "balanceSide": "Which way",
+        "theyOweUs": "They owe us",
+        "weOweThem": "We owe them"
       },
       "saveName": "Save",
       "newTag": "New",
       "accountType": "Account type",
+      "newLedgerTitle": "New ledger",
       "addLedger": "Add new ledger",
       "newDebit": "New debit account",
       "newCredit": "New credit account",

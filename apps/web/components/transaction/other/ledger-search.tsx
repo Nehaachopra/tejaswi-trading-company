@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { ClearButton } from "~/components/ui/clear-button";
 import { MicButton } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
-import { fieldClass } from "~/components/ui/card-form";
+import { fieldClass, SubmitButton } from "~/components/ui/card-form";
+import { Sheet } from "~/components/ui/sheet";
 import { ADD_ON_IVORY, PICK_LIST, PICK_NEW, PICK_ROW, PICK_SEARCH, PICK_TWO_COLUMNS } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import { useParty } from "~/providers/accounts";
@@ -16,18 +17,18 @@ import { useLenders } from "~/providers/entities";
 import { SignedAmount } from "../../account/signed-amount";
 import { HeadEdit } from "../pickers/ledger-picker";
 import { PartyFace } from "../pickers/party-finder";
-import { type PartyDraft, SECTION_TITLE } from "../../account/party/party-fields";
+import { Field, FieldRows, type PartyDraft, SECTION_TITLE } from "../../account/party/party-fields";
 
-import { fieldRow, pickRow } from "../shared/form-basics";
+import { pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
 import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-form";
-import { placeInput } from "./rent-details-fields";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
-import { PartyDetailForm } from "./party-detail-form";
+import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
 import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
+import { placeInput, RupeeBox } from "./rent-details-fields";
 import { type NewLedger, useOtherEntry } from "./state";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
@@ -111,6 +112,8 @@ export function JournalLedgerSearch({
   });
   // the name as typed, saved by Save (checked against every ledger, cash and banks too)
   const [typed, setTyped] = useState("");
+  // its Balance on 1 April (Asset or Liability only), as typed
+  const [balance, setBalance] = useState("");
   const [nameError, setNameError] = useState<"empty" | "taken" | null>(null);
   const [checking, setChecking] = useState(false);
   // a new one saved, opened again by Edit: given back on Cancel
@@ -124,7 +127,8 @@ export function JournalLedgerSearch({
   const picked = ledgers?.find((l) => l.id === value);
   // a new one being added: out of the list, on its own; one saved shows as a pick does
   const isNew = !picked && !made && !madeEntity && adding;
-  const listing = !picked && !made && !madeEntity && !adding;
+  // (the list stays under the New ledger popup)
+  const listing = !picked && !made && !madeEntity;
   const entityHead = !!head && ENTITY_HEADS.includes(head);
 
   // the matches: any but the other side's, by name; the head's own, and (once something's typed) those under others
@@ -149,6 +153,7 @@ export function JournalLedgerSearch({
   const startNew = () => {
     setAdding(true);
     setTyped(ledgerName(search.trim()));
+    setBalance("");
     setNameError(null);
   };
 
@@ -172,6 +177,7 @@ export function JournalLedgerSearch({
     if (!made) return;
     setBefore(made);
     setTyped(made.name);
+    setBalance(made.openingBalance === null ? "" : String(made.openingBalance));
     setKind("none");
     setNameError(null);
     setAdding(true);
@@ -208,7 +214,7 @@ export function JournalLedgerSearch({
       setChecking(false);
     }
     onPick(null);
-    onMade({ name, head });
+    onMade({ name, head, openingBalance: (head === "asset" || head === "liability") && Number(balance) > 0 ? Number(balance) : null });
     setBefore(null);
     setAdding(false);
   }
@@ -367,20 +373,21 @@ export function JournalLedgerSearch({
         </div>
       )}
 
-      {/* a new one (not an entity), as a payment's new supplier: its Ledger name, half a line on a wider screen; then
-          Cancel and Save under it, on the right */}
+      {/* + Add new ledger: a popup with its Ledger name and, under Asset or Liability, its Balance (on 1 April) */}
       {isNew && (
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 sm:grid-cols-2">
-            {/* its name (Account type and Entity type are asked above the list) */}
-              <div className={fieldRow}>
-                <label htmlFor={`${side}-ledger-name`}>
-                  {t("ledgerName")}
-                  <RequiredMark />
-                </label>
-                <span className="flex min-w-0 flex-col gap-1">
+        <Sheet popup open title={t("newLedgerTitle")} closeLabel={t("cancel")} onClose={cancelNew}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveName();
+            }}
+            noValidate
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+              <FieldRows>
+                <Field label={t("ledgerName")} required error={!!nameError && t(nameError === "taken" ? "errors.taken" : "missing.name")}>
                   <input
-                    id={`${side}-ledger-name`}
                     autoFocus
                     value={typed}
                     maxLength={150}
@@ -388,38 +395,22 @@ export function JournalLedgerSearch({
                       setNameError(null);
                       setTyped(ledgerName(e.target.value));
                     }}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter") return;
-                      e.preventDefault();
-                      void saveName();
-                    }}
-                    aria-invalid={!!nameError || (tried && typed.trim() === "") || undefined}
-                    className={cn("min-h-11 min-w-0 px-3 text-base", fieldClass(!!nameError || (tried && typed.trim() === "")))}
+                    aria-invalid={!!nameError || undefined}
+                    className={cn("min-h-11 w-full min-w-0 px-3 text-base", fieldClass(!!nameError))}
                   />
-                  {nameError && <span className="text-sm text-danger">{t(nameError === "taken" ? "errors.taken" : "missing.name")}</span>}
-                </span>
-              </div>
-          </div>
-
-          {/* Cancel (back to the list) and Save, always under them on the right */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={cancelNew}
-              className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
-            >
-              {t("cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => void saveName()}
-              aria-busy={checking}
-              className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
-            >
-              {t("saveName")}
-            </button>
-          </div>
-        </div>
+                </Field>
+                {(head === "asset" || head === "liability") && (
+                  <Field label={tp("balance")}>
+                    <RupeeBox value={balance} onChange={setBalance} bad={false} />
+                  </Field>
+                )}
+              </FieldRows>
+            </div>
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
+              <SubmitButton busy={checking}>{t("saveName")}</SubmitButton>
+            </footer>
+          </form>
+        </Sheet>
       )}
 
       {/* a new one saved: its name with its type beside, "new" on the right, then Edit and Change */}
@@ -573,7 +564,7 @@ export function JournalLedgerSearch({
       {(entityForm?.entity === "party" || entityForm?.entity === "transporter") && (entityForm.id === "new" || entityForm.id === "pending") && (
         <PartyDetailForm
           transporter={entityForm.entity === "transporter"}
-          pending={pendingOf<PartyDraft>(entityForm.entity)}
+          pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
           onClose={() => setEntityForm(null)}
           onSaved={() => undefined}
           onDraft={madeIt}

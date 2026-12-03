@@ -12,12 +12,18 @@ import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accoun
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type OtherIdInputModel, type PlacesEditModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type NewLedgerModel, type OtherIdInputModel, type PlacesEditModel, type OtherModel, type SavedOtherModel } from "./model";
 
 // a day in India, as YYYY-MM-DD
 // a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
 const isUniqueViolation = (error: unknown) =>
   ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code === "23505";
+
+// 1 April of the financial year we're in (India), when every opening balance is struck
+const fyStart = () => {
+  const [y, m] = indiaDay(new Date()).split("-").map(Number) as [number, number];
+  return new Date(`${m >= 4 ? y : y - 1}-04-01T00:00:00+05:30`);
+};
 
 const indiaDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
 
@@ -69,13 +75,30 @@ export default class OtherService {
     for (const place of e.added) await this.godowns.createRentedIn(tx, landlord.id, place);
   }
 
+  // inside the save: a new ledger, with its balance on 1 April when one was given (an asset's held, a liability's owed)
+  private async ledgerIn(tx: Tx, l: NewLedgerModel, actor: ActorModel) {
+    const id = await this.accounts.createLedgerIn(tx, { name: l.name, head: l.head });
+    if (l.openingBalance !== null)
+      await this.accounts.setOpeningBalance(tx, { id, name: l.name }, { amount: l.openingBalance, side: l.head === "asset" ? "debit" : "credit", date: fyStart() }, actor);
+    return id;
+  }
+
   // inside the save: an entity added in its popup, made now with its ledger, whose id comes back
-  private async entityIn(tx: Tx, e: NewEntityModel) {
-    if (e.kind === "party") return (await this.parties.createIn(tx, e.party, null, true)).ledgerId;
+  private async entityIn(tx: Tx, e: NewEntityModel, actor: ActorModel) {
+    // a party or transporter, with what's between us on 1 April when given
+    if (e.kind === "party") {
+      const made = await this.parties.createIn(tx, e.party, null, true);
+      if (e.openingBalance)
+        await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.party.details.shortName ?? e.party.details.name }, { ...e.openingBalance, date: fyStart() }, actor);
+      return made.ledgerId;
+    }
     // a landlord, then the place they rent to us, as a rented godown or office of theirs
     if (e.kind === "landlord") {
       const made = await this.landlords.createIn(tx, e.landlord);
       for (const place of [e.place, ...e.morePlaces]) await this.godowns.createRentedIn(tx, made.partyId, place);
+      // the rent owed to them on 1 April: owed by us, so on the credit side
+      if (e.openingBalance !== null)
+        await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.landlord.shortName ?? e.landlord.name }, { amount: e.openingBalance, side: "credit", date: fyStart() }, actor);
       return made.ledgerId;
     }
     return (await this.lenders.createIn(tx, e.lender)).ledgerId;
@@ -118,10 +141,10 @@ export default class OtherService {
       // (an entity from its popup is made only now, with the entry)
       const debitId =
         input.debitLedgerId ??
-        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity) : await this.accounts.createLedgerIn(tx, input.newDebitLedger!));
+        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity, actor) : await this.ledgerIn(tx, input.newDebitLedger!, actor));
       const creditId =
         input.creditLedgerId ??
-        (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity) : await this.accounts.createLedgerIn(tx, input.newCreditLedger!));
+        (input.newCreditEntity ? await this.entityIn(tx, input.newCreditEntity, actor) : await this.ledgerIn(tx, input.newCreditLedger!, actor));
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);

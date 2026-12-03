@@ -1979,11 +1979,16 @@
         "addPlace": "जगह",
         "savePlace": "जगह सहेजें",
         "done": "हो गया",
-        "fillPlace": "हाइलाइट किए गए फ़ील्ड भरें।"
+        "fillPlace": "हाइलाइट किए गए फ़ील्ड भरें।",
+        "balance": "बैलेंस",
+        "balanceSide": "किसकी ओर",
+        "theyOweUs": "वे हमें देंगे",
+        "weOweThem": "हम उन्हें देंगे"
       },
       "saveName": "सहेजें",
       "newTag": "नया",
       "accountType": "खाते का प्रकार",
+      "newLedgerTitle": "नया लेजर",
       "addLedger": "नया लेजर जोड़ें",
       "newDebit": "नया डेबिट खाता",
       "newCredit": "नया क्रेडिट खाता",

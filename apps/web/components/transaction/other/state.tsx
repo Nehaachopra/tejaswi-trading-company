@@ -17,7 +17,8 @@ import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
 import { emptyLenderLoan, emptySettle, oldLoanOk, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
-export type NewLedger = { name: string; head: "asset" | "liability" | "income" | "expense" | "profit" | "loss" | null };
+// a new ledger as typed: its name, Type, and (Asset or Liability) its balance on 1 April
+export type NewLedger = { name: string; head: "asset" | "liability" | "income" | "expense" | "profit" | "loss" | null; openingBalance: number | null };
 
 // the cards, in order: the ledger debited, the one credited, the amount, then why, the day and Save
 export type OtherStep = "debit" | "credit" | "amount" | "details";
@@ -217,12 +218,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
         saveKey,
         dateTime: momentOf(day),
         debitLedgerId: newDebit || newDebitEntity ? null : debitId,
-        newDebitLedger: newDebit ? { name: newDebit.name.trim(), head: newDebit.head! } : null,
+        newDebitLedger: newDebit ? { name: newDebit.name.trim(), head: newDebit.head!, openingBalance: newDebit.openingBalance } : null,
         newDebitEntity: newDebitEntity?.input ?? null,
         debitEntityEdit: debitEntityEdit?.input ?? null,
         debitPlacesEdit: debitPlacesEdit?.input ?? null,
         creditLedgerId: newCredit || newCreditEntity ? null : creditId,
-        newCreditLedger: newCredit ? { name: newCredit.name.trim(), head: newCredit.head! } : null,
+        newCreditLedger: newCredit ? { name: newCredit.name.trim(), head: newCredit.head!, openingBalance: newCredit.openingBalance } : null,
         newCreditEntity: newCreditEntity?.input ?? null,
         creditEntityEdit: creditEntityEdit?.input ?? null,
         creditPlacesEdit: creditPlacesEdit?.input ?? null,

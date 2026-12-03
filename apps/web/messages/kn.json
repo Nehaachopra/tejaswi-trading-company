@@ -1979,11 +1979,16 @@
         "addPlace": "ಸ್ಥಳ",
         "savePlace": "ಸ್ಥಳ ಉಳಿಸಿ",
         "done": "ಆಯಿತು",
-        "fillPlace": "ಗುರುತಿಸಿದ ಕ್ಷೇತ್ರಗಳನ್ನು ತುಂಬಿ."
+        "fillPlace": "ಗುರುತಿಸಿದ ಕ್ಷೇತ್ರಗಳನ್ನು ತುಂಬಿ.",
+        "balance": "ಬಾಕಿ",
+        "balanceSide": "ಯಾರ ಕಡೆ",
+        "theyOweUs": "ಅವರು ನಮಗೆ ಕೊಡಬೇಕು",
+        "weOweThem": "ನಾವು ಅವರಿಗೆ ಕೊಡಬೇಕು"
       },
       "saveName": "ಉಳಿಸಿ",
       "newTag": "ಹೊಸದು",
       "accountType": "ಖಾತೆಯ ಪ್ರಕಾರ",
+      "newLedgerTitle": "ಹೊಸ ಲೆಡ್ಜರ್",
       "addLedger": "ಹೊಸ ಲೆಡ್ಜರ್ ಸೇರಿಸಿ",
       "newDebit": "ಹೊಸ ಡೆಬಿಟ್ ಖಾತೆ",
       "newCredit": "ಹೊಸ ಕ್ರೆಡಿಟ್ ಖಾತೆ",

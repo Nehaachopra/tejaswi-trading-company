@@ -10,23 +10,39 @@ const idModel = z.string().uuid();
 
 // a ledger made with the entry: its name and the head it sits under (Others is where most new heads, like a provision,
 // are first needed)
-const newLedgerModel = z.object({ name: ledgerNameModel, head: customHeadModel });
+// An Asset or Liability one may come with its balance on 1 April of this financial year (Income, Expense, Profit and
+// Loss start every year at zero)
+const newLedgerModel = z
+  .object({ name: ledgerNameModel, head: customHeadModel, openingBalance: amountModel.nullable().default(null) })
+  .refine((l) => l.openingBalance === null || l.head === "asset" || l.head === "liability", {
+    path: ["openingBalance"],
+    message: "Only an Asset or Liability ledger has a balance to start with.",
+  });
 
 // an entity made with the entry, from its popup: a party or transporter (phone optional), a landlord, or a bank or
 // NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind. A landlord comes with the
 // place they rent to us (a godown or an office), and any more added in its Edit rent details
 const newEntityModel = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("party"), party: createPayeeInputModel }),
+  z.object({
+    kind: z.literal("party"),
+    party: createPayeeInputModel,
+    // what's between us on 1 April of this financial year: they owe us (debit) or we owe them (credit)
+    openingBalance: z.object({ amount: amountModel, side: z.enum(["debit", "credit"]) }).nullable().default(null),
+  }),
   z.object({
     kind: z.literal("landlord"),
     landlord: landlordInputModel,
     place: rentedPlaceInputModel,
     morePlaces: z.array(rentedPlaceInputModel).max(20).default([]),
+    // the rent owed to them on 1 April of this financial year
+    openingBalance: amountModel.nullable().default(null),
   }),
   z.object({ kind: z.literal("lender"), lender: lenderInputModel }),
 ]);
 
 export type NewEntityModel = z.infer<typeof newEntityModel>;
+
+export type NewLedgerModel = z.infer<typeof newLedgerModel>;
 
 // a picked entity's details changed in its popup: kept in the form, changed only when the entry is saved
 const entityEditModel = z.discriminatedUnion("kind", [

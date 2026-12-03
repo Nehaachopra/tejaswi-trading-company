@@ -37,6 +37,11 @@ import { useSameNameConfirm } from "../../account/party/same-name";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
 import type { PendingEdit, PendingEntity } from "./pending-entity";
+import { RequiredMark } from "~/components/ui/required-mark";
+import { chip, fieldRow } from "../shared/form-basics";
+
+// a new one's form as typed, with what's between us on 1 April: the amount, and whether they owe us or we owe them
+export type PartyPopupDraft = PartyDraft & { balance?: string; balanceSide?: "debit" | "credit" | null };
 
 // the three parts, side by side, one showing at a time
 const STEPS = ["personal", "address", "other"] as const;
@@ -71,7 +76,7 @@ export function PartyDetailForm({
   onUse,
 }: {
   partyId?: string;
-  pending?: PartyDraft;
+  pending?: PartyPopupDraft;
   transporter: boolean;
   onClose: () => void;
   onSaved: (partyId: string) => void;
@@ -123,7 +128,7 @@ function PartyDetailBody({
 }: {
   title: string;
   party: NonNullable<ReturnType<typeof useParty>["party"]> | null;
-  pending?: PartyDraft;
+  pending?: PartyPopupDraft;
   transporter: boolean;
   onClose: () => void;
   onSaved: (partyId: string) => void;
@@ -145,6 +150,11 @@ function PartyDetailBody({
     setDraft((d) => ({ ...d, ...patch }));
   };
   const [error, setError] = useState<string | null>(null);
+  // a new one only: what's between us on 1 April, and which way (asked once an amount is typed; nothing picked for you)
+  const [balance, setBalance] = useState(pending?.balance ?? "");
+  const [balanceSide, setBalanceSide] = useState<"debit" | "credit" | null>(pending?.balanceSide ?? null);
+  const hasBalance = !!onDraft && Number(balance) > 0;
+  const sideMissing = hasBalance && balanceSide === null;
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
   const [step, setStep] = useState<Step>("personal");
@@ -169,7 +179,7 @@ function PartyDetailBody({
   const right: Record<Step, boolean> = {
     personal: !matched && Object.entries(problems.party).every(([field, bad]) => field === "upi" || (transporter && field === "pan") || !bad),
     address: !problems.addresses[0] || Object.values(problems.addresses[0]).every((bad) => !bad),
-    other: !tdsBad && !problems.party.upi && !(transporter && problems.party.pan),
+    other: !tdsBad && !problems.party.upi && !(transporter && problems.party.pan) && !sideMissing,
   };
 
   // a transporter's PAN: asked below the trucks box (it may have none); red once Save was tried on a wrong one
@@ -215,7 +225,13 @@ function PartyDetailBody({
       };
       // a new one: handed back as typed, made only with the entry
       if (onDraft) {
-        onDraft({ entity: transporter ? "transporter" : "party", name: titleCase(draft.name.trim()), sub: null, input: { kind: "party", party: details }, draft });
+        onDraft({
+          entity: transporter ? "transporter" : "party",
+          name: titleCase(draft.name.trim()),
+          sub: null,
+          input: { kind: "party", party: details, openingBalance: hasBalance ? { amount: Number(balance), side: balanceSide! } : null },
+          draft: { ...draft, balance, balanceSide } satisfies PartyPopupDraft,
+        });
         return onClose();
       }
       // a picked one's changes: handed back as typed, saved only with the entry
@@ -411,6 +427,38 @@ function PartyDetailBody({
                         />
                       </Field>
                     </div>
+                    {/* a new one: what's between us on 1 April, then which way once an amount is typed */}
+                    {onDraft && (
+                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                        <Field label={tp("balance")}>
+                          <RupeeBox
+                            value={balance}
+                            onChange={(v) => {
+                              setError(null);
+                              setBalance(v);
+                            }}
+                            bad={false}
+                          />
+                        </Field>
+                        {hasBalance && (
+                          // (a row of its own, not a label: a tap beside the chips mustn't pick one)
+                          <div role="group" aria-label={tp("balanceSide")} className={fieldRow}>
+                            <span>
+                              {tp("balanceSide")}
+                              <RequiredMark />
+                            </span>
+                            <span className="flex flex-wrap gap-2">
+                              {(["debit", "credit"] as const).map((s) => (
+                                <button key={s} type="button" aria-pressed={balanceSide === s} onClick={() => setBalanceSide(s)} className={chip(balanceSide === s)}>
+                                  {tp(s === "debit" ? "theyOweUs" : "weOweThem")}
+                                </button>
+                              ))}
+                            </span>
+                            {tried.other && sideMissing && <FieldMessage className="mt-0">{t("required")}</FieldMessage>}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </FieldRows>
                 </div>
               </div>
