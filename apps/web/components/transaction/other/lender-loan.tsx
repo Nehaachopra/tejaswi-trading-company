@@ -161,6 +161,25 @@ export function useTermsText() {
         : "";
 }
 
+// a loan as its picked card shows it: its account (an individual's: its terms) with Interest or EMI in a chip beside,
+// and its terms under it
+function LoanFace({ title, kind, terms }: { title: string; kind: "interest" | "emi" | null; terms?: string }) {
+  const t = useTranslations("transactions.other.loan");
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex items-center gap-2">
+        <span className="min-w-0 truncate font-heading text-base font-bold">{title}</span>
+        {kind && (
+          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {t(`kinds.${kind}`)}
+          </span>
+        )}
+      </span>
+      {terms && <span className="text-xs">{terms}</span>}
+    </span>
+  );
+}
+
 // Cancel and Save under the terms, on the right (full width and stacked on a phone), and why Save didn't take
 // (`nudge`: Next was tapped with everything filled in but not saved: Save outlined red, with why)
 // a loan's terms, asked in a popup card over the form (not in it): closing it is Cancel
@@ -454,12 +473,9 @@ export function NewLoanPart({
         >
           {/* (an individual's has no account: its terms alone) */}
           {draft.individual ? (
-            <span className="min-w-0 flex-1 truncate font-heading text-base font-bold">{termsText(draft)}</span>
+            <LoanFace title={termsText(draft)} kind={draft.repayment} />
           ) : (
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="min-w-0 truncate font-heading text-base font-bold">{draft.account}</span>
-              <span className="text-xs">{termsText(draft)}</span>
-            </span>
+            <LoanFace title={draft.account} kind={draft.repayment} terms={termsText(draft)} />
           )}
         </PickedCard>
       </div>
@@ -631,14 +647,11 @@ export function SettleLoanPart({
           }
           onChange={change}
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">
-              {draft.termsEdited && !individual ? draft.loan.account : nameOfLoan(picked)}
-            </span>
-            <span className="text-xs">
-              {draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}
-            </span>
-          </span>
+          <LoanFace
+            title={draft.termsEdited && !individual ? draft.loan.account : nameOfLoan(picked)}
+            kind={draft.termsEdited ? draft.loan.repayment : picked.emiAmount !== null ? "emi" : "interest"}
+            terms={draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}
+          />
         </PickedCard>
       )}
       {picked && draft.termsOpen && (
@@ -674,13 +687,12 @@ export function SettleLoanPart({
           }}
           onChange={all.length > 0 ? change : undefined}
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            {/* (an individual's has no account: its terms alone) */}
-            <span className="min-w-0 truncate font-heading text-base font-bold">
-              {individual ? termsText(draft.loan) : draft.loan.account}
-            </span>
-            {!individual && <span className="text-xs">{termsText(draft.loan)}</span>}
-          </span>
+          {/* (an individual's has no account: its terms alone) */}
+          <LoanFace
+            title={individual ? termsText(draft.loan) : draft.loan.account}
+            kind={draft.loan.repayment}
+            terms={individual ? undefined : termsText(draft.loan)}
+          />
         </PickedCard>
       )}
 

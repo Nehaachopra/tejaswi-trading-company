@@ -2033,7 +2033,8 @@
         "onlyCan": "Only {amount} can be settled.",
         "missingOld": "Fill in the amount left, when it was taken, the loan account number and its terms.",
         "saveFirst": "Save the loan terms first.",
-        "accountTaken": "This lender already has a loan with this account number."
+        "accountTaken": "This lender already has a loan with this account number.",
+        "kinds": { "interest": "Interest", "emi": "EMI" }
       },
       "addEntity": {
         "party": "New party",
