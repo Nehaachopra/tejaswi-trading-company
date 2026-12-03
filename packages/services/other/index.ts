@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, db, eq, sql } from "@repo/database";
-import { ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, transactionsTable } from "@repo/database/schema";
+import { duesTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
 import DueService from "../due";
@@ -129,6 +129,18 @@ export default class OtherService {
     return party && party.type !== "landlord" ? { id: party.id, name: party.name, phone: party.phone } : null;
   }
 
+  // a bank's or NBFC's loan account number it already has (any of its loans that still stands, open or paid off):
+  // never given to another loan of it
+  private async assertAccountFree(tx: Tx, lenderId: string, account: string) {
+    const [used] = await tx
+      .select({ id: duesTable.id })
+      .from(duesTable)
+      .innerJoin(transactionsTable, eq(transactionsTable.id, duesTable.transactionId))
+      .where(and(eq(duesTable.lenderId, lenderId), eq(transactionsTable.status, "active"), sql`upper(${duesTable.loanAccountNumber}) = ${account.toUpperCase()}`))
+      .limit(1);
+    if (used) throw new TRPCError({ code: "BAD_REQUEST", message: "This lender already has a loan with that account number." });
+  }
+
   // a ledger an entry can use: active and one of our own heads
   private async journalLedgerIn(tx: Tx, id: string) {
     const [ledger] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, id));
@@ -190,6 +202,18 @@ export default class OtherService {
       const old = input.settleLoan?.oldLoan;
       if (old && old.dated > day) throw new TRPCError({ code: "BAD_REQUEST", message: "An old loan is taken on or before the entry's day." });
       if (old?.terms.dueOn && old.terms.dueOn < old.dated) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
+      // a new loan (credited) or an old one added (debited): an account number the lender has never used
+      if (creditLender && input.newLoan?.loanAccountNumber) await this.assertAccountFree(tx, creditLender.id, input.newLoan.loanAccountNumber);
+      if (debitLender && input.settleLoan?.oldLoan?.terms.loanAccountNumber)
+        await this.assertAccountFree(tx, debitLender.id, input.settleLoan.oldLoan.terms.loanAccountNumber);
+      // (one lender on both sides: the new loan and the old one added never share one either)
+      if (
+        creditLender &&
+        creditLender.id === debitLender?.id &&
+        input.newLoan?.loanAccountNumber &&
+        input.newLoan.loanAccountNumber.toUpperCase() === input.settleLoan?.oldLoan?.terms.loanAccountNumber?.toUpperCase()
+      )
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The new loan can't be the loan it settles." });
       const t = await this.transactions.create(
         tx,
         {

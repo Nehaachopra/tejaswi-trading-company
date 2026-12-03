@@ -135,6 +135,20 @@ export const oldLoanOk = (d: SettleDraft, day: string) =>
 export const settleOk = (d: SettleDraft, day: string) =>
   (d.dueId !== null && !d.termsOpen) || (d.adding && d.saved && oldLoanOk(d, day));
 
+// whether a bank's or NBFC's loan account number is one of its open loans' (`but`: the loan whose terms are being
+// changed). The save checks every loan it ever had
+const accountUsed = (
+  loans: { id: string; lenderId: string | null; loanAccountNumber: string | null }[] | undefined,
+  lenderId: string | null,
+  account: string,
+  but: string | null = null,
+) =>
+  lenderId !== null &&
+  account.trim() !== "" &&
+  (loans ?? []).some(
+    (l) => l.lenderId === lenderId && l.id !== but && (l.loanAccountNumber ?? "").toUpperCase() === account.trim().toUpperCase(),
+  );
+
 // a loan's terms in words, as its picked card shows them: its EMIs, or its rate and how often
 export function useTermsText() {
   const tr = useTranslations("transactions.receipt.form");
@@ -249,7 +263,10 @@ export function LenderLoanFields({
   tried,
   from,
   afterAccount,
+  taken = false,
 }: {
+  // the account number is one of the lender's other loans': red, with why under it
+  taken?: boolean;
   draft: LenderLoanDraft;
   onChange: (patch: Partial<LenderLoanDraft>) => void;
   tried: boolean;
@@ -263,6 +280,7 @@ export function LenderLoanFields({
   const tc = useTranslations("transactions.chat");
   const bad = lenderLoanProblems(draft, from);
   const show = (k: keyof typeof bad) => tried && bad[k];
+  const to = useTranslations("transactions.other.loan");
   return (
     <div className="flex flex-col gap-3">
       {/* each on a whole row: the account number (capitals, digits, / and - only), anything after it, then Loan type */}
@@ -281,9 +299,10 @@ export function LenderLoanFields({
             onChange={(e) =>
               onChange({ account: e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, "") })
             }
-            aria-invalid={show("account") || undefined}
-            className={cn(input(show("account")), "tabular uppercase")}
+            aria-invalid={show("account") || taken || undefined}
+            className={cn(input(show("account") || taken), "tabular uppercase")}
           />
+          {taken && <FieldMessage className="mt-0">{to("accountTaken")}</FieldMessage>}
         </label>
         )}
         {afterAccount}
@@ -382,6 +401,7 @@ export function LenderLoanFields({
 // away, Edit terms on the lender opening it again; Cancel gives back what was saved (first time: empties it). Only
 // the form keeps it: the loan is made when the entry is saved
 export function NewLoanPart({
+  lenderId = null,
   draft,
   onChange,
   tried,
@@ -390,6 +410,8 @@ export function NewLoanPart({
 }: {
   // Edit loan terms in place of its own popup (a new lender's: its popup's Loan terms)
   onEditTerms?: () => void;
+  // a picked bank or NBFC: its loans, whose account numbers the new one can't have
+  lenderId?: string | null;
   draft: LenderLoanDraft;
   onChange: (patch: Partial<LenderLoanDraft>) => void;
   tried: boolean;
@@ -404,6 +426,8 @@ export function NewLoanPart({
   const tl = useTranslations("transactions.other.loan");
   const tloan = useTranslations("transactions.loan");
   const termsText = useTermsText();
+  const { loans } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, lenderId !== null);
+  const taken = accountUsed(loans, lenderId, draft.account);
   // saved: on its own card under the lender's, as a debited loan shows, its account and terms with Edit loan terms
   if (draft.saved)
     return (
@@ -432,7 +456,7 @@ export function NewLoanPart({
       </div>
     );
   const save = () => {
-    if (!lenderLoanOk(draft, day)) return setMine(true);
+    if (!lenderLoanOk(draft, day) || taken) return setMine(true);
     setMine(false);
     onChange({ saved: true, before: null });
   };
@@ -454,10 +478,10 @@ export function NewLoanPart({
       </div>
       {!closed && (
         <TermsPopup title={draft.before ? t("editLoanTerms") : tr("loanTermsHeading")} onClose={cancel}>
-          <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
+          <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} taken={taken} />
           <TermsButtons
             onSave={save}
-            wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
+            wrong={mine && taken ? tl("accountTaken") : mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
             nudge={tried && lenderLoanOk(draft, day)}
           />
         </TermsPopup>
@@ -543,8 +567,11 @@ export function SettleLoanPart({
     ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(picked.dated))
     : day;
   // Save under a picked loan's terms: kept (they're rewritten with the entry); Cancel gives back how they were
+  // (a bank's or NBFC's: never another of its loans' account number)
+  const pickedTaken = !individual && accountUsed(loans, lenderId, draft.loan.account, draft.dueId);
+  const oldTaken = !individual && accountUsed(loans, lenderId, draft.loan.account);
   const savePicked = () => {
-    if (!lenderLoanOk(draft.loan, takenDay)) return setMine(true);
+    if (!lenderLoanOk(draft.loan, takenDay) || pickedTaken) return setMine(true);
     setMine(false);
     onChange({ termsOpen: false, termsEdited: true, before: null });
   };
@@ -559,7 +586,7 @@ export function SettleLoanPart({
   const [mine, setMine] = useState(false);
   const red = tried || mine;
   const saveOld = () => {
-    if (!oldLoanOk(draft, day)) return setMine(true);
+    if (!oldLoanOk(draft, day) || oldTaken) return setMine(true);
     setMine(false);
     onChange({ saved: true, before: null });
   };
@@ -612,10 +639,11 @@ export function SettleLoanPart({
             onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
             tried={red}
             from={takenDay}
+            taken={pickedTaken}
           />
           <TermsButtons
             onSave={savePicked}
-            wrong={mine && !lenderLoanOk(draft.loan, takenDay) ? tag("missing.loan") : null}
+            wrong={mine && pickedTaken ? t("accountTaken") : mine && !lenderLoanOk(draft.loan, takenDay) ? tag("missing.loan") : null}
             nudge={tried && lenderLoanOk(draft.loan, takenDay)}
           />
         </TermsPopup>
@@ -655,10 +683,10 @@ export function SettleLoanPart({
             </PickedCard>
           )}
           <TermsPopup title={draft.before ? tag("editLoanTerms") : t("add")} onClose={cancelOld}>
-            <OldLoanFields draft={draft} onChange={onChange} red={red} day={day} />
+            <OldLoanFields draft={draft} onChange={onChange} red={red} day={day} taken={oldTaken} />
             <TermsButtons
               onSave={saveOld}
-              wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null}
+              wrong={mine && oldTaken ? t("accountTaken") : mine && !oldLoanOk(draft, day) ? t("missingOld") : null}
               nudge={tried && oldLoanOk(draft, day)}
             />
           </TermsPopup>
@@ -730,7 +758,9 @@ export function OldLoanFields({
   onChange,
   red,
   day,
+  taken = false,
 }: {
+  taken?: boolean;
   draft: SettleDraft;
   onChange: (patch: Partial<SettleDraft>) => void;
   red: boolean;
@@ -745,6 +775,7 @@ export function OldLoanFields({
       onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
       tried={red}
       from={draft.dated}
+      taken={taken}
       afterAccount={
         <>
           <label className={fieldRow}>

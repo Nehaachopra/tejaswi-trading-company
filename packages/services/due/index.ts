@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { rolesOf } from "../party/model";
-import { and, asc, db, eq, inArray, or, type SQL, sql } from "@repo/database";
+import { and, asc, db, eq, inArray, ne, or, type SQL, sql } from "@repo/database";
 import { duesTable, dueSettlementsTable, lendersTable, partiesTable, partyAddressesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
@@ -179,6 +179,16 @@ export default class DueService {
     // a bank's or NBFC's has its account there and may be on EMIs; an individual's has neither
     if (due.lenderId !== null && !t.loanAccountNumber) throw new TRPCError({ code: "BAD_REQUEST", message: "Type the loan account number." });
     if (due.lenderId === null && (emi || t.loanAccountNumber)) throw new TRPCError({ code: "BAD_REQUEST", message: "An individual's loan has only its interest." });
+    // never another of the lender's loans' account number (one that still stands, open or paid off)
+    if (due.lenderId !== null && t.loanAccountNumber) {
+      const [used] = await tx
+        .select({ id: duesTable.id })
+        .from(duesTable)
+        .innerJoin(transactionsTable, eq(transactionsTable.id, duesTable.transactionId))
+        .where(and(eq(duesTable.lenderId, due.lenderId), ne(duesTable.id, dueId), eq(transactionsTable.status, "active"), sql`upper(${duesTable.loanAccountNumber}) = ${t.loanAccountNumber.toUpperCase()}`))
+        .limit(1);
+      if (used) throw new TRPCError({ code: "BAD_REQUEST", message: "This lender already has a loan with that account number." });
+    }
     const taken = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(due.dated);
     if (!emi && t.dueOn !== null && t.dueOn < taken) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
     await tx

@@ -759,6 +759,7 @@ export function JournalLedgerSearch({
           lender has none yet, only + New loan) */}
       {lenderSide && side === "credit" && (
           <NewLoanPart
+            lenderId={picked && entityOf(picked) === "lender" ? picked.referenceId : null}
             draft={creditLoan}
             onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))}
             tried={tried}
