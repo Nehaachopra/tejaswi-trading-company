@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { amountModel, customHeadModel, ledgerNameModel, ledgerSummaryModel } from "../accounts/model";
+import { rentedPlaceInputModel } from "../godown/model";
 import { landlordInputModel, updateLandlordInputModel } from "../landlord/model";
 import { lenderInputModel, updateLenderInputModel } from "../lender/model";
 import { createPayeeInputModel, updatePartyInputModel } from "../party/model";
@@ -12,10 +13,11 @@ const idModel = z.string().uuid();
 const newLedgerModel = z.object({ name: ledgerNameModel, head: customHeadModel });
 
 // an entity made with the entry, from its popup: a party or transporter (phone optional), a landlord, or a bank or
-// NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind
+// NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind. A landlord comes with the
+// place they rent to us (a godown or an office)
 const newEntityModel = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("party"), party: createPayeeInputModel }),
-  z.object({ kind: z.literal("landlord"), landlord: landlordInputModel }),
+  z.object({ kind: z.literal("landlord"), landlord: landlordInputModel, place: rentedPlaceInputModel }),
   z.object({ kind: z.literal("lender"), lender: lenderInputModel }),
 ]);
 

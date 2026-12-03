@@ -4,6 +4,7 @@ import { ledgerEntriesTable, ledgersTable, lendersTable, othersTable, transactio
 
 import AccountsService from "../accounts";
 import DueService from "../due";
+import GodownService from "../godown";
 import LandlordService from "../landlord";
 import LenderService from "../lender";
 import PartyService from "../party";
@@ -40,6 +41,7 @@ export default class OtherService {
     private readonly parties = new PartyService(accounts),
     private readonly landlords = new LandlordService(accounts),
     private readonly lenders = new LenderService(accounts),
+    private readonly godowns = new GodownService(),
   ) {}
 
   // inside the save: a picked entity's details changed in its popup, changed now (only the ledger's own entity)
@@ -55,7 +57,12 @@ export default class OtherService {
   // inside the save: an entity added in its popup, made now with its ledger, whose id comes back
   private async entityIn(tx: Tx, e: NewEntityModel) {
     if (e.kind === "party") return (await this.parties.createIn(tx, e.party, null, true)).ledgerId;
-    if (e.kind === "landlord") return (await this.landlords.createIn(tx, e.landlord)).ledgerId;
+    // a landlord, then the place they rent to us, as a rented godown or office of theirs
+    if (e.kind === "landlord") {
+      const made = await this.landlords.createIn(tx, e.landlord);
+      await this.godowns.createRentedIn(tx, made.partyId, e.place);
+      return made.ledgerId;
+    }
     return (await this.lenders.createIn(tx, e.lender)).ledgerId;
   }
 

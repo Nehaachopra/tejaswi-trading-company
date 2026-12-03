@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, count, db, eq, gt, inArray, ne, sql } from "@repo/database";
 import { godownsTable, partiesTable, productGodownsTable, productsTable, stockCountGodownsTable } from "@repo/database/schema";
 
-import StockEngine from "../stock/engine";
+import StockEngine, { type Tx } from "../stock/engine";
 
 import {
   type CreateGodownInputModel,
@@ -11,6 +11,8 @@ import {
   type GodownModel,
   type GodownSummaryModel,
   type ListGodownsInputModel,
+  type RentedPlaceInputModel,
+  rentedPlaceInputModel,
   type SetGodownActiveInputModel,
   type UpdateGodownInputModel,
   updateGodownInputModel,
@@ -70,6 +72,8 @@ export default class GodownService {
       rentTimingInMonths: row.rentTimingInMonths,
       usedFrom: row.usedFrom,
       landlordId: row.landlordId,
+      type: row.type,
+      securityDeposit: num(row.securityDeposit),
     };
   }
 
@@ -103,7 +107,38 @@ export default class GodownService {
   }
 
   private values(details: ReturnType<typeof createGodownInputModel.parse>["details"]) {
-    return { ...details, rent: details.rent == null ? null : details.rent.toFixed(2) };
+    return {
+      ...details,
+      rent: details.rent == null ? null : details.rent.toFixed(2),
+      securityDeposit: details.securityDeposit == null ? details.securityDeposit : details.securityDeposit.toFixed(2),
+    };
+  }
+
+  // a new landlord's place, made inside their save (an Others entry): a rented godown or office with that landlord. Its
+  // rent is kept for each payment (the monthly rent times how often it's paid); the first godown ever is the main one
+  async createRentedIn(tx: Tx, landlordId: string, rawInput: RentedPlaceInputModel) {
+    const p = rentedPlaceInputModel.parse(rawInput);
+    const [clash] = await tx
+      .select({ id: godownsTable.id })
+      .from(godownsTable)
+      .where(eq(sql`lower(${godownsTable.godownName})`, p.name.toLowerCase()));
+    if (clash) throw nameTaken();
+    const [main] = await tx.select({ id: godownsTable.id }).from(godownsTable).where(eq(godownsTable.isMain, true));
+    const [created] = await tx
+      .insert(godownsTable)
+      .values({
+        godownName: p.name,
+        type: p.type,
+        ownership: "rented",
+        rent: (Math.round(p.monthlyRent * p.rentTimingInMonths * 100) / 100).toFixed(2),
+        rentTimingInMonths: p.rentTimingInMonths,
+        usedFrom: p.usedFrom,
+        securityDeposit: p.securityDeposit == null ? null : p.securityDeposit.toFixed(2),
+        landlordId,
+        isMain: !main,
+      })
+      .returning({ id: godownsTable.id });
+    return created!.id;
   }
 
   // a new godown, with the stock already in it; both are saved together or not at all

@@ -1,22 +1,26 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, IndianRupee } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
+import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { MicButton, MicField } from "~/components/ui/mic-button";
 import { Note } from "~/components/ui/note";
+import { NumberInput } from "~/components/ui/number-input";
 import { Sheet } from "~/components/ui/sheet";
 import { Switch } from "~/components/ui/switch";
 import { toast } from "~/components/ui/toast";
 import { nameChars, titleCase } from "~/lib/format";
-import { capPhone, phoneStartsBad, spokenDigits, wholePhone } from "~/lib/number-words";
+import { capPhone, phoneStartsBad, spokenDigits, wholePhone, wordsToNumber } from "~/lib/number-words";
 import { cn } from "~/lib/utils";
 import { useLandlord, useLandlordActions } from "~/providers/entities";
+import { useGodowns } from "~/providers/stock";
 
+import { indiaDay, startOfIndiaDay } from "../../account/balance";
 import { AddressFields, Field, FieldRows, SECTION_TITLE, upiKey } from "../../account/party/party-fields";
 import { partyLabel } from "../../account/party/party-kinds";
 import {
@@ -28,16 +32,43 @@ import {
   problems,
 } from "../../entities/landlord-sheet";
 import { usePhoneMatches } from "../pickers/party-finder";
+import { PickMenu } from "../../stock/pick-menu";
 import { MatchBox } from "../shared/customer-stage";
 import type { PendingEdit, PendingEntity } from "./pending-entity";
 import { Hint } from "~/components/ui/hint";
 
-// the three parts, side by side, one showing at a time
-const STEPS = ["personal", "address", "other"] as const;
-type Step = (typeof STEPS)[number];
+// the parts, side by side, one showing at a time: a new landlord's has Rent details (the place they rent to us), an
+// edited one's doesn't
+const NEW_STEPS = ["personal", "address", "rent", "other"] as const;
+const EDIT_STEPS = ["personal", "address", "other"] as const;
+type Step = (typeof NEW_STEPS)[number];
 
-// lengths: name 150, short name 20, PAN 10, GSTIN 15, UPI ID 255, remarks 500 (parties, party_upi_ids)
-const MAX = { name: 150, shortName: 20, pan: 10, gstin: 15, upi: 255, remarks: 500 };
+// lengths: name 150, short name 20, PAN 10, GSTIN 15, UPI ID 255, remarks 500 (parties, party_upi_ids); the place's
+// name 20 (godowns.godown_name)
+const MAX = { name: 150, shortName: 20, pan: 10, gstin: 15, upi: 255, remarks: 500, place: 20 };
+
+// the place they rent to us, as typed: a godown or an office (goods are kept in both), its name, the rent for a month,
+// how often it's paid, from when, and the security deposit (optional)
+const PLACE_TYPES = ["godown", "office"] as const;
+const EVERY = [1, 3, 6, 12] as const;
+type PlaceDraft = {
+  type: (typeof PLACE_TYPES)[number] | null;
+  name: string;
+  monthlyRent: string;
+  every: (typeof EVERY)[number] | null;
+  usedFrom: string;
+  deposit: string;
+};
+const emptyPlace = (): PlaceDraft => ({ type: null, name: "", monthlyRent: "", every: null, usedFrom: "", deposit: "" });
+
+// the popup's form: the landlord as typed, and (a new one) their place
+export type LandlordPopupDraft = LandlordDraft & { place?: PlaceDraft };
+
+// a place's name: letters, digits, spaces and & . - only
+const placeChars = (v: string) => v.replace(/[^A-Za-z0-9 &.-]/g, "").slice(0, MAX.place);
+
+// rent over this a month has TDS cut on each payment
+const RENT_TDS_FROM = 50_000;
 
 const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
@@ -58,7 +89,7 @@ export function LandlordDetailForm({
   onUse,
 }: {
   landlordId?: string;
-  pending?: LandlordDraft;
+  pending?: LandlordPopupDraft;
   onClose: () => void;
   onSaved: (landlordId: string) => void;
   onDraft?: (made: PendingEntity) => void;
@@ -104,7 +135,7 @@ function LandlordDetailBody({
   onUse,
 }: {
   landlordId: string | null;
-  start: LandlordDraft;
+  start: LandlordPopupDraft;
   onClose: () => void;
   onSaved: (landlordId: string) => void;
   onDraft?: (made: PendingEntity) => void;
@@ -115,6 +146,11 @@ function LandlordDetailBody({
   const tp = useTranslations("transactions.other.partyForm");
   const { create, update, refreshLandlords } = useLandlordActions();
   const [draft, setDraft] = useState<LandlordDraft>(start);
+  const [place, setPlaceDraft] = useState<PlaceDraft>(start.place ?? emptyPlace());
+  const setPlace = (patch: Partial<PlaceDraft>) => {
+    setError(null);
+    setPlaceDraft((p) => ({ ...p, ...patch }));
+  };
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<LandlordDraft>) => {
     setError(null);
@@ -122,18 +158,38 @@ function LandlordDetailBody({
   };
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
+  const STEPS: readonly Step[] = landlordId ? EDIT_STEPS : NEW_STEPS;
   const [step, setStep] = useState<Step>("personal");
-  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, other: false });
+  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, rent: false, other: false });
   const at = STEPS.indexOf(step);
+  const count = STEPS.length;
 
   // one of ours with the phone typed (never the one being edited)
   const matched = usePhoneMatches(draft.phone, "customer").find((l) => l.referenceId !== landlordId) ?? null;
 
-  // whether each part is right: the personal details, the address and GSTIN, the UPI ID
+  // the place's name can't be another godown's or office's (inactive ones too)
+  const { godowns } = useGodowns(true);
+  const placeName = place.name.trim().toLowerCase();
+  const nameTaken = placeName !== "" && (godowns ?? []).some((g) => g.godownName.trim().toLowerCase() === placeName);
+
+  // what's missing or wrong in the place: its type, name, rent, how often, from when (never after today), the deposit
+  const today = indiaDay(new Date());
+  const rentBad = {
+    type: place.type === null,
+    name: placeName === "" || nameTaken,
+    monthlyRent: !(Number(place.monthlyRent) > 0),
+    every: place.every === null,
+    usedFrom: place.usedFrom === "" || place.usedFrom > today,
+    deposit: place.deposit !== "" && !(Number(place.deposit) > 0),
+  };
+  const showRent = (field: keyof typeof rentBad) => tried.rent && rentBad[field];
+
+  // whether each part is right: the personal details, the address and GSTIN, the place, the UPI ID
   const bad = problems(draft);
   const right: Record<Step, boolean> = {
     personal: !matched && !bad.name && !bad.shortName && !bad.phone && !bad.pan,
     address: !bad.address && !bad.gstin,
+    rent: Object.values(rentBad).every((b) => !b),
     other: !bad.upi,
   };
   const show = (field: keyof typeof bad, part: Step) => tried[part] && bad[field];
@@ -164,9 +220,26 @@ function LandlordDetailBody({
     setTried((all) => ({ ...all, [step]: true }));
     if (!right[step]) return;
     if (step !== "other") return slide(STEPS[at + 1]!);
-    // a new one: handed back as typed, made only with the entry
+    // a new one, with their place: handed back as typed, made only with the entry
     if (onDraft) {
-      onDraft({ entity: "landlord", name: titleCase(draft.name.trim()), sub: null, input: { kind: "landlord", landlord: detailsOf(draft) }, draft });
+      onDraft({
+        entity: "landlord",
+        name: titleCase(draft.name.trim()),
+        sub: null,
+        input: {
+          kind: "landlord",
+          landlord: detailsOf(draft),
+          place: {
+            type: place.type!,
+            name: place.name.trim(),
+            monthlyRent: Number(place.monthlyRent),
+            rentTimingInMonths: place.every!,
+            usedFrom: startOfIndiaDay(place.usedFrom),
+            securityDeposit: place.deposit === "" ? null : Number(place.deposit),
+          },
+        },
+        draft: { ...draft, place } satisfies LandlordPopupDraft,
+      });
       return onClose();
     }
     // a picked one's changes: handed back as typed, saved only with the entry
@@ -219,11 +292,11 @@ function LandlordDetailBody({
     >
       <form onSubmit={(e) => void next(e)} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          {/* the three parts side by side, sliding across */}
+          {/* the parts side by side, sliding across */}
           <div className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none" style={{ height }}>
             <div
-              className="flex w-[300%] items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
-              style={{ transform: `translateX(-${(at * 100) / 3}%)` }}
+              className="flex items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{ width: `${count * 100}%`, transform: `translateX(-${(at * 100) / count}%)` }}
             >
               {/* Personal details: phone (with who has it), full name, short name, PAN */}
               <div
@@ -231,7 +304,8 @@ function LandlordDetailBody({
                   paneRefs.current[0] = el;
                 }}
                 inert={step !== "personal"}
-                className="@container flex w-1/3 min-w-0 flex-col gap-3 px-5 py-5"
+                className="@container flex min-w-0 flex-col gap-3 px-5 py-5"
+                style={{ width: `${100 / count}%` }}
               >
                 <FieldRows>
                   <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
@@ -324,7 +398,8 @@ function LandlordDetailBody({
                   paneRefs.current[1] = el;
                 }}
                 inert={step !== "address"}
-                className="@container flex w-1/3 min-w-0 flex-col gap-3 px-5 pb-5"
+                className="@container flex min-w-0 flex-col gap-3 px-5 pb-5"
+                style={{ width: `${100 / count}%` }}
               >
                 {backRow(1)}
                 <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("address")}</h3>
@@ -372,15 +447,100 @@ function LandlordDetailBody({
                 </FieldRows>
               </div>
 
+              {/* Rent details (a new landlord only): the place they rent to us, its name, rent, how often, from when, deposit */}
+              {STEPS.includes("rent") && (
+                <div
+                  ref={(el) => {
+                    paneRefs.current[STEPS.indexOf("rent")] = el;
+                  }}
+                  inert={step !== "rent"}
+                  className="@container flex min-w-0 flex-col gap-3 px-5 pb-5"
+                  style={{ width: `${100 / count}%` }}
+                >
+                  {backRow(STEPS.indexOf("rent"))}
+                  <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("rent")}</h3>
+                  <FieldRows>
+                    {/* the place: a godown or an office, and its name */}
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={tp("place")} required error={showRent("type") && t("required")}>
+                        <PickMenu
+                          label={tp("place")}
+                          current={place.type ? tp(`places.${place.type}`) : tp("pick")}
+                          options={PLACE_TYPES.map((type) => ({ id: type, name: tp(`places.${type}`) }))}
+                          picked={place.type}
+                          onPick={(type) => setPlace({ type })}
+                          matchWidth
+                          invalid={showRent("type")}
+                        />
+                      </Field>
+                      <Field
+                        label={tp("placeName")}
+                        required
+                        error={(nameTaken || showRent("name")) && (nameTaken ? tp("placeNameTaken") : t("required"))}
+                      >
+                        <input
+                          value={place.name}
+                          maxLength={MAX.place}
+                          onChange={(e) => setPlace({ name: placeChars(e.target.value) })}
+                          aria-invalid={nameTaken || showRent("name") || undefined}
+                          className={input(nameTaken || showRent("name"))}
+                        />
+                      </Field>
+                    </div>
+                    {/* the rent for a month and how often it's paid */}
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field
+                        label={tp("monthlyRent")}
+                        required
+                        error={showRent("monthlyRent") && t("required")}
+                        hint={Number(place.monthlyRent) > RENT_TDS_FROM ? tp("rentTds") : undefined}
+                      >
+                        <RupeeBox value={place.monthlyRent} onChange={(monthlyRent) => setPlace({ monthlyRent })} bad={showRent("monthlyRent")} />
+                      </Field>
+                      <Field label={tp("paidEvery")} required error={showRent("every") && t("required")}>
+                        <PickMenu
+                          label={tp("paidEvery")}
+                          current={place.every ? tp("months", { count: place.every }) : tp("pick")}
+                          options={EVERY.map((every) => ({ id: String(every), name: tp("months", { count: every }) }))}
+                          picked={place.every === null ? null : String(place.every)}
+                          onPick={(every) => setPlace({ every: Number(every) as PlaceDraft["every"] })}
+                          matchWidth
+                          invalid={showRent("every")}
+                        />
+                      </Field>
+                    </div>
+                    {/* from when, and the security deposit */}
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={tp("rentedFrom")} required error={showRent("usedFrom") && t("required")}>
+                        <DateInput
+                          value={place.usedFrom}
+                          max={today}
+                          onChange={(usedFrom) => setPlace({ usedFrom: usedFrom !== "" && usedFrom > today ? place.usedFrom : usedFrom })}
+                          calendar
+                          calendarBeside
+                          calendarLabel={tp("rentedFrom")}
+                          aria-invalid={showRent("usedFrom") || undefined}
+                          className={input(showRent("usedFrom"))}
+                        />
+                      </Field>
+                      <Field label={tp("deposit")} error={showRent("deposit") && tp("amountBad")}>
+                        <RupeeBox value={place.deposit} onChange={(deposit) => setPlace({ deposit })} bad={showRent("deposit")} />
+                      </Field>
+                    </div>
+                  </FieldRows>
+                </div>
+              )}
+
               {/* Other details: the UPI ID they're paid on, then remarks */}
               <div
                 ref={(el) => {
-                  paneRefs.current[2] = el;
+                  paneRefs.current[STEPS.indexOf("other")] = el;
                 }}
                 inert={step !== "other"}
-                className="@container flex w-1/3 min-w-0 flex-col gap-3 px-5 pb-5"
+                className="@container flex min-w-0 flex-col gap-3 px-5 pb-5"
+                style={{ width: `${100 / count}%` }}
               >
-                {backRow(2)}
+                {backRow(STEPS.indexOf("other"))}
                 <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("other")}</h3>
                 <FieldRows>
                   <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
@@ -423,5 +583,32 @@ function LandlordDetailBody({
         )}
       </form>
     </Sheet>
+  );
+}
+
+// a money box: ₹ at its left, grouped the Indian way, and the mic beside it taking an amount said
+function RupeeBox({ value, onChange, bad }: { value: string; onChange: (v: string) => void; bad: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="relative block min-w-0 flex-1">
+        <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+        <NumberInput
+          value={value}
+          onChange={onChange}
+          decimals={2}
+          maxDigits={13}
+          placeholder="0"
+          aria-invalid={bad || undefined}
+          className={cn(input(bad), "tabular pl-9 text-right")}
+        />
+      </span>
+      <MicButton
+        throughPauses
+        onText={(said) => {
+          const n = wordsToNumber(said);
+          if (n !== null && n > 0) onChange(String(n));
+        }}
+      />
+    </span>
   );
 }

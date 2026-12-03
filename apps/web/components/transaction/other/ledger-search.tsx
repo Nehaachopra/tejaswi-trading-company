@@ -17,11 +17,11 @@ import { SignedAmount } from "../../account/signed-amount";
 import { HeadEdit } from "../pickers/ledger-picker";
 import { PartyFace } from "../pickers/party-finder";
 import { type PartyDraft, SECTION_TITLE } from "../../account/party/party-fields";
-import type { LandlordDraft } from "../../entities/landlord-sheet";
+
 import { fieldRow, pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
-import { LandlordDetailForm } from "./landlord-detail-form";
+import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-form";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
@@ -534,7 +534,7 @@ export function JournalLedgerSearch({
       {entityForm?.entity === "landlord" && (
         <LandlordDetailForm
           landlordId={entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id}
-          pending={entityForm.id === "pending" ? pendingOf<LandlordDraft>("landlord") : entityForm.id === "new" ? undefined : editedOf<LandlordDraft>()}
+          pending={entityForm.id === "pending" ? pendingOf<LandlordPopupDraft>("landlord") : entityForm.id === "new" ? undefined : editedOf<LandlordPopupDraft>()}
           onClose={() => setEntityForm(null)}
           onSaved={() => void entitySaved()}
           onDraft={madeIt}

@@ -19,10 +19,15 @@ import { sql } from "drizzle-orm";
 
 export const godownOwnershipEnum = pgEnum("godown_ownership", ["rented", "owned"]);
 
+// what kind of place it is: goods are kept in offices too, so both are godowns here
+export const godownTypeEnum = pgEnum("godown_type", ["godown", "office"]);
+
 export const godownsTable = pgTable("godowns", {
   id: uuid("id").primaryKey().defaultRandom(),
 
   godownName: varchar("godown_name", { length: 20 }).notNull(),
+
+  type: godownTypeEnum("type").notNull().default("godown"),
 
   address: text("address"),
 
@@ -42,6 +47,9 @@ export const godownsTable = pgTable("godowns", {
   usedFrom: timestamp("used_from", {
     withTimezone: true,
   }),
+
+  // the security deposit paid to the landlord for this place (rented only)
+  securityDeposit: money("security_deposit"),
 
   // who it's rented from: a party of type landlord, added in Entities → Landlords. The service asks for one on a rented
   // godown
@@ -71,7 +79,14 @@ export const godownsTable = pgTable("godowns", {
         ${table.rent} IS NULL
         AND ${table.rentTimingInMonths} IS NULL
         AND ${table.landlordId} IS NULL
+        AND ${table.securityDeposit} IS NULL
       )`,
+  ),
+
+  check(
+    "godowns_security_deposit_positive",
+    sql`${table.securityDeposit} IS NULL
+      OR ${table.securityDeposit} > 0`,
   ),
 
   check(

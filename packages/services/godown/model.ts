@@ -20,12 +20,15 @@ const rentModel = z.number().positive().max(9_999_999_999_999).multipleOf(0.01);
 export const godownDetailsInputModel = z
   .object({
     godownName: godownNameModel,
+    // left out (the godown form doesn't ask), a saved one's type and deposit stay as they are
+    type: z.enum(["godown", "office"]).optional(),
     address: optionalText(500),
     ownership: z.enum(["rented", "owned"]).default("rented"),
     rent: rentModel.nullable().default(null),
     rentTimingInMonths: z.number().int().positive().max(120).nullable().default(null),
     usedFrom: z.coerce.date().nullable().default(null),
     landlordId: idModel.nullable().default(null),
+    securityDeposit: rentModel.nullable().optional(),
   })
   .superRefine((g, ctx) => {
     if (g.ownership === "rented") {
@@ -34,9 +37,22 @@ export const godownDetailsInputModel = z
     }
   })
   // an owned godown keeps no rental details
-  .transform((g) => (g.ownership === "owned" ? { ...g, rent: null, rentTimingInMonths: null, landlordId: null } : g));
+  .transform((g) => (g.ownership === "owned" ? { ...g, rent: null, rentTimingInMonths: null, landlordId: null, securityDeposit: null } : g));
 
 export type GodownDetailsInputModel = z.input<typeof godownDetailsInputModel>;
+
+// the place a new landlord rents to us, typed in their popup in Others: a godown or an office (goods are kept in both),
+// its monthly rent, how often it's paid, from when, and the security deposit. Saved as a rented godown with that landlord
+export const rentedPlaceInputModel = z.object({
+  type: z.enum(["godown", "office"]),
+  name: godownNameModel,
+  monthlyRent: rentModel,
+  rentTimingInMonths: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]),
+  usedFrom: z.coerce.date(),
+  securityDeposit: rentModel.nullable().default(null),
+});
+
+export type RentedPlaceInputModel = z.input<typeof rentedPlaceInputModel>;
 
 // the stock already sitting in a new godown, entered as it is added: whole packs per pack size.
 // Quantities only; the stock's overall opening value comes later with the other opening balances
@@ -86,6 +102,8 @@ export const godownModel = godownSummaryModel.extend({
   rentTimingInMonths: z.number().int().nullable(),
   usedFrom: z.date().nullable(),
   landlordId: idModel.nullable(),
+  type: z.enum(["godown", "office"]),
+  securityDeposit: z.number().nullable(),
 });
 
 export type GodownModel = z.infer<typeof godownModel>;
