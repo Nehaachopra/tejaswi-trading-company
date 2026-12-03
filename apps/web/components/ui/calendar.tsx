@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -20,7 +20,8 @@ const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ko
 // A month to pick a day from, in the app's look: the month and year between ‹ and ›, the weekday letters (Sunday first),
 // then the days. The day picked is filled chestnut, today is bold, and days outside `min`–`max` are faded and can't be
 // picked; the arrows stop at the months those allow. Arrow keys move a day or a week, Page Up and Page Down a month,
-// Enter picks. Any form can use it on its own; DateInput opens it under its field
+// Enter picks. Tapping the month's name shows the years, a year then its months, a month then its days, so a day years
+// away needs no long run of arrows. Any form can use it on its own; DateInput opens it under its field
 export function Calendar({
   value,
   onPick,
@@ -43,6 +44,10 @@ export function Calendar({
   const start = value || (max && today > max ? max : min && today < min ? min : today);
   const [focus, setFocus] = useState(start);
   const [month, setMonth] = useState(monthOf(start));
+  // what's showing: the days of a month, the years (twelve at a time, from `yearsFrom`), or a year's months
+  const [view, setView] = useState<"days" | "years" | "months">("days");
+  const [yearsFrom, setYearsFrom] = useState(Number(start.slice(0, 4)) - 10);
+  const [year, setYear] = useState(Number(start.slice(0, 4)));
   const grid = useRef<HTMLDivElement>(null);
   // the keyboard moved to a day: the cursor goes with it once it's shown
   const moved = useRef(false);
@@ -53,6 +58,10 @@ export function Calendar({
   }, [focus, month]);
 
   const allowed = (day: string) => (!min || day >= min) && (!max || day <= max);
+  // a year or a month can be picked when some day in it can
+  const yearAllowed = (y: number) => (!min || y >= Number(min.slice(0, 4))) && (!max || y <= Number(max.slice(0, 4)));
+  const monthAllowed = (m: string) => (!min || m >= monthOf(min)) && (!max || m <= monthOf(max));
+  const monthName = (m: string) => new Intl.DateTimeFormat(`${locale}-IN`, { month: "short", timeZone: "UTC" }).format(asDate(`${m}-01`));
   const canBack = !min || plusMonths(month, -1) >= monthOf(min);
   const canOn = !max || plusMonths(month, 1) <= monthOf(max);
 
@@ -92,33 +101,111 @@ export function Calendar({
       aria-label={label}
       className={cn("on-ivory flex w-full max-w-80 flex-col gap-2 rounded-control bg-ivory p-3 text-chestnut shadow-[0_0_5px_0] shadow-chestnut/40", className)}
     >
-      {/* the month, with the months before and after either side */}
+      {/* the month (or the years, or a year), with the ones before and after either side; the title opens the years */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          aria-label={new Intl.DateTimeFormat(`${locale}-IN`, { month: "long", year: "numeric", timeZone: "UTC" }).format(asDate(`${plusMonths(month, -1)}-01`))}
-          disabled={!canBack}
-          onClick={() => setMonth(plusMonths(month, -1))}
+          aria-label={
+            view === "days"
+              ? new Intl.DateTimeFormat(`${locale}-IN`, { month: "long", year: "numeric", timeZone: "UTC" }).format(asDate(`${plusMonths(month, -1)}-01`))
+              : view === "months"
+                ? String(year - 1)
+                : `${yearsFrom - 12} – ${yearsFrom - 1}`
+          }
+          disabled={view === "days" ? !canBack : view === "months" ? !yearAllowed(year - 1) : !yearAllowed(yearsFrom - 1)}
+          onClick={() => (view === "days" ? setMonth(plusMonths(month, -1)) : view === "months" ? setYear(year - 1) : setYearsFrom(yearsFrom - 12))}
           className="grid size-11 place-items-center rounded-control transition-colors hover:bg-chestnut/[0.06] disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronLeft className="size-5" aria-hidden />
         </button>
-        <p aria-live="polite" className="text-sm font-semibold">
-          {title}
-        </p>
+        {view === "years" ? (
+          <p aria-live="polite" className="tabular text-sm font-semibold">
+            {`${yearsFrom} – ${yearsFrom + 11}`}
+          </p>
+        ) : (
+          <button
+            type="button"
+            aria-live="polite"
+            onClick={() => {
+              const y = view === "days" ? Number(month.slice(0, 4)) : year;
+              setYearsFrom(y - 10);
+              setView("years");
+            }}
+            className="flex min-h-11 items-center gap-1 rounded-control px-2 text-sm font-semibold transition-colors hover:bg-chestnut/[0.06]"
+          >
+            {view === "days" ? title : year}
+            <ChevronDown className="size-4" aria-hidden />
+          </button>
+        )}
         <button
           type="button"
-          aria-label={new Intl.DateTimeFormat(`${locale}-IN`, { month: "long", year: "numeric", timeZone: "UTC" }).format(asDate(`${plusMonths(month, 1)}-01`))}
-          disabled={!canOn}
-          onClick={() => setMonth(plusMonths(month, 1))}
+          aria-label={
+            view === "days"
+              ? new Intl.DateTimeFormat(`${locale}-IN`, { month: "long", year: "numeric", timeZone: "UTC" }).format(asDate(`${plusMonths(month, 1)}-01`))
+              : view === "months"
+                ? String(year + 1)
+                : `${yearsFrom + 12} – ${yearsFrom + 23}`
+          }
+          disabled={view === "days" ? !canOn : view === "months" ? !yearAllowed(year + 1) : !yearAllowed(yearsFrom + 12)}
+          onClick={() => (view === "days" ? setMonth(plusMonths(month, 1)) : view === "months" ? setYear(year + 1) : setYearsFrom(yearsFrom + 12))}
           className="grid size-11 place-items-center rounded-control transition-colors hover:bg-chestnut/[0.06] disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronRight className="size-5" aria-hidden />
         </button>
       </div>
 
+      {/* the years, twelve at a time: one picked shows its months */}
+      {view === "years" && (
+        <div className="tabular grid grid-cols-3 gap-1 text-sm">
+          {Array.from({ length: 12 }, (_, i) => yearsFrom + i).map((y) => (
+            <button
+              key={y}
+              type="button"
+              disabled={!yearAllowed(y)}
+              aria-pressed={y === Number(month.slice(0, 4))}
+              onClick={() => {
+                setYear(y);
+                setView("months");
+              }}
+              className={cn(
+                "grid min-h-11 place-items-center rounded-control transition-colors",
+                y === Number(month.slice(0, 4)) ? "bg-chestnut font-bold text-ivory" : "hover:bg-chestnut/[0.06]",
+                !yearAllowed(y) && "opacity-30 hover:bg-transparent",
+              )}
+            >
+              {y}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* a year's months: one picked shows its days */}
+      {view === "months" && (
+        <div className="grid grid-cols-4 gap-1 text-sm">
+          {Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).map((m) => (
+            <button
+              key={m}
+              type="button"
+              disabled={!monthAllowed(m)}
+              aria-pressed={m === month}
+              onClick={() => {
+                setMonth(m);
+                setView("days");
+              }}
+              className={cn(
+                "grid min-h-11 place-items-center rounded-control transition-colors",
+                m === month ? "bg-chestnut font-bold text-ivory" : "hover:bg-chestnut/[0.06]",
+                !monthAllowed(m) && "opacity-30 hover:bg-transparent",
+              )}
+            >
+              {monthName(m)}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* the weekday letters, then the days under them */}
-      <div ref={grid} onKeyDown={onKey} className="tabular grid grid-cols-7 gap-1 text-center text-xs">
+      <div ref={grid} onKeyDown={onKey} className={cn("tabular grid grid-cols-7 gap-1 text-center text-xs", view !== "days" && "hidden")}>
         {weekdays.map((w, i) => (
           <span key={i} aria-hidden className="py-1 font-semibold text-chestnut/70">
             {w}
