@@ -23,6 +23,7 @@ export function DetailsCard() {
         <RequiredMark />
       </span>
       <MicField
+        beside
         onText={(said) =>
           setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
         }
@@ -33,7 +34,7 @@ export function DetailsCard() {
           placeholder={t("whyHint")}
           onChange={(e) => setRemarks(e.target.value)}
           aria-invalid={bad || undefined}
-          className={cn(input(bad), "pr-11")}
+          className={input(bad)}
         />
       </MicField>
     </label>
