@@ -13,9 +13,9 @@ import { fieldRow, input } from "../shared/form-basics";
 import { JournalLedgerSearch } from "./ledger-search";
 import { useOtherEntry } from "./state";
 
-// the ledger debited: one picked from the list moves on by itself; a new one waits for its head
+// the ledger debited: any but the credited one; one picked from the list moves on by itself; a new one waits for its head
 export function DebitCard() {
-  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity, debitEntityEdit, setDebitEntityEdit, debitPlacesEdit, setDebitPlacesEdit } =
+  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity, debitEntityEdit, setDebitEntityEdit, debitPlacesEdit, setDebitPlacesEdit, creditId } =
     useOtherEntry();
   return (
     <JournalLedgerSearch
@@ -30,6 +30,7 @@ export function DebitCard() {
       onEntityEdit={setDebitEntityEdit}
       placesEdit={debitPlacesEdit}
       onPlacesEdit={setDebitPlacesEdit}
+      except={creditId}
     />
   );
 }

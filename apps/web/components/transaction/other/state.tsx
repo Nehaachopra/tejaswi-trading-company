@@ -13,7 +13,7 @@ import { useLedgerName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
-import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type PlacesEdit, samePending } from "./pending-entity";
 import { emptyLenderLoan, emptySettle, oldLoanOk, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
@@ -105,10 +105,13 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // (a lender added in its popup too)
   const debitIsLender = !!debitLender || debitNewLender;
   const creditIsLender = !!creditLender || creditNewLender;
-  const debitDone = ((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit);
-  // a new ledger on both sides with one name: the same ledger twice, so the credit isn't done
-  const sameNew = !!newDebit && !!newCredit && newDebit.name.trim().toLowerCase() === newCredit.name.trim().toLowerCase();
-  const creditDone = ((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) || (newDone(newCredit) && !sameNew);
+  // a new ledger (or a new party, transporter, landlord or lender) on both sides that is the same one: neither side
+  // is done, whichever was made first
+  const sameNew =
+    (!!newDebit && !!newCredit && newDebit.name.trim().toLowerCase() === newCredit.name.trim().toLowerCase()) ||
+    samePending(newDebitEntity, newCreditEntity);
+  const debitDone = (((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit)) && !sameNew;
+  const creditDone = (((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) || newDone(newCredit)) && !sameNew;
   // a lender debited: never more than is left on the loan it settles
   const cap = debitIsLender ? settleCap(debitSettle) : null;
   const overCap = cap !== null && value > cap;
@@ -184,6 +187,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
   const missingOf = (s: OtherStep) => {
     if (s === "details") return t("missing.remarks");
+    if ((s === "debit" || s === "credit") && sameNew) return t("errors.sameBoth");
     if (s === "amount") return overCap ? t("loan.onlyCan", { amount: rupees(cap!) }) : t("missing.amount");
     // (a loan filled in but its terms not saved: Save them first)
     if (s === "debit" && (debit || newDebitEntity) && debitIsLender)
@@ -194,7 +198,6 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
       return !creditLoan.saved && lenderLoanOk(creditLoan, day) ? t("loan.saveFirst") : t("missing.loan");
     const made = s === "debit" ? newDebit : newCredit;
     if (!made) return t(`missing.${s}`);
-    if (s === "credit" && sameNew) return t("errors.sameBoth");
     return made.name.trim() === "" ? t("missing.name") : nameTaken(made.name) ? t("errors.taken") : t("missing.head");
   };
 

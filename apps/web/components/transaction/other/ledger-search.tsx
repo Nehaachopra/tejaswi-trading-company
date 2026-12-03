@@ -120,8 +120,13 @@ export function JournalLedgerSearch({
     setDebitSettle,
     markStarted,
     newDebit,
+    newCredit,
     newDebitEntity,
+    newCreditEntity,
   } = useOtherEntry();
+  // the other side's new ledger or new entity: this side can't be the same one
+  const otherNew = side === "credit" ? newDebit : newCredit;
+  const otherNewEntity = side === "credit" ? newDebitEntity : newCreditEntity;
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const tp = useTranslations("transactions.other.partyForm");
@@ -169,12 +174,12 @@ export function JournalLedgerSearch({
     atTerms?: boolean;
   } | null>(null);
   const [editingName, setEditingName] = useState(false);
-  // the credit tried to be the debit's own (Use them on it, or a new one just like the debit's): said under the list
-  const [sameAsDebit, setSameAsDebit] = useState(false);
+  // this side tried to be the other side's own (Use them on it, or a new one just like its new one): said under the list
+  const [sameAsOther, setSameAsOther] = useState(false);
   // a ledger from a popup's Use them: never the other side's
   const pickLedger = (id: string) => {
-    if (id === except) return setSameAsDebit(true);
-    setSameAsDebit(false);
+    if (id === except) return setSameAsOther(true);
+    setSameAsOther(false);
     onPick(id);
   };
   // a picked landlord's Edit rent details open
@@ -217,7 +222,7 @@ export function JournalLedgerSearch({
   // starts the choice again: the search back, nothing picked or made
   const change = () => {
     setBefore(null);
-    setSameAsDebit(false);
+    setSameAsOther(false);
     setEditingName(false);
     setSearch("");
     setAdding(false);
@@ -263,8 +268,8 @@ export function JournalLedgerSearch({
     const name = typed.trim();
     if (name === "" || !head) return setNameError("empty");
     if (nameTaken(name)) return setNameError("taken");
-    // the credit: never the new ledger the debit already has
-    if (side === "credit" && newDebit && newDebit.name.trim().toLowerCase() === name.toLowerCase())
+    // never the new ledger the other side already has
+    if (otherNew && otherNew.name.trim().toLowerCase() === name.toLowerCase())
       return setNameError("sameBoth");
     setChecking(true);
     try {
@@ -292,12 +297,12 @@ export function JournalLedgerSearch({
 
   // a new entity from its popup: kept as typed, shown as picked, made only with the entry
   const madeIt = (p: PendingEntity) => {
-    // (never the debit's new one again)
-    if (side === "credit" && samePending(p, newDebitEntity)) {
+    // (never the other side's new one again)
+    if (samePending(p, otherNewEntity)) {
       setEntityForm(null);
-      return setSameAsDebit(true);
+      return setSameAsOther(true);
     }
-    setSameAsDebit(false);
+    setSameAsOther(false);
     onPick(null);
     onMade(null);
     onMadeEntity(p);
@@ -476,7 +481,7 @@ export function JournalLedgerSearch({
         </div>
       )}
 
-      {listing && sameAsDebit && (
+      {listing && sameAsOther && (
         <FieldMessage className="mt-0">{t("errors.sameBoth")}</FieldMessage>
       )}
 
