@@ -19,7 +19,7 @@ export function DetailsCard() {
   return (
     // (on a wider screen its box starts where the half-width date row's does, below it, and runs to the card's edge:
     // its name's side is the date row's, 38% of half the card less the gap)
-    <label className={cn(fieldRow, "sm:grid-cols-[calc(19%-1.035rem)_minmax(0,1fr)]")}>
+    <label className={cn(fieldRow, "sm:grid-cols-[calc(19%_-_1.035rem)_minmax(0,1fr)]")}>
       <span>
         {t("why")}
         <RequiredMark />
