@@ -766,8 +766,8 @@ export function JournalLedgerSearch({
             tried={tried}
             day={day}
             onEditTerms={
-              madeEntity?.entity === "lender"
-                ? () => setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+              madeEntity?.entity === "lender" || (individual && madeEntity?.entity === "party")
+                ? () => setEntityForm({ entity: madeEntity.entity, id: "pending", atTerms: true })
                 : undefined
             }
           />
@@ -781,8 +781,8 @@ export function JournalLedgerSearch({
             tried={tried}
             day={day}
             onEditTerms={
-              madeEntity?.entity === "lender"
-                ? () => setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+              madeEntity?.entity === "lender" || (individual && madeEntity?.entity === "party")
+                ? () => setEntityForm({ entity: madeEntity.entity, id: "pending", atTerms: true })
                 : undefined
             }
           />
@@ -795,6 +795,19 @@ export function JournalLedgerSearch({
           <PartyDetailForm
             transporter={entityForm.entity === "transporter"}
             pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
+            // an individual lender's loan: asked on its last part, given back with Save party
+            loan={
+              asIndividual || (entityForm.id === "pending" && individual)
+                ? {
+                    side,
+                    day,
+                    credit: creditLoan,
+                    debit: debitSettle,
+                    atTerms: !!entityForm.atTerms,
+                    onSave: (l) => ("credit" in l ? setCreditLoan(l.credit) : setDebitSettle(l.debit)),
+                  }
+                : undefined
+            }
             onClose={() => setEntityForm(null)}
             onSaved={() => undefined}
             onDraft={madeIt}

@@ -75,8 +75,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const [tried, setTried] = useState(false);
   useEffect(() => setTried(false), [amount, debitId, creditId, newDebit, newCredit, newDebitEntity, newCreditEntity]);
   // another ledger on a side: its loan part starts again
-  const debitNewLender = newDebitEntity?.entity === "lender";
-  const creditNewLender = newCreditEntity?.entity === "lender";
+  // (an individual added in the party popup brings its loan the same way)
+  const debitNewLender = newDebitEntity?.entity === "lender" || (debitIndividual && !!newDebitEntity);
+  const creditNewLender = newCreditEntity?.entity === "lender" || (creditIndividual && !!newCreditEntity);
   // (a new lender's loan comes with it, from its popup's Loan terms, so it isn't cleared then)
   // (an individual's: no account, interest only)
   useEffect(() => {
@@ -110,8 +111,8 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // a lender's side is done once its loan is: the one settled, or the new one's account and terms
   // (a lender added in its popup too)
   // (an individual's too)
-  const debitIsLender = !!debitLender || debitNewLender || (debitIndividual && (!!debit || !!newDebitEntity));
-  const creditIsLender = !!creditLender || creditNewLender || (creditIndividual && (!!credit || !!newCreditEntity));
+  const debitIsLender = !!debitLender || debitNewLender || (debitIndividual && !!debit);
+  const creditIsLender = !!creditLender || creditNewLender || (creditIndividual && !!credit);
   // a new ledger (or a new party, transporter, landlord or lender) on both sides that is the same one: neither side
   // is done, whichever was made first
   const sameNew =
