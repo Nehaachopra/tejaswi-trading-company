@@ -36,8 +36,6 @@ import { partyLabel } from "../../account/party/party-kinds";
 import { useSameNameConfirm } from "../../account/party/same-name";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
-import type { NewLenderLoan } from "./lender-detail-form";
-import { emptyLenderLoan, emptySettle, type LenderLoanDraft, LenderLoanFields, lenderLoanOk, OldLoanFields, oldLoanOk, type SettleDraft } from "./lender-loan";
 import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { chip, fieldRow } from "../shared/form-basics";
@@ -45,10 +43,9 @@ import { chip, fieldRow } from "../shared/form-basics";
 // a new one's form as typed, with what's between us on 1 April: the amount, and whether they owe us or we owe them
 export type PartyPopupDraft = PartyDraft & { balance?: string; balanceSide?: "debit" | "credit" | null };
 
-// the three parts, side by side, one showing at a time (a new individual lender's fourth: its loan terms, as a new
-// bank's or NBFC's popup has them)
+// the three parts, side by side, one showing at a time (an individual lender's loan has its own popup, after it)
 const STEPS = ["personal", "address", "other"] as const;
-type Step = (typeof STEPS)[number] | "terms";
+type Step = (typeof STEPS)[number];
 
 // a party's remarks: up to 500 (parties.remarks); a UPI ID up to 255 (party_upi_ids)
 const REMARKS_MAX = 500;
@@ -77,7 +74,6 @@ export function PartyDetailForm({
   onDraft,
   onEditDraft,
   onUse,
-  loan,
   same,
 }: {
   // the credit's: never the debit's own (refused in the popup, its fields started again)
@@ -85,8 +81,6 @@ export function PartyDetailForm({
   partyId?: string;
   pending?: PartyPopupDraft;
   transporter: boolean;
-  // a new individual lender's loan, asked on a fourth part (none: any other party)
-  loan?: NewLenderLoan;
   onClose: () => void;
   onSaved: (partyId: string) => void;
   onDraft?: (made: PendingEntity) => void;
@@ -120,7 +114,6 @@ export function PartyDetailForm({
       onDraft={partyId ? undefined : onDraft}
       onEditDraft={partyId ? onEditDraft : undefined}
       onUse={onUse}
-      loan={partyId ? undefined : loan}
     />
   );
 }
@@ -136,11 +129,9 @@ function PartyDetailBody({
   onDraft,
   onEditDraft,
   onUse,
-  loan,
   same,
 }: {
   same?: SameAsOther;
-  loan?: NewLenderLoan;
   title: string;
   party: NonNullable<ReturnType<typeof useParty>["party"]> | null;
   pending?: PartyPopupDraft;
@@ -154,8 +145,6 @@ function PartyDetailBody({
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
   const to = useTranslations("transactions.other");
-  const tr = useTranslations("transactions.receipt.form");
-  const tol = useTranslations("transactions.other.loan");
   const sameName = useSameNameConfirm();
   const { create, update, refreshAccounts } = usePartyActions();
   // one being edited starts from their details, with a blank billing address when they have none
@@ -182,17 +171,11 @@ function PartyDetailBody({
     !!party && !balanceLocked && (hasBalance ? !saved || saved.amount !== Number(balance) || saved.side !== balanceSide : !!saved);
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
-  // (a new individual lender's: its loan terms last, opened straight there by Edit loan terms)
-  const steps: Step[] = loan ? [...STEPS, "terms"] : [...STEPS];
-  const [step, setStep] = useState<Step>(loan?.atTerms ? "terms" : "personal");
-  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, other: false, terms: false });
+  const steps: Step[] = [...STEPS];
+  const [step, setStep] = useState<Step>("personal");
+  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, other: false });
   const at = steps.indexOf(step);
   const last = steps[steps.length - 1]!;
-  // copies of the loan, given back only with Save party: credited, a new loan; debited, an old one it settles
-  const [credit, setCredit] = useState<LenderLoanDraft>(() => loan?.credit ?? emptyLenderLoan(true));
-  const [debit, setDebit] = useState<SettleDraft>(() =>
-    loan?.debit.adding ? loan.debit : { ...emptySettle(true), adding: true },
-  );
 
   // one of ours with the phone typed (never the one being edited)
   const matched = usePhoneMatches(draft.phone, "customer").find((l) => l.id !== party?.ledgerId) ?? null;
@@ -213,7 +196,6 @@ function PartyDetailBody({
     personal: !matched && Object.entries(problems.party).every(([field, bad]) => field === "upi" || (transporter && field === "pan") || !bad),
     address: !problems.addresses[0] || Object.values(problems.addresses[0]).every((bad) => !bad),
     other: !tdsBad && !problems.party.upi && !(transporter && problems.party.pan) && !sideMissing,
-    terms: !loan || (loan.side === "credit" ? lenderLoanOk(credit, loan.day) : oldLoanOk(debit, loan.day)),
   };
 
   // a transporter's PAN: asked below the trucks box (it may have none); red once Save was tried on a wrong one
@@ -258,7 +240,7 @@ function PartyDetailBody({
     setTried((all) => ({ ...all, [step]: true }));
     if (!right[step]) return;
     if (step !== last) return slide(steps[at + 1]!);
-    // (opened at its loan terms: the details before are checked too)
+    // (every part right before it's saved)
     const wrongPart = steps.find((s) => !right[s]);
     if (wrongPart) {
       setTried((all) => ({ ...all, [wrongPart]: true }));
@@ -297,13 +279,6 @@ function PartyDetailBody({
         };
         // (the debit's own: refused here, the fields starting again)
         if (same?.entity(made)) return refuse();
-        // its loan, given back with it
-        if (loan)
-          loan.onSave(
-            loan.side === "credit"
-              ? { credit: { ...credit, saved: true, before: null } }
-              : { debit: { ...debit, adding: true, saved: true, before: null } },
-          );
         onDraft(made);
         return onClose();
       }
@@ -566,25 +541,6 @@ function PartyDetailBody({
                   </FieldRows>
                 </div>
 
-                {/* a new individual lender's Loan terms: credited, the new loan's; debited, the old loan it settles
-                    (no account, interest only) */}
-                {loan && (
-                  <div
-                    ref={(el) => {
-                      paneRefs.current[3] = el;
-                    }}
-                    inert={step !== "terms"}
-                    className="@container flex min-w-0 flex-1 basis-0 flex-col gap-3 px-5 pb-5"
-                  >
-                    {backRow(3)}
-                    <h3 className={cn(SECTION_TITLE, "pt-2")}>{loan.side === "credit" ? tr("loanTermsHeading") : tol("add")}</h3>
-                    {loan.side === "credit" ? (
-                      <LenderLoanFields draft={credit} onChange={(patch) => setCredit((d) => ({ ...d, ...patch }))} tried={tried.terms} from={loan.day} />
-                    ) : (
-                      <OldLoanFields draft={debit} onChange={(patch) => setDebit((d) => ({ ...d, ...patch }))} red={tried.terms} day={loan.day} />
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -595,7 +551,7 @@ function PartyDetailBody({
               <SubmitButton busy={create.isPending || update.isPending}>{step === last ? tp("save") : tp("next")}</SubmitButton>
               {tried[step] && !right[step] && (
                 <FieldMessage className="mt-0">
-                  {step === "terms" ? to(loan?.side === "credit" ? "missing.loan" : "loan.missingOld") : t("errors.fill")}
+                  {t("errors.fill")}
                 </FieldMessage>
               )}
               {error && <FieldMessage className="mt-0">{error}</FieldMessage>}

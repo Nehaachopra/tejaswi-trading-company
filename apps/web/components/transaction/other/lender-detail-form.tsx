@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -21,17 +20,7 @@ import {
   lenderLabel,
 } from "../loans/lender-fields";
 import { chip, fieldRow } from "../shared/form-basics";
-import {
-  emptyLenderLoan,
-  emptySettle,
-  type LenderLoanDraft,
-  LenderLoanFields,
-  lenderLoanOk,
-  OldLoanFields,
-  oldLoanOk,
-  type SettleDraft,
-} from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type SameAsOther, sameNewLender } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
@@ -46,20 +35,6 @@ const input = (bad: boolean) =>
 // (`onDraft`) isn't saved: Save lender hands it back, to be made with the entry (`pending`: it as typed before)
 export type LenderDraft = { type: BankLender; name: string; branch: string; pan: string };
 
-// a new lender's loan, asked on the popup's second part (Next): credited, a new loan's account and terms; debited, an
-// old loan's amount left, day taken, account and terms. Given back with Save lender (`onSave`); `atTerms`: opened there
-// (Edit terms)
-export type NewLenderLoan = {
-  side: "credit" | "debit";
-  day: string;
-  credit: LenderLoanDraft;
-  debit: SettleDraft;
-  atTerms: boolean;
-  // the credit's: the debit's new lender and the account of the loan it settles (the same lender can't have it twice)
-  debitLoan?: { lender: PendingEntity | null; account: string } | null;
-  onSave: (loan: { credit: LenderLoanDraft } | { debit: SettleDraft }) => void;
-};
-
 export function LenderDetailForm({
   lenderId,
   type,
@@ -68,7 +43,6 @@ export function LenderDetailForm({
   onSaved,
   onDraft,
   onEditDraft,
-  loan,
   same,
 }: {
   // the credit's: never the debit's own (refused in the popup, its fields started again)
@@ -77,8 +51,6 @@ export function LenderDetailForm({
   // a new one's Bank or NBFC, as picked in Lender type (its row isn't asked again)
   type?: BankLender;
   pending?: LenderDraft;
-  // a new one's loan (none: a picked one, whose terms have their own popup)
-  loan?: NewLenderLoan;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
   onDraft?: (made: PendingEntity) => void;
@@ -98,7 +70,6 @@ export function LenderDetailForm({
       onSaved={onSaved}
       onDraft={lenderId ? undefined : onDraft}
       onEditDraft={lenderId ? onEditDraft : undefined}
-      loan={lenderId ? undefined : loan}
     />
   );
 }
@@ -112,7 +83,6 @@ function LenderDetailBody({
   onSaved,
   onDraft,
   onEditDraft,
-  loan,
   same,
 }: {
   same?: SameAsOther;
@@ -124,7 +94,6 @@ function LenderDetailBody({
     pan: string | null;
   } | null;
   preset?: BankLender;
-  loan?: NewLenderLoan;
   pending?: LenderDraft;
   onClose: () => void;
   onSaved: (lenderId: string) => void;
@@ -145,38 +114,14 @@ function LenderDetailBody({
   const [pan, setPan] = useState(pending?.pan ?? lender?.pan ?? "");
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const tr = useTranslations("transactions.receipt.form");
   const to = useTranslations("transactions.other");
-  const tol = useTranslations("transactions.other.loan");
-  // a new one's two parts: its details, then (Next) its loan; copies of the loan, given back only with Save lender
-  const [step, setStep] = useState<"details" | "terms">(loan?.atTerms ? "terms" : "details");
-  const [credit, setCredit] = useState<LenderLoanDraft>(() => loan?.credit ?? emptyLenderLoan());
-  const [debit, setDebit] = useState<SettleDraft>(() =>
-    loan ? (loan.debit.adding ? loan.debit : { ...emptySettle(), adding: true }) : emptySettle(),
-  );
-  const [termsTried, setTermsTried] = useState(false);
-  const loanOk =
-    !loan || (loan.side === "credit" ? lenderLoanOk(credit, loan.day) : oldLoanOk(debit, loan.day));
 
   // what's wrong: the name is a must; an NBFC's PAN, when typed, as ABCDE1234F
   const noName = name.trim() === "";
   const badPan = type === "nbfc" && pan !== "" && !PAN_RE.test(pan);
-  // a bank's branch is a must too (a bank has many)
+  // the branch is a must (a bank's or an NBFC's)
   const noBranch = branch.trim() === "";
   const wrong = noName || badPan || noBranch;
-  // the same new lender as the debit's, with the account of the loan the debit settles: red, why under it and Save
-  const asTypedLender: PendingEntity = {
-    entity: "lender",
-    name: name.trim(),
-    sub: branch.trim() || null,
-    input: { kind: "lender", lender: { name: name.trim(), branch: branch.trim(), pan: "", type } },
-    draft: null,
-  };
-  const sameDebitLoan =
-    !!loan?.debitLoan &&
-    loan.debitLoan.account !== "" &&
-    credit.account.trim().toUpperCase() === loan.debitLoan.account &&
-    sameNewLender(asTypedLender, loan.debitLoan.lender);
 
   // the debit's own (the credit's popup): said above Save, back on the lender's details with everything kept as typed
   // (its name and branch red until either is changed)
@@ -186,7 +131,6 @@ function LenderDetailBody({
   const refuse = () => {
     setFailed(to("errors.sameBoth"));
     setRefusedAs(asTyped);
-    setStep("details");
   };
   // Save lender: added, or its details changed (its type stays as it was set)
   async function save(e: React.FormEvent) {
@@ -194,12 +138,6 @@ function LenderDetailBody({
     setTried(true);
     setFailed(null);
     if (wrong) return;
-    // a new one with its loan: Next to its Loan terms first, then Save lender once they're right
-    if (loan && step === "details") return setStep("terms");
-    if (loan) {
-      setTermsTried(true);
-      if (!loanOk || sameDebitLoan) return;
-    }
     const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
     // this name and branch another lender has: refused here
     const sameText = (a: string | null, b: string) =>
@@ -221,10 +159,7 @@ function LenderDetailBody({
     }
     // a new one: handed back, made only with the entry
     if (onDraft) {
-      if (clash) {
-        setStep("details");
-        return setFailed(t("duplicate"));
-      }
+      if (clash) return setFailed(t("duplicate"));
       const made: PendingEntity = {
         entity: "lender",
         name: details.name,
@@ -234,12 +169,6 @@ function LenderDetailBody({
       };
       // (the debit's own: refused here, the fields starting again)
       if (same?.entity(made)) return refuse();
-      if (loan)
-        loan.onSave(
-          loan.side === "credit"
-            ? { credit: { ...credit, saved: true, before: null } }
-            : { debit: { ...debit, adding: true, saved: true, before: null } },
-        );
       onDraft(made);
       return onClose();
     }
@@ -260,45 +189,7 @@ function LenderDetailBody({
   return (
     <Sheet popup open title={tp("lender")} closeLabel={t("close")} onClose={onClose}>
       <form onSubmit={(e) => void save(e)} noValidate className="flex min-h-0 flex-1 flex-col">
-        {/* a new one's second part: Back to its details, then its loan */}
-        {loan && step === "terms" && (
-          <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-5">
-            <button
-              type="button"
-              onClick={() => setStep("details")}
-              className="flex min-h-12 w-full items-center gap-1.5 border-b border-chestnut/15 text-left text-sm font-semibold"
-            >
-              <ChevronLeft className="size-5 shrink-0" aria-hidden />
-              {tp("lender")}
-            </button>
-            <h3 className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
-              {loan.side === "credit" ? tr("loanTermsHeading") : tol("add")}
-            </h3>
-            {loan.side === "credit" ? (
-              <LenderLoanFields
-                draft={credit}
-                onChange={(patch) => setCredit((d) => ({ ...d, ...patch }))}
-                tried={termsTried}
-                from={loan.day}
-                taken={sameDebitLoan}
-                takenWhy={to("errors.sameLoan")}
-              />
-            ) : (
-              <OldLoanFields
-                draft={debit}
-                onChange={(patch) => setDebit((d) => ({ ...d, ...patch }))}
-                red={termsTried}
-                day={loan.day}
-              />
-            )}
-          </div>
-        )}
-        <div
-          className={cn(
-            "@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5",
-            loan && step === "terms" && "hidden",
-          )}
-        >
+        <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
           <FieldRows>
             {/* Bank or NBFC, as buttons beside the label; set once, so a saved one only shows it (a new one's picked
                 in Lender type before: not asked again) */}
@@ -439,17 +330,9 @@ function LenderDetailBody({
         {/* Save lender, the one line saying what's wrong under it */}
         <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
           <SubmitButton busy={create.isPending || update.isPending}>
-            {loan && step === "details" ? tp("next") : t("save")}
+            {t("save")}
           </SubmitButton>
           {tried && wrong && <FieldMessage className="mt-0">{ta("errors.fill")}</FieldMessage>}
-          {loan && step === "terms" && termsTried && sameDebitLoan && (
-            <FieldMessage className="mt-0">{to("errors.sameLoan")}</FieldMessage>
-          )}
-          {loan && step === "terms" && termsTried && !loanOk && (
-            <FieldMessage className="mt-0">
-              {to(loan.side === "credit" ? "missing.loan" : "loan.missingOld")}
-            </FieldMessage>
-          )}
           {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
         </footer>
       </form>

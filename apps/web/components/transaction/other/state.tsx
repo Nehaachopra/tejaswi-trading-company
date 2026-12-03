@@ -78,13 +78,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // (an individual added in the party popup brings its loan the same way)
   const debitNewLender = newDebitEntity?.entity === "lender" || (debitIndividual && !!newDebitEntity);
   const creditNewLender = newCreditEntity?.entity === "lender" || (creditIndividual && !!newCreditEntity);
-  // (a new lender's loan comes with it, from its popup's Loan terms, so it isn't cleared then)
-  // (an individual's: no account, interest only)
+  // (a new lender's loan is asked after it's added, in its own popup; an individual's: no account, interest only)
   useEffect(() => {
-    if (!debitNewLender) setDebitSettle(emptySettle(debitIndividual));
+    setDebitSettle(emptySettle(debitIndividual));
   }, [debitId, debitNewLender, debitIndividual]);
   useEffect(() => {
-    if (!creditNewLender) setCreditLoan(emptyLenderLoan(creditIndividual));
+    setCreditLoan(emptyLenderLoan(creditIndividual));
   }, [creditId, creditNewLender, creditIndividual]);
 
   // what's typed, worked out

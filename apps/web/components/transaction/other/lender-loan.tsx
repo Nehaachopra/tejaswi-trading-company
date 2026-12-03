@@ -428,11 +428,8 @@ export function NewLoanPart({
   onChange,
   tried,
   day,
-  onEditTerms,
   debitAccount = "",
 }: {
-  // Edit loan terms in place of its own popup (a new lender's: its popup's Loan terms)
-  onEditTerms?: () => void;
   // the same lender debited: the account of the loan it settles, which this new loan can't have
   debitAccount?: string;
   // a picked bank or NBFC: its loans, whose account numbers the new one can't have
@@ -466,8 +463,7 @@ export function NewLoanPart({
             label: tloan("editTerms"),
             onClick: () => {
               setClosed(false);
-              if (onEditTerms) onEditTerms();
-              else onChange({ saved: false, before: draft });
+              onChange({ saved: false, before: draft });
             },
           }}
         >
@@ -525,14 +521,11 @@ export function SettleLoanPart({
   onChange,
   tried,
   day,
-  onEditTerms,
 }: {
   // none: a lender added with this entry, not saved yet (no loans, only + New loan)
   lenderId: string | null;
   // an individual (a party lending to us): their loans, in place of a bank's or NBFC's
   partyId?: string | null;
-  // Edit terms on an old loan added, in place of its own popup (a new lender's: its popup's Loan terms)
-  onEditTerms?: () => void;
   draft: SettleDraft;
   onChange: (patch: Partial<SettleDraft>) => void;
   tried: boolean;
@@ -558,10 +551,10 @@ export function SettleLoanPart({
   const q = search.trim().toLowerCase();
   const shown = all.filter((l) => q === "" || nameOfLoan(l).toLowerCase().includes(q));
   const picked = all.find((l) => l.id === draft.dueId);
-  // a lender (bank, NBFC or individual) with no open loan: + New loan's popup opens by itself, as a credited lender's
-  // Loan terms do (once: closed, the list's + New loan opens it again)
+  // a lender (bank, NBFC or individual) with no open loan, or one just added: + New loan's popup opens by itself, as a
+  // credited lender's Loan terms do (once: closed, the list's + New loan opens it again)
   const [autoOpened, setAutoOpened] = useState(false);
-  const noLoans = whose !== null && !loading && !!loans && all.length === 0;
+  const noLoans = whose === null || (!loading && !!loans && all.length === 0);
   useEffect(() => {
     if (autoOpened || !noLoans || draft.adding || draft.dueId !== null) return;
     setAutoOpened(true);
@@ -682,8 +675,7 @@ export function SettleLoanPart({
           }
           more={{
             label: tloan("editTerms"),
-            onClick: () =>
-              onEditTerms ? onEditTerms() : onChange({ saved: false, before: draft }),
+            onClick: () => onChange({ saved: false, before: draft }),
           }}
           onChange={all.length > 0 ? change : undefined}
         >

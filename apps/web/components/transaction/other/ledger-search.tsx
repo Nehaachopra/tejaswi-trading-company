@@ -186,13 +186,9 @@ export function JournalLedgerSearch({
   const [checking, setChecking] = useState(false);
   // a new one saved, opened again by Edit: given back on Cancel
   const [before, setBefore] = useState<NewLedger | null>(null);
-  // an entity's form open: a new one, the one added and not saved yet ("pending"), or the picked one's details
-  // (`atTerms`: a new lender's opened on its Loan terms, by Edit terms)
-  const [entityForm, setEntityForm] = useState<{
-    entity: Entity;
-    id: string | "new" | "pending";
-    atTerms?: boolean;
-  } | null>(null);
+  // an entity's form open: a new one, the one added and not saved yet ("pending"), or the picked one's details (its
+  // details only: a lender's loan has its own popup under it)
+  const [entityForm, setEntityForm] = useState<{ entity: Entity; id: string | "new" | "pending" } | null>(null);
   const [editingName, setEditingName] = useState(false);
   // this side tried to be the other side's own (Use them on it, or a new one just like its new one): said under the list
   const [sameAsOther, setSameAsOther] = useState(false);
@@ -798,15 +794,16 @@ export function JournalLedgerSearch({
           <NewLoanPart
             lenderId={picked && entityOf(picked) === "lender" ? picked.referenceId : null}
             draft={creditLoan}
-            debitAccount={picked && entityOf(picked) === "lender" && picked.referenceId === debitLender ? debitLoanAccount : ""}
+            // (the debit's lender, picked or the same new one: never the account of the loan it settles)
+            debitAccount={
+              (picked && entityOf(picked) === "lender" && picked.referenceId === debitLender) ||
+              sameNewLender(madeEntity, newDebitEntity)
+                ? debitLoanAccount
+                : ""
+            }
             onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))}
             tried={tried}
             day={day}
-            onEditTerms={
-              madeEntity?.entity === "lender" || (individual && madeEntity?.entity === "party")
-                ? () => setEntityForm({ entity: madeEntity.entity, id: "pending", atTerms: true })
-                : undefined
-            }
           />
         )}
       {lenderSide && side === "debit" && (
@@ -817,11 +814,6 @@ export function JournalLedgerSearch({
             onChange={(patch) => setDebitSettle((d) => ({ ...d, ...patch }))}
             tried={tried}
             day={day}
-            onEditTerms={
-              madeEntity?.entity === "lender" || (individual && madeEntity?.entity === "party")
-                ? () => setEntityForm({ entity: madeEntity.entity, id: "pending", atTerms: true })
-                : undefined
-            }
           />
         )}
 
@@ -833,19 +825,6 @@ export function JournalLedgerSearch({
             same={sameInPopup}
             transporter={entityForm.entity === "transporter"}
             pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
-            // an individual lender's loan: asked on its last part, given back with Save party
-            loan={
-              asIndividual || (entityForm.id === "pending" && individual)
-                ? {
-                    side,
-                    day,
-                    credit: creditLoan,
-                    debit: debitSettle,
-                    atTerms: !!entityForm.atTerms,
-                    onSave: (l) => ("credit" in l ? setCreditLoan(l.credit) : setDebitSettle(l.debit)),
-                  }
-                : undefined
-            }
             onClose={() => setEntityForm(null)}
             onSaved={() => undefined}
             onDraft={madeIt}
@@ -916,17 +895,6 @@ export function JournalLedgerSearch({
           }}
           onDraft={madeIt}
           onEditDraft={edited}
-          // a new one's loan: asked on its second part, given back with Save lender
-          loan={{
-            side,
-            day,
-            credit: creditLoan,
-            debit: debitSettle,
-            atTerms: !!entityForm.atTerms,
-            // the credit's new lender, the same as the debit's new one: never the debit's loan's account
-            debitLoan: side === "credit" ? { lender: newDebitEntity, account: debitLoanAccount } : null,
-            onSave: (l) => ("credit" in l ? setCreditLoan(l.credit) : setDebitSettle(l.debit)),
-          }}
         />
       )}
     </div>
