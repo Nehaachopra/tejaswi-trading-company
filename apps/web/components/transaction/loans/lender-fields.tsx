@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { fieldClass } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
+import { Hint } from "~/components/ui/hint";
 import { MicButton } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
 import {
@@ -116,7 +117,15 @@ export function BankNamePick({
 
 // what's picked from a search list, as a box filled chestnut (as a pick is) with a × at its end (as a date's) that
 // takes it off
-function PickedBox({ value, clearLabel, onClear }: { value: string; clearLabel: string; onClear: () => void }) {
+function PickedBox({
+  value,
+  clearLabel,
+  onClear,
+}: {
+  value: string;
+  clearLabel: string;
+  onClear: () => void;
+}) {
   return (
     <span className="relative block text-ivory">
       <span className="flex min-h-11 w-full items-center rounded-control bg-chestnut px-3 pr-11 text-base font-semibold">
@@ -153,7 +162,8 @@ export function BankSearchList({
   const shown = names.filter((n) => needle === "" || n.toLowerCase().includes(needle));
 
   // picked: its name in a box, its × going back to the search
-  if (value.trim() !== "") return <PickedBox value={value} clearLabel={t("clearBank")} onClear={() => onChange("")} />;
+  if (value.trim() !== "")
+    return <PickedBox value={value} clearLabel={t("clearBank")} onClear={() => onChange("")} />;
 
   return (
     <div className="flex flex-col gap-2">
@@ -174,8 +184,15 @@ export function BankSearchList({
       {/* every bank matching it, one to a line */}
       <div className={PICK_LIST}>
         {shown.map((n) => (
-          <button key={n} type="button" onClick={() => onChange(titleCase(n.toLowerCase()))} className={PICK_ROW}>
-            <span className="min-w-0 flex-1 truncate font-semibold">{titleCase(n.toLowerCase())}</span>
+          <button
+            key={n}
+            type="button"
+            onClick={() => onChange(titleCase(n.toLowerCase()))}
+            className={PICK_ROW}
+          >
+            <span className="min-w-0 flex-1 truncate font-semibold">
+              {titleCase(n.toLowerCase())}
+            </span>
           </button>
         ))}
       </div>
@@ -205,7 +222,10 @@ export function BranchSearchList({
     const timer = setTimeout(() => setSearch(typed.trim()), 250);
     return () => clearTimeout(timer);
   }, [typed]);
-  const found = useBankBranches({ bank, search }, bank.trim() !== "" && search.length >= 2 && value === "");
+  const found = useBankBranches(
+    { bank, search },
+    bank.trim() !== "" && search.length >= 2 && value === "",
+  );
   // each branch once, by name, with its town
   const options = [
     ...new Map(
@@ -217,7 +237,8 @@ export function BranchSearchList({
   ];
 
   // picked: its name in a box, its × going back to the search
-  if (value.trim() !== "") return <PickedBox value={value} clearLabel={t("clearBranch")} onClear={() => onChange("")} />;
+  if (value.trim() !== "")
+    return <PickedBox value={value} clearLabel={t("clearBranch")} onClear={() => onChange("")} />;
 
   return (
     <div className="flex flex-col gap-2">
@@ -240,13 +261,21 @@ export function BranchSearchList({
       <div className={PICK_LIST}>
         {search.length >= 2 &&
           options.map((o) => (
-            <button key={o.name} type="button" onClick={() => onChange(o.name)} className={PICK_ROW}>
+            <button
+              key={o.name}
+              type="button"
+              onClick={() => onChange(o.name)}
+              className={PICK_ROW}
+            >
               <span className="min-w-0 flex-1 truncate font-semibold">{o.name}</span>
               {o.town && <span className="shrink-0 text-sm opacity-80">{o.town}</span>}
             </button>
           ))}
         {(search.length < 2 || (options.length === 0 && !found.fetching)) && (
-          <p className="px-1 py-2 text-sm">{search.length >= 2 ? t("noBranch") : t("typeBranch")}</p>
+          // (too little typed yet: a hint, mustard after a bulb, as every hint is; none found: a plain line)
+          <p className="px-1 py-2 text-sm">
+            {search.length >= 2 ? t("noBranch") : <Hint>{t("typeBranch")}</Hint>}
+          </p>
         )}
       </div>
     </div>
@@ -281,7 +310,10 @@ export function BranchPick({
     ...new Map(
       (found.branches ?? []).map((b) => {
         const name = titleCase(b.branch.toLowerCase()).slice(0, BRANCH_MAX);
-        return [name, { id: name, name, hint: b.city ? titleCase(b.city.toLowerCase()) : undefined }] as const;
+        return [
+          name,
+          { id: name, name, hint: b.city ? titleCase(b.city.toLowerCase()) : undefined },
+        ] as const;
       }),
     ).values(),
   ];
@@ -364,7 +396,13 @@ export function LenderEdit({
             <BankNamePick
               value={name}
               // (another bank: its branch picked again, where it's asked for)
-              onChange={(v) => setEdits((e) => ({ ...e, name: v, ...(needsBranch && v !== name ? { branch: "" } : {}) }))}
+              onChange={(v) =>
+                setEdits((e) => ({
+                  ...e,
+                  name: v,
+                  ...(needsBranch && v !== name ? { branch: "" } : {}),
+                }))
+              }
               invalid={name.trim() === ""}
             />
           ) : (
@@ -384,7 +422,12 @@ export function LenderEdit({
                 {t("branchRequired")}
                 <RequiredMark />
               </span>
-              <BranchPick bank={name} value={branch} onChange={(v) => setEdits((all) => ({ ...all, branch: v }))} invalid={noBranch} />
+              <BranchPick
+                bank={name}
+                value={branch}
+                onChange={(v) => setEdits((all) => ({ ...all, branch: v }))}
+                invalid={noBranch}
+              />
             </>
           ) : (
             <>
@@ -446,7 +489,15 @@ export function LenderEdit({
 }
 
 // the loan's account number there: capitals, digits, / and - only
-function AccountField({ value, onChange, invalid }: { value: string; onChange: (account: string) => void; invalid: boolean }) {
+function AccountField({
+  value,
+  onChange,
+  invalid,
+}: {
+  value: string;
+  onChange: (account: string) => void;
+  invalid: boolean;
+}) {
   const t = useTranslations("transactions.lender");
   return (
     <label className={fieldRow}>
@@ -490,7 +541,8 @@ function NewBankLender({
   // the branch is asked for too (a bank has many)
   const noBranch = tried && draft.branch.trim() === "";
   // this branch of the bank already added: Save picks it instead of adding it again
-  const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+  const same = (a: string | null | undefined, b: string) =>
+    (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
   const existing = (lenders.lenders ?? []).find(
     (l) => l.type === "bank" && same(l.name, draft.name) && same(l.branch, draft.branch),
   );
@@ -501,7 +553,12 @@ function NewBankLender({
     if (existing) return onSaved(existing);
     setFailed(false);
     try {
-      const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "bank", pan: "" });
+      const saved = await create.mutateAsync({
+        name: draft.name.trim(),
+        branch: draft.branch.trim(),
+        type: "bank",
+        pan: "",
+      });
       refreshLenders();
       onSaved(saved);
     } catch {
@@ -531,7 +588,12 @@ function NewBankLender({
               {t("branchRequired")}
               <RequiredMark />
             </span>
-            <BranchPick bank={draft.name} value={draft.branch} onChange={(branch) => onChange({ branch })} invalid={noBranch} />
+            <BranchPick
+              bank={draft.name}
+              value={draft.branch}
+              onChange={(branch) => onChange({ branch })}
+              invalid={noBranch}
+            />
           </label>
         )}
       </div>
@@ -585,7 +647,8 @@ function NewNbfcLender({
   const noName = tried && draft.name.trim() === "";
   // its PAN, when typed, in the shape a PAN has
   const noPan = panBad(draft) && (tried || draft.pan.length === 10);
-  const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+  const same = (a: string | null | undefined, b: string) =>
+    (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
   const existing = (lenders.lenders ?? []).find(
     (l) => l.type === "nbfc" && same(l.name, draft.name) && same(l.branch, draft.branch),
   );
@@ -596,7 +659,12 @@ function NewNbfcLender({
     if (existing) return onSaved(existing);
     setFailed(false);
     try {
-      const saved = await create.mutateAsync({ name: draft.name.trim(), branch: draft.branch.trim(), type: "nbfc", pan: draft.pan });
+      const saved = await create.mutateAsync({
+        name: draft.name.trim(),
+        branch: draft.branch.trim(),
+        type: "nbfc",
+        pan: draft.pan,
+      });
       refreshLenders();
       onSaved(saved);
     } catch {
@@ -638,7 +706,9 @@ function NewNbfcLender({
             value={draft.pan}
             maxLength={10}
             placeholder="ABCDE1234F"
-            onChange={(e) => onChange({ pan: e.target.value.replace(/[^0-9a-z]/gi, "").toUpperCase() })}
+            onChange={(e) =>
+              onChange({ pan: e.target.value.replace(/[^0-9a-z]/gi, "").toUpperCase() })
+            }
             aria-invalid={noPan || undefined}
             className={cn(input(noPan), "tabular uppercase")}
           />
@@ -664,7 +734,9 @@ function NewNbfcLender({
           </button>
         </div>
         {noName && <FieldMessage className="mt-0">{t("nbfcNameMissing")}</FieldMessage>}
-        {!noName && tried && panBad(draft) && <FieldMessage className="mt-0">{t("panBad")}</FieldMessage>}
+        {!noName && tried && panBad(draft) && (
+          <FieldMessage className="mt-0">{t("panBad")}</FieldMessage>
+        )}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
       </div>
     </div>
@@ -752,13 +824,28 @@ export function LenderFields({
       </span>
     </PickedCard>
   ) : draft.adding ? (
-    <PickedCard oneLine onChange={() => onChange({ adding: false, name: "", branch: "", pan: "", ...(stepwise ? { named: false } : {}) })}>
+    <PickedCard
+      oneLine
+      onChange={() =>
+        onChange({
+          adding: false,
+          name: "",
+          branch: "",
+          pan: "",
+          ...(stepwise ? { named: false } : {}),
+        })
+      }
+    >
       <span className="min-w-0 flex-1 truncate font-semibold">{t("new")}</span>
     </PickedCard>
   ) : (
     <div className="flex flex-col gap-2">
       {/* step by step: Lender over the search and the list */}
-      {stepwise && <h3 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{t("heading")}</h3>}
+      {stepwise && (
+        <h3 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
+          {t("heading")}
+        </h3>
+      )}
       <label className={cn(PICK_SEARCH, fieldClass(tried))}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
@@ -789,7 +876,9 @@ export function LenderFields({
         <div className={PICK_NEW}>
           <button
             type="button"
-            onClick={() => onChange({ adding: true, name: search.trim(), ...(stepwise ? { named: false } : {}) })}
+            onClick={() =>
+              onChange({ adding: true, name: search.trim(), ...(stepwise ? { named: false } : {}) })
+            }
             className={ADD_ON_IVORY}
           >
             <Plus className="size-4" aria-hidden /> {t("new")}
@@ -822,7 +911,16 @@ export function LenderFields({
           draft={draft}
           onChange={onChange}
           onCancel={() => onChange({ adding: false, named: false, name: "", branch: "", pan: "" })}
-          onSaved={(saved) => onChange({ picked: saved, adding: false, named: undefined, name: "", branch: "", pan: "" })}
+          onSaved={(saved) =>
+            onChange({
+              picked: saved,
+              adding: false,
+              named: undefined,
+              name: "",
+              branch: "",
+              pan: "",
+            })
+          }
         />
       )}
 
@@ -832,7 +930,16 @@ export function LenderFields({
           draft={draft}
           onChange={onChange}
           onCancel={() => onChange({ adding: false, named: false, name: "", branch: "", pan: "" })}
-          onSaved={(saved) => onChange({ picked: saved, adding: false, named: undefined, name: "", branch: "", pan: "" })}
+          onSaved={(saved) =>
+            onChange({
+              picked: saved,
+              adding: false,
+              named: undefined,
+              name: "",
+              branch: "",
+              pan: "",
+            })
+          }
         />
       )}
 
@@ -912,7 +1019,11 @@ export function LenderFields({
           loan's terms) */}
       {(draft.picked || (draft.adding && (!stepwise || draft.named))) && (
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 sm:*:col-start-1">
-          <AccountField value={draft.account} onChange={(account) => onChange({ account })} invalid={noAccount} />
+          <AccountField
+            value={draft.account}
+            onChange={(account) => onChange({ account })}
+            invalid={noAccount}
+          />
           {!stepwise && (
             <label className={fieldRow}>
               <span>{t("emi")}</span>
