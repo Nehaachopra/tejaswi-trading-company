@@ -642,10 +642,10 @@ export function JournalLedgerSearch({
               <NameAndType
                 name={madeEntity.name}
                 type={[
-                  ...(head ? [th(head)] : []),
                   madeEntity.input.kind === "lender"
                     ? tl(`lenders.${madeEntity.input.lender.type}`)
                     : t(`entities.${madeEntity.entity}`),
+                  ...(head ? [th(head)] : []),
                 ]}
               />
               {madeEntity.sub && (
@@ -728,7 +728,7 @@ export function JournalLedgerSearch({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <NameAndType
                   name={entityEdit.name}
-                  type={[th(picked.head), ...(lenderTypeOf(picked) ? [tl(`lenders.${lenderTypeOf(picked)!}`)] : [])]}
+                  type={[...(lenderTypeOf(picked) ? [tl(`lenders.${lenderTypeOf(picked)!}`)] : []), th(picked.head)]}
                 />
                 {entityEdit.sub && (
                   <span className="flex items-center gap-1 text-xs">
@@ -905,7 +905,7 @@ export function JournalLedgerSearch({
 }
 
 // a picked ledger as a payment's Paid to shows a party: its name, bold, with its master in a small outlined chip beside
-// (more than one: the Type, then the entity's own kind)
+// (more than one: the entity's own kind, then the Type)
 function NameAndType({ name, type }: { name: string; type: string | string[] }) {
   const chips = (Array.isArray(type) ? type : [type]).filter(Boolean);
   return (
@@ -984,10 +984,10 @@ function PickedAccount({
         <span className="flex items-center gap-2">
           <span className="min-w-0 truncate font-heading text-base font-bold">{lender.name}</span>
           <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
-            {master}
+            {tl(`lenders.${lender.type}`)}
           </span>
           <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
-            {tl(`lenders.${lender.type}`)}
+            {master}
           </span>
         </span>
         {lender.branch && (

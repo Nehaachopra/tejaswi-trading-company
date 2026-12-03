@@ -29,7 +29,7 @@ export function PartyFace({
   labels,
   head,
 }: {
-  // a chip before the rest: the Type its ledger sits under (Others' picked account: Liability, Asset…)
+  // a chip after the rest: the Type its ledger sits under (Others' picked account: Liability, Asset…)
   head?: string;
   name: string;
   shortName: string | null;
@@ -41,8 +41,8 @@ export function PartyFace({
 }) {
   const tt = useTranslations("accounts.party.form.types");
   const chips = [
-    ...(head ? [head] : []),
     ...(labels ?? (types.length ? types : ["none"]).map((r) => tt(r as "none"))),
+    ...(head ? [head] : []),
   ];
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
