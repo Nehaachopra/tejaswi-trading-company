@@ -162,7 +162,7 @@ function LenderDetailBody({
   const noName = name.trim() === "";
   const badPan = type === "nbfc" && pan !== "" && !PAN_RE.test(pan);
   // a bank's branch is a must too (a bank has many)
-  const noBranch = type === "bank" && branch.trim() === "";
+  const noBranch = branch.trim() === "";
   const wrong = noName || badPan || noBranch;
   // the same new lender as the debit's, with the account of the loan the debit settles: red, why under it and Save
   const asTypedLender: PendingEntity = {
@@ -393,7 +393,7 @@ function LenderDetailBody({
                   }
                 </Field>
                 {/* the branch: a town's letters, space, - and . */}
-                <Field label={tf("branch")}>
+                <Field label={tf("branchRequired")} required error={tried && noBranch && tf("branchTyped")}>
                   <MicField
                     beside
                     onText={(said) =>
@@ -409,7 +409,8 @@ function LenderDetailBody({
                       value={branch}
                       maxLength={MAX.branch}
                       onChange={(e) => setBranch(placeChars(e.target.value))}
-                      className={input(false)}
+                      aria-invalid={(tried && noBranch) || nameSame || undefined}
+                      className={input((tried && noBranch) || nameSame)}
                     />
                   </MicField>
                 </Field>

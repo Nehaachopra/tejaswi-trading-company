@@ -1820,6 +1820,7 @@
       "typeBranch": "Type 2 letters of the branch or town.",
       "branchRequired": "Branch",
       "branchMissing": "Pick the branch.",
+      "branchTyped": "Type the branch.",
       "location": "Location (optional)",
       "nbfcNameMissing": "Enter the lender's name.",
       "cancel": "Cancel",

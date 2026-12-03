@@ -13,15 +13,13 @@ const optionalPan = z
   .nullable()
   .default(null);
 
-// a branch: a town's letters, spaces, - and .
-const optionalBranch = z
+// a bank's or NBFC's branch: a must
+const branchModel = z
   .string()
   .trim()
+  .min(1, "Add the branch.")
   .max(100)
-  .regex(/^[a-zA-Z .-]*$/, "A branch has only letters, spaces, - and .")
-  .transform((v) => (v === "" ? null : v))
-  .nullable()
-  .default(null);
+  .regex(/^[a-zA-Z .-]*$/, "A branch has only letters, spaces, - and .");
 
 // a lender's name: letters, spaces, & . and - when typed; a bank picked from the directory keeps its own digits,
 // brackets, commas and apostrophes ("Bharat Co-operative Bank (Mumbai)")
@@ -39,7 +37,7 @@ export type LenderTypeOfBankModel = z.infer<typeof lenderTypeOfBankModel>;
 // a bank or NBFC: its name and branch, and an NBFC's PAN. Lengths follow lenders: name 150, branch 100, PAN 10
 export const lenderInputModel = z.object({
   name: lenderNameModel,
-  branch: optionalBranch,
+  branch: branchModel,
   type: lenderTypeOfBankModel,
   pan: optionalPan,
 });
@@ -50,7 +48,7 @@ export type LenderInputModel = z.infer<typeof lenderInputModel>;
 export const updateLenderInputModel = z.object({
   id: idModel,
   name: lenderNameModel,
-  branch: optionalBranch,
+  branch: branchModel,
   pan: optionalPan,
 });
 

@@ -67,8 +67,10 @@ export const lenderLabel = (l: { name: string; branch: string | null }) =>
 const panBad = (d: LenderDraft) => d.pan !== "" && !PAN_RE.test(d.pan);
 
 // someone is named, and nothing typed for them is wrong
+// (a bank's or NBFC's branch is a must too)
 export const lenderChosen = (d: LenderDraft) =>
-  d.picked !== null || (d.adding && d.named !== false && d.name.trim() !== "" && !panBad(d));
+  d.picked !== null ||
+  (d.adding && d.named !== false && d.name.trim() !== "" && d.branch.trim() !== "" && !panBad(d));
 
 export const lenderOk = (d: LenderDraft) => lenderChosen(d) && ACCOUNT_RE.test(d.account);
 
@@ -364,11 +366,12 @@ export function LenderEdit({
   const pan = edits.pan ?? lender.pan ?? "";
   const panWrong = pan !== "" && !PAN_RE.test(pan);
   const needsBranch = bankBranch && lender.type === "bank";
-  const noBranch = needsBranch && tried && branch.trim() === "";
+  // (a branch is a must, a bank's or an NBFC's)
+  const noBranch = tried && branch.trim() === "";
 
   async function save() {
     setTried(true);
-    if (name.trim() === "" || panWrong || (needsBranch && branch.trim() === "")) return;
+    if (name.trim() === "" || panWrong || branch.trim() === "") return;
     setFailed(false);
     try {
       const saved = await update.mutateAsync({
@@ -432,12 +435,16 @@ export function LenderEdit({
           ) : (
             <>
               {/* (a loan received: an NBFC's is where it is, as when it's added) */}
-              <span>{bankBranch && lender.type === "nbfc" ? t("location") : t("branch")}</span>
+              <span>
+                {t("branchRequired")}
+                <RequiredMark />
+              </span>
               <input
                 value={branch}
                 maxLength={BRANCH_MAX}
                 onChange={(e) => setEdits((all) => ({ ...all, branch: e.target.value }))}
-                className={input(false)}
+                aria-invalid={noBranch || undefined}
+                className={input(noBranch)}
               />
             </>
           )}
@@ -464,7 +471,9 @@ export function LenderEdit({
         </div>
       )}
       {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
-      {noBranch && <FieldMessage className="mt-0">{t("branchMissing")}</FieldMessage>}
+      {noBranch && (
+        <FieldMessage className="mt-0">{t(needsBranch ? "branchMissing" : "branchTyped")}</FieldMessage>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <button
           type="button"
@@ -646,6 +655,8 @@ function NewNbfcLender({
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState(false);
   const noName = tried && draft.name.trim() === "";
+  // its branch, a must
+  const noBranch = tried && draft.branch.trim() === "";
   // its PAN, when typed, in the shape a PAN has
   const noPan = panBad(draft) && (tried || draft.pan.length === 10);
   const same = (a: string | null | undefined, b: string) =>
@@ -656,7 +667,7 @@ function NewNbfcLender({
 
   async function save() {
     setTried(true);
-    if (draft.name.trim() === "" || panBad(draft)) return;
+    if (draft.name.trim() === "" || draft.branch.trim() === "" || panBad(draft)) return;
     if (existing) return onSaved(existing);
     setFailed(false);
     try {
@@ -692,12 +703,16 @@ function NewNbfcLender({
           />
         </label>
         <label className={fieldRow}>
-          <span>{t("location")}</span>
+          <span>
+            {t("branchRequired")}
+            <RequiredMark />
+          </span>
           <input
             value={draft.branch}
             maxLength={BRANCH_MAX}
             onChange={(e) => onChange({ branch: e.target.value })}
-            className={input(false)}
+            aria-invalid={noBranch || undefined}
+            className={input(noBranch)}
           />
         </label>
         {/* its PAN (optional), as Edit details has it */}
@@ -736,7 +751,8 @@ function NewNbfcLender({
           </button>
         </div>
         {noName && <FieldMessage className="mt-0">{t("nbfcNameMissing")}</FieldMessage>}
-        {!noName && tried && panBad(draft) && (
+        {!noName && noBranch && <FieldMessage className="mt-0">{t("branchTyped")}</FieldMessage>}
+        {!noName && !noBranch && tried && panBad(draft) && (
           <FieldMessage className="mt-0">{t("panBad")}</FieldMessage>
         )}
         {failed && <FieldMessage className="mt-0">{t("saveFailed")}</FieldMessage>}
@@ -974,12 +990,16 @@ export function LenderFields({
               )}
             </label>
             <label className={fieldRow}>
-              <span>{t("branch")}</span>
+              <span>
+                {t("branchRequired")}
+                <RequiredMark />
+              </span>
               <input
                 value={draft.branch}
                 maxLength={BRANCH_MAX}
                 onChange={(e) => onChange({ branch: e.target.value })}
-                className={input(false)}
+                aria-invalid={(tried && draft.branch.trim() === "") || undefined}
+                className={input(tried && draft.branch.trim() === "")}
               />
             </label>
           </div>
@@ -1007,7 +1027,9 @@ export function LenderFields({
             <div className="flex flex-col sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => draft.name.trim() !== "" && !panBad(draft) && setEditingNew(false)}
+                onClick={() =>
+                  draft.name.trim() !== "" && draft.branch.trim() !== "" && !panBad(draft) && setEditingNew(false)
+                }
                 className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
               >
                 {t("done")}

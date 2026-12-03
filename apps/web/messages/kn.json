@@ -1819,6 +1819,7 @@
       "typeBranch": "ಶಾಖೆ ಅಥವಾ ಊರಿನ 2 ಅಕ್ಷರ ಬರೆಯಿರಿ.",
       "branchRequired": "ಶಾಖೆ",
       "branchMissing": "ಶಾಖೆ ಆರಿಸಿ.",
+      "branchTyped": "ಶಾಖೆ ಬರೆಯಿರಿ.",
       "location": "ಸ್ಥಳ (ಐಚ್ಛಿಕ)",
       "nbfcNameMissing": "ಸಾಲದಾತರ ಹೆಸರು ನಮೂದಿಸಿ.",
       "panBad": "PAN ಹೀಗಿರುತ್ತದೆ: ABCDE1234F.",

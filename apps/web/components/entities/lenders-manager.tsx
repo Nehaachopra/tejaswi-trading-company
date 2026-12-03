@@ -213,13 +213,15 @@ export function LenderSheet({
   const [tried, setTried] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const noName = tried && name.trim() === "";
+  // a branch, a must for a bank or an NBFC
+  const noBranch = tried && branch.trim() === "";
   const badPan = pan !== "" && !PAN_RE.test(pan);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setTried(true);
     setFailed(null);
-    if (name.trim() === "" || badPan) return;
+    if (name.trim() === "" || branch.trim() === "" || badPan) return;
     try {
       const saved = lender
         ? await update.mutateAsync({ id: lender.id, name: name.trim(), branch: branch.trim(), pan })
@@ -285,12 +287,16 @@ export function LenderSheet({
           )}
         </label>
         <label className="flex flex-col gap-2.5 text-xs font-semibold">
-          {tf("branch")}
+          <span>
+            {tf("branchRequired")}
+            <RequiredMark />
+          </span>
           <input
             value={branch}
             maxLength={100}
             onChange={(e) => setBranch(e.target.value)}
-            className={input(false)}
+            aria-invalid={noBranch || undefined}
+            className={input(noBranch)}
           />
         </label>
         {type === "nbfc" && (
@@ -306,8 +312,9 @@ export function LenderSheet({
             />
           </label>
         )}
-        {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
         <SubmitButton busy={create.isPending || update.isPending}>{t("save")}</SubmitButton>
+        {noBranch && <FieldMessage className="mt-0">{tf("branchTyped")}</FieldMessage>}
+        {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
       </form>
     </Sheet>
   );
