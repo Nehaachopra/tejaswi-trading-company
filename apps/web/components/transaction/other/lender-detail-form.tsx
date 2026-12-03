@@ -31,7 +31,7 @@ import {
   oldLoanOk,
   type SettleDraft,
 } from "./lender-loan";
-import type { PendingEdit, PendingEntity } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther, useRefusal } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
@@ -67,7 +67,10 @@ export function LenderDetailForm({
   onDraft,
   onEditDraft,
   loan,
+  same,
 }: {
+  // the credit's: never the debit's own (refused in the popup, its fields started again)
+  same?: SameAsOther;
   lenderId?: string;
   // a new one's Bank or NBFC, as picked in Lender type (its row isn't asked again)
   type?: BankLender;
@@ -81,10 +84,15 @@ export function LenderDetailForm({
   onEditDraft?: (edited: PendingEdit) => void;
 }) {
   const { lenders } = useLenders(true);
+  const refusal = useRefusal();
   const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
   if (lenderId && !lender) return null;
   return (
     <LenderDetailBody
+      key={refusal.round}
+      same={same}
+      refused={refusal.refused}
+      onRefused={refusal.refuse}
       lender={lender ?? null}
       preset={type}
       pending={pending}
@@ -107,7 +115,13 @@ function LenderDetailBody({
   onDraft,
   onEditDraft,
   loan,
+  same,
+  refused = false,
+  onRefused,
 }: {
+  same?: SameAsOther;
+  refused?: boolean;
+  onRefused?: () => void;
   lender: {
     id: string;
     type: BankLender;
@@ -171,10 +185,10 @@ function LenderDetailBody({
     }
     const details = { name: name.trim(), branch: branch.trim(), pan: type === "nbfc" ? pan : "" };
     // this name and branch another lender has: refused here
-    const same = (a: string | null, b: string) =>
+    const sameText = (a: string | null, b: string) =>
       (a ?? "").trim().toLowerCase() === b.toLowerCase();
     const clash = (lenders ?? []).some(
-      (l) => l.id !== lender?.id && same(l.name, details.name) && same(l.branch, details.branch),
+      (l) => l.id !== lender?.id && sameText(l.name, details.name) && sameText(l.branch, details.branch),
     );
     // a picked one's changes: handed back as typed, saved only with the entry
     if (onEditDraft && lender) {
@@ -194,19 +208,22 @@ function LenderDetailBody({
         setStep("details");
         return setFailed(t("duplicate"));
       }
+      const made: PendingEntity = {
+        entity: "lender",
+        name: details.name,
+        sub: details.branch || null,
+        input: { kind: "lender", lender: { ...details, type } },
+        draft: { type, ...details } satisfies LenderDraft,
+      };
+      // (the debit's own: refused here, the fields starting again)
+      if (same?.entity(made)) return onRefused?.();
       if (loan)
         loan.onSave(
           loan.side === "credit"
             ? { credit: { ...credit, saved: true, before: null } }
             : { debit: { ...debit, adding: true, saved: true, before: null } },
         );
-      onDraft({
-        entity: "lender",
-        name: details.name,
-        sub: details.branch || null,
-        input: { kind: "lender", lender: { ...details, type } },
-        draft: { type, ...details } satisfies LenderDraft,
-      });
+      onDraft(made);
       return onClose();
     }
     try {
@@ -411,6 +428,7 @@ function LenderDetailBody({
             </FieldMessage>
           )}
           {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
+          {refused && <FieldMessage className="mt-0">{to("errors.sameBoth")}</FieldMessage>}
         </footer>
       </form>
     </Sheet>

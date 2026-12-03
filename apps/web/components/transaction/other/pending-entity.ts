@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { RouterInputs } from "@repo/trpc/client";
 import type { PlaceDraft } from "./rent-details-fields";
 
@@ -44,4 +46,23 @@ export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
   if (!a || !b || a.entity !== b.entity) return false;
   const name = (p: PendingEntity) => `${p.name}|${p.sub ?? ""}`.trim().toLowerCase();
   return name(a) === name(b) || (phoneOf(a) !== "" && phoneOf(a) === phoneOf(b));
+}
+
+// the credit's popup: never the debit's own (a new one just like the debit's new one, or Use them on the debit's
+// ledger). `entity` and `ledger` say when it would be
+export type SameAsOther = { entity: (p: PendingEntity) => boolean; ledger: (id: string) => boolean };
+
+// a popup refusing the debit's own: it stays open, its fields start again (`round`, the form's key), and the reason
+// shows above Save (`refused`)
+export function useRefusal() {
+  const [round, setRound] = useState(0);
+  const [refused, setRefused] = useState(false);
+  return {
+    round,
+    refused,
+    refuse: () => {
+      setRound((r) => r + 1);
+      setRefused(true);
+    },
+  };
 }

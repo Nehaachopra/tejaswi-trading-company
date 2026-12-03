@@ -35,7 +35,7 @@ import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-f
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type PlacesEdit, samePending } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type PlacesEdit, type SameAsOther, samePending } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
 import { placeInput, RupeeBox } from "./rent-details-fields";
 import { type NewLedger, useOtherEntry } from "./state";
@@ -201,6 +201,12 @@ export function JournalLedgerSearch({
     setSameAsOther(false);
     onPick(id, asIndividual);
   };
+  // the credit's popups: never the debit's new one, nor Use them on the debit's ledger (refused in the popup, which
+  // stays open with its fields started again)
+  const sameInPopup: SameAsOther | undefined =
+    side === "credit"
+      ? { entity: (p) => samePending(p, otherNewEntity), ledger: (id) => id === except && !asIndividual }
+      : undefined;
   // a picked landlord's Edit rent details open
   const [editingRent, setEditingRent] = useState(false);
 
@@ -330,12 +336,8 @@ export function JournalLedgerSearch({
   }
 
   // a new entity from its popup: kept as typed, shown as picked, made only with the entry
+  // (the credit's popup refuses the debit's own itself: see `sameInPopup`)
   const madeIt = (p: PendingEntity) => {
-    // (never the other side's new one again)
-    if (samePending(p, otherNewEntity)) {
-      setEntityForm(null);
-      return setSameAsOther(true);
-    }
     setSameAsOther(false);
     onPick(null);
     onMade(null);
@@ -807,6 +809,7 @@ export function JournalLedgerSearch({
       {(entityForm?.entity === "party" || entityForm?.entity === "transporter") &&
         (entityForm.id === "new" || entityForm.id === "pending") && (
           <PartyDetailForm
+            same={sameInPopup}
             transporter={entityForm.entity === "transporter"}
             pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
             // an individual lender's loan: asked on its last part, given back with Save party
@@ -836,6 +839,7 @@ export function JournalLedgerSearch({
       {/* a picked party's details: the same popup, filled with them, saved at once */}
       {entityForm?.entity === "party" && entityForm.id !== "new" && entityForm.id !== "pending" && (
         <PartyDetailForm
+          same={sameInPopup}
           partyId={entityForm.id}
           transporter={false}
           pending={editedOf<PartyPopupDraft>()}
@@ -848,6 +852,7 @@ export function JournalLedgerSearch({
       {/* a landlord or a bank or NBFC: its own form, as a popup too (a new one made with the entry) */}
       {entityForm?.entity === "landlord" && (
         <LandlordDetailForm
+          same={sameInPopup}
           landlordId={
             entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id
           }
@@ -871,6 +876,7 @@ export function JournalLedgerSearch({
       )}
       {entityForm?.entity === "lender" && (
         <LenderDetailForm
+          same={sameInPopup}
           type={lenderType === "bank" || lenderType === "nbfc" ? lenderType : undefined}
           lenderId={
             entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id

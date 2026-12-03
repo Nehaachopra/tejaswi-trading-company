@@ -30,7 +30,7 @@ import {
 } from "../../entities/landlord-sheet";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
-import type { PendingEdit, PendingEntity } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther, useRefusal } from "./pending-entity";
 import { emptyPlace, type PlaceDraft, placeInput, placeOk, placeProblems, RentDetailsFields, RupeeBox, useTakenPlaceNames } from "./rent-details-fields";
 import { Hint } from "~/components/ui/hint";
 
@@ -65,7 +65,10 @@ export function LandlordDetailForm({
   onDraft,
   onEditDraft,
   onUse,
+  same,
 }: {
+  // the credit's: never the debit's own (refused in the popup, its fields started again)
+  same?: SameAsOther;
   landlordId?: string;
   pending?: LandlordPopupDraft;
   onClose: () => void;
@@ -78,6 +81,7 @@ export function LandlordDetailForm({
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
   const read = useLandlord(landlordId ?? null);
+  const refusal = useRefusal();
   const landlord = landlordId ? read.landlord : null;
 
   // editing: their details first (the popup waits for them)
@@ -91,6 +95,10 @@ export function LandlordDetailForm({
     );
   return (
     <LandlordDetailBody
+      key={refusal.round}
+      same={same}
+      refused={refusal.refused}
+      onRefused={refusal.refuse}
       landlordId={landlordId ?? null}
       start={pending ?? (landlord ? draftOf(landlord) : emptyDraft())}
       onClose={onClose}
@@ -111,7 +119,13 @@ function LandlordDetailBody({
   onDraft,
   onEditDraft,
   onUse,
+  same,
+  refused = false,
+  onRefused,
 }: {
+  same?: SameAsOther;
+  refused?: boolean;
+  onRefused?: () => void;
   landlordId: string | null;
   start: LandlordPopupDraft;
   onClose: () => void;
@@ -122,6 +136,7 @@ function LandlordDetailBody({
 }) {
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
+  const to = useTranslations("transactions.other");
   const { create, update, refreshLandlords } = useLandlordActions();
   const [draft, setDraft] = useState<LandlordDraft>(start);
   const [place, setPlaceDraft] = useState<PlaceDraft>(start.place ?? emptyPlace());
@@ -192,7 +207,7 @@ function LandlordDetailBody({
     if (step !== "other") return slide(STEPS[at + 1]!);
     // a new one, with their place: handed back as typed, made only with the entry
     if (onDraft) {
-      onDraft({
+      const made: PendingEntity = {
         entity: "landlord",
         name: titleCase(draft.name.trim()),
         sub: null,
@@ -204,7 +219,10 @@ function LandlordDetailBody({
           openingBalance: Number(balance) > 0 ? Number(balance) : null,
         },
         draft: { ...draft, place, morePlaces, balance } satisfies LandlordPopupDraft,
-      });
+      };
+      // (the debit's own: refused here, the fields starting again)
+      if (same?.entity(made)) return onRefused?.();
+      onDraft(made);
       return onClose();
     }
     // a picked one's changes: handed back as typed, saved only with the entry
@@ -304,6 +322,7 @@ function LandlordDetailBody({
                     <MatchBox
                       ledger={matched}
                       onUse={() => {
+                        if (same?.ledger(matched.id)) return onRefused?.();
                         onUse(matched.id);
                         onClose();
                       }}
@@ -491,6 +510,7 @@ function LandlordDetailBody({
             <SubmitButton busy={create.isPending || update.isPending}>{step === "other" ? tp("saveLandlord") : tp("next")}</SubmitButton>
             {tried[step] && !right[step] && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+            {refused && <FieldMessage className="mt-0">{to("errors.sameBoth")}</FieldMessage>}
           </footer>
         )}
       </form>

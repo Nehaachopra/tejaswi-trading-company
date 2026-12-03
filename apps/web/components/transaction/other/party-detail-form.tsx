@@ -38,7 +38,7 @@ import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
 import type { NewLenderLoan } from "./lender-detail-form";
 import { emptyLenderLoan, emptySettle, type LenderLoanDraft, LenderLoanFields, lenderLoanOk, OldLoanFields, oldLoanOk, type SettleDraft } from "./lender-loan";
-import type { PendingEdit, PendingEntity } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther, useRefusal } from "./pending-entity";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { chip, fieldRow } from "../shared/form-basics";
 
@@ -78,7 +78,10 @@ export function PartyDetailForm({
   onEditDraft,
   onUse,
   loan,
+  same,
 }: {
+  // the credit's: never the debit's own (refused in the popup, its fields started again)
+  same?: SameAsOther;
   partyId?: string;
   pending?: PartyPopupDraft;
   transporter: boolean;
@@ -93,6 +96,7 @@ export function PartyDetailForm({
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
   const read = useParty(partyId ?? "", !!partyId);
+  const refusal = useRefusal();
   const party = partyId ? read.party : null;
   const title = tp(transporter ? "transporter" : "party");
 
@@ -107,6 +111,10 @@ export function PartyDetailForm({
     );
   return (
     <PartyDetailBody
+      key={refusal.round}
+      same={same}
+      refused={refusal.refused}
+      onRefused={refusal.refuse}
       title={title}
       party={party ?? null}
       pending={pending}
@@ -133,7 +141,13 @@ function PartyDetailBody({
   onEditDraft,
   onUse,
   loan,
+  same,
+  refused = false,
+  onRefused,
 }: {
+  same?: SameAsOther;
+  refused?: boolean;
+  onRefused?: () => void;
   loan?: NewLenderLoan;
   title: string;
   party: NonNullable<ReturnType<typeof useParty>["party"]> | null;
@@ -259,6 +273,7 @@ function PartyDetailBody({
       ? draft
       : await sameName.confirm(draft, party?.id ?? null, {
           onUse: (ledger) => {
+            if (same?.ledger(ledger.id)) return onRefused?.();
             onUse(ledger.id);
             onClose();
           },
@@ -273,6 +288,15 @@ function PartyDetailBody({
       };
       // a new one: handed back as typed, made only with the entry
       if (onDraft) {
+        const made: PendingEntity = {
+          entity: transporter ? "transporter" : "party",
+          name: titleCase(sure.name.trim()),
+          sub: null,
+          input: { kind: "party", party: details, openingBalance: hasBalance ? { amount: Number(balance), side: balanceSide! } : null },
+          draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
+        };
+        // (the debit's own: refused here, the fields starting again)
+        if (same?.entity(made)) return onRefused?.();
         // its loan, given back with it
         if (loan)
           loan.onSave(
@@ -280,13 +304,7 @@ function PartyDetailBody({
               ? { credit: { ...credit, saved: true, before: null } }
               : { debit: { ...debit, adding: true, saved: true, before: null } },
           );
-        onDraft({
-          entity: transporter ? "transporter" : "party",
-          name: titleCase(sure.name.trim()),
-          sub: null,
-          input: { kind: "party", party: details, openingBalance: hasBalance ? { amount: Number(balance), side: balanceSide! } : null },
-          draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
-        });
+        onDraft(made);
         return onClose();
       }
       // a picked one's changes: handed back as typed, saved only with the entry
@@ -369,6 +387,7 @@ function PartyDetailBody({
                         <MatchBox
                           ledger={matched}
                           onUse={() => {
+                            if (same?.ledger(matched.id)) return onRefused?.();
                             onUse(matched.id);
                             onClose();
                           }}
@@ -575,6 +594,7 @@ function PartyDetailBody({
                 </FieldMessage>
               )}
               {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+              {refused && <FieldMessage className="mt-0">{to("errors.sameBoth")}</FieldMessage>}
             </footer>
           )}
         </form>
