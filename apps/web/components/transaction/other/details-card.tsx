@@ -17,7 +17,9 @@ export function DetailsCard() {
   const { t, remarks, setRemarks, tried } = useOtherEntry();
   const bad = tried && remarks.trim() === "";
   return (
-    <label className={fieldRow}>
+    // (on a wider screen its box starts where the half-width date row's does, below it, and runs to the card's edge:
+    // its name's side is the date row's, 38% of half the card less the gap)
+    <label className={cn(fieldRow, "sm:grid-cols-[calc(19%-1.035rem)_minmax(0,1fr)]")}>
       <span>
         {t("why")}
         <RequiredMark />
@@ -54,25 +56,22 @@ export function SaveBlock() {
   const today = indiaDay(new Date());
   return (
     <>
-      {/* a whole row as the narration's, so both boxes start at the same place; the date's box kept short */}
-      <label className={cn(fieldRow, "mb-3")}>
+      <label className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
         <span>
           {tc("q.date")}
           <RequiredMark />
         </span>
-        <div className="sm:w-1/2">
-          <DateInput
-            calendar
-            calendarBeside
-            value={day}
-            max={today}
-            // a day after today is left as it was
-            onChange={(d) => setDay(d !== "" && d > today ? day : d)}
-            calendarLabel={tc("q.date")}
-            aria-invalid={(tried && day === "") || undefined}
-            className={input(day === "")}
-          />
-        </div>
+        <DateInput
+          calendar
+          calendarBeside
+          value={day}
+          max={today}
+          // a day after today is left as it was
+          onChange={(d) => setDay(d !== "" && d > today ? day : d)}
+          calendarLabel={tc("q.date")}
+          aria-invalid={(tried && day === "") || undefined}
+          className={input(day === "")}
+        />
       </label>
       <button
         type="button"
