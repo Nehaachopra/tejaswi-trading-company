@@ -450,7 +450,7 @@ function PartyDetailBody({
                       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                         <div className={fieldRow}>
                           <span>{tp("balance")}</span>
-                          <span className="tabular flex min-h-11 items-center">{saved ? rupees(saved.amount) : "—"}</span>
+                          <span className="tabular flex min-h-11 items-center">{rupees(saved?.amount ?? 0)}</span>
                         </div>
                         {saved && (
                           <div className={fieldRow}>
