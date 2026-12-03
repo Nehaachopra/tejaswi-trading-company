@@ -54,27 +54,29 @@ export function SaveBlock() {
   const today = indiaDay(new Date());
   return (
     <>
-      <label className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
+      {/* a whole row as the narration's, so both boxes start at the same place; the date's box kept short */}
+      <label className={cn(fieldRow, "mb-3")}>
         <span>
           {tc("q.date")}
           <RequiredMark />
         </span>
-        <DateInput
-          calendar
-          calendarBeside
-          value={day}
-          max={today}
-          // a day after today is left as it was
-          onChange={(d) => setDay(d !== "" && d > today ? day : d)}
-          calendarLabel={tc("q.date")}
-          aria-invalid={(tried && day === "") || undefined}
-          className={input(day === "")}
-        />
+        <div className="sm:w-1/2">
+          <DateInput
+            calendar
+            calendarBeside
+            value={day}
+            max={today}
+            // a day after today is left as it was
+            onChange={(d) => setDay(d !== "" && d > today ? day : d)}
+            calendarLabel={tc("q.date")}
+            aria-invalid={(tried && day === "") || undefined}
+            className={input(day === "")}
+          />
+        </div>
       </label>
       <button
         type="button"
         data-recheck
-
         onClick={() => void save()}
         disabled={busy}
         aria-busy={busy}
