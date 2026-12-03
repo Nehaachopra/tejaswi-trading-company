@@ -20,6 +20,7 @@ import { categoryError } from "../../product/categories/category-errors";
 import { ProductImage, productTitle } from "../../product/products/product-tile";
 import { PickMenu } from "../pick-menu";
 import { draftInput, draftOk, emptyDraft, GodownFields, type GodownDraft } from "./godown-fields";
+import { Hint } from "~/components/ui/hint";
 
 // whole packs, up to a million
 const QTY_MAX = 1_000_000;
@@ -129,7 +130,7 @@ export function AddGodownSheet({ open, onClose }: { open: boolean; onClose: () =
         // step 2: opening stock, filtered by category and sub-category
         <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 flex-col gap-3 border-b border-chestnut/15 px-5 py-3">
-            <p className="text-sm text-chestnut/80">{t("openingHint")}</p>
+            <Hint className="text-sm">{t("openingHint")}</Hint>
             <div className="flex flex-wrap gap-2">
               <PickMenu
                 label={t("category")}

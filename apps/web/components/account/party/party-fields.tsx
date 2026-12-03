@@ -45,6 +45,7 @@ import { PickMenu } from "../../stock/pick-menu";
 import { fieldRow } from "../../transaction/shared/form-basics";
 import { DISTRICTS } from "./districts";
 import { GST_STATES, type StateCode, stateCodeOf } from "./party-kinds";
+import { Hint } from "~/components/ui/hint";
 
 export type Party = RouterOutputs["accounts"]["party"]["get"];
 
@@ -370,6 +371,7 @@ export function Field({
   className,
   required = false,
   error,
+  hint,
 }: {
   label: string;
   icon?: LucideIcon;
@@ -377,6 +379,8 @@ export function Field({
   className?: string;
   required?: boolean;
   error?: string | false;
+  // a help line under the box, starting where the box starts
+  hint?: React.ReactNode;
 }) {
   const rows = useContext(RowsContext);
   if (rows)
@@ -388,6 +392,7 @@ export function Field({
         </span>
         {children}
         {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+        {hint && <Hint className="text-xs">{hint}</Hint>}
       </label>
     );
   return (
@@ -402,6 +407,7 @@ export function Field({
       {children}
       {/* what's missing or wrong, once Save was tried */}
       {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+      {hint && <Hint className="text-xs">{hint}</Hint>}
     </label>
   );
 }
@@ -1143,9 +1149,9 @@ export function PartyFields({
           until={(heard) => wholePhone(heard, phoneSoFar)}
         />
       </span>
-      <span className={cn("text-xs", phoneBad ? "text-danger" : "text-chestnut/70")}>
+      <Hint bad={phoneBad} className="text-xs">
         {phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
-      </span>
+      </Hint>
     </Field>
   );
 
@@ -1383,7 +1389,7 @@ export function PartyFields({
               />
               <span className="flex flex-col gap-0.5">
                 <span>{t("transportDeclaration")}</span>
-                <span className="text-xs text-chestnut/70">{t("transportDeclarationHint")}</span>
+                <Hint className="text-xs">{t("transportDeclarationHint")}</Hint>
               </span>
             </label>
           )}
@@ -1421,7 +1427,7 @@ export function PartyFields({
                   </Field>
                 )}
               </div>
-              <span className="text-xs text-chestnut/70">{t("paidBeforeHint")}</span>
+              <Hint className="text-xs">{t("paidBeforeHint")}</Hint>
             </div>
           )}
         </section>

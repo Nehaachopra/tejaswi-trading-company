@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, IndianRupee } from "lucide-react";
+import { ChevronLeft, IdCard, IndianRupee } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -45,6 +45,10 @@ type Step = (typeof STEPS)[number];
 // a party's remarks: up to 500 (parties.remarks); a UPI ID up to 255 (party_upi_ids)
 const REMARKS_MAX = 500;
 const UPI_MAX = 255;
+
+// a small transporter's TDS on transport: 20% without a PAN, none with it (section 194C(6), as expenseTdsRate)
+const NO_PAN_TDS = 20;
+const SMALL_TRANSPORTER_TDS = 0;
 
 // an Others entry's party, as a popup over the page (as a product's details card): no type and no photo. Three parts
 // side by side that slide across as a product's Godowns does, Next at the bottom moving on once that part is right:
@@ -163,10 +167,13 @@ function PartyDetailBody({
   // whether each part is right: the personal details, the billing address complete, the TDS within what was paid
   const problems = draftProblems(draft, true, true);
   const right: Record<Step, boolean> = {
-    personal: !matched && Object.entries(problems.party).every(([field, bad]) => field === "upi" || !bad),
+    personal: !matched && Object.entries(problems.party).every(([field, bad]) => field === "upi" || (transporter && field === "pan") || !bad),
     address: !problems.addresses[0] || Object.values(problems.addresses[0]).every((bad) => !bad),
-    other: !tdsBad && !problems.party.upi,
+    other: !tdsBad && !problems.party.upi && !(transporter && problems.party.pan),
   };
+
+  // a transporter's PAN: asked below the trucks box (it may have none); red once Save was tried on a wrong one
+  const panWrong = transporter && tried.other && problems.party.pan;
 
   // the UPI ID they're paid on (one): the first, typed straight in; red once Save was tried on a wrong one
   const upi = draft.upiIds[0]?.upiId ?? "";
@@ -292,7 +299,7 @@ function PartyDetailBody({
                     photo={false}
                     asksEmail={false}
                     asksAddresses={false}
-                    asksPan
+                    asksPan={!transporter}
                     transporter={false}
                     asksRemarks={false}
                   />
@@ -345,23 +352,38 @@ function PartyDetailBody({
                           onChange={(e) => set({ transportDeclaration: e.target.checked })}
                           className="mt-0.5 size-5 shrink-0 accent-chestnut"
                         />
-                        <span className="flex flex-col gap-0.5">
-                          <span>{t("transportDeclaration")}</span>
-                          <span className="text-xs text-chestnut/70">{t("transportDeclarationHint")}</span>
-                        </span>
+                        <span>{t("transportDeclaration")}</span>
                       </label>
                     )}
+                    {/* a transporter's PAN (optional); with the trucks box ticked and no PAN yet, what adding it saves */}
+                    {transporter && (
+                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                        <Field
+                          icon={IdCard}
+                          label={t("pan")}
+                          error={panWrong && t("panBad")}
+                          hint={draft.transportDeclaration && draft.pan.trim() === "" && tp("panCutsTds", { from: NO_PAN_TDS, to: SMALL_TRANSPORTER_TDS })}
+                        >
+                          <input
+                            value={draft.pan}
+                            maxLength={10}
+                            autoCapitalize="characters"
+                            onChange={(e) => set({ pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
+                            placeholder="ABCDE1234F"
+                            aria-invalid={panWrong || undefined}
+                            className={cn("tabular min-h-11 w-full min-w-0 px-3 text-base uppercase placeholder:text-chestnut/60 sm:w-56", fieldClass(panWrong))}
+                          />
+                        </Field>
+                      </div>
+                    )}
                     {asksTds && (
-                      <div className="flex flex-col gap-1.5">
-                        <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                          <Field label={t("paidBefore")}>
-                            <RupeeBox value={draft.paidBefore} onChange={(paidBefore) => set({ paidBefore })} bad={false} />
-                          </Field>
-                          <Field label={t("tdsBefore")} error={tdsBad && t("tdsOver")}>
-                            <RupeeBox value={draft.tdsBefore} onChange={(tdsBefore) => set({ tdsBefore })} bad={tdsBad} />
-                          </Field>
-                        </div>
-                        <span className="text-xs text-chestnut/70">{t("paidBeforeHint")}</span>
+                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                        <Field label={t("paidBefore")} hint={t("paidBeforeHint")}>
+                          <RupeeBox value={draft.paidBefore} onChange={(paidBefore) => set({ paidBefore })} bad={false} />
+                        </Field>
+                        <Field label={t("tdsBefore")} error={tdsBad && t("tdsOver")}>
+                          <RupeeBox value={draft.tdsBefore} onChange={(tdsBefore) => set({ tdsBefore })} bad={tdsBad} />
+                        </Field>
                       </div>
                     )}
                     {/* the UPI ID they're paid on (one), typed straight in */}

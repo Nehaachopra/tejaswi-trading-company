@@ -33,6 +33,7 @@ import {
   upiKey,
 } from "../account/party/party-fields";
 import { partyLabel } from "../account/party/party-kinds";
+import { Hint } from "~/components/ui/hint";
 
 const SHORT_NAME = /^[A-Z0-9][A-Z0-9 &.-]{0,19}$/;
 
@@ -189,9 +190,9 @@ function LandlordFields({
                   className="tabular min-w-0 flex-1 bg-transparent text-base outline-none"
                 />
               </span>
-              <span className={cn("text-xs", phoneBad ? "text-danger" : "text-chestnut/70")}>
+              <Hint bad={phoneBad} className="text-xs">
                 {phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
-              </span>
+              </Hint>
             </Field>
             <Field icon={Mail} label={t("email")}>
               <input

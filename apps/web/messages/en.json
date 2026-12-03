@@ -916,6 +916,7 @@
         "pinBad": "A PIN code has 6 digits.",
         "phoneHint": "Mobile, or landline with STD code",
         "transportDeclaration": "Owns 10 or fewer trucks",
+        "panBad": "A PAN looks like ABCDE1234F.",
         "transportDeclarationHint": "Take this in writing with their PAN. No TDS is then taken.",
         "paidBefore": "Paid so far this year",
         "paidBeforeHint": "Paid outside this app since 1 April, with any TDS.",
@@ -1948,6 +1949,7 @@
       "head": "Type",
       "accountHeading": "Account",
       "partyForm": {
+        "panCutsTds": "Please add their PAN to cut TDS from {from}% to {to}%.",
         "personal": "Personal details",
         "address": "Address details",
         "other": "Other details",

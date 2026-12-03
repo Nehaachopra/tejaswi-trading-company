@@ -21,6 +21,7 @@ import {
 import { PickMenu } from "../../stock/pick-menu";
 import { BANKS } from "./bank-list";
 import { BranchSearch } from "./branch-search";
+import { Hint } from "~/components/ui/hint";
 
 export type BankAccount = RouterOutputs["accounts"]["bank"]["get"];
 
@@ -214,7 +215,7 @@ export function BankFields({
         )}
         {lookup.state === "missing" && <span className="text-xs">{t("notFound")}</span>}
         {lookup.state === "idle" && draft.ifscCode === "" && (
-          <span className="text-xs">{t("ifscHint")}</span>
+          <Hint className="text-xs">{t("ifscHint")}</Hint>
         )}
       </label>
 

@@ -6,6 +6,7 @@ import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { Switch } from "~/components/ui/switch";
 import { useSettingsBoard } from "~/providers/settings";
+import { Hint } from "~/components/ui/hint";
 
 // a financial year as shown: its hyphen doesn't break, so "2026-27" stays on one line
 const shown = (year: string) => year.replace("-", "‑");
@@ -95,7 +96,7 @@ function Toggle({
         <span id={id} className="font-semibold">
           {label}
         </span>
-        <span className="text-sm text-chestnut/70">{hint}</span>
+        <Hint className="text-sm">{hint}</Hint>
       </div>
       <Switch on={on} onFlip={onFlip} labelledBy={id} disabled={busy} />
     </div>

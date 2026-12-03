@@ -7,7 +7,7 @@ import { timestamps } from "../../utils/common/column-type";
 
 // what a party is to us; a party can be several at once (types). customer_supplier is kept only for the old `type`
 // column and is never used in types (a customer and supplier has both)
-export const partyTypeEnum = pgEnum("party_type", ["customer", "supplier", "customer_supplier", "landlord", "lender", "agent", "employee"]);
+export const partyTypeEnum = pgEnum("party_type", ["customer", "supplier", "customer_supplier", "landlord", "lender", "agent", "employee", "transporter"]);
 
 export const partiesTable = pgTable(
   "parties",

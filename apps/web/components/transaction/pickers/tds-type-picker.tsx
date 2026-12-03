@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { cn } from "~/lib/utils";
+import { Hint } from "~/components/ui/hint";
 
 export type TdsType = "rent" | "contract" | "brokerage";
 
@@ -40,7 +41,7 @@ export function TdsTypePicker({
           </button>
         ))}
       </div>
-      <span className="text-xs text-chestnut/70">{t("hint")}</span>
+      <Hint className="text-xs">{t("hint")}</Hint>
     </div>
   );
 }

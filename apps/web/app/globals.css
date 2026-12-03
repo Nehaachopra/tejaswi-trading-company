@@ -8,6 +8,8 @@
      words on a solid toast); always with an icon and words, never colour alone */
   --color-danger: #b42318;
   --color-success: #067647;
+  /* hints (help lines under fields): mustard, 4.7:1 against ivory */
+  --color-mustard: #8a6500;
 
   /* one soft corner for controls and cards (design system: radius-control); never a pill */
   --radius-control: 10px;

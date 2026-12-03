@@ -916,6 +916,7 @@
         "pinBad": "पिन कोड 6 अंकों का होता है।",
         "phoneHint": "मोबाइल, या STD कोड के साथ लैंडलाइन",
         "transportDeclaration": "10 या कम ट्रक के मालिक",
+        "panBad": "PAN ऐसा होता है: ABCDE1234F.",
         "transportDeclarationHint": "PAN के साथ लिखित में लें। तब TDS नहीं कटेगा।",
         "paidBefore": "इस साल अब तक भुगतान",
         "paidBeforeHint": "1 अप्रैल से इस ऐप के बाहर दिया गया, TDS सहित।",
@@ -1948,6 +1949,7 @@
       "head": "प्रकार",
       "accountHeading": "खाता",
       "partyForm": {
+        "panCutsTds": "TDS {from}% से {to}% करने के लिए कृपया उनका PAN जोड़ें।",
         "personal": "व्यक्तिगत विवरण",
         "address": "पते का विवरण",
         "other": "अन्य विवरण",

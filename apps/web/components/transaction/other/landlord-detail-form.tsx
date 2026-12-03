@@ -30,6 +30,7 @@ import {
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
 import type { PendingEdit, PendingEntity } from "./pending-entity";
+import { Hint } from "~/components/ui/hint";
 
 // the three parts, side by side, one showing at a time
 const STEPS = ["personal", "address", "other"] as const;
@@ -253,9 +254,9 @@ function LandlordDetailBody({
                           until={(heard) => wholePhone(heard, phoneSoFar)}
                         />
                       </span>
-                      <span className={cn("text-xs", phoneBad ? "text-danger" : "text-chestnut/70")}>
+                      <Hint bad={phoneBad} className="text-xs">
                         {phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
-                      </span>
+                      </Hint>
                     </Field>
                   </div>
 

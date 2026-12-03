@@ -916,6 +916,7 @@
         "pinBad": "ಪಿನ್ ಕೋಡ್ 6 ಅಂಕಿಗಳದ್ದು.",
         "phoneHint": "ಮೊಬೈಲ್, ಅಥವಾ STD ಕೋಡ್ ಸಹಿತ ಲ್ಯಾಂಡ್‌ಲೈನ್",
         "transportDeclaration": "10 ಅಥವಾ ಕಡಿಮೆ ಟ್ರಕ್‌ಗಳ ಮಾಲೀಕರು",
+        "panBad": "PAN ಹೀಗಿರುತ್ತದೆ: ABCDE1234F.",
         "transportDeclarationHint": "PAN ಜೊತೆ ಬರವಣಿಗೆಯಲ್ಲಿ ಪಡೆಯಿರಿ. ಆಗ TDS ಕಡಿತವಿಲ್ಲ.",
         "paidBefore": "ಈ ವರ್ಷ ಇದುವರೆಗೆ ಪಾವತಿ",
         "paidBeforeHint": "1 ಏಪ್ರಿಲ್‌ನಿಂದ ಈ ಆ್ಯಪ್ ಹೊರಗೆ ಪಾವತಿಸಿದ್ದು, TDS ಸೇರಿ.",
@@ -1948,6 +1949,7 @@
       "head": "ಪ್ರಕಾರ",
       "accountHeading": "ಖಾತೆ",
       "partyForm": {
+        "panCutsTds": "TDS ಅನ್ನು {from}% ರಿಂದ {to}% ಗೆ ಇಳಿಸಲು ದಯವಿಟ್ಟು ಅವರ PAN ಸೇರಿಸಿ.",
         "personal": "ವೈಯಕ್ತಿಕ ವಿವರಗಳು",
         "address": "ವಿಳಾಸದ ವಿವರಗಳು",
         "other": "ಇತರ ವಿವರಗಳು",
