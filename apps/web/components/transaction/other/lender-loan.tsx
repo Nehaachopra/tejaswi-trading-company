@@ -255,12 +255,15 @@ export function LenderLoanFields({
   onChange,
   tried,
   from,
+  afterAccount,
 }: {
   draft: LenderLoanDraft;
   onChange: (patch: Partial<LenderLoanDraft>) => void;
   tried: boolean;
   // the day it was taken: Due back by never before it
   from: string;
+  // rows between the account and Loan type (an old loan's amount left and day taken)
+  afterAccount?: React.ReactNode;
 }) {
   const tl = useTranslations("transactions.lender");
   const tr = useTranslations("transactions.receipt.form");
@@ -269,8 +272,8 @@ export function LenderLoanFields({
   const show = (k: keyof typeof bad) => tried && bad[k];
   return (
     <div className="flex flex-col gap-3">
-      {/* the account number (capitals, digits, / and - only), Loan type beside it */}
-      <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+      {/* each on a whole row: the account number (capitals, digits, / and - only), anything after it, then Loan type */}
+      <div className="grid items-start gap-y-3">
         <label className={fieldRow}>
           <span>
             {tl("account")}
@@ -287,7 +290,8 @@ export function LenderLoanFields({
             className={cn(input(show("account")), "tabular uppercase")}
           />
         </label>
-        {/* how it's paid back, beside it: an accordion, nothing picked to start with */}
+        {afterAccount}
+        {/* how it's paid back: an accordion, nothing picked to start with */}
         <div className={pickRow}>
           <span>
             {tr("loanType")}
@@ -310,7 +314,7 @@ export function LenderLoanFields({
       {/* its terms, once the loan type is picked */}
       {draft.repayment === "emi" ? (
         // EMIs: the EMI and how many
-        <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+        <div className="grid items-start gap-y-3">
           <label className={fieldRow}>
             <span>
               {tr("emiAmount")}
@@ -350,9 +354,10 @@ export function LenderLoanFields({
             draft={draft.terms}
             onChange={(patch) => onChange({ terms: { ...draft.terms, ...patch } })}
             tried={tried}
+            oneToRow
           />
           {/* Due back by, on the app's calendar (its × takes it off) */}
-          <div className="grid gap-x-6 sm:grid-cols-2">
+          <div className="grid">
             <label className={fieldRow}>
               <span>{tc("q.dueOn")}</span>
               <DateInput
@@ -687,46 +692,47 @@ export function OldLoanFields({
 }) {
   const t = useTranslations("transactions.other.loan");
   const tc = useTranslations("transactions.chat");
+  // the account first, then what's left and when it was taken, then Loan type and its terms: each on a whole row
   return (
-    <>
-      <div className="grid items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-        <label className={fieldRow}>
-          <span>
-            {t("amountLeft")}
-            <RequiredMark />
-          </span>
-          <RupeeBox
-            value={draft.amount}
-            onChange={(amount) => onChange({ amount })}
-            bad={red && !(Number(draft.amount) > 0)}
-          />
-        </label>
-        <label className={fieldRow}>
-          <span>
-            {tc("oldLoanTaken")}
-            <RequiredMark />
-          </span>
-          <DateInput
-            value={draft.dated}
-            max={day}
-            onChange={(dated) =>
-              onChange({ dated: dated !== "" && dated > day ? draft.dated : dated })
-            }
-            calendar
-            calendarBeside
-            calendarInFlow
-            calendarLabel={tc("oldLoanTaken")}
-            aria-invalid={(red && draft.dated === "") || undefined}
-            className={input(red && draft.dated === "")}
-          />
-        </label>
-      </div>
-      <LenderLoanFields
-        draft={draft.loan}
-        onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
-        tried={red}
-        from={draft.dated}
-      />
-    </>
+    <LenderLoanFields
+      draft={draft.loan}
+      onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
+      tried={red}
+      from={draft.dated}
+      afterAccount={
+        <>
+          <label className={fieldRow}>
+            <span>
+              {t("amountLeft")}
+              <RequiredMark />
+            </span>
+            <RupeeBox
+              value={draft.amount}
+              onChange={(amount) => onChange({ amount })}
+              bad={red && !(Number(draft.amount) > 0)}
+            />
+          </label>
+          <label className={fieldRow}>
+            <span>
+              {tc("oldLoanTaken")}
+              <RequiredMark />
+            </span>
+            <DateInput
+              value={draft.dated}
+              max={day}
+              onChange={(dated) =>
+                onChange({ dated: dated !== "" && dated > day ? draft.dated : dated })
+              }
+              calendar
+              calendarBeside
+              calendarInFlow
+              calendarLabel={tc("oldLoanTaken")}
+              aria-invalid={(red && draft.dated === "") || undefined}
+              className={input(red && draft.dated === "")}
+            />
+          </label>
+        </>
+      }
+    />
   );
 }

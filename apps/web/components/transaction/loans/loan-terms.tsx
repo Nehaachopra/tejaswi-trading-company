@@ -39,10 +39,13 @@ export function LoanTerms({
   draft,
   onChange,
   tried,
+  oneToRow = false,
 }: {
   draft: LoanDraft;
   onChange: (patch: Partial<LoanDraft>) => void;
   tried: boolean;
+  // each on a whole row (Others' lender loans), never two to a line
+  oneToRow?: boolean;
 }) {
   const t = useTranslations("transactions.loan");
   const bad = loanProblems(draft);
@@ -50,7 +53,11 @@ export function LoanTerms({
 
   return (
     // the rate, and how often it's paid beside it (under it on a phone)
-    <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+    <div
+      className={
+        oneToRow ? "grid items-start gap-y-3" : "grid items-start gap-x-6 gap-y-3 sm:grid-cols-2"
+      }
+    >
       {/* the rate */}
       <label className={fieldRow}>
         <span>
