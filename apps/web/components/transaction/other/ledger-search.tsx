@@ -670,14 +670,6 @@ export function JournalLedgerSearch({
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
                 edited={faceOf(entityEdit)}
-                extra={
-                  <>
-                    <span className="block text-xs opacity-80">{t("editedTag")}</span>
-                    {placesEdit && (
-                      <span className="block text-xs opacity-80">{tp("rentEdited")}</span>
-                    )}
-                  </>
-                }
               />
             ) : entityEdit ? (
               <LenderFace
@@ -685,7 +677,6 @@ export function JournalLedgerSearch({
                 chip={th(picked.head)}
                 branch={entityEdit.sub}
                 loan={lenderLoan}
-                extra={<span className="text-xs opacity-80">{t("editedTag")}</span>}
               />
             ) : (
               <PickedAccount
@@ -694,11 +685,6 @@ export function JournalLedgerSearch({
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
                 loan={lenderLoan}
-                extra={
-                  placesEdit ? (
-                    <span className="block text-xs opacity-80">{tp("rentEdited")}</span>
-                  ) : undefined
-                }
               />
             )}
           </PickedCard>
@@ -1007,7 +993,6 @@ function LenderFace({
   loan?: LenderLoanLines | null;
   extra?: React.ReactNode;
 }) {
-  const t = useTranslations("transactions.other");
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <NameAndType name={name} type={chip} />
@@ -1019,7 +1004,6 @@ function LenderFace({
         </span>
       )}
       {loan && <span className="truncate text-xs">{loan.terms}</span>}
-      {loan?.edited && <span className="text-xs opacity-80">{t("editedTag")}</span>}
       {extra}
     </span>
   );
