@@ -27,7 +27,10 @@ export function PartyFace({
   phone,
   city,
   labels,
+  head,
 }: {
+  // a chip before the rest: the Type its ledger sits under (Others' picked account: Liability, Asset…)
+  head?: string;
   name: string;
   shortName: string | null;
   types: readonly string[];
@@ -37,7 +40,10 @@ export function PartyFace({
   labels?: string[];
 }) {
   const tt = useTranslations("accounts.party.form.types");
-  const chips = labels ?? (types.length ? types : ["none"]).map((r) => tt(r as "none"));
+  const chips = [
+    ...(head ? [head] : []),
+    ...(labels ?? (types.length ? types : ["none"]).map((r) => tt(r as "none"))),
+  ];
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="flex items-center gap-2">

@@ -350,6 +350,9 @@ export function JournalLedgerSearch({
     entityForm?.id === "pending" && madeEntity?.entity === e ? (madeEntity.draft as T) : undefined;
   // a picked one's changes as typed before, for Edit again (none: its saved details)
   const editedOf = <T,>() => (entityEdit ? (entityEdit.draft as T) : undefined);
+  // a picked lender's Bank or NBFC
+  const lenderTypeOf = (l: { masterKey: string | null; referenceId: string | null }) =>
+    entityOf(l) === "lender" ? lenders?.find((x) => x.id === l.referenceId)?.type : undefined;
   // a picked one's changes from its popup: kept in the form, the popup closed
   const edited = (e: PendingEdit) => {
     onEntityEdit(e);
@@ -630,12 +633,21 @@ export function JournalLedgerSearch({
           {madeEntity.entity !== "lender" ? (
             <PartyFace
               {...faceOf(madeEntity)}
+              head={head ? th(head) : undefined}
               types={[]}
               labels={[individual ? tl("lenders.individual") : t(`entities.${madeEntity.entity}`)]}
             />
           ) : (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <NameAndType name={madeEntity.name} type={t(`entities.${madeEntity.entity}`)} />
+              <NameAndType
+                name={madeEntity.name}
+                type={[
+                  ...(head ? [th(head)] : []),
+                  madeEntity.input.kind === "lender"
+                    ? tl(`lenders.${madeEntity.input.lender.type}`)
+                    : t(`entities.${madeEntity.entity}`),
+                ]}
+              />
               {madeEntity.sub && (
                 <span className="flex items-center gap-1 text-xs">
                   <MapPin className="size-3.5 shrink-0" aria-hidden />
@@ -714,7 +726,10 @@ export function JournalLedgerSearch({
               />
             ) : entityEdit ? (
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <NameAndType name={entityEdit.name} type={th(picked.head)} />
+                <NameAndType
+                  name={entityEdit.name}
+                  type={[th(picked.head), ...(lenderTypeOf(picked) ? [tl(`lenders.${lenderTypeOf(picked)!}`)] : [])]}
+                />
                 {entityEdit.sub && (
                   <span className="flex items-center gap-1 text-xs">
                     <MapPin className="size-3.5 shrink-0" aria-hidden />
@@ -890,16 +905,18 @@ export function JournalLedgerSearch({
 }
 
 // a picked ledger as a payment's Paid to shows a party: its name, bold, with its master in a small outlined chip beside
-function NameAndType({ name, type }: { name: string; type: string }) {
+// (more than one: the Type, then the entity's own kind)
+function NameAndType({ name, type }: { name: string; type: string | string[] }) {
+  const chips = (Array.isArray(type) ? type : [type]).filter(Boolean);
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="flex items-center gap-2">
         <span className="min-w-0 truncate font-heading text-base font-bold">{name}</span>
-        {type && (
-          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
-            {type}
+        {chips.map((c) => (
+          <span key={c} className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {c}
           </span>
-        )}
+        ))}
       </span>
     </span>
   );
@@ -929,6 +946,7 @@ function PickedAccount({
   const isParty = entity === "party" || entity === "landlord";
   const { party } = useParty(ledger.referenceId ?? "", isParty);
   const { lenders } = useLenders(true);
+  const tl = useTranslations("transactions.loan");
   if (isParty && party) {
     // as a payment's Paid to shows them: their types in the chips, not the head
     const f = edited ?? {
@@ -939,6 +957,7 @@ function PickedAccount({
     };
     const face = (
       <PartyFace
+        head={master}
         name={f.name}
         shortName={f.shortName}
         types={party.types}
@@ -966,6 +985,9 @@ function PickedAccount({
           <span className="min-w-0 truncate font-heading text-base font-bold">{lender.name}</span>
           <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
             {master}
+          </span>
+          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {tl(`lenders.${lender.type}`)}
           </span>
         </span>
         {lender.branch && (
