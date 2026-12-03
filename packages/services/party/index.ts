@@ -282,24 +282,35 @@ export default class PartyService {
   async nameCheck(rawInput: PartyNameCheckInputModel): Promise<PartyNameCheckModel> {
     const input = partyNameCheckInputModel.parse(rawInput);
     const notThis = input.exceptId ? ne(partiesTable.id, input.exceptId) : undefined;
-    const found =
+    // parties as a pick shows them, with their ledger; `defaultOnly`: the town from their default address
+    const partiesWhere = async (where: SQL | undefined, defaultOnly: boolean, limit: number) => {
+      const rows = await db
+        .selectDistinct({
+          ledgerId: ledgersTable.id,
+          name: partiesTable.name,
+          shortName: partiesTable.shortName,
+          phone: partiesTable.phone,
+          city: partyAddressesTable.city,
+          types: partiesTable.types,
+        })
+        .from(partiesTable)
+        .leftJoin(
+          partyAddressesTable,
+          and(eq(partyAddressesTable.partyId, partiesTable.id), eq(partyAddressesTable.isActive, true), defaultOnly ? eq(partyAddressesTable.isDefault, true) : undefined),
+        )
+        .innerJoin(ledgersTable, and(eq(ledgersTable.referenceTable, REFERENCE), eq(ledgersTable.referenceId, partiesTable.id)))
+        .where(and(where, notThis))
+        .limit(limit);
+      return rows.map((p) => ({ ...p, types: rolesOf(p.types) }));
+    };
+    const sameInTown =
       input.name && input.city
-        ? await db
-            .selectDistinct({
-              ledgerId: ledgersTable.id,
-              name: partiesTable.name,
-              shortName: partiesTable.shortName,
-              phone: partiesTable.phone,
-              city: partyAddressesTable.city,
-              types: partiesTable.types,
-            })
-            .from(partiesTable)
-            .innerJoin(partyAddressesTable, and(eq(partyAddressesTable.partyId, partiesTable.id), eq(partyAddressesTable.isActive, true)))
-            .innerJoin(ledgersTable, and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partiesTable.id)))
-            .where(and(sql`lower(${partiesTable.name}) = lower(${input.name})`, sql`lower(${partyAddressesTable.city}) = lower(${input.city})`, notThis))
-            .limit(3)
+        ? (await partiesWhere(and(sql`lower(${partiesTable.name}) = lower(${input.name})`, sql`lower(${partyAddressesTable.city}) = lower(${input.city})`), false, 3)).map(
+            (p) => ({ ...p, city: p.city ?? input.city }),
+          )
         : [];
-    const sameInTown = found.map((p) => ({ ...p, types: rolesOf(p.types) }));
+    const [phoneOwner] = input.phone ? await partiesWhere(and(eq(partiesTable.phone, input.phone), sql`${partiesTable.type} is distinct from 'landlord'`), true, 1) : [];
+    const [shortNameOwner] = input.shortName ? await partiesWhere(sql`upper(${partiesTable.shortName}) = ${input.shortName}`, true, 1) : [];
     // the short names already used that start like this one
     let freeShortName = input.shortName;
     let shortNameTaken = false;
@@ -312,7 +323,7 @@ export default class PartyService {
       shortNameTaken = taken.has(input.shortName);
       for (let n = 2; taken.has(freeShortName) && n < 1000; n++) freeShortName = input.shortName.slice(0, 20 - String(n).length) + n;
     }
-    return { sameInTown, shortNameTaken, freeShortName };
+    return { sameInTown, phoneOwner: phoneOwner ?? null, shortNameOwner: shortNameOwner ?? null, shortNameTaken, freeShortName };
   }
 
   // the town, district and state saved with this PIN code: the one most addresses with it agree on (the latest of

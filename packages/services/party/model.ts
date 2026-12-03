@@ -235,6 +235,8 @@ export const partyNameCheckInputModel = z.object({
   name: z.string().trim().max(150).default(""),
   city: z.string().trim().max(100).default(""),
   shortName: z.string().trim().toUpperCase().max(20).default(""),
+  // a phone to find its owner by (a landlord's phone is counted apart, so only others' count)
+  phone: z.string().trim().max(20).default(""),
   // the party being edited, which doesn't clash with itself
   exceptId: idModel.nullable().default(null),
 });
@@ -243,21 +245,25 @@ export type PartyNameCheckInputModel = z.infer<typeof partyNameCheckInputModel>;
 
 export const partyNameCheckModel = z.object({
   // each with its ledger (Use them picks it) and types (shown as a pick shows them)
-  sameInTown: z.array(
-    z.object({
-      ledgerId: z.string().uuid(),
-      name: z.string(),
-      shortName: z.string().nullable(),
-      phone: z.string().nullable(),
-      city: z.string(),
-      types: z.array(partyRoleModel),
-    }),
-  ),
+  sameInTown: z.array(z.lazy(() => partyFoundModel)),
+  // who already has the phone, and the short name, asked about (null when nobody, or none asked)
+  phoneOwner: z.lazy(() => partyFoundModel).nullable(),
+  shortNameOwner: z.lazy(() => partyFoundModel).nullable(),
   shortNameTaken: z.boolean(),
   freeShortName: z.string(),
 });
 
 export type PartyNameCheckModel = z.infer<typeof partyNameCheckModel>;
+
+// a party found by a check, as a pick shows it, with its ledger (Use them picks it)
+export const partyFoundModel = z.object({
+  ledgerId: z.string().uuid(),
+  name: z.string(),
+  shortName: z.string().nullable(),
+  phone: z.string().nullable(),
+  city: z.string().nullable(),
+  types: z.array(partyRoleModel),
+});
 
 export const pinPlaceInputModel = z.object({ postalCode: z.string().trim().regex(/^\d{6}$/, "A PIN code is 6 digits.") });
 

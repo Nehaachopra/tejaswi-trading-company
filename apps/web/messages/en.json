@@ -915,7 +915,9 @@
           "addNew": "Add new",
           "needOne": "Add a phone or a short name.",
           "needPhone": "Add a phone.",
-          "shortName": "Short name"
+          "shortName": "Short name",
+          "phoneTaken": "Party with this number exists.",
+          "shortNameTaken": "Party with this short name exists."
         },
         "required": "Fill this in.",
         "pinBad": "A PIN code has 6 digits.",

@@ -142,6 +142,13 @@ export function useShortNameCheck(shortName: string, exceptId: In["party"]["name
   return { check: q.data };
 }
 
+// who already has this phone and this short name (either may be empty: not asked), asked fresh each time
+export function usePartyOwners(phone: string, shortName: string, exceptId: string | null) {
+  const q = trpc.accounts.party.nameCheck.useQuery({ phone, shortName, exceptId }, { enabled: phone !== "" || shortName !== "", staleTime: 0 });
+  const on = phone !== "" || shortName !== "";
+  return { phoneOwner: (on && phone !== "" && q.data?.phoneOwner) || null, shortNameOwner: (on && shortName !== "" && q.data?.shortNameOwner) || null };
+}
+
 // the parties with the same name in the same town, asked fresh each time (a party just added counts)
 export function useSameNameCheck() {
   const utils = trpc.useUtils();
