@@ -412,6 +412,7 @@ export function JournalLedgerSearch({
                   types={l.party.types}
                   phone={l.party.phone}
                   city={l.party.city}
+                  labels={l.transporter ? [t("entities.transporter")] : undefined}
                 />
                 <PartyOwesAside ledger={l} />
               </button>
