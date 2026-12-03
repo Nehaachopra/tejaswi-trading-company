@@ -443,12 +443,9 @@ export function SettleLoanPart({
   onChange,
   tried,
   day,
-  onEditTerms,
 }: {
   // none: a lender added with this entry, not saved yet (no loans, only + New loan)
   lenderId: string | null;
-  // Edit terms on an old loan added, in place of its own popup (a new lender's: its popup's Loan terms)
-  onEditTerms?: () => void;
   draft: SettleDraft;
   onChange: (patch: Partial<SettleDraft>) => void;
   tried: boolean;
@@ -479,7 +476,6 @@ export function SettleLoanPart({
         : "";
   // Change (back to the loans and + New loan) whenever the lender has a loan saved
   const change = () => onChange(emptySettle());
-  const termsText = useTermsText();
   const tag = useTranslations("transactions.other");
   // a picked loan's terms as the form takes them, from the loan as saved
   const draftOf = (l: (typeof all)[number]): LenderLoanDraft => ({
@@ -524,40 +520,11 @@ export function SettleLoanPart({
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("whichHeading")}</h3>
-
-      {/* one picked: its account and terms, what's left on the right, then Change */}
-      {/* (Edit terms beside Change: its terms open under it, kept in the form and changed only with the entry; once
-          changed, the new ones show with Edited) */}
-      {picked && (
-        <PickedCard
-          aside={<span className="shrink-0 tabular font-semibold">{rupees(picked.left)}</span>}
-          more={
-            draft.termsOpen
-              ? undefined
-              : {
-                  label: tloan("editTerms"),
-                  onClick: () =>
-                    onChange({
-                      termsOpen: true,
-                      before: draft,
-                      loan: draft.termsEdited ? draft.loan : draftOf(picked),
-                    }),
-                }
-          }
-          onChange={change}
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">
-              {draft.termsEdited ? draft.loan.account : picked.loanAccountNumber}
-            </span>
-            <span className="text-xs">
-              {draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}
-            </span>
-            {draft.termsEdited && <span className="text-xs opacity-80">{tag("editedTag")}</span>}
-          </span>
-        </PickedCard>
+      {/* (a loan picked or added shows in the lender's own card, with Edit terms and Change there) */}
+      {!picked && !(draft.adding && draft.saved) && (
+        <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("whichHeading")}</h3>
       )}
+
       {picked && draft.termsOpen && (
         <TermsPopup title={tloan("editTerms")} onClose={cancelPicked}>
           <LenderLoanFields
@@ -573,31 +540,6 @@ export function SettleLoanPart({
             nudge={tried && lenderLoanOk(draft.loan, takenDay)}
           />
         </TermsPopup>
-      )}
-
-      {/* one from before the app: "New loan" with Change (none for a new lender: it has no others to pick), then what's
-          left and when it was taken, its account and terms */}
-      {/* one added and saved: as a picked loan, its account and terms, what's left on the right, then Edit terms
-          (opens it again, kept to give back) beside Change (back to the loans; a new lender's has none) */}
-      {draft.adding && draft.saved && (
-        <PickedCard
-          aside={
-            <span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>
-          }
-          more={{
-            label: tloan("editTerms"),
-            onClick: () =>
-              onEditTerms ? onEditTerms() : onChange({ saved: false, before: draft }),
-          }}
-          onChange={all.length > 0 ? change : undefined}
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">
-              {draft.loan.account}
-            </span>
-            <span className="text-xs">{termsText(draft.loan)}</span>
-          </span>
-        </PickedCard>
       )}
 
       {draft.adding && !draft.saved && (
@@ -648,7 +590,9 @@ export function SettleLoanPart({
               <button
                 key={l.id}
                 type="button"
-                onClick={() => onChange({ dueId: l.id, left: l.left, adding: false })}
+                onClick={() =>
+                  onChange({ dueId: l.id, left: l.left, adding: false, loan: draftOf(l) })
+                }
                 className={PICK_ROW}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
