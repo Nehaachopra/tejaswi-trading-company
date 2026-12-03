@@ -30,7 +30,7 @@ import {
 } from "../../entities/landlord-sheet";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
-import { type PendingEdit, type PendingEntity, type SameAsOther, useRefusal } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
 import { emptyPlace, type PlaceDraft, placeInput, placeOk, placeProblems, RentDetailsFields, RupeeBox, useTakenPlaceNames } from "./rent-details-fields";
 import { Hint } from "~/components/ui/hint";
 
@@ -81,7 +81,6 @@ export function LandlordDetailForm({
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
   const read = useLandlord(landlordId ?? null);
-  const refusal = useRefusal();
   const landlord = landlordId ? read.landlord : null;
 
   // editing: their details first (the popup waits for them)
@@ -95,10 +94,7 @@ export function LandlordDetailForm({
     );
   return (
     <LandlordDetailBody
-      key={refusal.round}
       same={same}
-      refused={refusal.refused}
-      onRefused={refusal.refuse}
       landlordId={landlordId ?? null}
       start={pending ?? (landlord ? draftOf(landlord) : emptyDraft())}
       onClose={onClose}
@@ -120,12 +116,8 @@ function LandlordDetailBody({
   onEditDraft,
   onUse,
   same,
-  refused = false,
-  onRefused,
 }: {
   same?: SameAsOther;
-  refused?: boolean;
-  onRefused?: () => void;
   landlordId: string | null;
   start: LandlordPopupDraft;
   onClose: () => void;
@@ -198,6 +190,11 @@ function LandlordDetailBody({
     setTimeout(() => backRefs.current[STEPS.indexOf(to)]?.focus({ preventScroll: true, focusVisible: false } as FocusOptions), 320);
   };
 
+  // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed
+  const refuse = () => {
+    setError(to("errors.sameBoth"));
+    slide("personal");
+  };
   // Next: on to the next part once this one is right; Save landlord on the last
   async function next(e: React.FormEvent) {
     e.preventDefault();
@@ -221,7 +218,7 @@ function LandlordDetailBody({
         draft: { ...draft, place, morePlaces, balance } satisfies LandlordPopupDraft,
       };
       // (the debit's own: refused here, the fields starting again)
-      if (same?.entity(made)) return onRefused?.();
+      if (same?.entity(made)) return refuse();
       onDraft(made);
       return onClose();
     }
@@ -322,13 +319,16 @@ function LandlordDetailBody({
                     <MatchBox
                       ledger={matched}
                       onUse={() => {
-                        if (same?.ledger(matched.id)) return onRefused?.();
+                        if (same?.ledger(matched.id)) return refuse();
                         onUse(matched.id);
                         onClose();
                       }}
                       onChangePhone={() => set({ phone: "" })}
                     />
-                  ) : (
+                  ) : null}
+                  {/* (Use them on the debit's own: why not, here, as the footer is hidden) */}
+                  {matched && error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+                  {matched ? null : (
                     <>
                       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                         <Field label={t("name")} required error={show("name", "personal") && t("required")}>
@@ -510,7 +510,6 @@ function LandlordDetailBody({
             <SubmitButton busy={create.isPending || update.isPending}>{step === "other" ? tp("saveLandlord") : tp("next")}</SubmitButton>
             {tried[step] && !right[step] && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-            {refused && <FieldMessage className="mt-0">{to("errors.sameBoth")}</FieldMessage>}
           </footer>
         )}
       </form>

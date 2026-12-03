@@ -38,7 +38,7 @@ import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
 import type { NewLenderLoan } from "./lender-detail-form";
 import { emptyLenderLoan, emptySettle, type LenderLoanDraft, LenderLoanFields, lenderLoanOk, OldLoanFields, oldLoanOk, type SettleDraft } from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type SameAsOther, useRefusal } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { chip, fieldRow } from "../shared/form-basics";
 
@@ -96,7 +96,6 @@ export function PartyDetailForm({
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
   const read = useParty(partyId ?? "", !!partyId);
-  const refusal = useRefusal();
   const party = partyId ? read.party : null;
   const title = tp(transporter ? "transporter" : "party");
 
@@ -111,10 +110,7 @@ export function PartyDetailForm({
     );
   return (
     <PartyDetailBody
-      key={refusal.round}
       same={same}
-      refused={refusal.refused}
-      onRefused={refusal.refuse}
       title={title}
       party={party ?? null}
       pending={pending}
@@ -142,12 +138,8 @@ function PartyDetailBody({
   onUse,
   loan,
   same,
-  refused = false,
-  onRefused,
 }: {
   same?: SameAsOther;
-  refused?: boolean;
-  onRefused?: () => void;
   loan?: NewLenderLoan;
   title: string;
   party: NonNullable<ReturnType<typeof useParty>["party"]> | null;
@@ -251,6 +243,11 @@ function PartyDetailBody({
     setTimeout(() => backRefs.current[steps.indexOf(to)]?.focus({ preventScroll: true, focusVisible: false } as FocusOptions), 320);
   };
 
+  // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed
+  const refuse = () => {
+    setError(to("errors.sameBoth"));
+    slide("personal");
+  };
   // Next: on to the next part once this one is right; Save party on the last
   async function next(e: React.FormEvent) {
     e.preventDefault();
@@ -273,7 +270,7 @@ function PartyDetailBody({
       ? draft
       : await sameName.confirm(draft, party?.id ?? null, {
           onUse: (ledger) => {
-            if (same?.ledger(ledger.id)) return onRefused?.();
+            if (same?.ledger(ledger.id)) return refuse();
             onUse(ledger.id);
             onClose();
           },
@@ -296,7 +293,7 @@ function PartyDetailBody({
           draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
         };
         // (the debit's own: refused here, the fields starting again)
-        if (same?.entity(made)) return onRefused?.();
+        if (same?.entity(made)) return refuse();
         // its loan, given back with it
         if (loan)
           loan.onSave(
@@ -384,15 +381,19 @@ function PartyDetailBody({
                     onlyPhone={!!matched}
                     belowPhone={
                       matched && (
+                        <>
                         <MatchBox
                           ledger={matched}
                           onUse={() => {
-                            if (same?.ledger(matched.id)) return onRefused?.();
+                            if (same?.ledger(matched.id)) return refuse();
                             onUse(matched.id);
                             onClose();
                           }}
                           onChangePhone={() => setDraft((d) => ({ ...d, phone: "" }))}
                         />
+                        {/* (Use them on the debit's own: why not, here, as the footer is hidden) */}
+                        {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+                        </>
                       )
                     }
                     asksTypes={false}
@@ -594,7 +595,6 @@ function PartyDetailBody({
                 </FieldMessage>
               )}
               {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-              {refused && <FieldMessage className="mt-0">{to("errors.sameBoth")}</FieldMessage>}
             </footer>
           )}
         </form>

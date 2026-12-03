@@ -31,7 +31,7 @@ import {
   oldLoanOk,
   type SettleDraft,
 } from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type SameAsOther, useRefusal } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
 
 // lengths follow lenders: name 150, branch 100, PAN 10
 const MAX = { name: 150, branch: 100, pan: 10 };
@@ -84,15 +84,11 @@ export function LenderDetailForm({
   onEditDraft?: (edited: PendingEdit) => void;
 }) {
   const { lenders } = useLenders(true);
-  const refusal = useRefusal();
   const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
   if (lenderId && !lender) return null;
   return (
     <LenderDetailBody
-      key={refusal.round}
       same={same}
-      refused={refusal.refused}
-      onRefused={refusal.refuse}
       lender={lender ?? null}
       preset={type}
       pending={pending}
@@ -116,12 +112,8 @@ function LenderDetailBody({
   onEditDraft,
   loan,
   same,
-  refused = false,
-  onRefused,
 }: {
   same?: SameAsOther;
-  refused?: boolean;
-  onRefused?: () => void;
   lender: {
     id: string;
     type: BankLender;
@@ -171,6 +163,11 @@ function LenderDetailBody({
   const noBranch = type === "bank" && branch.trim() === "";
   const wrong = noName || badPan || noBranch;
 
+  // the debit's own (the credit's popup): said above Save, back on the lender's details with everything kept as typed
+  const refuse = () => {
+    setFailed(to("errors.sameBoth"));
+    setStep("details");
+  };
   // Save lender: added, or its details changed (its type stays as it was set)
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -216,7 +213,7 @@ function LenderDetailBody({
         draft: { type, ...details } satisfies LenderDraft,
       };
       // (the debit's own: refused here, the fields starting again)
-      if (same?.entity(made)) return onRefused?.();
+      if (same?.entity(made)) return refuse();
       if (loan)
         loan.onSave(
           loan.side === "credit"
@@ -428,7 +425,6 @@ function LenderDetailBody({
             </FieldMessage>
           )}
           {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}
-          {refused && <FieldMessage className="mt-0">{to("errors.sameBoth")}</FieldMessage>}
         </footer>
       </form>
     </Sheet>

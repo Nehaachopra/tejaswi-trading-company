@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import type { RouterInputs } from "@repo/trpc/client";
 import type { PlaceDraft } from "./rent-details-fields";
 
@@ -52,17 +50,3 @@ export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
 // ledger). `entity` and `ledger` say when it would be
 export type SameAsOther = { entity: (p: PendingEntity) => boolean; ledger: (id: string) => boolean };
 
-// a popup refusing the debit's own: it stays open, its fields start again (`round`, the form's key), and the reason
-// shows above Save (`refused`)
-export function useRefusal() {
-  const [round, setRound] = useState(0);
-  const [refused, setRefused] = useState(false);
-  return {
-    round,
-    refused,
-    refuse: () => {
-      setRound((r) => r + 1);
-      setRefused(true);
-    },
-  };
-}
