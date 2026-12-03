@@ -2,7 +2,7 @@
 
 import { IndianRupee, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ClearButton } from "~/components/ui/clear-button";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -412,8 +412,11 @@ export function NewLoanPart({
         <PickedCard
           more={{
             label: tloan("editTerms"),
-            onClick: () =>
-              onEditTerms ? onEditTerms() : onChange({ saved: false, before: draft }),
+            onClick: () => {
+              setClosed(false);
+              if (onEditTerms) onEditTerms();
+              else onChange({ saved: false, before: draft });
+            },
           }}
         >
           {/* (an individual's has no account: its terms alone) */}
@@ -439,24 +442,27 @@ export function NewLoanPart({
     onChange(emptyLenderLoan(draft.individual));
     setClosed(true);
   };
-  if (closed)
-    return (
+  // not saved yet: the Loans heading, + New loan under it (opening the terms again once closed), and the terms popup
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className={cn(SECTION_TITLE, "pt-2")}>{tl("whichHeading")}</h3>
       <div className="flex flex-col items-start gap-1.5">
         <button type="button" onClick={() => setClosed(false)} className={ADD_ON_IVORY}>
-          <Plus className="size-4" aria-hidden /> {tr("loanTermsHeading")}
+          <Plus className="size-4" aria-hidden /> {tl("add")}
         </button>
-        {tried && <FieldMessage className="mt-0">{t("missing.loan")}</FieldMessage>}
+        {tried && closed && <FieldMessage className="mt-0">{t("missing.loan")}</FieldMessage>}
       </div>
-    );
-  return (
-    <TermsPopup title={draft.before ? t("editLoanTerms") : tr("loanTermsHeading")} onClose={cancel}>
-      <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
-      <TermsButtons
-        onSave={save}
-        wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
-        nudge={tried && lenderLoanOk(draft, day)}
-      />
-    </TermsPopup>
+      {!closed && (
+        <TermsPopup title={draft.before ? t("editLoanTerms") : tr("loanTermsHeading")} onClose={cancel}>
+          <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
+          <TermsButtons
+            onSave={save}
+            wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
+            nudge={tried && lenderLoanOk(draft, day)}
+          />
+        </TermsPopup>
+      )}
+    </div>
   );
 }
 
@@ -503,6 +509,15 @@ export function SettleLoanPart({
   const q = search.trim().toLowerCase();
   const shown = all.filter((l) => q === "" || nameOfLoan(l).toLowerCase().includes(q));
   const picked = all.find((l) => l.id === draft.dueId);
+  // a lender (bank, NBFC or individual) with no open loan: + New loan's popup opens by itself, as a credited lender's
+  // Loan terms do (once: closed, the list's + New loan opens it again)
+  const [autoOpened, setAutoOpened] = useState(false);
+  const noLoans = whose !== null && !loading && !!loans && all.length === 0;
+  useEffect(() => {
+    if (autoOpened || !noLoans || draft.adding || draft.dueId !== null) return;
+    setAutoOpened(true);
+    onChange({ ...emptySettle(individual), adding: true });
+  }, [autoOpened, noLoans, draft.adding, draft.dueId, individual, onChange]);
   // a loan's terms in words: its EMIs, or its rate and how often
   const termsOf = (l: (typeof all)[number]) =>
     l.emiAmount !== null
