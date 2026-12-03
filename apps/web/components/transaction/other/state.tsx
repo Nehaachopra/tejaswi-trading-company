@@ -86,12 +86,6 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   useEffect(() => {
     if (!creditNewLender) setCreditLoan(emptyLenderLoan(creditIndividual));
   }, [creditId, creditNewLender, creditIndividual]);
-  // the debit picked as the credit: the credit starts again (never the same ledger on both sides, but for a lender's:
-  // a new loan credited, another of its loans settled)
-  useEffect(() => {
-    if (creditId !== null && creditId === debitId && ledgers?.find((l) => l.id === creditId)?.masterKey !== "lenders" && !(debitIndividual && creditIndividual))
-      setCreditId(null);
-  }, [debitId, creditId, ledgers, debitIndividual, creditIndividual]);
 
   // what's typed, worked out
   const value = Number(amount) || 0;
@@ -113,18 +107,21 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // (an individual's too)
   const debitIsLender = !!debitLender || debitNewLender || (debitIndividual && !!debit);
   const creditIsLender = !!creditLender || creditNewLender || (creditIndividual && !!credit);
-  // a new ledger (or a new party, transporter, landlord or lender) on both sides that is the same one: neither side
-  // is done, whichever was made first
+  // the same ledger on both sides (one picked, or a new ledger, party, transporter, landlord or lender made the same on
+  // both): either side takes it, and the credit's Next says so. A lender's (or individual's) may be on both, for two
+  // of its loans: a new one credited, another settled
+  const twoLoans = (!!debitLender && debitLender === creditLender) || (debitIndividual && creditIndividual);
   const sameNew =
     (!!newDebit && !!newCredit && newDebit.name.trim().toLowerCase() === newCredit.name.trim().toLowerCase()) ||
-    samePending(newDebitEntity, newCreditEntity);
+    samePending(newDebitEntity, newCreditEntity) ||
+    (debitId !== null && debitId === creditId && !twoLoans);
   // one lender on both sides: its new loan's account never the one the debit settles
   const sameLoan =
     !!debitLender &&
     debitLender === creditLender &&
     creditLoan.account.trim() !== "" &&
     creditLoan.account.trim().toUpperCase() === debitSettle.loan.account.trim().toUpperCase();
-  const debitDone = (((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit)) && !sameNew;
+  const debitDone = (((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit));
   const creditDone = (((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) || newDone(newCredit)) && !sameNew && !sameLoan;
   // a lender debited: never more than is left on the loan it settles
   const cap = debitIsLender ? settleCap(debitSettle) : null;
@@ -204,7 +201,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
   const missingOf = (s: OtherStep) => {
     if (s === "details") return t("missing.remarks");
-    if ((s === "debit" || s === "credit") && sameNew) return t("errors.sameBoth");
+    if (s === "credit" && sameNew) return t("errors.sameBoth");
     if (s === "credit" && sameLoan) return t("errors.sameLoan");
     if (s === "amount") return overCap ? t("loan.onlyCan", { amount: rupees(cap!) }) : t("missing.amount");
     // (a loan filled in but its terms not saved: Save them first)

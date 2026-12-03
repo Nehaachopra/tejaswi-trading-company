@@ -129,13 +129,11 @@ export function JournalLedgerSearch({
     setDebitSettle,
     markStarted,
     newDebit,
-    newCredit,
     newDebitEntity,
-    newCreditEntity,
   } = useOtherEntry();
-  // the other side's new ledger or new entity: this side can't be the same one
-  const otherNew = side === "credit" ? newDebit : newCredit;
-  const otherNewEntity = side === "credit" ? newDebitEntity : newCreditEntity;
+  // the credit: never the debit's new ledger or new entity (the debit takes anything; the credit's Next checks again)
+  const otherNew = side === "credit" ? newDebit : null;
+  const otherNewEntity = side === "credit" ? newDebitEntity : null;
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const tp = useTranslations("transactions.other.partyForm");
