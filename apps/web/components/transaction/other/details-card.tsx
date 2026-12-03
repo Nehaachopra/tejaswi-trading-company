@@ -28,13 +28,18 @@ export function DetailsCard() {
           setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
         }
       >
-        <input
+        {/* two lines on a phone, one on a wider screen; one paragraph (Enter adds no line) */}
+        <textarea
+          rows={2}
           value={remarks}
           maxLength={REMARKS_MAX}
           placeholder={t("whyHint")}
-          onChange={(e) => setRemarks(e.target.value)}
+          onChange={(e) => setRemarks(e.target.value.replace(/[\r\n]+/g, " "))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
           aria-invalid={bad || undefined}
-          className={input(bad)}
+          className={cn(input(bad), "block resize-none py-2.5 leading-6 sm:h-11 sm:min-h-0")}
         />
       </MicField>
     </label>
