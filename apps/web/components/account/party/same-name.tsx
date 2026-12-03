@@ -148,7 +148,7 @@ function SameNamePopup({
         </div>
         <p className="text-sm">{t(phoneOnly ? "tellApartPhone" : "tellApart")}</p>
         <FieldRows>
-          <Field label={tf("phone")} error={tried && phoneBad && tf("phoneBad")}>
+          <Field label={tf("phoneRequired")} error={tried && phoneBad && tf("phoneBad")}>
             <span className={cn("flex min-h-11 min-w-0 items-center gap-2 px-3", fieldClass(tried && (missing || phoneBad)))}>
               <span className="text-chestnut/70">+91</span>
               <input
@@ -162,7 +162,7 @@ function SameNamePopup({
             </span>
           </Field>
           {!phoneOnly && (
-            <Field label={tf("shortName")}>
+            <Field label={t("shortName")}>
               <input
                 value={shortName}
                 maxLength={20}

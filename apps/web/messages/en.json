@@ -914,7 +914,8 @@
           "use": "Use them",
           "addNew": "Add new",
           "needOne": "Add a phone or a short name.",
-          "needPhone": "Add a phone."
+          "needPhone": "Add a phone.",
+          "shortName": "Short name"
         },
         "required": "Fill this in.",
         "pinBad": "A PIN code has 6 digits.",
