@@ -186,7 +186,13 @@ export function JournalLedgerSearch({
   };
 
   // the Type picked: the list starts again under it; a new one being added moves under it
-  const pickHead = (h: Head) => setHead(h);
+  // another Type: the choices made under the one before (Account type, Entity type) start again
+  const pickHead = (h: Head) => {
+    if (h === head) return;
+    setHead(h);
+    setKind(null);
+    setEntity(null);
+  };
 
   // Save: a name typed that no ledger has (cash and banks too, asked of the server), then it shows as picked
   async function saveName() {
@@ -275,8 +281,9 @@ export function JournalLedgerSearch({
                 places={(["entity", "none"] as const).map((k) => ({ id: k, name: t(k === "entity" ? "entityYes" : "entityNo"), disabled: false }))}
                 value={kind}
                 onPick={(k) => {
+                  // another Account type: Entity type starts again
+                  if (k !== kind) setEntity(null);
                   setKind(k);
-                  if (k === "none") setEntity(null);
                 }}
                 invalid={tried && kind === null}
               />
@@ -302,13 +309,6 @@ export function JournalLedgerSearch({
 
       {/* Account: the search and list under it, or the new one, or the one picked */}
       {((canList && listing) || isNew || made || madeEntity || picked) && <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("accountHeading")}</h3>}
-
-      {/* a new one: "New debit account" (or credit), Change going back to the list */}
-      {isNew && (
-        <PickedCard oneLine onChange={change}>
-          <span className="min-w-0 flex-1 truncate font-semibold">{t(side === "debit" ? "newDebit" : "newCredit")}</span>
-        </PickedCard>
-      )}
 
       {/* the search, only while choosing, once the head is picked */}
       {listing && canList && (
@@ -354,14 +354,14 @@ export function JournalLedgerSearch({
             </>
           )}
 
-          {/* + New ledger, or an entity's own (its form opens as a popup) */}
+          {/* + Add new ledger, or (an entity picked under Asset or Liability) the entity's own, its form a popup */}
           <div className={PICK_NEW}>
             <button
               type="button"
-              onClick={kind === "entity" && entity ? () => setEntityForm({ entity, id: "new" }) : startNew}
+              onClick={entityHead && kind === "entity" && entity ? () => setEntityForm({ entity, id: "new" }) : startNew}
               className={ADD_ON_IVORY}
             >
-              <Plus className="size-4" aria-hidden /> {kind === "entity" && entity ? t(`addEntity.${entity}`) : t("addLedger")}
+              <Plus className="size-4" aria-hidden /> {entityHead && kind === "entity" && entity ? t(`addEntity.${entity}`) : t("addLedger")}
             </button>
           </div>
         </div>
