@@ -11,7 +11,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { NumberInput } from "~/components/ui/number-input";
 import { Sheet } from "~/components/ui/sheet";
 import { toast } from "~/components/ui/toast";
-import { titleCase } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty, usePartyActions } from "~/providers/accounts";
 import { useSettings } from "~/providers/settings";
@@ -150,11 +150,18 @@ function PartyDetailBody({
     setDraft((d) => ({ ...d, ...patch }));
   };
   const [error, setError] = useState<string | null>(null);
-  // a new one only: what's between us on 1 April, and which way (asked once an amount is typed; nothing picked for you)
-  const [balance, setBalance] = useState(pending?.balance ?? "");
-  const [balanceSide, setBalanceSide] = useState<"debit" | "credit" | null>(pending?.balanceSide ?? null);
-  const hasBalance = !!onDraft && Number(balance) > 0;
+  // what's between us on 1 April, and which way (asked once an amount is typed; nothing picked for you): a new one's as
+  // typed, one being edited starts from what's saved. It changes only while it's their only entry (`balanceLocked`:
+  // then it's shown, not asked)
+  const saved = party?.openingBalance ?? null;
+  const [balance, setBalance] = useState(pending?.balance ?? (saved ? String(saved.amount) : ""));
+  const [balanceSide, setBalanceSide] = useState<"debit" | "credit" | null>(pending?.balanceSide ?? saved?.side ?? null);
+  const balanceLocked = !!party?.hasEntries;
+  const hasBalance = !balanceLocked && Number(balance) > 0;
   const sideMissing = hasBalance && balanceSide === null;
+  // an edit's balance, when it's not what's saved: null takes it off
+  const balanceChanged =
+    !!party && !balanceLocked && (hasBalance ? !saved || saved.amount !== Number(balance) || saved.side !== balanceSide : !!saved);
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
   const [step, setStep] = useState<Step>("personal");
@@ -236,7 +243,17 @@ function PartyDetailBody({
       }
       // a picked one's changes: handed back as typed, saved only with the entry
       if (onEditDraft && party) {
-        onEditDraft({ entity: transporter ? "transporter" : "party", name: titleCase(draft.name.trim()), sub: null, input: { kind: "party", party: { id: party.id, ...details } }, draft });
+        onEditDraft({
+          entity: transporter ? "transporter" : "party",
+          name: titleCase(draft.name.trim()),
+          sub: null,
+          input: {
+            kind: "party",
+            party: { id: party.id, ...details },
+            ...(balanceChanged ? { openingBalance: hasBalance ? { amount: Number(balance), side: balanceSide! } : null } : {}),
+          },
+          draft: { ...draft, balance, balanceSide } satisfies PartyPopupDraft,
+        });
         return onClose();
       }
       const saved = party ? await update.mutateAsync({ id: party.id, ...details }) : await create.mutateAsync(details);
@@ -427,8 +444,23 @@ function PartyDetailBody({
                         />
                       </Field>
                     </div>
-                    {/* a new one: what's between us on 1 April, then which way once an amount is typed */}
-                    {onDraft && (
+                    {/* what's between us on 1 April, then which way once an amount is typed; shown as plain text once
+                        they have other entries (it can't change then) */}
+                    {balanceLocked && (
+                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                        <div className={fieldRow}>
+                          <span>{tp("balance")}</span>
+                          <span className="tabular flex min-h-11 items-center">{saved ? rupees(saved.amount) : "—"}</span>
+                        </div>
+                        {saved && (
+                          <div className={fieldRow}>
+                            <span>{tp("balanceSide")}</span>
+                            <span className="flex min-h-11 items-center">{tp(saved.side === "debit" ? "theyOweUs" : "weOweThem")}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {!balanceLocked && (
                       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                         <Field label={tp("balance")}>
                           <RupeeBox

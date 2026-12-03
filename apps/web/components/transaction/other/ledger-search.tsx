@@ -17,7 +17,7 @@ import { useLenders } from "~/providers/entities";
 import { SignedAmount } from "../../account/signed-amount";
 import { HeadEdit } from "../pickers/ledger-picker";
 import { PartyFace } from "../pickers/party-finder";
-import { Field, FieldRows, type PartyDraft, SECTION_TITLE } from "../../account/party/party-fields";
+import { Field, FieldRows, SECTION_TITLE } from "../../account/party/party-fields";
 
 import { pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
@@ -581,7 +581,7 @@ export function JournalLedgerSearch({
         <PartyDetailForm
           partyId={entityForm.id}
           transporter={false}
-          pending={editedOf<PartyDraft>()}
+          pending={editedOf<PartyPopupDraft>()}
           onClose={() => setEntityForm(null)}
           onSaved={() => void entitySaved()}
           onEditDraft={edited}

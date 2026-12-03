@@ -55,7 +55,14 @@ export default class OtherService {
     const id = e.kind === "party" ? e.party.id : e.kind === "landlord" ? e.landlord.id : e.lender.id;
     const [ledger] = await tx.select({ referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
     if (ledger?.referenceId !== id) throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this ledger's." });
-    if (e.kind === "party") return this.parties.updateIn(tx, e.party, actor);
+    if (e.kind === "party") {
+      await this.parties.updateIn(tx, e.party, actor);
+      if (e.openingBalance !== undefined) {
+        const [l] = await tx.select({ name: ledgersTable.name }).from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
+        await this.accounts.setOpeningBalance(tx, { id: ledgerId, name: l!.name }, e.openingBalance && { ...e.openingBalance, date: fyStart() }, actor);
+      }
+      return;
+    }
     if (e.kind === "landlord") return this.landlords.updateIn(tx, e.landlord);
     await this.lenders.updateIn(tx, e.lender);
   }

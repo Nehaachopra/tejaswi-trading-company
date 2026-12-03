@@ -46,7 +46,12 @@ export type NewLedgerModel = z.infer<typeof newLedgerModel>;
 
 // a picked entity's details changed in its popup: kept in the form, changed only when the entry is saved
 const entityEditModel = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("party"), party: updatePartyInputModel }),
+  z.object({
+    kind: z.literal("party"),
+    party: updatePartyInputModel,
+    // left out, their balance on 1 April stays; null takes it off (it changes only while it's their only entry)
+    openingBalance: z.object({ amount: amountModel, side: z.enum(["debit", "credit"]) }).nullable().optional(),
+  }),
   z.object({ kind: z.literal("landlord"), landlord: updateLandlordInputModel }),
   z.object({ kind: z.literal("lender"), lender: updateLenderInputModel }),
 ]);
