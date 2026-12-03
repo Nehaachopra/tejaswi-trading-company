@@ -165,38 +165,28 @@ function TermsPopup({
 }
 
 function TermsButtons({
-  onCancel,
   onSave,
   wrong,
   nudge,
 }: {
-  onCancel: () => void;
   onSave: () => void;
   wrong: string | null;
   nudge: boolean;
 }) {
   const t = useTranslations("transactions.other");
+  // Save alone, the popup's whole width (its × is the way out without saving)
   return (
-    <div className="flex flex-col items-end gap-1.5">
-      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
-        >
-          {t("cancel")}
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          className={cn(
-            "min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto",
-            nudge && "ring-2 ring-danger ring-offset-2 ring-offset-ivory",
-          )}
-        >
-          {t("saveName")}
-        </button>
-      </div>
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={onSave}
+        className={cn(
+          "min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory",
+          nudge && "ring-2 ring-danger ring-offset-2 ring-offset-ivory",
+        )}
+      >
+        {t("saveName")}
+      </button>
       {(wrong ?? nudge) && (
         <FieldMessage className="mt-0">{wrong ?? t("loan.saveFirst")}</FieldMessage>
       )}
@@ -425,7 +415,6 @@ export function NewLoanPart({
     <TermsPopup title={tr("loanTermsHeading")} onClose={cancel}>
       <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
       <TermsButtons
-        onCancel={cancel}
         onSave={save}
         wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
         nudge={tried && lenderLoanOk(draft, day)}
@@ -534,7 +523,6 @@ export function SettleLoanPart({
             from={takenDay}
           />
           <TermsButtons
-            onCancel={cancelPicked}
             onSave={savePicked}
             wrong={mine && !lenderLoanOk(draft.loan, takenDay) ? tag("missing.loan") : null}
             nudge={tried && lenderLoanOk(draft.loan, takenDay)}
@@ -552,7 +540,6 @@ export function SettleLoanPart({
           <TermsPopup title={t("add")} onClose={cancelOld}>
             <OldLoanFields draft={draft} onChange={onChange} red={red} day={day} />
             <TermsButtons
-              onCancel={cancelOld}
               onSave={saveOld}
               wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null}
               nudge={tried && oldLoanOk(draft, day)}
