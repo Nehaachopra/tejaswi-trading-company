@@ -10,8 +10,16 @@ import { DateInput } from "~/components/ui/date-input";
 import { MicButton } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
+import { Sheet } from "~/components/ui/sheet";
 import { fieldClass } from "~/components/ui/card-form";
-import { ADD_ON_IVORY, PICK_LIST, PICK_NEW, PICK_ROW, PICK_SEARCH, PICK_TWO_COLUMNS } from "~/components/ui/page-styles";
+import {
+  ADD_ON_IVORY,
+  PICK_LIST,
+  PICK_NEW,
+  PICK_ROW,
+  PICK_SEARCH,
+  PICK_TWO_COLUMNS,
+} from "~/components/ui/page-styles";
 import { rupees } from "~/lib/format";
 import { wordsToNumber } from "~/lib/number-words";
 import { cn } from "~/lib/utils";
@@ -66,13 +74,27 @@ export const lenderLoanProblems = (d: LenderLoanDraft, from: string) => {
     emiCount: d.repayment === "emi" && !(Number(d.emiCount) > 0),
   };
 };
-export const lenderLoanOk = (d: LenderLoanDraft, from: string) => !Object.values(lenderLoanProblems(d, from)).some(Boolean);
+export const lenderLoanOk = (d: LenderLoanDraft, from: string) =>
+  !Object.values(lenderLoanProblems(d, from)).some(Boolean);
 
 // as the API takes it
 export const lenderLoanInput = (d: LenderLoanDraft) =>
   d.repayment === "emi"
-    ? { loanAccountNumber: d.account, interestRate: null, frequency: null, dueOn: null, emiAmount: Number(d.emi), emiCount: Number(d.emiCount) }
-    : { loanAccountNumber: d.account, ...loanInput(d.terms), dueOn: d.dueOn || null, emiAmount: null, emiCount: null };
+    ? {
+        loanAccountNumber: d.account,
+        interestRate: null,
+        frequency: null,
+        dueOn: null,
+        emiAmount: Number(d.emi),
+        emiCount: Number(d.emiCount),
+      }
+    : {
+        loanAccountNumber: d.account,
+        ...loanInput(d.terms),
+        dueOn: d.dueOn || null,
+        emiAmount: null,
+        emiCount: null,
+      };
 
 // a lender debited: the loan it settles, one still open or one from before the app added here
 // (one added: `saved` and `before` as a new loan's terms have them)
@@ -90,12 +112,25 @@ export type SettleDraft = {
   termsEdited: boolean;
 };
 
-export const emptySettle = (): SettleDraft => ({ dueId: null, left: 0, adding: false, amount: "", dated: "", loan: emptyLenderLoan(), saved: false, before: null, termsOpen: false, termsEdited: false });
+export const emptySettle = (): SettleDraft => ({
+  dueId: null,
+  left: 0,
+  adding: false,
+  amount: "",
+  dated: "",
+  loan: emptyLenderLoan(),
+  saved: false,
+  before: null,
+  termsOpen: false,
+  termsEdited: false,
+});
 
 // an old loan added here: what's left, when it was taken (on or before the entry's day), its account and terms
-export const oldLoanOk = (d: SettleDraft, day: string) => Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated);
+export const oldLoanOk = (d: SettleDraft, day: string) =>
+  Number(d.amount) > 0 && d.dated !== "" && d.dated <= day && lenderLoanOk(d.loan, d.dated);
 
-export const settleOk = (d: SettleDraft, day: string) => (d.dueId !== null && !d.termsOpen) || (d.adding && d.saved && oldLoanOk(d, day));
+export const settleOk = (d: SettleDraft, day: string) =>
+  (d.dueId !== null && !d.termsOpen) || (d.adding && d.saved && oldLoanOk(d, day));
 
 // a loan's terms in words, as its picked card shows them: its EMIs, or its rate and how often
 export function useTermsText() {
@@ -111,7 +146,35 @@ export function useTermsText() {
 
 // Cancel and Save under the terms, on the right (full width and stacked on a phone), and why Save didn't take
 // (`nudge`: Next was tapped with everything filled in but not saved: Save outlined red, with why)
-function TermsButtons({ onCancel, onSave, wrong, nudge }: { onCancel: () => void; onSave: () => void; wrong: string | null; nudge: boolean }) {
+// a loan's terms, asked in a popup card over the form (not in it): closing it is Cancel
+function TermsPopup({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const tc = useTranslations("common");
+  return (
+    <Sheet popup open title={title} closeLabel={tc("close")} onClose={onClose}>
+      <div className="@container flex flex-col gap-3 px-5 pb-5">{children}</div>
+    </Sheet>
+  );
+}
+
+function TermsButtons({
+  onCancel,
+  onSave,
+  wrong,
+  nudge,
+}: {
+  onCancel: () => void;
+  onSave: () => void;
+  wrong: string | null;
+  nudge: boolean;
+}) {
   const t = useTranslations("transactions.other");
   return (
     <div className="flex flex-col items-end gap-1.5">
@@ -126,25 +189,44 @@ function TermsButtons({ onCancel, onSave, wrong, nudge }: { onCancel: () => void
         <button
           type="button"
           onClick={onSave}
-          className={cn("min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto", nudge && "ring-2 ring-danger ring-offset-2 ring-offset-ivory")}
+          className={cn(
+            "min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto",
+            nudge && "ring-2 ring-danger ring-offset-2 ring-offset-ivory",
+          )}
         >
           {t("saveName")}
         </button>
       </div>
-      {(wrong ?? nudge) && <FieldMessage className="mt-0">{wrong ?? t("loan.saveFirst")}</FieldMessage>}
+      {(wrong ?? nudge) && (
+        <FieldMessage className="mt-0">{wrong ?? t("loan.saveFirst")}</FieldMessage>
+      )}
     </div>
   );
 }
 
 // the most it can settle: what's left on the loan picked, or on the old one being added
-export const settleCap = (d: SettleDraft) => (d.dueId !== null ? d.left : d.adding ? Number(d.amount) || 0 : 0);
+export const settleCap = (d: SettleDraft) =>
+  d.dueId !== null ? d.left : d.adding ? Number(d.amount) || 0 : 0;
 
 // a box with ₹ at its left and the mic beside it, taking a number said
-function RupeeBox({ value, onChange, bad, id }: { value: string; onChange: (v: string) => void; bad: boolean; id?: string }) {
+function RupeeBox({
+  value,
+  onChange,
+  bad,
+  id,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  bad: boolean;
+  id?: string;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="relative block min-w-0 flex-1">
-        <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+        <IndianRupee
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
+          aria-hidden
+        />
         <NumberInput
           id={id}
           value={value}
@@ -198,7 +280,9 @@ export function LenderLoanFields({
             value={draft.account}
             maxLength={ACCOUNT_MAX}
             autoCapitalize="characters"
-            onChange={(e) => onChange({ account: e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, "") })}
+            onChange={(e) =>
+              onChange({ account: e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, "") })
+            }
             aria-invalid={show("account") || undefined}
             className={cn(input(show("account")), "tabular uppercase")}
           />
@@ -211,7 +295,11 @@ export function LenderLoanFields({
           </span>
           <PlacePicker
             label={tr("loanType")}
-            places={(["interest", "emi"] as const).map((r) => ({ id: r, name: tr(`repayments.${r}`), disabled: false }))}
+            places={(["interest", "emi"] as const).map((r) => ({
+              id: r,
+              name: tr(`repayments.${r}`),
+              disabled: false,
+            }))}
             value={draft.repayment}
             onPick={(repayment) => onChange({ repayment })}
             invalid={show("repayment")}
@@ -249,7 +337,8 @@ export function LenderLoanFields({
                 throughPauses
                 onText={(said) => {
                   const n = wordsToNumber(said);
-                  if (n !== null && Number.isInteger(n) && n > 0 && n <= 600) onChange({ emiCount: String(n) });
+                  if (n !== null && Number.isInteger(n) && n > 0 && n <= 600)
+                    onChange({ emiCount: String(n) });
                 }}
               />
             </span>
@@ -257,7 +346,11 @@ export function LenderLoanFields({
         </div>
       ) : draft.repayment === "interest" ? (
         <>
-          <LoanTerms draft={draft.terms} onChange={(patch) => onChange({ terms: { ...draft.terms, ...patch } })} tried={tried} />
+          <LoanTerms
+            draft={draft.terms}
+            onChange={(patch) => onChange({ terms: { ...draft.terms, ...patch } })}
+            tried={tried}
+          />
           {/* Due back by, on the app's calendar (its × takes it off) */}
           <div className="grid gap-x-6 sm:grid-cols-2">
             <label className={fieldRow}>
@@ -268,6 +361,7 @@ export function LenderLoanFields({
                 onChange={(dueOn) => onChange({ dueOn })}
                 calendar
                 calendarBeside
+                calendarInFlow
                 clearLabel={tr("clearDueOn")}
                 calendarLabel={tc("q.dueOn")}
                 aria-invalid={bad.dueOn || undefined}
@@ -284,11 +378,23 @@ export function LenderLoanFields({
 // a lender credited: the new loan under the Loan terms heading, then Cancel and Save. Save (once it's right) folds it
 // away, Edit terms on the lender opening it again; Cancel gives back what was saved (first time: empties it). Only
 // the form keeps it: the loan is made when the entry is saved
-export function NewLoanPart({ draft, onChange, tried, day }: { draft: LenderLoanDraft; onChange: (patch: Partial<LenderLoanDraft>) => void; tried: boolean; day: string }) {
+export function NewLoanPart({
+  draft,
+  onChange,
+  tried,
+  day,
+}: {
+  draft: LenderLoanDraft;
+  onChange: (patch: Partial<LenderLoanDraft>) => void;
+  tried: boolean;
+  day: string;
+}) {
   const tr = useTranslations("transactions.receipt.form");
   const t = useTranslations("transactions.other");
   // Save tapped with something wrong: it shows in red
   const [mine, setMine] = useState(false);
+  // the popup closed before its terms were ever saved: a button in the form opens it again
+  const [closed, setClosed] = useState(false);
   if (draft.saved) return null;
   const save = () => {
     if (!lenderLoanOk(draft, day)) return setMine(true);
@@ -297,14 +403,29 @@ export function NewLoanPart({ draft, onChange, tried, day }: { draft: LenderLoan
   };
   const cancel = () => {
     setMine(false);
-    onChange(draft.before ? { ...draft.before, saved: true, before: null } : emptyLenderLoan());
+    if (draft.before) return onChange({ ...draft.before, saved: true, before: null });
+    onChange(emptyLenderLoan());
+    setClosed(true);
   };
+  if (closed)
+    return (
+      <div className="flex flex-col items-start gap-1.5">
+        <button type="button" onClick={() => setClosed(false)} className={ADD_ON_IVORY}>
+          <Plus className="size-4" aria-hidden /> {tr("loanTermsHeading")}
+        </button>
+        {tried && <FieldMessage className="mt-0">{t("missing.loan")}</FieldMessage>}
+      </div>
+    );
   return (
-    <div className="flex flex-col gap-3">
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>{tr("loanTermsHeading")}</h3>
+    <TermsPopup title={tr("loanTermsHeading")} onClose={cancel}>
       <LenderLoanFields draft={draft} onChange={onChange} tried={tried || mine} from={day} />
-      <TermsButtons onCancel={cancel} onSave={save} wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null} nudge={tried && lenderLoanOk(draft, day)} />
-    </div>
+      <TermsButtons
+        onCancel={cancel}
+        onSave={save}
+        wrong={mine && !lenderLoanOk(draft, day) ? t("missing.loan") : null}
+        nudge={tried && lenderLoanOk(draft, day)}
+      />
+    </TermsPopup>
   );
 }
 
@@ -331,15 +452,24 @@ export function SettleLoanPart({
   const tcm = useTranslations("common");
   const tloan = useTranslations("transactions.loan");
   const tr = useTranslations("transactions.receipt.form");
-  const { loans, loading } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, lenderId !== null);
+  const { loans, loading } = useOpenLoansOf(
+    { kind: "loanTaken", partyId: null },
+    lenderId !== null,
+  );
   const [search, setSearch] = useState("");
   const all = lenderId === null ? [] : (loans ?? []).filter((l) => l.lenderId === lenderId);
   const q = search.trim().toLowerCase();
-  const shown = all.filter((l) => q === "" || (l.loanAccountNumber ?? "").toLowerCase().includes(q));
+  const shown = all.filter(
+    (l) => q === "" || (l.loanAccountNumber ?? "").toLowerCase().includes(q),
+  );
   const picked = all.find((l) => l.id === draft.dueId);
   // a loan's terms in words: its EMIs, or its rate and how often
   const termsOf = (l: (typeof all)[number]) =>
-    l.emiAmount !== null ? `${tr("repayments.emi")} ${rupees(l.emiAmount)}` : l.interestRate !== null ? `${l.interestRate}% ${l.frequency ? tloan(`frequencies.${l.frequency}`) : ""}` : "";
+    l.emiAmount !== null
+      ? `${tr("repayments.emi")} ${rupees(l.emiAmount)}`
+      : l.interestRate !== null
+        ? `${l.interestRate}% ${l.frequency ? tloan(`frequencies.${l.frequency}`) : ""}`
+        : "";
   // Change (back to the loans and + New loan) whenever the lender has a loan saved
   const change = () => onChange(emptySettle());
   const termsText = useTermsText();
@@ -354,7 +484,9 @@ export function SettleLoanPart({
     emi: l.emiAmount === null ? "" : String(l.emiAmount),
     emiCount: l.emiCount === null ? "" : String(l.emiCount),
   });
-  const takenDay = picked ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(picked.dated)) : day;
+  const takenDay = picked
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(picked.dated))
+    : day;
   // Save under a picked loan's terms: kept (they're rewritten with the entry); Cancel gives back how they were
   const savePicked = () => {
     if (!lenderLoanOk(draft.loan, takenDay)) return setMine(true);
@@ -363,7 +495,9 @@ export function SettleLoanPart({
   };
   const cancelPicked = () => {
     setMine(false);
-    onChange(draft.before ? { ...draft.before, termsOpen: false, before: null } : { termsOpen: false });
+    onChange(
+      draft.before ? { ...draft.before, termsOpen: false, before: null } : { termsOpen: false },
+    );
   };
   // an old loan added: Save tapped with something wrong shows it in red; Save folds it into its card, Cancel gives back
   // what was saved (first time: back to the loans, or for a new lender empty again). Only the form keeps it
@@ -377,13 +511,15 @@ export function SettleLoanPart({
   const cancelOld = () => {
     setMine(false);
     if (draft.before) return onChange({ ...draft.before, saved: true, before: null });
-    onChange(lenderId === null ? { ...emptySettle(), adding: true } : emptySettle());
+    // (back to the loans, + New loan last: a new lender's list is empty)
+    onChange(emptySettle());
   };
 
   return (
     <div className="flex flex-col gap-3">
-      {/* (a new lender: its loan straight away, under Loan terms) */}
-      <h3 className={cn(SECTION_TITLE, "pt-2")}>{lenderId === null ? tr("loanTermsHeading") : t("whichHeading")}</h3>
+      <h3 className={cn(SECTION_TITLE, "pt-2")}>
+        {t("whichHeading")}
+      </h3>
 
       {/* one picked: its account and terms, what's left on the right, then Change */}
       {/* (Edit terms beside Change: its terms open under it, kept in the form and changed only with the entry; once
@@ -391,21 +527,47 @@ export function SettleLoanPart({
       {picked && (
         <PickedCard
           aside={<span className="shrink-0 tabular font-semibold">{rupees(picked.left)}</span>}
-          more={draft.termsOpen ? undefined : { label: tloan("editTerms"), onClick: () => onChange({ termsOpen: true, before: draft, loan: draft.termsEdited ? draft.loan : draftOf(picked) }) }}
+          more={
+            draft.termsOpen
+              ? undefined
+              : {
+                  label: tloan("editTerms"),
+                  onClick: () =>
+                    onChange({
+                      termsOpen: true,
+                      before: draft,
+                      loan: draft.termsEdited ? draft.loan : draftOf(picked),
+                    }),
+                }
+          }
           onChange={change}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">{draft.termsEdited ? draft.loan.account : picked.loanAccountNumber}</span>
-            <span className="text-xs">{draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}</span>
+            <span className="min-w-0 truncate font-heading text-base font-bold">
+              {draft.termsEdited ? draft.loan.account : picked.loanAccountNumber}
+            </span>
+            <span className="text-xs">
+              {draft.termsEdited ? termsText(draft.loan) : termsOf(picked)}
+            </span>
             {draft.termsEdited && <span className="text-xs opacity-80">{tag("editedTag")}</span>}
           </span>
         </PickedCard>
       )}
       {picked && draft.termsOpen && (
-        <>
-          <LenderLoanFields draft={draft.loan} onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })} tried={red} from={takenDay} />
-          <TermsButtons onCancel={cancelPicked} onSave={savePicked} wrong={mine && !lenderLoanOk(draft.loan, takenDay) ? tag("missing.loan") : null} nudge={tried && lenderLoanOk(draft.loan, takenDay)} />
-        </>
+        <TermsPopup title={tloan("editTerms")} onClose={cancelPicked}>
+          <LenderLoanFields
+            draft={draft.loan}
+            onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
+            tried={red}
+            from={takenDay}
+          />
+          <TermsButtons
+            onCancel={cancelPicked}
+            onSave={savePicked}
+            wrong={mine && !lenderLoanOk(draft.loan, takenDay) ? tag("missing.loan") : null}
+            nudge={tried && lenderLoanOk(draft.loan, takenDay)}
+          />
+        </TermsPopup>
       )}
 
       {/* one from before the app: "New loan" with Change (none for a new lender: it has no others to pick), then what's
@@ -414,12 +576,19 @@ export function SettleLoanPart({
           (opens it again, kept to give back) beside Change (back to the loans; a new lender's has none) */}
       {draft.adding && draft.saved && (
         <PickedCard
-          aside={<span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>}
-          more={{ label: tloan("editTerms"), onClick: () => onChange({ saved: false, before: draft }) }}
+          aside={
+            <span className="shrink-0 tabular font-semibold">{rupees(Number(draft.amount))}</span>
+          }
+          more={{
+            label: tloan("editTerms"),
+            onClick: () => onChange({ saved: false, before: draft }),
+          }}
           onChange={all.length > 0 ? change : undefined}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="min-w-0 truncate font-heading text-base font-bold">{draft.loan.account}</span>
+            <span className="min-w-0 truncate font-heading text-base font-bold">
+              {draft.loan.account}
+            </span>
             <span className="text-xs">{termsText(draft.loan)}</span>
           </span>
         </PickedCard>
@@ -432,33 +601,52 @@ export function SettleLoanPart({
               <span className="min-w-0 flex-1 truncate font-semibold">{t("add")}</span>
             </PickedCard>
           )}
-          <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
-            <label className={fieldRow}>
-              <span>
-                {t("amountLeft")}
-                <RequiredMark />
-              </span>
-              <RupeeBox value={draft.amount} onChange={(amount) => onChange({ amount })} bad={red && !(Number(draft.amount) > 0)} />
-            </label>
-            <label className={fieldRow}>
-              <span>
-                {tc("oldLoanTaken")}
-                <RequiredMark />
-              </span>
-              <DateInput
-                value={draft.dated}
-                max={day}
-                onChange={(dated) => onChange({ dated: dated !== "" && dated > day ? draft.dated : dated })}
-                calendar
-                calendarBeside
-                calendarLabel={tc("oldLoanTaken")}
-                aria-invalid={(red && draft.dated === "") || undefined}
-                className={input(red && draft.dated === "")}
-              />
-            </label>
-          </div>
-          <LenderLoanFields draft={draft.loan} onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })} tried={red} from={draft.dated} />
-          <TermsButtons onCancel={cancelOld} onSave={saveOld} wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null} nudge={tried && oldLoanOk(draft, day)} />
+          <TermsPopup title={t("add")} onClose={cancelOld}>
+            <div className="grid items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+              <label className={fieldRow}>
+                <span>
+                  {t("amountLeft")}
+                  <RequiredMark />
+                </span>
+                <RupeeBox
+                  value={draft.amount}
+                  onChange={(amount) => onChange({ amount })}
+                  bad={red && !(Number(draft.amount) > 0)}
+                />
+              </label>
+              <label className={fieldRow}>
+                <span>
+                  {tc("oldLoanTaken")}
+                  <RequiredMark />
+                </span>
+                <DateInput
+                  value={draft.dated}
+                  max={day}
+                  onChange={(dated) =>
+                    onChange({ dated: dated !== "" && dated > day ? draft.dated : dated })
+                  }
+                  calendar
+                  calendarBeside
+                  calendarInFlow
+                  calendarLabel={tc("oldLoanTaken")}
+                  aria-invalid={(red && draft.dated === "") || undefined}
+                  className={input(red && draft.dated === "")}
+                />
+              </label>
+            </div>
+            <LenderLoanFields
+              draft={draft.loan}
+              onChange={(patch) => onChange({ loan: { ...draft.loan, ...patch } })}
+              tried={red}
+              from={draft.dated}
+            />
+            <TermsButtons
+              onCancel={cancelOld}
+              onSave={saveOld}
+              wrong={mine && !oldLoanOk(draft, day) ? t("missingOld") : null}
+              nudge={tried && oldLoanOk(draft, day)}
+            />
+          </TermsPopup>
         </>
       )}
 
@@ -477,12 +665,23 @@ export function SettleLoanPart({
               aria-invalid={tried || undefined}
               className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-chestnut/60"
             />
-            {search && <ClearButton onClear={() => setSearch("")} label={tcm("clearSearch")} surface="ivory" />}
+            {search && (
+              <ClearButton
+                onClear={() => setSearch("")}
+                label={tcm("clearSearch")}
+                surface="ivory"
+              />
+            )}
             <MicButton onText={setSearch} />
           </label>
           <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
             {shown.map((l) => (
-              <button key={l.id} type="button" onClick={() => onChange({ dueId: l.id, left: l.left, adding: false })} className={PICK_ROW}>
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => onChange({ dueId: l.id, left: l.left, adding: false })}
+                className={PICK_ROW}
+              >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{l.loanAccountNumber}</span>
                   <span className="text-xs opacity-70">{termsOf(l)}</span>
@@ -490,9 +689,15 @@ export function SettleLoanPart({
                 <span className="shrink-0 tabular text-sm font-semibold">{rupees(l.left)}</span>
               </button>
             ))}
-            {shown.length === 0 && (lenderId === null || !loading) && <p className="col-span-full px-1 py-2 text-sm">{t("none")}</p>}
+            {shown.length === 0 && (lenderId === null || !loading) && (
+              <p className="col-span-full px-1 py-2 text-sm">{t("none")}</p>
+            )}
             <div className={PICK_NEW}>
-              <button type="button" onClick={() => onChange({ ...emptySettle(), adding: true })} className={ADD_ON_IVORY}>
+              <button
+                type="button"
+                onClick={() => onChange({ ...emptySettle(), adding: true })}
+                className={ADD_ON_IVORY}
+              >
                 <Plus className="size-4" aria-hidden /> {t("add")}
               </button>
             </div>
