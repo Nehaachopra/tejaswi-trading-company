@@ -33,7 +33,7 @@ import { PlacePicker } from "../shared/place-picker";
 import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-form";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
-import { emptySettle, NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
+import { NewLoanPart, SettleLoanPart, useTermsText } from "./lender-loan";
 import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
 import { placeInput, RupeeBox } from "./rent-details-fields";
@@ -285,51 +285,27 @@ export function JournalLedgerSearch({
     setAdding(false);
     setEntityForm(null);
   };
-  // a lender's loan, shown in the lender's own card once known: credited, the new loan once its terms are saved;
-  // debited, the loan picked (what's left on it) or an old one added. Edited: its terms changed here
-  const newLender = madeEntity?.entity === "lender";
-  const settle = debitSettle;
-  const lenderLoan =
-    side === "credit"
-      ? creditLoan.saved
-        ? { account: creditLoan.account, terms: termsText(creditLoan), left: null, edited: false }
-        : null
-      : settle.dueId !== null
-        ? {
-            account: settle.loan.account,
-            terms: termsText(settle.loan),
-            left: settle.left,
-            edited: settle.termsEdited,
-          }
-        : settle.adding && settle.saved
-          ? {
-              account: settle.loan.account,
-              terms: termsText(settle.loan),
-              left: Number(settle.amount),
-              edited: false,
-            }
-          : null;
-  // Edit terms on it: a lender added in this entry, its own popup on Loan terms; else the terms' popup
-  const editTerms = !lenderLoan
-    ? undefined
-    : {
-        label: tl("editTerms"),
-        onClick: () => {
-          if (newLender) return setEntityForm({ entity: "lender", id: "pending", atTerms: true });
-          if (side === "credit") return setCreditLoan((d) => ({ ...d, saved: false, before: d }));
-          if (settle.dueId !== null)
-            return setDebitSettle((d) => ({ ...d, termsOpen: true, before: d }));
-          setDebitSettle((d) => ({ ...d, saved: false, before: d }));
-        },
-      };
-  // Change with a debited loan shown: back to the lender's loans (the lender stays)
-  const changeLender =
-    side === "debit" && lenderLoan ? () => setDebitSettle(emptySettle()) : change;
-  // what's left on a debited loan, on the right
-  const loanLeft =
-    lenderLoan?.left != null ? (
-      <span className="tabular shrink-0 text-sm font-semibold">{rupees(lenderLoan.left)}</span>
-    ) : undefined;
+  // a new loan (credited) with its terms saved in the form: Edit terms on the lender opens them again, kept to give
+  // back (an old loan added when debited has it on its own card)
+  // (a lender added in this entry: its own popup, on its Loan terms)
+  const editTerms =
+    side === "credit" && creditLoan.saved
+      ? {
+          label: tl("editTerms"),
+          onClick: () =>
+            madeEntity?.entity === "lender"
+              ? setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+              : setCreditLoan((d) => ({ ...d, saved: false, before: d })),
+        }
+      : undefined;
+  // a new loan's account and terms, under the lender's name once saved (an old loan added shows in its own card)
+  const loanLines =
+    side === "credit" && creditLoan.saved ? (
+      <>
+        <span className="block truncate text-xs">{creditLoan.account}</span>
+        <span className="block truncate text-xs">{termsText(creditLoan)}</span>
+      </>
+    ) : null;
 
   // the popup's form as typed, for Edit on the one not saved yet
   const pendingOf = <T,>(e: Entity) =>
@@ -565,13 +541,7 @@ export function JournalLedgerSearch({
           Edit (the popup again, as typed) and Change */}
       {madeEntity && (
         <PickedCard
-          aside={
-            madeEntity.entity === "lender" && loanLeft ? (
-              loanLeft
-            ) : (
-              <span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>
-            )
-          }
+          aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
           more={
             madeEntity.entity === "lender"
               ? editTerms
@@ -580,7 +550,7 @@ export function JournalLedgerSearch({
                 : undefined
           }
           onEdit={() => setEntityForm({ entity: madeEntity.entity, id: "pending" })}
-          onChange={madeEntity.entity === "lender" ? changeLender : change}
+          onChange={change}
         >
           {/* a party, transporter or landlord as a picked party shows: names, phone and town (its kind in the chip);
               a lender its name and branch */}
@@ -591,12 +561,16 @@ export function JournalLedgerSearch({
               labels={[t(`entities.${madeEntity.entity}`)]}
             />
           ) : (
-            <LenderFace
-              name={madeEntity.name}
-              chip={t("entities.lender")}
-              branch={madeEntity.sub}
-              loan={lenderLoan}
-            />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <NameAndType name={madeEntity.name} type={t(`entities.${madeEntity.entity}`)} />
+              {madeEntity.sub && (
+                <span className="flex items-center gap-1 text-xs">
+                  <MapPin className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 truncate">{madeEntity.sub}</span>
+                </span>
+              )}
+              {loanLines}
+            </span>
           )}
         </PickedCard>
       )}
@@ -647,14 +621,11 @@ export function JournalLedgerSearch({
                   ? () => setEditingName((on) => !on)
                   : undefined
             }
-            onChange={entityOf(picked) === "lender" ? changeLender : change}
-            // a party or landlord, as a payment's Paid to shows them: what's due or in advance on the right; a lender
-            // debited, what's left on its loan
+            onChange={change}
+            // a party or landlord, as a payment's Paid to shows them: what's due or in advance on the right
             aside={
               entityOf(picked) === "party" || entityOf(picked) === "landlord" ? (
                 <PartyOwesAside ledger={picked} picked />
-              ) : entityOf(picked) === "lender" ? (
-                loanLeft
               ) : undefined
             }
           >
@@ -670,21 +641,26 @@ export function JournalLedgerSearch({
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
                 edited={faceOf(entityEdit)}
+                extra={loanLines}
               />
             ) : entityEdit ? (
-              <LenderFace
-                name={entityEdit.name}
-                chip={th(picked.head)}
-                branch={entityEdit.sub}
-                loan={lenderLoan}
-              />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <NameAndType name={entityEdit.name} type={th(picked.head)} />
+                {entityEdit.sub && (
+                  <span className="flex items-center gap-1 text-xs">
+                    <MapPin className="size-3.5 shrink-0" aria-hidden />
+                    <span className="min-w-0 truncate">{entityEdit.sub}</span>
+                  </span>
+                )}
+                {loanLines}
+              </span>
             ) : (
               <PickedAccount
                 ledger={picked}
                 name={nameOf(picked)}
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
-                loan={lenderLoan}
+                extra={loanLines}
               />
             )}
           </PickedCard>
@@ -731,6 +707,11 @@ export function JournalLedgerSearch({
             onChange={(patch) => setDebitSettle((d) => ({ ...d, ...patch }))}
             tried={tried}
             day={day}
+            onEditTerms={
+              madeEntity?.entity === "lender"
+                ? () => setEntityForm({ entity: "lender", id: "pending", atTerms: true })
+                : undefined
+            }
           />
         )}
 
@@ -847,10 +828,7 @@ function PickedAccount({
   extra,
   edited,
   kind,
-  loan,
 }: {
-  // a lender's loan, under its name
-  loan?: LenderLoanLines | null;
   ledger: { masterKey: string | null; referenceId: string | null };
   // the chip's word in place of its types (a transporter)
   kind?: string;
@@ -897,13 +875,21 @@ function PickedAccount({
     entity === "lender" ? lenders?.find((l) => l.id === ledger.referenceId) : undefined;
   if (lender)
     return (
-      <LenderFace
-        name={lender.name}
-        chip={master}
-        branch={lender.branch}
-        loan={loan}
-        extra={extra}
-      />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-center gap-2">
+          <span className="min-w-0 truncate font-heading text-base font-bold">{lender.name}</span>
+          <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+            {master}
+          </span>
+        </span>
+        {lender.branch && (
+          <span className="flex items-center gap-1 text-xs">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 truncate">{lender.branch}</span>
+          </span>
+        )}
+        {extra}
+      </span>
     );
   // a line under it (a landlord's Rent details edited)
   if (extra)
@@ -971,40 +957,6 @@ function PartyOwesAside({
     >
       <span className="tabular text-sm font-semibold">{rupees(b.amount)}</span>
       <span className="text-xs opacity-70">{due ? t("due") : t("advance")}</span>
-    </span>
-  );
-}
-
-// a lender's loan as its card shows it: the account, its terms in words, and whether they were changed here
-type LenderLoanLines = { account: string; terms: string; edited: boolean };
-
-// a lender with its loan as one card: its name (chip beside it), then the loan account, the branch, and the interest
-// (or EMI); Edited under them when its terms were changed here
-function LenderFace({
-  name,
-  chip,
-  branch,
-  loan,
-  extra,
-}: {
-  name: string;
-  chip: string;
-  branch: string | null;
-  loan?: LenderLoanLines | null;
-  extra?: React.ReactNode;
-}) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <NameAndType name={name} type={chip} />
-      {loan && <span className="tabular truncate text-xs">{loan.account}</span>}
-      {branch && (
-        <span className="flex items-center gap-1 text-xs">
-          <MapPin className="size-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 truncate">{branch}</span>
-        </span>
-      )}
-      {loan && <span className="truncate text-xs">{loan.terms}</span>}
-      {extra}
     </span>
   );
 }
