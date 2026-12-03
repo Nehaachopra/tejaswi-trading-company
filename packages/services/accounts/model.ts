@@ -250,7 +250,8 @@ export const OWN_SCREEN_LEDGERS = ["sale", "purchase", "saleReturn", "purchaseRe
 // employee). Never cash or a bank account (their own pages move money), never one only its own page posts to, nor
 // Drawings (its own page)
 // one the Others form lists: a ledger, and whether its party is a transporter
-export const journalLedgerModel = ledgerSummaryModel.extend({ transporter: z.boolean() });
+// (with the party behind it, as a payment's list shows them: names, types, phone and town)
+export const journalLedgerModel = ledgerSummaryModel.extend({ transporter: z.boolean(), party: z.lazy(() => pickedPartyModel).nullable() });
 
 export type JournalLedgerModel = z.infer<typeof journalLedgerModel>;
 

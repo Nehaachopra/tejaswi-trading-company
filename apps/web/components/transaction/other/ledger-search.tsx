@@ -10,6 +10,7 @@ import { RequiredMark } from "~/components/ui/required-mark";
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { Sheet } from "~/components/ui/sheet";
 import { ADD_ON_IVORY, PICK_LIST, PICK_NEW, PICK_ROW, PICK_SEARCH, PICK_TWO_COLUMNS } from "~/components/ui/page-styles";
+import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty } from "~/providers/accounts";
 import { useLenders } from "~/providers/entities";
@@ -338,12 +339,21 @@ export function JournalLedgerSearch({
           each with its head under it; + New ledger last */}
       {listing && canList && (
         <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
-          {shown.map((l) => (
-            <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
-              <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(l)}</span>
-              {l.balance.today.amount !== 0 && <SignedAmount balance={l.balance.today} head={l.head} className="shrink-0 text-sm" />}
-            </button>
-          ))}
+          {/* a party or landlord as a payment's list shows them (names, types, phone and town; due or advance); any
+              other ledger its name and balance */}
+          {shown.map((l) =>
+            l.party ? (
+              <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
+                <PartyFace name={l.party.name} shortName={l.party.shortName} types={l.party.types} phone={l.party.phone} city={l.party.city} />
+                <PartyOwesAside ledger={l} />
+              </button>
+            ) : (
+              <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
+                <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(l)}</span>
+                {l.balance.today.amount !== 0 && <SignedAmount balance={l.balance.today} head={l.head} className="shrink-0 text-sm" />}
+              </button>
+            ),
+          )}
           {shown.length === 0 && <p className="col-span-full px-1 py-2 text-sm">{t("noLedger")}</p>}
           {elsewhere.length > 0 && (
             <>
@@ -487,9 +497,26 @@ export function JournalLedgerSearch({
                   : undefined
             }
             onChange={change}
+            // a party or landlord, as a payment's Paid to shows them: what's due or in advance on the right
+            aside={entityOf(picked) === "party" || entityOf(picked) === "landlord" ? <PartyOwesAside ledger={picked} picked /> : undefined}
           >
-            {/* its details changed here and not saved yet: the new name (a lender's branch under it), "edited" beside */}
-            {entityEdit ? (
+            {/* its details changed here and not saved yet: a party or landlord as it now reads, "edited" under it; a
+                lender its new name and branch */}
+            {entityEdit && (entityEdit.entity === "party" || entityEdit.entity === "transporter" || entityEdit.entity === "landlord") ? (
+              <PickedAccount
+                ledger={picked}
+                name={entityEdit.name}
+                master={th(picked.head)}
+                edited={faceOf(entityEdit)}
+                extra={
+                  <>
+                    <span className="block text-xs opacity-80">{t("editedTag")}</span>
+                    {placesEdit && <span className="block text-xs opacity-80">{tp("rentEdited")}</span>}
+                    {loanLines}
+                  </>
+                }
+              />
+            ) : entityEdit ? (
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <NameAndType name={entityEdit.name} type={th(picked.head)} />
                 {entityEdit.sub && (
@@ -640,10 +667,13 @@ function PickedAccount({
   name,
   master,
   extra,
+  edited,
 }: {
   ledger: { masterKey: string | null; referenceId: string | null };
   name: string;
   master: string;
+  // a party's or landlord's details as changed in its popup (not saved yet), shown in place of the saved ones
+  edited?: Face;
   // a lender's: its new loan's account and terms, under its branch; a landlord's: Rent details edited
   extra?: React.ReactNode;
 }) {
@@ -652,7 +682,9 @@ function PickedAccount({
   const { party } = useParty(ledger.referenceId ?? "", isParty);
   const { lenders } = useLenders(true);
   if (isParty && party) {
-    const face = <PartyFace name={party.name} shortName={party.shortName} types={party.types} phone={party.phone} city={party.city} labels={[master]} />;
+    // as a payment's Paid to shows them: their types in the chips, not the head
+    const f = edited ?? { name: party.name, shortName: party.shortName, phone: party.phone, city: party.city };
+    const face = <PartyFace name={f.name} shortName={f.shortName} types={party.types} phone={f.phone} city={f.city} />;
     // a line under it (a landlord's Rent details edited)
     return extra ? (
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -697,4 +729,36 @@ function newLandlordPlaces(made: PendingEntity) {
   const d = made.draft as LandlordPopupDraft;
   const all = d.place ? [d.place, ...(d.morePlaces ?? [])] : [];
   return { input: { edits: [], added: [] }, rows: all.map((draft, i) => ({ key: `new-${i}`, id: null, saved: null, draft })) };
+}
+
+// a party's or landlord's face: names, phone and town
+type Face = { name: string; shortName: string | null; phone: string | null; city: string | null };
+
+// a picked party's or landlord's changes, as its card shows them: from its popup's form as typed
+function faceOf(e: PendingEdit): Face {
+  const d = e.draft as { name: string; shortName: string; phone: string; addresses?: { city: string }[]; address?: { city: string } };
+  const city = d.addresses?.[0]?.city ?? d.address?.city ?? "";
+  return { name: d.name.trim(), shortName: d.shortName.trim() || null, phone: d.phone || null, city: city || null };
+}
+
+// what's due or in advance with a party or landlord, on the right of its picked card as a payment's Paid to has it:
+// due when the balance sits on its head's own side (an asset's debit, a liability's credit), advance otherwise
+// (picked: the amount level with the name, the word down on the phone and town line)
+function PartyOwesAside({
+  ledger,
+  picked = false,
+}: {
+  ledger: { head: string; balance: { today: { amount: number; side: "debit" | "credit" } } };
+  picked?: boolean;
+}) {
+  const t = useTranslations("transactions.picker");
+  const b = ledger.balance.today;
+  if (b.amount <= 0) return null;
+  const due = b.side === (ledger.head === "asset" ? "debit" : "credit");
+  return (
+    <span className={cn("flex shrink-0 flex-col items-end gap-0.5 text-right", picked && "justify-between self-stretch")}>
+      <span className="tabular text-sm font-semibold">{rupees(b.amount)}</span>
+      <span className="text-xs opacity-70">{due ? t("due") : t("advance")}</span>
+    </span>
+  );
 }

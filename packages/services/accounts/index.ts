@@ -405,9 +405,10 @@ export default class AccountsService {
       db.select({ id: partiesTable.id }).from(partiesTable).where(sql`'transporter' = any(${partiesTable.types})`),
     ]);
     const isTransporter = new Set(transporters.map((p) => p.id));
-    return ledgers
-      .filter((l) => l.isActive && fitsJournal(l))
-      .map((l) => ({ ...l, transporter: l.referenceId !== null && isTransporter.has(l.referenceId) }));
+    const fit = ledgers.filter((l) => l.isActive && fitsJournal(l));
+    // each with the party behind it (its balance kept as the summary has it)
+    const parties = new Map((await this.withParties(fit)).map((l) => [l.id, l.party]));
+    return fit.map((l) => ({ ...l, party: parties.get(l.id) ?? null, transporter: l.referenceId !== null && isTransporter.has(l.referenceId) }));
   }
 
   // one sub-group's ledgers (bank loans, rent payable, employees), with a party's full name (its ledger is named by
