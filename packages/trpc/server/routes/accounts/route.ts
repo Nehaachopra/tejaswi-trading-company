@@ -280,6 +280,16 @@ const ledgerRouter = router({
       return ctx.session.user.role === "admin" ? ledgers : ledgers.map((l) => ({ ...l, balance: null }));
     }),
 
+  // one ledger as the pick lists show it (a party's same name in the same town, picked by Use them)
+  picked: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/accounts/ledgers/{id}/picked", tags: ["accounts"] } })
+    .input(z.object({ id: z.string().uuid() }))
+    .output(pickedLedgerModel.nullable())
+    .query(async ({ ctx, input }) => {
+      const ledger = await accountsService.pickedById(input.id);
+      return ledger && ctx.session.user.role !== "admin" ? { ...ledger, balance: null } : ledger;
+    }),
+
   create: adminProcedure
     .meta({ openapi: { method: "POST", path: "/accounts/ledgers", tags: ["accounts"] } })
     .input(createLedgerInputModel)

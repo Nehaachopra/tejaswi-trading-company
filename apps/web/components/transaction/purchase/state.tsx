@@ -442,7 +442,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
       return guide();
     }
     // someone new with the same name in the same town as one already added: asked first
-    if (supplier?.kind === "party" && !(await sameName.confirm(newSupplier))) return;
+    // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
+    const supplierNow =
+      supplier?.kind === "party" ? await sameName.confirm(newSupplier, null, { onUse: (ledger) => setSupplier({ kind: "ledger", ledger }) }) : newSupplier;
+    if (!supplierNow) return;
+    setNewSupplier(supplierNow);
     // an advance not yet said to be one (the amount changed after Next): asked here too
     if (!(await confirmAdvance())) return;
     setSaving(true);
@@ -453,7 +457,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
         dateTime: momentOf(billDay),
         supplierLedgerId: supplier?.kind === "ledger" ? supplier.ledger.id : null,
         purchaseOrderId: order?.id ?? null,
-        newSupplier: supplier?.kind === "party" ? partyInput(newSupplier) : null,
+        newSupplier: supplier?.kind === "party" ? partyInput(supplierNow) : null,
         supplierInvoiceNumber: billNumber,
         lines: lines.map((l, i) => ({
           productId: l.productId,

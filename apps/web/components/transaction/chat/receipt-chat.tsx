@@ -631,13 +631,16 @@ function MoneyChat({
   async function save() {
     setSaveError(null);
     // a new party with the same name in the same town: asked first
-    if (from?.kind === "party" && !(await sameName.confirm(party))) return;
+    // (a phone or short name added there goes into the save and the chat; Use them picks the saved one instead)
+    const partyNow = from?.kind === "party" ? await sameName.confirm(party, null, { onUse: (ledger) => setFrom({ kind: "ledger", ledger }) }) : party;
+    if (!partyNow) return;
+    setParty(partyNow);
     // what both saves share; each names who it was with in its own words
     const shared = {
       saveKey,
       dateTime: momentOf(day),
       newLedger: from?.kind === "new" ? { name: from.name } : null,
-      newParty: from?.kind === "party" ? partyInput(party) : null,
+      newParty: from?.kind === "party" ? partyInput(partyNow) : null,
       loan: makesLoan
         ? {
             interestRate: Number(loanRate),

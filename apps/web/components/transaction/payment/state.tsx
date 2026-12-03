@@ -1402,10 +1402,17 @@ export function usePaymentEntryState({
     // a new party with the same name in the same town: asked first
     // saving from the first tap until the saved payment opens (the checks, the save, then the page)
     setSaving(true);
-    if (!loanOf && to?.kind === "party" && !(await sameName.confirm(newParty)))
-      return setSaving(false);
-    if (headTds && !rent && payee?.kind === "party" && !(await sameName.confirm(newPayee)))
-      return setSaving(false);
+    // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
+    const partyNow =
+      !loanOf && to?.kind === "party" ? await sameName.confirm(newParty, null, { onUse: (ledger) => setTo({ kind: "ledger", ledger }) }) : newParty;
+    if (!partyNow) return setSaving(false);
+    setNewParty(partyNow);
+    const payeeNow =
+      headTds && !rent && payee?.kind === "party"
+        ? await sameName.confirm(newPayee, null, { onUse: (ledger) => setPayee({ kind: "ledger", ledger }) })
+        : newPayee;
+    if (!payeeNow) return setSaving(false);
+    setNewPayee(payeeNow);
     setSaveError(null);
     try {
       const input: Parameters<typeof savePayment>[0] = {
@@ -1418,10 +1425,10 @@ export function usePaymentEntryState({
           !loanOf && to?.kind === "new"
             ? { name: to.name, tdsType: kind === "expense" ? newHeadTds : null }
             : null,
-        newParty: !loanOf && to?.kind === "party" ? partyInput(newParty) : null,
+        newParty: !loanOf && to?.kind === "party" ? partyInput(partyNow) : null,
         payeeLedgerId: headTds && !rent && payee?.kind === "ledger" ? payee.ledger.id : null,
         payeeLandlordId: landlord?.id ?? null,
-        newPayee: headTds && !rent && payee?.kind === "party" ? partyInput(newPayee) : null,
+        newPayee: headTds && !rent && payee?.kind === "party" ? partyInput(payeeNow) : null,
         rentMonths: rent ? Number(rentMonths) || 1 : 1,
         gst: gstInput,
         pan: panGiven,

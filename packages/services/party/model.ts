@@ -242,7 +242,17 @@ export const partyNameCheckInputModel = z.object({
 export type PartyNameCheckInputModel = z.infer<typeof partyNameCheckInputModel>;
 
 export const partyNameCheckModel = z.object({
-  sameInTown: z.array(z.object({ name: z.string(), shortName: z.string().nullable(), phone: z.string().nullable(), city: z.string() })),
+  // each with its ledger (Use them picks it) and types (shown as a pick shows them)
+  sameInTown: z.array(
+    z.object({
+      ledgerId: z.string().uuid(),
+      name: z.string(),
+      shortName: z.string().nullable(),
+      phone: z.string().nullable(),
+      city: z.string(),
+      types: z.array(partyRoleModel),
+    }),
+  ),
   shortNameTaken: z.boolean(),
   freeShortName: z.string(),
 });

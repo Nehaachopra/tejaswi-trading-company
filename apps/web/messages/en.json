@@ -907,10 +907,14 @@
         "phoneRequired": "Phone",
         "shortNameTaken": "Another party already has this short name.",
         "sameName": {
-          "title": "Already added?",
-          "body": "{name} in {city} is already added. Add another party with the same name?",
-          "add": "Add anyway",
-          "back": "Go back"
+          "back": "Go back",
+          "savedTitle": "{name}, {city} is already saved",
+          "tellApart": "If this is someone else, add their phone or a short name to tell them apart.",
+          "tellApartPhone": "If this is someone else, add their phone to tell them apart.",
+          "use": "Use them",
+          "addNew": "Add new",
+          "needOne": "Add a phone or a short name.",
+          "needPhone": "Add a phone."
         },
         "required": "Fill this in.",
         "pinBad": "A PIN code has 6 digits.",

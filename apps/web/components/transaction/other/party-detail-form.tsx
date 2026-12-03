@@ -227,21 +227,31 @@ function PartyDetailBody({
     const cityOf = (d: PartyDraft) => ((d.addresses.find((x) => x.isDefault) ?? d.addresses[0])?.city ?? "").trim().toLowerCase();
     const before = party ? draftFrom(party) : null;
     const sameAsSaved = !!before && before.name.trim().toLowerCase() === draft.name.trim().toLowerCase() && cityOf(before) === cityOf(draft);
-    if (!sameAsSaved && !(await sameName.confirm(draft, party?.id ?? null))) return;
+    // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
+    const sure = sameAsSaved
+      ? draft
+      : await sameName.confirm(draft, party?.id ?? null, {
+          onUse: (ledger) => {
+            onUse(ledger.id);
+            onClose();
+          },
+        });
+    if (!sure) return;
+    setDraft(sure);
     try {
       // a new one has no type; one being edited keeps theirs
       const details = {
-        ...draftInput({ ...draft, types: party ? draft.types : [], transportDeclaration: transporter && draft.transportDeclaration }),
-        ...(asksTds ? { paidBefore: { paid: Number(draft.paidBefore), tds: Number(draft.tdsBefore) } } : {}),
+        ...draftInput({ ...sure, types: party ? sure.types : [], transportDeclaration: transporter && sure.transportDeclaration }),
+        ...(asksTds ? { paidBefore: { paid: Number(sure.paidBefore), tds: Number(sure.tdsBefore) } } : {}),
       };
       // a new one: handed back as typed, made only with the entry
       if (onDraft) {
         onDraft({
           entity: transporter ? "transporter" : "party",
-          name: titleCase(draft.name.trim()),
+          name: titleCase(sure.name.trim()),
           sub: null,
           input: { kind: "party", party: details, openingBalance: hasBalance ? { amount: Number(balance), side: balanceSide! } : null },
-          draft: { ...draft, balance, balanceSide } satisfies PartyPopupDraft,
+          draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
         });
         return onClose();
       }
@@ -249,14 +259,14 @@ function PartyDetailBody({
       if (onEditDraft && party) {
         onEditDraft({
           entity: transporter ? "transporter" : "party",
-          name: titleCase(draft.name.trim()),
+          name: titleCase(sure.name.trim()),
           sub: null,
           input: {
             kind: "party",
             party: { id: party.id, ...details },
             ...(balanceChanged ? { openingBalance: hasBalance ? { amount: Number(balance), side: balanceSide! } : null } : {}),
           },
-          draft: { ...draft, balance, balanceSide } satisfies PartyPopupDraft,
+          draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
         });
         return onClose();
       }

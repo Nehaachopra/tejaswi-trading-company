@@ -958,11 +958,18 @@ export function useReceiptEntryState({
     // saving from the first tap until the saved receipt opens (the checks, the save, then the page)
     setSaving(true);
     // a new party with the same name in the same town: asked first
-    if (!loanOf && !bankLoan && fromPicked?.kind === "party" && !(await sameName.confirm(newParty)))
-      return setSaving(false);
+    // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
+    const partyNow =
+      !loanOf && !bankLoan && fromPicked?.kind === "party"
+        ? await sameName.confirm(newParty, null, { onUse: (ledger) => setFrom({ kind: "ledger", ledger }) })
+        : newParty;
+    if (!partyNow) return setSaving(false);
+    setNewParty(partyNow);
     // and a new scrap buyer
-    if (scrap && buyer?.kind === "party" && !(await sameName.confirm(buyerDraft)))
-      return setSaving(false);
+    const buyerNow =
+      scrap && buyer?.kind === "party" ? await sameName.confirm(buyerDraft, null, { onUse: (ledger) => setBuyer({ kind: "ledger", ledger }) }) : buyerDraft;
+    if (!buyerNow) return setSaving(false);
+    setBuyerDraft(buyerNow);
     setSaveError(null);
     const viaLedger = !loanOf && !bankLoan;
     try {
@@ -973,7 +980,7 @@ export function useReceiptEntryState({
         receivedFromLedgerId: viaLedger && from?.kind === "ledger" ? from.ledger.id : null,
         dueId: loanOf ? loan!.id : null,
         newLedger: viaLedger && from?.kind === "new" ? { name: from.name } : null,
-        newParty: viaLedger && from?.kind === "party" ? partyInput(newParty) : null,
+        newParty: viaLedger && from?.kind === "party" ? partyInput(partyNow) : null,
         loan:
           kind === "loanTaken"
             ? emiLoan
@@ -1019,7 +1026,7 @@ export function useReceiptEntryState({
               }),
         tdsRate: tdsAmount > 0 ? tdsValue : null,
         buyerLedgerId: scrap && buyer?.kind === "ledger" ? buyer.ledger.id : null,
-        newBuyer: scrap && buyer?.kind === "party" ? partyInput(buyerDraft) : null,
+        newBuyer: scrap && buyer?.kind === "party" ? partyInput(buyerNow) : null,
         remarks,
       };
       // an edit: saved over the receipt, then on to Edit successful (or back to its page, nothing changed)

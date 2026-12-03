@@ -282,15 +282,24 @@ export default class PartyService {
   async nameCheck(rawInput: PartyNameCheckInputModel): Promise<PartyNameCheckModel> {
     const input = partyNameCheckInputModel.parse(rawInput);
     const notThis = input.exceptId ? ne(partiesTable.id, input.exceptId) : undefined;
-    const sameInTown =
+    const found =
       input.name && input.city
         ? await db
-            .selectDistinct({ name: partiesTable.name, shortName: partiesTable.shortName, phone: partiesTable.phone, city: partyAddressesTable.city })
+            .selectDistinct({
+              ledgerId: ledgersTable.id,
+              name: partiesTable.name,
+              shortName: partiesTable.shortName,
+              phone: partiesTable.phone,
+              city: partyAddressesTable.city,
+              types: partiesTable.types,
+            })
             .from(partiesTable)
             .innerJoin(partyAddressesTable, and(eq(partyAddressesTable.partyId, partiesTable.id), eq(partyAddressesTable.isActive, true)))
+            .innerJoin(ledgersTable, and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partiesTable.id)))
             .where(and(sql`lower(${partiesTable.name}) = lower(${input.name})`, sql`lower(${partyAddressesTable.city}) = lower(${input.city})`, notThis))
             .limit(3)
         : [];
+    const sameInTown = found.map((p) => ({ ...p, types: rolesOf(p.types) }));
     // the short names already used that start like this one
     let freeShortName = input.shortName;
     let shortNameTaken = false;

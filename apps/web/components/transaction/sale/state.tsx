@@ -713,8 +713,13 @@ export function useSaleEntryState({
       return guide();
     }
     // someone new with the same name in the same town as one already added: asked first
-    if (kind === "credit" && customer?.kind === "party" && !(await sameName.confirm(newParty)))
-      return;
+    // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
+    const partyNow =
+      kind === "credit" && customer?.kind === "party"
+        ? await sameName.confirm(newParty, null, { onUse: (ledger) => setCustomer({ kind: "ledger", ledger }) })
+        : newParty;
+    if (!partyNow) return;
+    setNewParty(partyNow);
     // an advance not yet said to be one (the amount changed after Next): asked here too
     if (!(await confirmAdvance())) return;
     setSaving(true);
@@ -778,7 +783,7 @@ export function useSaleEntryState({
             }
           : {
               customerLedgerId: customer?.kind === "ledger" ? customer.ledger.id : null,
-              newCustomer: customer?.kind === "party" ? partyInput(newParty) : null,
+              newCustomer: customer?.kind === "party" ? partyInput(partyNow) : null,
               creditPeriodDays: creditDays === "" ? null : Number(creditDays),
             }),
     };

@@ -11,7 +11,7 @@ import { usePurchaseOrderData } from "~/providers/purchase-order";
 
 import { indiaDay } from "../../../account/balance";
 import { addressProblems, type AddressDraft, draftInput, draftOk, emptyAddress, emptyDraft, type PartyDraft } from "../../../account/party/party-fields";
-import { useSameNameConfirm } from "../../../account/party/same-name";
+import { type PickedLedger, useSameNameConfirm } from "../../../account/party/same-name";
 import type { LedgerChoice } from "../../pickers/ledger-picker";
 import { usePhoneMatches } from "../../pickers/party-finder";
 import type { Pack, ProductGroup } from "../../../product/products/product-tile";
@@ -263,8 +263,19 @@ export function useOrderEntryState({
       return guide();
     }
     // someone new with the same name in the same town as one already added: asked first (not on an edit)
-    if (!edit && !sale && supplierPick?.kind === "party" && !(await sameName.confirm(newSupplier))) return;
-    if (!edit && sale && supplierPick?.kind === "party" && !(await sameName.confirm({ ...emptyDraft(), name: newCustomer.name, addresses: [newCustomer.address] }))) return;
+    // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead; a
+    // customer kept on a sale order has no short name, so only a phone is asked)
+    const usePick = { onUse: (ledger: PickedLedger) => setSupplierPick({ kind: "ledger", ledger }) };
+    const supplierNow = !edit && !sale && supplierPick?.kind === "party" ? await sameName.confirm(newSupplier, null, usePick) : newSupplier;
+    if (!supplierNow) return;
+    setNewSupplier(supplierNow);
+    const customerNow =
+      !edit && sale && supplierPick?.kind === "party"
+        ? await sameName.confirm({ ...emptyDraft(), name: newCustomer.name, phone: newCustomer.phone, addresses: [newCustomer.address] }, null, { ...usePick, phoneOnly: true })
+        : null;
+    if (!edit && sale && supplierPick?.kind === "party" && !customerNow) return;
+    const customer = customerNow ? { ...newCustomer, phone: customerNow.phone } : newCustomer;
+    if (customerNow) setNewCustomer(customer);
     setSaving(true);
     setSaveError(null);
     const items = lines.map((l, i) => ({ productId: l.productId, quantity: Number(l.quantity), rateBeforeGst: figures[i]!.rate / 100, discount: 0 }));
@@ -273,7 +284,7 @@ export function useOrderEntryState({
       supplierPick?.kind === "party"
         ? {
             name: newCustomer.name.trim(),
-            phone: newCustomer.phone === "" ? null : newCustomer.phone,
+            phone: customer.phone === "" ? null : customer.phone,
             address: {
               addressLine1: newCustomer.address.addressLine1.trim(),
               landmark: newCustomer.address.landmark.trim(),
@@ -311,7 +322,7 @@ export function useOrderEntryState({
       const order = await saveOrder({
         saveKey,
         partyId: supplierId,
-        newSupplier: supplierPick?.kind === "party" ? draftInput(newSupplier) : null,
+        newSupplier: supplierPick?.kind === "party" ? draftInput(supplierNow) : null,
         expectedDeliveryDate: expected || null,
         lines: items,
         orderDiscount: discountValue,

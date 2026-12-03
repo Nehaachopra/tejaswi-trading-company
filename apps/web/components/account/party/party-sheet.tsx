@@ -88,9 +88,12 @@ export function PartyEdit({
     setTried(true);
     setError(null);
     if (!draftOk(draft)) return;
-    if (!(await sameName.confirm(draft, partyId))) return;
+    // the same name in the same town with no phone: a phone or short name added there goes into the save and the form
+    const sure = await sameName.confirm(draft, partyId);
+    if (!sure) return;
+    setDraft(sure);
     try {
-      const saved = await update.mutateAsync({ id: partyId, ...draftInput(draft) });
+      const saved = await update.mutateAsync({ id: partyId, ...draftInput(sure) });
       toast.success(t("toast.saved", { name: partyLabel(saved) }));
       refreshAccounts();
       refreshPayments();
@@ -233,9 +236,11 @@ export function PartySheet({
     setError(null);
     if (!ok) return;
     // the same name in the same town: asked first
-    if (!(await sameName.confirm(draft, editing ? partyId : null))) return;
+    const sure = await sameName.confirm(draft, editing ? partyId : null);
+    if (!sure) return;
+    setDraft(sure);
     try {
-      const details = { ...draftInput(draft), ...paidBefore() };
+      const details = { ...draftInput(sure), ...paidBefore() };
       const saved = editing
         ? await update.mutateAsync({ id: partyId, ...details })
         : await create.mutateAsync(details);
