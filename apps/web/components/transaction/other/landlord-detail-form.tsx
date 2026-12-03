@@ -34,8 +34,8 @@ import type { PendingEdit, PendingEntity } from "./pending-entity";
 import { emptyPlace, type PlaceDraft, placeInput, placeOk, placeProblems, RentDetailsFields, useTakenPlaceNames } from "./rent-details-fields";
 import { Hint } from "~/components/ui/hint";
 
-// the parts, side by side, one showing at a time: a new landlord's has Rent details (the place they rent to us), an
-// edited one's doesn't
+// the parts, side by side, one showing at a time: a new landlord's has Rent details (the place they rent to us); an
+// edited one's, or a new one's opened again, doesn't (Edit rent details on its card changes its places)
 const NEW_STEPS = ["personal", "address", "rent", "other"] as const;
 const EDIT_STEPS = ["personal", "address", "other"] as const;
 type Step = (typeof NEW_STEPS)[number];
@@ -43,8 +43,9 @@ type Step = (typeof NEW_STEPS)[number];
 // lengths: name 150, short name 20, PAN 10, GSTIN 15, UPI ID 255, remarks 500 (parties, party_upi_ids)
 const MAX = { name: 150, shortName: 20, pan: 10, gstin: 15, upi: 255, remarks: 500 };
 
-// the popup's form: the landlord as typed, and (a new one) the place they rent to us
-export type LandlordPopupDraft = LandlordDraft & { place?: PlaceDraft };
+// the popup's form: the landlord as typed, and (a new one) the place they rent to us, with any more added in its Edit
+// rent details
+export type LandlordPopupDraft = LandlordDraft & { place?: PlaceDraft; morePlaces?: PlaceDraft[] };
 
 const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
@@ -134,7 +135,10 @@ function LandlordDetailBody({
   };
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
-  const STEPS: readonly Step[] = landlordId ? EDIT_STEPS : NEW_STEPS;
+  // a saved one, or a new one opened again (its places are then changed in Edit rent details): no Rent details part
+  const STEPS: readonly Step[] = landlordId || start.place ? EDIT_STEPS : NEW_STEPS;
+  // a new one's places added in Edit rent details, kept as they are
+  const morePlaces = start.morePlaces ?? [];
   const [step, setStep] = useState<Step>("personal");
   const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, rent: false, other: false });
   const at = STEPS.indexOf(step);
@@ -193,8 +197,9 @@ function LandlordDetailBody({
           kind: "landlord",
           landlord: detailsOf(draft),
           place: placeInput(place),
+          morePlaces: morePlaces.map(placeInput),
         },
-        draft: { ...draft, place } satisfies LandlordPopupDraft,
+        draft: { ...draft, place, morePlaces } satisfies LandlordPopupDraft,
       });
       return onClose();
     }

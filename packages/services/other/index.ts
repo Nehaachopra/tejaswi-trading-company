@@ -75,7 +75,7 @@ export default class OtherService {
     // a landlord, then the place they rent to us, as a rented godown or office of theirs
     if (e.kind === "landlord") {
       const made = await this.landlords.createIn(tx, e.landlord);
-      await this.godowns.createRentedIn(tx, made.partyId, e.place);
+      for (const place of [e.place, ...e.morePlaces]) await this.godowns.createRentedIn(tx, made.partyId, place);
       return made.ledgerId;
     }
     return (await this.lenders.createIn(tx, e.lender)).ledgerId;

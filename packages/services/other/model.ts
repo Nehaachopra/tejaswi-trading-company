@@ -14,10 +14,15 @@ const newLedgerModel = z.object({ name: ledgerNameModel, head: customHeadModel }
 
 // an entity made with the entry, from its popup: a party or transporter (phone optional), a landlord, or a bank or
 // NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind. A landlord comes with the
-// place they rent to us (a godown or an office)
+// place they rent to us (a godown or an office), and any more added in its Edit rent details
 const newEntityModel = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("party"), party: createPayeeInputModel }),
-  z.object({ kind: z.literal("landlord"), landlord: landlordInputModel, place: rentedPlaceInputModel }),
+  z.object({
+    kind: z.literal("landlord"),
+    landlord: landlordInputModel,
+    place: rentedPlaceInputModel,
+    morePlaces: z.array(rentedPlaceInputModel).max(20).default([]),
+  }),
   z.object({ kind: z.literal("lender"), lender: lenderInputModel }),
 ]);
 

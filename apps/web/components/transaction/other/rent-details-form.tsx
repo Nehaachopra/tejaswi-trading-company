@@ -23,7 +23,8 @@ const changed = (r: PlaceRow) => r.saved !== null && JSON.stringify(r.saved) !==
 // a picked landlord's Edit rent details, as a popup: the godowns and offices rented from them as a table (the name, Godown
 // or Office under it, the rent for a month, ›), + Place at its end. › opens that place's Rent details (the same part as
 // a new landlord's), + Place an empty one; Save place takes it back to the table, marked Edited or New. Done hands the
-// changes back, saved only with the entry (`pending`: the table as it was left)
+// changes back, saved only with the entry (`pending`: the table as it was left). A landlord added in this entry
+// (`landlordId` null) has none saved: its places (`pending`) are all new, so no row is marked
 export function RentDetailsForm({
   landlordId,
   name,
@@ -31,7 +32,7 @@ export function RentDetailsForm({
   onClose,
   onDone,
 }: {
-  landlordId: string;
+  landlordId: string | null;
   name: string;
   pending: PlacesEdit | null;
   onClose: () => void;
@@ -60,7 +61,7 @@ export function RentDetailsForm({
   return (
     <Sheet popup open title={name} closeLabel={t("close")} onClose={onClose}>
       {start ? (
-        <PlacesBody start={start} onDone={onDone} onClose={onClose} />
+        <PlacesBody start={start} fresh={landlordId === null} onDone={onDone} onClose={onClose} />
       ) : loadFailed ? (
         <FieldMessage className="px-5 py-8">{t("errors.network")}</FieldMessage>
       ) : (
@@ -73,7 +74,17 @@ export function RentDetailsForm({
 }
 
 // the table, or one place's Rent details, started once from the saved places
-function PlacesBody({ start, onDone, onClose }: { start: PlaceRow[]; onDone: (edit: PlacesEdit | null) => void; onClose: () => void }) {
+function PlacesBody({
+  start,
+  fresh,
+  onDone,
+  onClose,
+}: {
+  start: PlaceRow[];
+  fresh: boolean;
+  onDone: (edit: PlacesEdit | null) => void;
+  onClose: () => void;
+}) {
   const tp = useTranslations("transactions.other.partyForm");
   const to = useTranslations("transactions.other");
   const [rows, setRows] = useState<PlaceRow[]>(start);
@@ -158,7 +169,7 @@ function PlacesBody({ start, onDone, onClose }: { start: PlaceRow[]; onDone: (ed
                     <td className="py-2">
                       <span className="flex flex-wrap items-baseline gap-x-2">
                         <span className="font-semibold">{r.draft.name}</span>
-                        {(r.id === null || changed(r)) && (
+                        {!fresh && (r.id === null || changed(r)) && (
                           <span className="text-xs font-semibold text-mustard">{to(r.id === null ? "newTag" : "editedTag")}</span>
                         )}
                       </span>
