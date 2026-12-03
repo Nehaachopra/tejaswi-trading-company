@@ -188,8 +188,11 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     { key: "details", step: "details", heading: stepName("details"), value: remarks.trim() || null },
   ];
 
-  // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && (value > 0 || debitId !== null || newDebit !== null || newDebitEntity !== null || remarks !== ""), onDiscard);
+  // started once a type is picked for the debit side; from then on, leaving or reloading asks first (not after a
+  // save, which goes on to its own page)
+  const [started, setStarted] = useState(false);
+  const markStarted = () => setStarted(true);
+  const { dialog: leaveDialog } = useLeaveGuard(!saved && started, onDiscard);
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
@@ -299,6 +302,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     nameTaken,
     summary,
     leaveDialog,
+    markStarted,
     show,
     next,
     saving,

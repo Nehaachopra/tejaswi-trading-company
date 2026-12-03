@@ -2,7 +2,7 @@
 
 import { MapPin, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ClearButton } from "~/components/ui/clear-button";
 import { MicButton } from "~/components/ui/mic-button";
@@ -78,7 +78,7 @@ export function JournalLedgerSearch({
   onEntityEdit: (edited: PendingEdit | null) => void;
   except?: string | null;
 }) {
-  const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed, day, creditLoan, setCreditLoan, debitSettle, setDebitSettle } = useOtherEntry();
+  const { t, nameOf, ledgers, tried, refreshLedgers, nameTaken, nameUsed, day, creditLoan, setCreditLoan, debitSettle, setDebitSettle, markStarted } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
   const tl = useTranslations("transactions.loan");
@@ -86,6 +86,10 @@ export function JournalLedgerSearch({
   const [search, setSearch] = useState("");
   // the head picked first: kept from what's picked or made when the card opens again
   const [head, setHead] = useState<Head | null>(() => made?.head ?? (madeEntity ? (madeEntity.entity === "party" || madeEntity.entity === "transporter" ? null : "liability") : null) ?? ledgers?.find((l) => l.id === value)?.head ?? null);
+  // a type picked for the debit side: the entry has started (leaving now asks first)
+  useEffect(() => {
+    if (side === "debit" && head) markStarted();
+  }, [side, head, markStarted]);
   // + New ledger tapped: out of the list until its name is saved, an entity is added, or Change
   const [adding, setAdding] = useState(false);
   // under Asset or Liability, asked before the list: whether it's an entity, and which (the list shows only those)
