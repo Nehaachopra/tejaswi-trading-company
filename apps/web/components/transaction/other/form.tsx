@@ -65,7 +65,8 @@ function OtherEntryView() {
     <EntryPage
       title={t("title")}
       summaryLabel={tpf("summary")}
-      showBar={value > 0}
+      // (on a phone: once anything is answered, a side picked or an amount)
+      showBar={value > 0 || summary.some((s) => s.value !== null)}
       bar={
         <SummaryBar label={tpf("summary")} total={value} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
           {lines}

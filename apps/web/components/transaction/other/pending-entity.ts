@@ -34,3 +34,14 @@ export type PlaceRow = { key: string; id: string | null; saved: PlaceDraft | nul
 // a picked landlord's places changed or added in Edit rent details: changed only when the entry is saved. The table as
 // it was left (to open again), and what the save sends
 export type PlacesEdit = { input: PlacesEditIn; rows: PlaceRow[] };
+
+// the phone a new party or landlord was given (none for a lender, or when left out)
+const phoneOf = (p: PendingEntity) =>
+  p.input.kind === "party" ? (p.input.party.details.phone ?? "") : p.input.kind === "landlord" ? (p.input.landlord.phone ?? "") : "";
+
+// two new ones that are the same one: the same kind, and the same name (a lender's branch too) or the same phone
+export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
+  if (!a || !b || a.entity !== b.entity) return false;
+  const name = (p: PendingEntity) => `${p.name}|${p.sub ?? ""}`.trim().toLowerCase();
+  return name(a) === name(b) || (phoneOf(a) !== "" && phoneOf(a) === phoneOf(b));
+}

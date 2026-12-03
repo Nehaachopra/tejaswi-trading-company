@@ -8,6 +8,7 @@ import { ClearButton } from "~/components/ui/clear-button";
 import { MicButton } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
+import { FieldMessage } from "~/components/ui/field-message";
 import { Sheet } from "~/components/ui/sheet";
 import {
   ADD_ON_IVORY,
@@ -34,7 +35,7 @@ import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-f
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
-import type { PendingEdit, PendingEntity, PlacesEdit } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, type PlacesEdit, samePending } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
 import { placeInput, RupeeBox } from "./rent-details-fields";
 import { type NewLedger, useOtherEntry } from "./state";
@@ -119,6 +120,7 @@ export function JournalLedgerSearch({
     setDebitSettle,
     markStarted,
     newDebit,
+    newDebitEntity,
   } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
@@ -167,6 +169,14 @@ export function JournalLedgerSearch({
     atTerms?: boolean;
   } | null>(null);
   const [editingName, setEditingName] = useState(false);
+  // the credit tried to be the debit's own (Use them on it, or a new one just like the debit's): said under the list
+  const [sameAsDebit, setSameAsDebit] = useState(false);
+  // a ledger from a popup's Use them: never the other side's
+  const pickLedger = (id: string) => {
+    if (id === except) return setSameAsDebit(true);
+    setSameAsDebit(false);
+    onPick(id);
+  };
   // a picked landlord's Edit rent details open
   const [editingRent, setEditingRent] = useState(false);
 
@@ -207,6 +217,7 @@ export function JournalLedgerSearch({
   // starts the choice again: the search back, nothing picked or made
   const change = () => {
     setBefore(null);
+    setSameAsDebit(false);
     setEditingName(false);
     setSearch("");
     setAdding(false);
@@ -281,6 +292,12 @@ export function JournalLedgerSearch({
 
   // a new entity from its popup: kept as typed, shown as picked, made only with the entry
   const madeIt = (p: PendingEntity) => {
+    // (never the debit's new one again)
+    if (side === "credit" && samePending(p, newDebitEntity)) {
+      setEntityForm(null);
+      return setSameAsDebit(true);
+    }
+    setSameAsDebit(false);
     onPick(null);
     onMade(null);
     onMadeEntity(p);
@@ -457,6 +474,10 @@ export function JournalLedgerSearch({
             </button>
           </div>
         </div>
+      )}
+
+      {listing && sameAsDebit && (
+        <FieldMessage className="mt-0">{t("errors.sameBoth")}</FieldMessage>
       )}
 
       {/* + Add new ledger: a popup with its Ledger name and, under Asset or Liability, its Balance (on 1 April) */}
@@ -714,7 +735,7 @@ export function JournalLedgerSearch({
             onUse={(ledgerId) => {
               setAdding(false);
               onMadeEntity(null);
-              void refreshLedgers().then(() => onPick(ledgerId));
+              void refreshLedgers().then(() => pickLedger(ledgerId));
             }}
           />
         )}
@@ -728,7 +749,7 @@ export function JournalLedgerSearch({
           onClose={() => setEntityForm(null)}
           onSaved={() => void entitySaved()}
           onEditDraft={edited}
-          onUse={(ledgerId) => void refreshLedgers().then(() => onPick(ledgerId))}
+          onUse={(ledgerId) => void refreshLedgers().then(() => pickLedger(ledgerId))}
         />
       )}
       {/* a landlord or a bank or NBFC: its own form, as a popup too (a new one made with the entry) */}
@@ -751,7 +772,7 @@ export function JournalLedgerSearch({
           onUse={(ledgerId) => {
             setAdding(false);
             onMadeEntity(null);
-            void refreshLedgers().then(() => onPick(ledgerId));
+            void refreshLedgers().then(() => pickLedger(ledgerId));
           }}
         />
       )}
