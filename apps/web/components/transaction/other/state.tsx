@@ -106,7 +106,9 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const debitIsLender = !!debitLender || debitNewLender;
   const creditIsLender = !!creditLender || creditNewLender;
   const debitDone = ((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day))) || newDone(newDebit);
-  const creditDone = ((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) || newDone(newCredit);
+  // a new ledger on both sides with one name: the same ledger twice, so the credit isn't done
+  const sameNew = !!newDebit && !!newCredit && newDebit.name.trim().toLowerCase() === newCredit.name.trim().toLowerCase();
+  const creditDone = ((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) || (newDone(newCredit) && !sameNew);
   // a lender debited: never more than is left on the loan it settles
   const cap = debitIsLender ? settleCap(debitSettle) : null;
   const overCap = cap !== null && value > cap;
@@ -192,6 +194,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
       return !creditLoan.saved && lenderLoanOk(creditLoan, day) ? t("loan.saveFirst") : t("missing.loan");
     const made = s === "debit" ? newDebit : newCredit;
     if (!made) return t(`missing.${s}`);
+    if (s === "credit" && sameNew) return t("errors.sameBoth");
     return made.name.trim() === "" ? t("missing.name") : nameTaken(made.name) ? t("errors.taken") : t("missing.head");
   };
 

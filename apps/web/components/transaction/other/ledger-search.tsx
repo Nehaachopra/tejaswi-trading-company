@@ -118,6 +118,7 @@ export function JournalLedgerSearch({
     debitSettle,
     setDebitSettle,
     markStarted,
+    newDebit,
   } = useOtherEntry();
   const tc = useTranslations("common");
   const th = useTranslations("accounts.overview.heads");
@@ -156,7 +157,7 @@ export function JournalLedgerSearch({
   const [typed, setTyped] = useState("");
   // its Balance on 1 April (Asset or Liability only), as typed
   const [balance, setBalance] = useState("");
-  const [nameError, setNameError] = useState<"empty" | "taken" | null>(null);
+  const [nameError, setNameError] = useState<"empty" | "taken" | "sameBoth" | null>(null);
   const [checking, setChecking] = useState(false);
   // a new one saved, opened again by Edit: given back on Cancel
   const [before, setBefore] = useState<NewLedger | null>(null);
@@ -253,6 +254,9 @@ export function JournalLedgerSearch({
     const name = typed.trim();
     if (name === "" || !head) return setNameError("empty");
     if (nameTaken(name)) return setNameError("taken");
+    // the credit: never the new ledger the debit already has
+    if (side === "credit" && newDebit && newDebit.name.trim().toLowerCase() === name.toLowerCase())
+      return setNameError("sameBoth");
     setChecking(true);
     try {
       if (await nameUsed(name)) return setNameError("taken");
@@ -495,7 +499,16 @@ export function JournalLedgerSearch({
                 <Field
                   label={t("ledgerName")}
                   required
-                  error={!!nameError && t(nameError === "taken" ? "errors.taken" : "missing.name")}
+                  error={
+                    !!nameError &&
+                    t(
+                      nameError === "taken"
+                        ? "errors.taken"
+                        : nameError === "sameBoth"
+                          ? "errors.sameBoth"
+                          : "missing.name",
+                    )
+                  }
                 >
                   <input
                     autoFocus
