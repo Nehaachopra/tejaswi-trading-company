@@ -191,8 +191,12 @@ function LandlordDetailBody({
   };
 
   // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed
+  // (its full name red until it's changed)
+  const [refusedName, setRefusedName] = useState<string | null>(null);
+  const nameSame = refusedName !== null && draft.name.trim().toLowerCase() === refusedName;
   const refuse = () => {
     setError(to("errors.sameBoth"));
+    setRefusedName(draft.name.trim().toLowerCase());
     slide("personal");
   };
   // Next: on to the next part once this one is right; Save landlord on the last
@@ -342,8 +346,8 @@ function LandlordDetailBody({
                               value={draft.name}
                               maxLength={MAX.name}
                               onChange={(e) => set({ name: nameChars(e.target.value) })}
-                              aria-invalid={show("name", "personal") || undefined}
-                              className={input(show("name", "personal"))}
+                              aria-invalid={show("name", "personal") || nameSame || undefined}
+                              className={input(show("name", "personal") || nameSame)}
                             />
                           </MicField>
                         </Field>

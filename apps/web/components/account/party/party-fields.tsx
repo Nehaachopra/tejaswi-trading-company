@@ -974,6 +974,7 @@ export function PartyFields({
   phoneFirst = false,
   micBeside = false,
   asksAddresses = true,
+  nameWrong = false,
 }: {
   draft: PartyDraft;
   onChange: (patch: Partial<PartyDraft>) => void;
@@ -1021,10 +1022,13 @@ export function PartyFields({
   micBeside?: boolean;
   // the addresses come from elsewhere (a walk-in sale put on credit keeps the sale's): not shown
   asksAddresses?: boolean;
+  // the full name red though it's filled (an Others credit's party just like the debit's)
+  nameWrong?: boolean;
 }) {
   const t = useTranslations("accounts.party.form");
   const bad = draftProblems(draft, strict, phoneOptional).party;
   const show = (field: keyof typeof bad) => tried && bad[field];
+  const nameRed = show("name") || nameWrong;
   // the addresses show once the full name is in (typing paused, Enter, left the name field, or spoken) and the phone is
   // valid, and stay
   const [nameDone, setNameDone] = useState(() => draft.name.trim() !== "");
@@ -1175,8 +1179,8 @@ export function PartyFields({
           value={draft.name}
           onType={(name) => onChange({ name })}
           onDone={() => draft.name.trim() && setNameDone(true)}
-          aria-invalid={show("name") || undefined}
-          className={cn(input(show("name")), "pr-11")}
+          aria-invalid={nameRed || undefined}
+          className={cn(input(nameRed), "pr-11")}
         />
       </MicField>
     </Field>
@@ -1321,8 +1325,8 @@ export function PartyFields({
                           value={draft.name}
                           onType={(name) => onChange({ name })}
                           onDone={() => draft.name.trim() && setNameDone(true)}
-                          aria-invalid={show("name") || undefined}
-                          className={cn(input(show("name")), "pr-11")}
+                          aria-invalid={nameRed || undefined}
+                          className={cn(input(nameRed), "pr-11")}
                         />
                       </MicField>
                     </Field>

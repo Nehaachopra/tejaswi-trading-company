@@ -244,8 +244,11 @@ function PartyDetailBody({
   };
 
   // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed
+  // (its full name red until it's changed)
+  const [refusedName, setRefusedName] = useState<string | null>(null);
   const refuse = () => {
     setError(to("errors.sameBoth"));
+    setRefusedName(draft.name.trim().toLowerCase());
     slide("personal");
   };
   // Next: on to the next part once this one is right; Save party on the last
@@ -378,6 +381,7 @@ function PartyDetailBody({
                     phoneFirst
                     micBeside
                     phoneOptional
+                    nameWrong={refusedName !== null && draft.name.trim().toLowerCase() === refusedName}
                     onlyPhone={!!matched}
                     belowPhone={
                       matched && (

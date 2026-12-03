@@ -164,8 +164,13 @@ function LenderDetailBody({
   const wrong = noName || badPan || noBranch;
 
   // the debit's own (the credit's popup): said above Save, back on the lender's details with everything kept as typed
+  // (its name and branch red until either is changed)
+  const [refusedAs, setRefusedAs] = useState<string | null>(null);
+  const asTyped = `${name.trim()}|${branch.trim()}`.toLowerCase();
+  const nameSame = refusedAs !== null && asTyped === refusedAs;
   const refuse = () => {
     setFailed(to("errors.sameBoth"));
+    setRefusedAs(asTyped);
     setStep("details");
   };
   // Save lender: added, or its details changed (its type stays as it was set)
@@ -322,7 +327,7 @@ function LenderDetailBody({
                       if (v !== name) setBranch("");
                       setName(v);
                     }}
-                    invalid={tried && noName}
+                    invalid={(tried && noName) || nameSame}
                   />
                 </Field>
                 {!noName && (
@@ -335,7 +340,7 @@ function LenderDetailBody({
                       bank={name}
                       value={branch}
                       onChange={setBranch}
-                      invalid={tried && noBranch}
+                      invalid={(tried && noBranch) || nameSame}
                     />
                   </Field>
                 )}
@@ -364,8 +369,8 @@ function LenderDetailBody({
                         maxLength={MAX.name}
                         placeholder={tf("namePlaceholder")}
                         onChange={(e) => setName(lenderNameChars(e.target.value))}
-                        aria-invalid={(tried && noName) || undefined}
-                        className={input(tried && noName)}
+                        aria-invalid={(tried && noName) || nameSame || undefined}
+                        className={input((tried && noName) || nameSame)}
                       />
                     </MicField>
                   }
