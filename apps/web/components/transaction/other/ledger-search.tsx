@@ -36,7 +36,7 @@ import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
 import { type PendingEdit, type PendingEntity, type SameAsOther, samePending, sameNewLender } from "./pending-entity";
 import { RupeeBox } from "./rupee-box";
-import { type NewLedger, type SideChoice, useOtherEntry } from "./state";
+import { type NewLedger, type PickedAs, type SideChoice, useOtherEntry } from "./state";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
 const HEADS = ["asset", "liability", "income", "expense", "profit", "loss"] as const;
@@ -44,9 +44,10 @@ type Head = (typeof HEADS)[number];
 // the heads an entity's ledger sits under: only there does + New ledger ask whether it's one
 const ENTITY_HEADS: Head[] = ["asset", "liability"];
 
-// the entities a new one can be: a party or a transporter (added in Others' own party detail form), or a lender (a bank
-// or NBFC in its own form, an individual in the party form). Never a landlord (they're kept in Entities → Landlords)
-const ENTITIES = ["party", "transporter", "lender"] as const;
+// the entities a new one can be: a party or a transporter (added in Others' own party detail form), a lender (a bank
+// or NBFC in its own form, an individual in the party form), or a borrower (any party or employee we lend to, a new one
+// in the party form). Never a landlord (they're kept in Entities → Landlords)
+const ENTITIES = ["party", "transporter", "lender", "borrower"] as const;
 type Entity = (typeof ENTITIES)[number];
 // a lender: a bank or NBFC (each in the lenders table), or an individual (any party, as a receipt's loan allows)
 const LENDER_TYPES = ["bank", "nbfc", "individual"] as const;
@@ -82,6 +83,8 @@ export function JournalLedgerSearch({
   onPick,
   individual,
   onIndividual,
+  borrower,
+  onBorrower,
   made,
   onMade,
   madeEntity,
@@ -94,11 +97,14 @@ export function JournalLedgerSearch({
 }: {
   side: "debit" | "credit";
   value: string | null;
-  // (`individual`: a party picked as an individual lender)
-  onPick: (id: string | null, individual?: boolean) => void;
+  // (`as`: a party picked as an individual lender, or as a borrower)
+  onPick: (id: string | null, as?: PickedAs) => void;
   // the party picked or added is an individual lender: its loans as a lender's
   individual: boolean;
   onIndividual: (on: boolean) => void;
+  // the party picked or added is a borrower: debited, a loan we give; credited, one of their loans paid back
+  borrower: boolean;
+  onBorrower: (on: boolean) => void;
   made: NewLedger | null;
   onMade: (made: NewLedger | null) => void;
   // a party, transporter or lender added in its popup: made only when the entry is saved
@@ -125,6 +131,10 @@ export function JournalLedgerSearch({
     setCreditLoan,
     debitSettle,
     setDebitSettle,
+    debitGiven,
+    setDebitGiven,
+    creditSettle,
+    setCreditSettle,
     markStarted,
     newDebit,
     newDebitEntity,
@@ -145,9 +155,11 @@ export function JournalLedgerSearch({
       choice?.head ??
       made?.head ??
       (madeEntity
-        ? (madeEntity.entity === "party" && !individual) || madeEntity.entity === "transporter"
-          ? null
-          : "liability"
+        ? individual || madeEntity.entity === "lender"
+          ? "liability"
+          : borrower
+            ? "asset"
+            : null
         : null) ??
       ledgers?.find((l) => l.id === value)?.head ??
       null,
@@ -167,8 +179,9 @@ export function JournalLedgerSearch({
   const [entity, setEntity] = useState<Entity | null>(() => {
     if (choice) return choice.entity;
     const l = ledgers?.find((x) => x.id === value);
-    // (an individual lender is a party, picked as a lender)
+    // (an individual lender is a party, picked as a lender; a borrower a party picked as one)
     if (individual) return "lender";
+    if (borrower) return "borrower";
     const of = l ? entityOf(l) : null;
     return madeEntity ? madeEntity.entity : of === "landlord" ? null : of;
   });
@@ -201,16 +214,19 @@ export function JournalLedgerSearch({
   const [sameAsOther, setSameAsOther] = useState(false);
   // a ledger from a popup's Use them: never the other side's (an individual lender's may be, for two of their loans)
   const asIndividual = entity === "lender" && lenderType === "individual";
+  // (a borrower's may be too: a loan given debited, another of theirs paid back credited)
+  const asBorrower = entity === "borrower";
+  const pickAs: PickedAs = asIndividual ? "individual" : asBorrower ? "borrower" : null;
   const pickLedger = (id: string) => {
-    if (id === except && !asIndividual) return setSameAsOther(true);
+    if (id === except && !asIndividual && !asBorrower) return setSameAsOther(true);
     setSameAsOther(false);
-    onPick(id, asIndividual);
+    onPick(id, pickAs);
   };
   // the credit's popups: never the debit's new one, nor Use them on the debit's ledger (refused in the popup, which
   // stays open with its fields started again)
   const sameInPopup: SameAsOther | undefined =
     side === "credit"
-      ? { entity: (p) => samePending(p, otherNewEntity) && !sameNewLender(p, otherNewEntity), ledger: (id) => id === except && !asIndividual }
+      ? { entity: (p) => samePending(p, otherNewEntity) && !sameNewLender(p, otherNewEntity), ledger: (id) => id === except && !asIndividual && !asBorrower }
       : undefined;
 
   const picked = ledgers?.find((l) => l.id === value);
@@ -224,16 +240,19 @@ export function JournalLedgerSearch({
     (!!picked && entityOf(picked) === "lender") ||
     madeEntity?.entity === "lender" ||
     (individual && (!!picked || madeEntity?.entity === "party"));
+  // a borrower picked or added: debited, the loan we give; credited, the loan paid back
+  const borrowerSide = borrower && (!!picked || madeEntity?.entity === "party");
 
   // the matches: any but the other side's (a lender's may be on both, for two of its loans) and never a landlord's, by
   // name; the head's own, and (once something's typed) those under others
   const q = search.trim().toLowerCase();
   const matching = (ledgers ?? [])
     .filter((l) => entityOf(l) !== "landlord")
-    .filter((l) => (l.id !== except || entityOf(l) === "lender" || asIndividual) && (q === "" || nameOf(l).toLowerCase().includes(q)))
+    .filter((l) => (l.id !== except || entityOf(l) === "lender" || asIndividual || asBorrower) && (q === "" || nameOf(l).toLowerCase().includes(q)))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   // (a party's list is a transporter's too: both are parties)
-  // (a lender's by its type: a bank's or NBFC's from the lenders, an individual any party under any head)
+  // (a lender's by its type: a bank's or NBFC's from the lenders, an individual any party under any head; a borrower
+  // any party or employee, under any head)
   const fitsKind = (l: (typeof matching)[number]) =>
     !entityHead ||
     (kind === "entity"
@@ -243,11 +262,13 @@ export function JournalLedgerSearch({
           ? lenderType === "individual"
             ? entityOf(l) === "party"
             : entityOf(l) === "lender" && lenders?.find((x) => x.id === l.referenceId)?.type === lenderType
-          : entityOf(l) === entity
+          : entity === "borrower"
+            ? entityOf(l) === "party"
+            : entityOf(l) === entity
       : entityOf(l) === null);
   // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. bank loans are Liability, a
   // transporter with no other role Asset)
-  const anyHead = asIndividual || (entityHead && kind === "entity");
+  const anyHead = asIndividual || asBorrower || (entityHead && kind === "entity");
   const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
   // and a lender's type)
@@ -349,8 +370,9 @@ export function JournalLedgerSearch({
     onPick(null);
     onMade(null);
     onMadeEntity(p);
-    // (a party added under Lender type Individual: an individual lender)
+    // (a party added under Lender type Individual: an individual lender; under Borrower: a borrower)
     onIndividual(p.entity === "party" && asIndividual);
+    onBorrower(p.entity === "party" && asBorrower);
     setAdding(false);
     setEntityForm(null);
   };
@@ -487,7 +509,7 @@ export function JournalLedgerSearch({
               other ledger its name and balance */}
           {shown.map((l) =>
             l.party ? (
-              <button key={l.id} type="button" onClick={() => onPick(l.id, asIndividual)} className={PICK_ROW}>
+              <button key={l.id} type="button" onClick={() => onPick(l.id, pickAs)} className={PICK_ROW}>
                 <PartyFace
                   name={l.party.name}
                   shortName={l.party.shortName}
@@ -553,8 +575,8 @@ export function JournalLedgerSearch({
               type="button"
               onClick={
                 entityHead && kind === "entity" && entity
-                  ? // (an individual lender: a new party, in the party popup)
-                    () => setEntityForm({ entity: asIndividual ? "party" : entity, id: "new" })
+                  ? // (an individual lender or a borrower: a new party, in the party popup)
+                    () => setEntityForm({ entity: asIndividual || asBorrower ? "party" : entity, id: "new" })
                   : startNew
               }
               className={ADD_ON_IVORY}
@@ -654,7 +676,7 @@ export function JournalLedgerSearch({
               {...faceOf(madeEntity)}
               head={head ? th(head) : undefined}
               types={[]}
-              labels={[individual ? tl("lenders.individual") : t(`entities.${madeEntity.entity}`)]}
+              labels={[individual ? tl("lenders.individual") : borrower ? t("entities.borrower") : t(`entities.${madeEntity.entity}`)]}
             />
           ) : (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -771,6 +793,23 @@ export function JournalLedgerSearch({
             day={day}
           />
         )}
+
+      {/* a borrower picked (or added): debited, the loan we give (interest only); credited, the loan paid back (one of
+          theirs, or one from before the app) */}
+      {borrowerSide && side === "debit" && (
+        <NewLoanPart draft={debitGiven} onChange={(patch) => setDebitGiven((d) => ({ ...d, ...patch }))} tried={tried} day={day} />
+      )}
+      {borrowerSide && side === "credit" && (
+        <SettleLoanPart
+          given
+          lenderId={null}
+          partyId={picked ? picked.referenceId : null}
+          draft={creditSettle}
+          onChange={(patch) => setCreditSettle((d) => ({ ...d, ...patch }))}
+          tried={tried}
+          day={day}
+        />
+      )}
 
       {/* a new party or transporter (or the one added, opened again): Others' own party detail form, as a popup;
           Save party hands it back, made with the entry */}

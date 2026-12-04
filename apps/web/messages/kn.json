@@ -1993,7 +1993,8 @@
       "entities": {
         "party": "ಪಾರ್ಟಿ",
         "transporter": "ಸಾಗಣೆದಾರ",
-        "lender": "ಸಾಲದಾತ"
+        "lender": "ಸಾಲದಾತ",
+        "borrower": "ಸಾಲಗಾರ"
       },
       "cancel": "ರದ್ದುಮಾಡಿ",
       "otherHeads": "ಇತರ ಶೀರ್ಷಿಕೆಗಳಲ್ಲಿ",
@@ -2013,7 +2014,8 @@
       "addEntity": {
         "party": "ಹೊಸ ಪಾರ್ಟಿ",
         "transporter": "ಹೊಸ ಸಾಗಣೆದಾರ",
-        "lender": "ಹೊಸ ಸಾಲದಾತ"
+        "lender": "ಹೊಸ ಸಾಲದಾತ",
+        "borrower": "ಹೊಸ ಸಾಲಗಾರ"
       },
       "editedTag": "ಬದಲಾಯಿಸಲಾಗಿದೆ"
     },

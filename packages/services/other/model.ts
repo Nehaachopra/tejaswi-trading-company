@@ -104,13 +104,19 @@ export const createOtherInputModel = z
     newLoan: lenderLoanTermsModel.nullable().default(null),
     // a lender debited: the loan it settles
     settleLoan: settleLoanModel.nullable().default(null),
+    // a borrower (any party or employee) debited: the loan we give them, interest only (the amount and day are the entry's)
+    newGiven: lenderLoanTermsModel.nullable().default(null),
+    // a borrower credited: the loan of theirs it pays back, one still open or one from before the app added in the same save
+    settleGiven: settleLoanModel.nullable().default(null),
   })
   .refine((o) => [o.debitLedgerId, o.newDebitLedger, o.newDebitEntity].filter((v) => v !== null).length === 1, { message: "Pick the ledger to debit, or add one.", path: ["debitLedgerId"] })
   .refine((o) => [o.creditLedgerId, o.newCreditLedger, o.newCreditEntity].filter((v) => v !== null).length === 1, { message: "Pick the ledger to credit, or add one.", path: ["creditLedgerId"] })
   .refine((o) => o.debitEntityEdit === null || o.debitLedgerId !== null, { message: "Only a picked entity's details change.", path: ["debitEntityEdit"] })
   .refine((o) => o.creditEntityEdit === null || o.creditLedgerId !== null, { message: "Only a picked entity's details change.", path: ["creditEntityEdit"] })
   // (one lender on both sides is fine when the loans differ: a new loan credited, another settled; checked in the save)
-  .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId || (o.newLoan !== null && o.settleLoan !== null), {
+  .refine((o) => !(o.newGiven && o.settleLoan), { message: "The debit gives a loan or settles one, not both.", path: ["newGiven"] })
+  .refine((o) => !(o.settleGiven && o.newLoan), { message: "The credit takes a loan or pays one back, not both.", path: ["settleGiven"] })
+  .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId || (o.newLoan !== null && o.settleLoan !== null) || (o.newGiven !== null && o.settleGiven !== null), {
     message: "Pick two different ledgers.",
     path: ["creditLedgerId"],
   })

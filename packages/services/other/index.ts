@@ -179,8 +179,22 @@ export default class OtherService {
       const personal = (l: LenderLoanTermsModel | null | undefined) => !l || (l.loanAccountNumber === null && l.emiCount === null);
       if ((creditPerson && !personal(input.newLoan)) || (debitPerson && !personal(input.settleLoan?.terms ?? input.settleLoan?.oldLoan?.terms)))
         throw new TRPCError({ code: "BAD_REQUEST", message: "An individual's loan has only its interest." });
-      // one ledger on both sides: only a lender's (or an individual's), a new loan credited and another of its loans settled
-      if (debit.id === credit.id && !(input.newLoan && input.settleLoan)) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick two different ledgers." });
+      // a borrower (any party or employee, never a landlord): debited with a loan's terms we give them a loan; credited
+      // with a loan named it pays one of theirs back. Interest only, never an account or EMIs
+      const debitBorrower = input.newGiven ? await this.individualOf(tx, debit) : null;
+      const creditBorrower = input.settleGiven ? await this.individualOf(tx, credit) : null;
+      if ((input.newGiven && (!debitBorrower || debitLender)) || (input.settleGiven && (!creditBorrower || creditLender)))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A loan is given to a party or an employee." });
+      if (!personal(input.newGiven) || !personal(input.settleGiven?.terms ?? input.settleGiven?.oldLoan?.terms))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A loan we give has only its interest." });
+      if (input.newGiven?.dueOn && input.newGiven.dueOn < indiaDay(input.dateTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was given." });
+      const oldGiven = input.settleGiven?.oldLoan;
+      if (oldGiven && oldGiven.dated > indiaDay(input.dateTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "An old loan is given on or before the entry's day." });
+      if (oldGiven?.terms.dueOn && oldGiven.terms.dueOn < oldGiven.dated) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was given." });
+      // one ledger on both sides: only a lender's (or an individual's), a new loan credited and another of its loans
+      // settled; or a borrower's, a new loan given and another of theirs paid back
+      if (debit.id === credit.id && !(input.newLoan && input.settleLoan) && !(input.newGiven && input.settleGiven))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Pick two different ledgers." });
       const day = indiaDay(input.dateTime);
       if (input.newLoan?.dueOn && input.newLoan.dueOn < day) throw new TRPCError({ code: "BAD_REQUEST", message: "It can't be due before it was taken." });
       const old = input.settleLoan?.oldLoan;
@@ -255,6 +269,44 @@ export default class OtherService {
         const settledAccount = (s.terms?.loanAccountNumber ?? due.loanAccountNumber ?? "").toUpperCase();
         if (debitLender && debit.id === credit.id && input.newLoan && (input.newLoan.loanAccountNumber ?? "").toUpperCase() === settledAccount)
           throw new TRPCError({ code: "BAD_REQUEST", message: "The new loan can't be the loan it settles." });
+        // its terms changed with Edit terms in the form: rewritten now, with the entry
+        if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });
+        await this.dues.settleLoanIn(tx, due, t.id, input.amount);
+      }
+      // a borrower debited: the loan we gave them, made by this entry
+      if (debitBorrower && input.newGiven) {
+        const terms = termsOf(input.newGiven);
+        await this.dues.createIn(tx, {
+          kind: "loanGiven",
+          party: debitBorrower,
+          transactionId: t.id,
+          amount: input.amount,
+          dueOn: terms.dueOn,
+          terms: { interestRate: terms.interestRate!, frequency: terms.frequency!, lenderType: null },
+        });
+      }
+      // a borrower credited: the loan of theirs it pays back (one from before the app added first), never by more than is left
+      if (creditBorrower && input.settleGiven) {
+        const s = input.settleGiven;
+        const dueId =
+          s.dueId ??
+          (await this.dues.addOldIn(
+            tx,
+            {
+              kind: "loanGiven",
+              partyLedgerId: credit.id,
+              newParty: null,
+              lender: null,
+              amount: s.oldLoan!.amount,
+              dated: s.oldLoan!.dated,
+              ...termsOf(s.oldLoan!.terms),
+              lenderType: null,
+              remarks: null,
+            },
+            actor,
+          ));
+        const { due } = await this.dues.loanIn(tx, dueId, "loanGiven");
+        if (due.lenderId !== null || due.partyId !== creditBorrower.id) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this borrower's." });
         // its terms changed with Edit terms in the form: rewritten now, with the entry
         if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });
         await this.dues.settleLoanIn(tx, due, t.id, input.amount);

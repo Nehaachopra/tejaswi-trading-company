@@ -517,6 +517,7 @@ export function NewLoanPart({
 export function SettleLoanPart({
   lenderId,
   partyId = null,
+  given = false,
   draft,
   onChange,
   tried,
@@ -526,6 +527,8 @@ export function SettleLoanPart({
   lenderId: string | null;
   // an individual (a party lending to us): their loans, in place of a bank's or NBFC's
   partyId?: string | null;
+  // a borrower's: the loans we gave them (partyId), paid back
+  given?: boolean;
   draft: SettleDraft;
   onChange: (patch: Partial<SettleDraft>) => void;
   tried: boolean;
@@ -538,7 +541,7 @@ export function SettleLoanPart({
   const tr = useTranslations("transactions.receipt.form");
   const individual = draft.loan.individual;
   const whose = individual ? partyId : lenderId;
-  const { loans, loading } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, whose !== null);
+  const { loans, loading } = useOpenLoansOf({ kind: given ? "loanGiven" : "loanTaken", partyId: null }, whose !== null);
   const [search, setSearch] = useState("");
   const all =
     whose === null

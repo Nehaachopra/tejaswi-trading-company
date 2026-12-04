@@ -1993,7 +1993,8 @@
       "entities": {
         "party": "पार्टी",
         "transporter": "ट्रांसपोर्टर",
-        "lender": "ऋणदाता"
+        "lender": "ऋणदाता",
+        "borrower": "उधारकर्ता"
       },
       "cancel": "रद्द करें",
       "otherHeads": "दूसरे शीर्षों में",
@@ -2013,7 +2014,8 @@
       "addEntity": {
         "party": "नई पार्टी",
         "transporter": "नया ट्रांसपोर्टर",
-        "lender": "नया लेंडर"
+        "lender": "नया लेंडर",
+        "borrower": "नया उधारकर्ता"
       },
       "editedTag": "बदला गया"
     },

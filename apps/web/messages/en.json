@@ -1994,7 +1994,8 @@
       "entities": {
         "party": "Party",
         "transporter": "Transporter",
-        "lender": "Lender"
+        "lender": "Lender",
+        "borrower": "Borrower"
       },
       "cancel": "Cancel",
       "otherHeads": "Under other heads",
@@ -2014,7 +2015,8 @@
       "addEntity": {
         "party": "New party",
         "transporter": "New transporter",
-        "lender": "New lender"
+        "lender": "New lender",
+        "borrower": "New borrower"
       },
       "editedTag": "Edited"
     },
