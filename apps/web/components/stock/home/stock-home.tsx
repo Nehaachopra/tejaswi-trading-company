@@ -10,17 +10,15 @@ import { useStockByGodown } from "~/providers/stock";
 
 const indian = (n: number) => n.toLocaleString("en-IN");
 
-// a part of stock as a wide ivory card: its icon and an arrow on top, its name under them
+// a part of stock as a wide ivory card: its icon with its name beside it, and an arrow on the right
 const CARD = "on-ivory flex flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut";
 function CardTop({ icon: Icon, name }: { icon: typeof Warehouse; name: string }) {
   return (
-    <>
-      <span className="flex items-center justify-between">
-        <Icon className="size-7" aria-hidden />
-        <ChevronRight className="size-6" aria-hidden />
-      </span>
-      <span className="font-heading text-2xl font-bold leading-7">{name}</span>
-    </>
+    <span className="flex items-center gap-2.5">
+      <Icon className="size-7 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 font-heading text-2xl font-bold leading-7">{name}</span>
+      <ChevronRight className="size-6 shrink-0" aria-hidden />
+    </span>
   );
 }
 
