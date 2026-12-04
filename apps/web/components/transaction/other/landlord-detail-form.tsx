@@ -190,13 +190,14 @@ function LandlordDetailBody({
     setTimeout(() => backRefs.current[STEPS.indexOf(to)]?.focus({ preventScroll: true, focusVisible: false } as FocusOptions), 320);
   };
 
-  // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed
-  // (its full name red until it's changed)
-  const [refusedName, setRefusedName] = useState<string | null>(null);
-  const nameSame = refusedName !== null && draft.name.trim().toLowerCase() === refusedName;
-  const refuse = () => {
+  // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed.
+  // Matched by phone: the phone red, why under it; otherwise the full name red (each until it's changed)
+  const [refused, setRefused] = useState<{ field: "phone" | "name"; value: string } | null>(null);
+  const nameSame = refused?.field === "name" && draft.name.trim().toLowerCase() === refused.value;
+  const phoneSame = refused?.field === "phone" && draft.phone === refused.value;
+  const refuse = (field: "phone" | "name") => {
     setError(to("errors.sameBoth"));
-    setRefusedName(draft.name.trim().toLowerCase());
+    setRefused({ field, value: field === "phone" ? draft.phone : draft.name.trim().toLowerCase() });
     slide("personal");
   };
   // Next: on to the next part once this one is right; Save landlord on the last
@@ -222,7 +223,7 @@ function LandlordDetailBody({
         draft: { ...draft, place, morePlaces, balance } satisfies LandlordPopupDraft,
       };
       // (the debit's own: refused here, the fields starting again)
-      if (same?.entity(made)) return refuse();
+      if (same?.entity(made)) return refuse(draft.phone.trim() !== "" ? "phone" : "name");
       onDraft(made);
       return onClose();
     }
@@ -259,7 +260,7 @@ function LandlordDetailBody({
   );
 
   // the phone: red from a first digit no phone starts with, or once Next was tried; a spoken one adds to a part typed
-  const phoneBad = !!show("phone", "personal") || phoneStartsBad(draft.phone);
+  const phoneBad = !!show("phone", "personal") || phoneStartsBad(draft.phone) || phoneSame;
   const phoneSoFar = draft.phone.length >= 10 ? "" : draft.phone;
 
   // the UPI ID they're paid on (one): the first, typed straight in
@@ -313,7 +314,7 @@ function LandlordDetailBody({
                         />
                       </span>
                       <Hint bad={phoneBad} className="text-xs">
-                        {phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
+                        {phoneSame ? to("errors.sameBoth") : phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
                       </Hint>
                     </Field>
                   </div>
@@ -323,7 +324,7 @@ function LandlordDetailBody({
                     <MatchBox
                       ledger={matched}
                       onUse={() => {
-                        if (same?.ledger(matched.id)) return refuse();
+                        if (same?.ledger(matched.id)) return refuse("phone");
                         onUse(matched.id);
                         onClose();
                       }}

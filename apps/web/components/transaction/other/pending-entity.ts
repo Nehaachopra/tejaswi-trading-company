@@ -39,22 +39,26 @@ export type PlacesEdit = { input: PlacesEditIn; rows: PlaceRow[] };
 const phoneOf = (p: PendingEntity) =>
   p.input.kind === "party" ? (p.input.party.details.phone ?? "") : p.input.kind === "landlord" ? (p.input.landlord.phone ?? "") : "";
 
-// a new party's town (its billing address's)
-const cityOf = (p: PendingEntity) => (p.input.kind === "party" ? (p.input.party.addresses?.[0]?.city ?? "") : "").trim().toLowerCase();
+// a new party's or landlord's town (a party's billing address, a landlord's one address)
+const cityOf = (p: PendingEntity) =>
+  (p.input.kind === "party" ? (p.input.party.addresses?.[0]?.city ?? "") : p.input.kind === "landlord" ? (p.input.landlord.address?.city ?? "") : "")
+    .trim()
+    .toLowerCase();
 
-// two new ones that are the same one. A party, transporter or individual lender (all parties): both with a phone, the
-// same phone; one with a phone and one without, never; neither with one, the same full name in the same town. A
-// landlord or lender: the same kind, and the same name (a lender's branch too) or the same phone
+// two new ones that are the same one. A party, transporter, individual lender or landlord (all parties): both with a
+// phone, the same phone; one with a phone and one without, never; neither with one, the same full name in the same
+// town. A bank or NBFC: the same name and branch
 export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
   if (!a || !b) return false;
-  if (a.input.kind === "party" && b.input.kind === "party") {
+  const isParty = (p: PendingEntity) => p.input.kind === "party" || p.input.kind === "landlord";
+  if (isParty(a) && isParty(b)) {
     const [pa, pb] = [phoneOf(a), phoneOf(b)];
     if (pa !== "" || pb !== "") return pa === pb;
     return a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && cityOf(a) === cityOf(b);
   }
   if (a.entity !== b.entity) return false;
   const name = (p: PendingEntity) => `${p.name}|${p.sub ?? ""}`.trim().toLowerCase();
-  return name(a) === name(b) || (phoneOf(a) !== "" && phoneOf(a) === phoneOf(b));
+  return name(a) === name(b);
 }
 
 // the same new bank or NBFC on both sides (name, branch and type): allowed, made once, for two of its loans (a new
