@@ -225,14 +225,16 @@ function PartyDetailBody({
     setTimeout(() => backRefs.current[steps.indexOf(to)]?.focus({ preventScroll: true, focusVisible: false } as FocusOptions), 320);
   };
 
-  // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed
-  // (its full name red until it's changed)
-  const [refusedName, setRefusedName] = useState<string | null>(null);
-  const refuse = () => {
+  // the debit's own (the credit's popup): said above Next, back on Personal details with everything kept as typed.
+  // Matched by phone: the phone red, why under it; otherwise the full name red (each until it's changed)
+  const [refused, setRefused] = useState<{ field: "phone" | "name"; value: string } | null>(null);
+  const refuse = (field: "phone" | "name") => {
     setError(to("errors.sameBoth"));
-    setRefusedName(draft.name.trim().toLowerCase());
+    setRefused({ field, value: field === "phone" ? draft.phone : draft.name.trim().toLowerCase() });
     slide("personal");
   };
+  const phoneRefused = refused?.field === "phone" && draft.phone === refused.value;
+  const nameRefused = refused?.field === "name" && draft.name.trim().toLowerCase() === refused.value;
   // Next: on to the next part once this one is right; Save party on the last
   async function next(e: React.FormEvent) {
     e.preventDefault();
@@ -255,7 +257,7 @@ function PartyDetailBody({
       ? draft
       : await sameName.confirm(draft, party?.id ?? null, {
           onUse: (ledger) => {
-            if (same?.ledger(ledger.id)) return refuse();
+            if (same?.ledger(ledger.id)) return refuse("name");
             onUse(ledger.id);
             onClose();
           },
@@ -278,7 +280,7 @@ function PartyDetailBody({
           draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
         };
         // (the debit's own: refused here, the fields starting again)
-        if (same?.entity(made)) return refuse();
+        if (same?.entity(made)) return refuse(sure.phone.trim() !== "" ? "phone" : "name");
         onDraft(made);
         return onClose();
       }
@@ -356,7 +358,8 @@ function PartyDetailBody({
                     phoneFirst
                     micBeside
                     phoneOptional
-                    nameWrong={refusedName !== null && draft.name.trim().toLowerCase() === refusedName}
+                    nameWrong={nameRefused}
+                    phoneWrong={phoneRefused ? to("errors.sameBoth") : null}
                     onlyPhone={!!matched}
                     belowPhone={
                       matched && (
@@ -364,7 +367,7 @@ function PartyDetailBody({
                         <MatchBox
                           ledger={matched}
                           onUse={() => {
-                            if (same?.ledger(matched.id)) return refuse();
+                            if (same?.ledger(matched.id)) return refuse("phone");
                             onUse(matched.id);
                             onClose();
                           }}

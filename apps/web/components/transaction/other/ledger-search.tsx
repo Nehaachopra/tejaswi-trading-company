@@ -38,7 +38,7 @@ import { NewLoanPart, SettleLoanPart } from "./lender-loan";
 import { type PendingEdit, type PendingEntity, type PlacesEdit, type SameAsOther, samePending, sameNewLender } from "./pending-entity";
 import { RentDetailsForm } from "./rent-details-form";
 import { placeInput, RupeeBox } from "./rent-details-fields";
-import { type NewLedger, useOtherEntry } from "./state";
+import { type NewLedger, type SideChoice, useOtherEntry } from "./state";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
 const HEADS = ["asset", "liability", "income", "expense", "profit", "loss"] as const;
@@ -92,6 +92,8 @@ export function JournalLedgerSearch({
   onEntityEdit,
   placesEdit,
   onPlacesEdit,
+  choice,
+  onChoice,
   except = null,
 }: {
   side: "debit" | "credit";
@@ -112,6 +114,9 @@ export function JournalLedgerSearch({
   // a picked landlord's places changed or added in Edit rent details: saved only with the entry
   placesEdit: PlacesEdit | null;
   onPlacesEdit: (edit: PlacesEdit | null) => void;
+  // the choices above the list as last picked (none yet: worked out from what's picked or made)
+  choice: SideChoice | null;
+  onChoice: (choice: SideChoice) => void;
   except?: string | null;
 }) {
   const {
@@ -144,6 +149,7 @@ export function JournalLedgerSearch({
   // the head picked first: kept from what's picked or made when the card opens again
   const [head, setHead] = useState<Head | null>(
     () =>
+      choice?.head ??
       made?.head ??
       (madeEntity
         ? (madeEntity.entity === "party" && !individual) || madeEntity.entity === "transporter"
@@ -161,10 +167,12 @@ export function JournalLedgerSearch({
   const [adding, setAdding] = useState(false);
   // under Asset or Liability, asked before the list: whether it's an entity, and which (the list shows only those)
   const [kind, setKind] = useState<"entity" | "none" | null>(() => {
+    if (choice) return choice.kind;
     const l = ledgers?.find((x) => x.id === value);
     return made ? "none" : madeEntity ? "entity" : l ? (entityOf(l) ? "entity" : "none") : null;
   });
   const [entity, setEntity] = useState<Entity | null>(() => {
+    if (choice) return choice.entity;
     const l = ledgers?.find((x) => x.id === value);
     // (an individual lender is a party, picked as a lender)
     if (individual) return "lender";
@@ -173,11 +181,16 @@ export function JournalLedgerSearch({
   // a lender's type, asked once Entity type is Lender: the list shows only those, + New lender opens that one's popup
   const { lenders } = useLenders(true);
   const [lenderType, setLenderType] = useState<LenderType | null>(() => {
+    if (choice) return choice.lenderType;
     if (individual) return "individual";
     if (madeEntity?.entity === "lender") return (madeEntity.draft as LenderDraft).type;
     const l = ledgers?.find((x) => x.id === value);
     return (l && entityOf(l) === "lender" && lenders?.find((x) => x.id === l.referenceId)?.type) || null;
   });
+  // the choices kept in the form, for when this side opens again
+  useEffect(() => {
+    onChoice({ head, kind, entity, lenderType });
+  }, [head, kind, entity, lenderType, onChoice]);
   // the name as typed, saved by Save (checked against every ledger, cash and banks too)
   const [typed, setTyped] = useState("");
   // its Balance on 1 April (Asset or Liability only), as typed

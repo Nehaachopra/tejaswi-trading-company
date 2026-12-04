@@ -20,6 +20,15 @@ import { emptyLenderLoan, emptySettle, oldLoanOk, type LenderLoanDraft, lenderLo
 // a new ledger as typed: its name, Type, and (Asset or Liability) its balance on 1 April
 export type NewLedger = { name: string; head: "asset" | "liability" | "income" | "expense" | "profit" | "loss" | null; openingBalance: number | null };
 
+// a side's choices above its list (Type, Account type, Entity type, Lender type): kept here, so a side opened again or
+// Changed shows them as they were picked, not worked out again from the ledger picked
+export type SideChoice = {
+  head: NewLedger["head"];
+  kind: "entity" | "none" | null;
+  entity: "party" | "transporter" | "landlord" | "lender" | null;
+  lenderType: "bank" | "nbfc" | "individual" | null;
+};
+
 // the cards, in order: the ledger debited, the one credited, the amount, then why, the day and Save
 export type OtherStep = "debit" | "credit" | "amount" | "details";
 const STEPS: OtherStep[] = ["debit", "credit", "amount", "details"];
@@ -59,6 +68,8 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setCreditEntityEdit(null);
     setCreditPlacesEdit(null);
   }, [creditId]);
+  const [debitChoice, setDebitChoice] = useState<SideChoice | null>(null);
+  const [creditChoice, setCreditChoice] = useState<SideChoice | null>(null);
   const [remarks, setRemarks] = useState("");
   // a lender credited: its new loan; a lender debited: the loan it settles
   const [creditLoan, setCreditLoan] = useState<LenderLoanDraft>(() => emptyLenderLoan());
@@ -308,6 +319,10 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setNewDebit,
     newCredit,
     setNewCredit,
+    debitChoice,
+    setDebitChoice,
+    creditChoice,
+    setCreditChoice,
     remarks,
     setRemarks,
     day,

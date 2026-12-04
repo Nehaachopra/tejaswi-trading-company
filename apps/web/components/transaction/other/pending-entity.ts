@@ -39,9 +39,20 @@ export type PlacesEdit = { input: PlacesEditIn; rows: PlaceRow[] };
 const phoneOf = (p: PendingEntity) =>
   p.input.kind === "party" ? (p.input.party.details.phone ?? "") : p.input.kind === "landlord" ? (p.input.landlord.phone ?? "") : "";
 
-// two new ones that are the same one: the same kind, and the same name (a lender's branch too) or the same phone
+// a new party's town (its billing address's)
+const cityOf = (p: PendingEntity) => (p.input.kind === "party" ? (p.input.party.addresses?.[0]?.city ?? "") : "").trim().toLowerCase();
+
+// two new ones that are the same one. A party, transporter or individual lender (all parties): both with a phone, the
+// same phone; one with a phone and one without, never; neither with one, the same full name in the same town. A
+// landlord or lender: the same kind, and the same name (a lender's branch too) or the same phone
 export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
-  if (!a || !b || a.entity !== b.entity) return false;
+  if (!a || !b) return false;
+  if (a.input.kind === "party" && b.input.kind === "party") {
+    const [pa, pb] = [phoneOf(a), phoneOf(b)];
+    if (pa !== "" || pb !== "") return pa === pb;
+    return a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && cityOf(a) === cityOf(b);
+  }
+  if (a.entity !== b.entity) return false;
   const name = (p: PendingEntity) => `${p.name}|${p.sub ?? ""}`.trim().toLowerCase();
   return name(a) === name(b) || (phoneOf(a) !== "" && phoneOf(a) === phoneOf(b));
 }

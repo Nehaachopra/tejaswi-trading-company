@@ -975,6 +975,7 @@ export function PartyFields({
   micBeside = false,
   asksAddresses = true,
   nameWrong = false,
+  phoneWrong = null,
 }: {
   draft: PartyDraft;
   onChange: (patch: Partial<PartyDraft>) => void;
@@ -1024,6 +1025,8 @@ export function PartyFields({
   asksAddresses?: boolean;
   // the full name red though it's filled (an Others credit's party just like the debit's)
   nameWrong?: boolean;
+  // the phone red though it's right, with why under it (an Others credit's party with the debit's phone)
+  phoneWrong?: string | null;
 }) {
   const t = useTranslations("accounts.party.form");
   const bad = draftProblems(draft, strict, phoneOptional).party;
@@ -1127,7 +1130,7 @@ export function PartyFields({
   const phoneSoFar = draft.phone.length >= 10 ? "" : draft.phone;
 
   // the phone: red from a first digit no phone starts with, or once Save was tried
-  const phoneBad = !!show("phone") || phoneStartsBad(draft.phone);
+  const phoneBad = !!show("phone") || phoneStartsBad(draft.phone) || !!phoneWrong;
   const phone = (
     <Field
       icon={Phone}
@@ -1154,7 +1157,7 @@ export function PartyFields({
         />
       </span>
       <Hint bad={phoneBad} className="text-xs">
-        {phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
+        {phoneWrong ? phoneWrong : phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
       </Hint>
     </Field>
   );
