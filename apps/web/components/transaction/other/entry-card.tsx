@@ -70,6 +70,7 @@ function CreditSearch() {
     setCreditBorrower,
     creditChoice,
     setCreditChoice,
+    debit,
   } = useOtherEntry();
   return (
     <JournalLedgerSearch
@@ -89,6 +90,8 @@ function CreditSearch() {
       choice={creditChoice}
       onChoice={setCreditChoice}
       except={debitId}
+      // (a bad debt's credit: always a party, its choices fixed)
+      fixed={debit?.key === "badDebts"}
     />
   );
 }

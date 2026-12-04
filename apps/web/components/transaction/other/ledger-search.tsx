@@ -90,6 +90,7 @@ export function JournalLedgerSearch({
   choice,
   onChoice,
   except = null,
+  fixed = false,
 }: {
   side: "debit" | "credit";
   value: string | null;
@@ -113,6 +114,8 @@ export function JournalLedgerSearch({
   choice: SideChoice | null;
   onChoice: (choice: SideChoice) => void;
   except?: string | null;
+  // the choices above the list can't change (the credit of a bad debt: always a party), read as plain text
+  fixed?: boolean;
 }) {
   const {
     t,
@@ -410,13 +413,17 @@ export function JournalLedgerSearch({
               {t("head")}
               <RequiredMark />
             </span>
-            <PlacePicker
-              label={t("head")}
-              places={HEADS.map((h) => ({ id: h, name: th(h), disabled: false }))}
-              value={head}
-              onPick={pickHead}
-              invalid={tried && !head}
-            />
+            {fixed && head ? (
+              <span className="flex min-h-11 items-center font-semibold">{th(head)}</span>
+            ) : (
+              <PlacePicker
+                label={t("head")}
+                places={HEADS.map((h) => ({ id: h, name: th(h), disabled: false }))}
+                value={head}
+                onPick={pickHead}
+                invalid={tried && !head}
+              />
+            )}
           </div>
           {listing && entityHead && (
             <div className={cn(pickRow, "sm:col-start-1")}>
@@ -424,6 +431,9 @@ export function JournalLedgerSearch({
                 {t("accountType")}
                 <RequiredMark />
               </span>
+              {fixed && kind ? (
+                <span className="flex min-h-11 items-center font-semibold">{t(kind === "entity" ? "entityYes" : "entityNo")}</span>
+              ) : (
               <PlacePicker
                 label={t("accountType")}
                 places={(["entity", "none"] as const).map((k) => ({
@@ -442,6 +452,7 @@ export function JournalLedgerSearch({
                 }}
                 invalid={tried && kind === null}
               />
+              )}
             </div>
           )}
           {listing && entityHead && kind === "entity" && (
@@ -450,17 +461,21 @@ export function JournalLedgerSearch({
                 {t("whichEntity")}
                 <RequiredMark />
               </span>
-              <PlacePicker
-                label={t("whichEntity")}
-                places={ENTITIES.map((e) => ({ id: e, name: t(`entities.${e}`), disabled: false }))}
-                value={entity}
-                onPick={(e) => {
-                  // another Entity type: Lender type starts again
-                  if (e !== entity) setLenderType(null);
-                  setEntity(e);
-                }}
-                invalid={tried && entity === null}
-              />
+              {fixed && entity ? (
+                <span className="flex min-h-11 items-center font-semibold">{t(`entities.${entity}`)}</span>
+              ) : (
+                <PlacePicker
+                  label={t("whichEntity")}
+                  places={ENTITIES.map((e) => ({ id: e, name: t(`entities.${e}`), disabled: false }))}
+                  value={entity}
+                  onPick={(e) => {
+                    // another Entity type: Lender type starts again
+                    if (e !== entity) setLenderType(null);
+                    setEntity(e);
+                  }}
+                  invalid={tried && entity === null}
+                />
+              )}
             </div>
           )}
           {/* a lender: Bank, NBFC or Individual, beside Entity type */}

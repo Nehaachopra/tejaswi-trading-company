@@ -317,8 +317,17 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
   const PARTY_START: SideChoice = { head: "asset", kind: "entity", entity: "party", lenderType: null };
   function pickDebit(id: string | null, as: PickedAs = null) {
     const bad = ledgers?.find((l) => l.id === id)?.key === "badDebts";
-    const creditEmpty = creditId === null && !newCredit && !newCreditEntity;
-    if (creditEmpty && bad) setCreditChoice(PARTY_START);
+    // (a credit picked before that isn't a party is cleared: a bad debt is only ever a party's)
+    const creditParty = (!!credit?.party || newCreditEntity?.entity === "party") && !creditIndividual && !creditBorrower;
+    if (bad && !creditParty) {
+      setCreditId(null);
+      setNewCredit(null);
+      setNewCreditEntity(null);
+      setCreditIndividual(false);
+      setCreditBorrower(false);
+    }
+    const creditEmpty = (creditId === null && !newCredit && !newCreditEntity) || (bad && !creditParty);
+    if (bad) setCreditChoice(PARTY_START);
     else if (creditEmpty && JSON.stringify(creditChoice) === JSON.stringify(PARTY_START)) setCreditChoice(null);
     setDebitId(id);
     setDebitIndividual(id !== null && as === "individual");

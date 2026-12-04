@@ -243,6 +243,9 @@ export default class OtherService {
       // (an edit: the same transaction, its day, amount and narration as now, posted again)
       // Bad debts debited: a bad debt (its party's dues written off below)
       const badDebt = (await this.accounts.placeIn(tx, debit.id)).key === "badDebts";
+      // (its credit: always a party, never a lender, a landlord, a loan or a plain ledger)
+      if (badDebt && !over && (!(await this.individualOf(tx, credit)) || input.newLoan || input.settleGiven))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A bad debt is written off a party." });
       const t =
         over ??
         (await this.transactions.create(tx, { type: "other", ...(badDebt ? { subType: "bad_debt" } : {}), dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
