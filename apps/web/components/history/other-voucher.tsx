@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { Spinner } from "~/components/ui/icons/spinner";
 import { amountInWords } from "~/lib/amount-words";
-import { rupees } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { useOtherVoucher } from "~/providers/saved";
@@ -192,7 +192,7 @@ export function OtherVoucher({ id, record }: { id: string; record: HistoryTransa
   );
 }
 
-// a line's particulars: the ledger's name with what it is and its Type in chips, a party's phone and town or a lender's
+// a line's particulars: the ledger's name (each word capitalised) with what it is and its Type in chips, a party's phone and town or a lender's
 // branch under it, then each loan or due it made or settled
 function LineParticulars({ line }: { line: Line }) {
   const to = useTranslations("history.other");
@@ -212,7 +212,7 @@ function LineParticulars({ line }: { line: Line }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-2">
-        <span className="font-bold">{line.key ? nameOf({ key: line.key, name: line.name }) : line.name}</span>
+        <span className="font-bold">{line.key ? nameOf({ key: line.key, name: line.name }) : titleCase(line.name)}</span>
         {chips.map((c) => (
           <span key={c} className="rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
             {c}
