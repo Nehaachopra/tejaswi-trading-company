@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FieldMessage } from "~/components/ui/field-message";
+import { Hint } from "~/components/ui/hint";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { rupees } from "~/lib/format";
@@ -18,8 +19,8 @@ import { useOtherEntry } from "./state";
 
 // the ledger debited: any (the credit's Next says when both are the same); one picked from the list moves on by itself; a new one waits for its head
 export function DebitCard() {
-  const { lockedDebit } = useOtherEntry();
-  return lockedDebit ? <FixedSide side="debit" /> : <DebitSearch />;
+  const { lockedDebit, inactiveDebit } = useOtherEntry();
+  return lockedDebit || inactiveDebit ? <FixedSide side="debit" /> : <DebitSearch />;
 }
 
 function DebitSearch() {
@@ -48,8 +49,8 @@ function DebitSearch() {
 
 // the ledger credited: never the debited one (picked, made or added here), the same way
 export function CreditCard() {
-  const { lockedCredit } = useOtherEntry();
-  return lockedCredit ? <FixedSide side="credit" /> : <CreditSearch />;
+  const { lockedCredit, inactiveCredit } = useOtherEntry();
+  return lockedCredit || inactiveCredit ? <FixedSide side="credit" /> : <CreditSearch />;
 }
 
 function CreditSearch() {
@@ -92,8 +93,9 @@ function CreditSearch() {
   );
 }
 
-// an edit's side kept as saved (its loan or due partly paid back, an old due's party, both sides of a bad debt): its
-// ledger alone with its Type, no Edit or Change, and why under it
+// an edit's side kept as saved (its loan or due partly paid back, an old due's party, both sides of a bad debt, or its
+// ledger inactive now): its ledger alone with its Type, no Edit or Change, and why under it (inactive: a hint, just
+// above Next)
 function FixedSide({ side }: { side: "debit" | "credit" }) {
   const { t, edited, savedName } = useOtherEntry();
   const th = useTranslations("accounts.overview.heads");
@@ -103,7 +105,11 @@ function FixedSide({ side }: { side: "debit" | "credit" }) {
       <PickedCard>
         <NameAndType name={savedName(s)} type={th(s.head as "asset")} />
       </PickedCard>
-      <p className="text-sm">{t(edited!.kind === "journal" ? "edit.lockedPaid" : "edit.lockedFixed")}</p>
+      {s.inactive ? (
+        <Hint className="text-sm">{t("edit.inactive")}</Hint>
+      ) : (
+        <p className="text-sm">{t(edited!.kind === "journal" ? "edit.lockedPaid" : "edit.lockedFixed")}</p>
+      )}
     </div>
   );
 }

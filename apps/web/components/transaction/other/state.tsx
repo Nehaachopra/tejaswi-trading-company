@@ -85,6 +85,9 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   // a side kept as saved (its loan or due partly paid back, an old due's party, both sides of a bad debt)
   const lockedDebit = !!ed?.debit.locked;
   const lockedCredit = !!ed?.credit.locked;
+  // a side whose ledger is inactive now (Others' list leaves it out): shown as saved, its loan sent as saved
+  const inactiveDebit = !!ed?.debit.inactive;
+  const inactiveCredit = !!ed?.credit.inactive;
   // (an old due's or bad debt's: only its ledger, never a loan asked)
   const plainDebit = lockedDebit && ed?.kind !== "journal";
   const plainCredit = lockedCredit && ed?.kind !== "journal";
@@ -212,16 +215,22 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   // (a kept side is done as saved)
   const debitDone =
     lockedDebit ||
+    inactiveDebit ||
     ((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day)) && (!debitIsBorrower || (debitGiven.saved && lenderLoanOk(debitGiven, day)))) ||
     newDone(newDebit);
   const creditDone =
     lockedCredit ||
+    inactiveCredit ||
     (((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day))) && (!creditIsBorrower || settleOk(creditSettle, day))) ||
       newDone(newCredit)) &&
     !sameNew &&
     !sameLoan;
   // a lender debited, or a borrower credited: never more than is left on the loan it settles
-  const caps = [debitIsLender ? settleCap(debitSettle) : null, creditIsBorrower ? settleCap(creditSettle) : null].filter((c): c is number => c !== null);
+  // (an inactive side: what was left on the loan it settles)
+  const caps = [
+    debitIsLender ? settleCap(debitSettle) : inactiveDebit ? (ed?.debit.settles?.left ?? null) : null,
+    creditIsBorrower ? settleCap(creditSettle) : inactiveCredit ? (ed?.credit.settles?.left ?? null) : null,
+  ].filter((c): c is number => c !== null);
   const cap = caps.length > 0 ? Math.min(...caps) : null;
   // (a bad debt: never more than was left on the dues it wrote off)
   const most = ed?.most ?? null;
@@ -340,8 +349,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
 
   // what's answered so far, a line each, for the summary
   const summary: SummaryItem<OtherStep>[] = [
-    { key: "debit", step: "debit", heading: t("debit"), value: rename.debit ? sentenceCase(rename.debit) : sideName(debit, newDebit, newDebitEntity, lockedDebit ? ed!.debit : null) },
-    { key: "credit", step: "credit", heading: t("credit"), value: rename.credit ? sentenceCase(rename.credit) : sideName(credit, newCredit, newCreditEntity, lockedCredit ? ed!.credit : null) },
+    { key: "debit", step: "debit", heading: t("debit"), value: rename.debit ? sentenceCase(rename.debit) : sideName(debit, newDebit, newDebitEntity, lockedDebit || inactiveDebit ? ed!.debit : null) },
+    { key: "credit", step: "credit", heading: t("credit"), value: rename.credit ? sentenceCase(rename.credit) : sideName(credit, newCredit, newCreditEntity, lockedCredit || inactiveCredit ? ed!.credit : null) },
     { key: "details", step: "details", heading: stepName("details"), value: remarks.trim() || null },
   ];
 
@@ -423,6 +432,31 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
     }
   }
 
+  // an inactive side's loan, as saved: the one it made (its terms) or the one it settled
+  // (functions, not consts: inputOf runs before this point, when the form opens)
+  function savedTerms(m: NonNullable<OtherForEdit["debit"]["made"]>, individual: boolean) {
+    return lenderLoanInput(loanDraftOf(m, individual));
+  }
+  function savedLoans(): Partial<OtherIn> {
+    if (!ed) return {};
+    const d = ed.debit;
+    const c = ed.credit;
+    return {
+      ...(inactiveDebit && !lockedDebit
+        ? {
+            settleLoan: (d.as === "lender" || d.as === "individual") && d.settles ? { dueId: d.settles.dueId, terms: null, oldLoan: null } : null,
+            newGiven: d.as === "borrower" && d.made ? savedTerms(d.made, true) : null,
+          }
+        : {}),
+      ...(inactiveCredit && !lockedCredit
+        ? {
+            newLoan: (c.as === "lender" || c.as === "individual") && c.made ? savedTerms(c.made, c.as === "individual") : null,
+            settleGiven: c.as === "borrower" && c.settles ? { dueId: c.settles.dueId, terms: null, oldLoan: null } : null,
+          }
+        : {}),
+    };
+  }
+
   // the entry as the API takes it, from what's answered
   function inputOf(): OtherIn {
     {
@@ -453,6 +487,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
             ? { dueId: debitSettle.dueId, terms: debitSettle.termsEdited ? lenderLoanInput(debitSettle.loan) : null, oldLoan: null }
             : { dueId: null, oldLoan: { amount: Number(debitSettle.amount), dated: debitSettle.dated, terms: lenderLoanInput(debitSettle.loan) } }
           : null,
+        // (an inactive side: its loan as saved)
+        ...savedLoans(),
       };
     }
   }
@@ -468,6 +504,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
     edited: ed ?? null,
     lockedDebit,
     lockedCredit,
+    inactiveDebit,
+    inactiveCredit,
     savedName,
     asking,
     dayMin,

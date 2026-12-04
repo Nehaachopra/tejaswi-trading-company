@@ -157,7 +157,8 @@ export default class OtherService {
   // its own id and number. `plain`: a side the edit keeps as saved (its loan or due is looked after by the edit), so
   // here it's only its ledger, with no loan asked or made. `journal`: a journal entry keeps its own row (an old due or a
   // bad debt never had one)
-  async saveIn(tx: Tx, input: CreateOtherInputModel, actor: ActorModel, over: { id: string; plain: { debit: boolean; credit: boolean }; journal: boolean } | null) {
+  // `asSaved`: a side whose ledger is inactive now (or can't be picked in Others), kept as it is: not checked again
+  async saveIn(tx: Tx, input: CreateOtherInputModel, actor: ActorModel, over: { id: string; plain: { debit: boolean; credit: boolean }; journal: boolean; asSaved?: { debit: boolean; credit: boolean } } | null) {
     {
       // each side: the ledger picked, or a new one made now under the head chosen (a name its head already has is refused)
       if (input.newDebitLedger) await this.assertNameUnused(tx, input.newDebitLedger.name);
@@ -183,7 +184,10 @@ export default class OtherService {
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
       // (a side an edit keeps as saved is the ledger it was: a bad debt's Bad debts too)
-      const [debit, credit] = [await this.journalLedgerIn(tx, debitId, !over?.plain.debit), await this.journalLedgerIn(tx, creditId, !over?.plain.credit)];
+      const [debit, credit] = [
+        await this.journalLedgerIn(tx, debitId, !over?.plain.debit && !over?.asSaved?.debit),
+        await this.journalLedgerIn(tx, creditId, !over?.plain.credit && !over?.asSaved?.credit),
+      ];
       // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans.
       // A party may be an individual lender: credited with a loan's terms (no account, no EMIs) it takes a new loan,
       // debited with a loan named it settles one; without them it's a plain entry

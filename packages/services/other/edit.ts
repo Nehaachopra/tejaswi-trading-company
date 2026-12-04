@@ -16,7 +16,7 @@ import {
 
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
-import type { ActorModel } from "../accounts/model";
+import { type ActorModel, fitsJournal } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import type { Tx } from "../stock/engine";
@@ -147,7 +147,7 @@ export default class OtherEditService {
         kind !== "journal" || !loan ? null : loan.kind === "loan_given" ? "borrower" : loan.lenderId ? "lender" : "individual";
       // its name as History shows it (a party's short name, a lender's name), its own key and Type
       const l = loaded[side];
-      const [party] = l.referenceTable === "parties" && l.referenceId ? await q.select({ name: partiesTable.name, shortName: partiesTable.shortName }).from(partiesTable).where(eq(partiesTable.id, l.referenceId)) : [];
+      const [party] = l.referenceTable === "parties" && l.referenceId ? await q.select({ name: partiesTable.name, shortName: partiesTable.shortName, type: partiesTable.type }).from(partiesTable).where(eq(partiesTable.id, l.referenceId)) : [];
       const [lender] = l.referenceTable === "lenders" && l.referenceId ? await q.select({ name: lendersTable.name }).from(lendersTable).where(eq(lendersTable.id, l.referenceId)) : [];
       const place = await this.accounts.placeIn(q, l.id);
       return {
@@ -162,6 +162,8 @@ export default class OtherEditService {
         // party whose dues it wrote off)
         locked: (kind === "journal" && use.used) || (kind === "oldDue" && !!madeDue) || kind === "badDebt",
         paidBack: use.paidBack / 100,
+        // (as Others' list leaves it out: inactive, one with its own page, or a landlord's)
+        inactive: !l.isActive || !fitsJournal({ masterKey: place.masterKey, key: place.key, referenceId: place.referenceId }) || party?.type === "landlord",
         madeDue,
         settledDues,
         // the days it can't go before (what it settles or writes off was taken, given or billed) or after (anything
@@ -307,7 +309,7 @@ export default class OtherEditService {
           ...(plain.credit ? { newLoan: null, settleGiven: null, newCreditLedger: null, newCreditEntity: null } : {}),
         },
         actor,
-        { id: t.id, plain, journal: kind === "journal" },
+        { id: t.id, plain, journal: kind === "journal", asSaved: { debit: sides.debit.inactive, credit: sides.credit.inactive } },
       );
 
       // a fixed side's loan or due, kept in place (what came back on it stays with it): its amount as now, and a

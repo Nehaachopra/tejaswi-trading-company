@@ -41,6 +41,9 @@ const sideForEditModel = z.object({
   // (`dated`: the day the loan was taken or given; the entry is never before it)
   settles: z.object({ dueId: idModel, left: z.number(), dated: z.string() }).nullable(),
   locked: z.boolean(),
+  // its ledger can't be picked in Others now (made inactive, or moved where only its own page posts): shown as saved,
+  // with no Edit, and saved on as it is
+  inactive: z.boolean(),
   paidBack: z.number(),
 });
 

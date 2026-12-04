@@ -2042,7 +2042,8 @@
         "onlyLeft": "Only {amount} was left to write off.",
         "done": "Entry edited successfully",
         "number": "Transaction ID",
-        "view": "View entry"
+        "view": "View entry",
+        "inactive": "The ledger is inactive. Edits cannot be made."
       }
     },
     "salary": {
