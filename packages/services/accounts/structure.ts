@@ -90,8 +90,8 @@ export const LEDGERS = {
   wifi: { group: "expense", name: "wifi expense" },
   // the interest part of a loan we repay
   interestPaid: { group: "expense", name: "interest paid" },
-  // what a debtor or a borrower will never pay, written off from /dues
-  badDebts: { group: "expense", name: "bad debts" },
+  // what a debtor or a borrower will never pay, written off in Others (a loss; moved there with its entries on start)
+  badDebts: { group: "loss", name: "bad debts" },
 } as const satisfies Record<string, { group: GroupType; name: string; was?: string; alsoIn?: GroupType }>;
 
 export type LedgerKey = keyof typeof LEDGERS;
