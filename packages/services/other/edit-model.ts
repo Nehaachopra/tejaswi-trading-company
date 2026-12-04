@@ -44,6 +44,8 @@ const sideForEditModel = z.object({
   // its ledger can't be picked in Others now (made inactive, or moved where only its own page posts): shown as saved,
   // with no Edit, and saved on as it is
   inactive: z.boolean(),
+  // a kept loan with only interest paid on it (none of it paid back yet)
+  interestOnly: z.boolean(),
   paidBack: z.number(),
 });
 

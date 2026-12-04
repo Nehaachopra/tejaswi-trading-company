@@ -108,7 +108,7 @@ function FixedSide({ side }: { side: "debit" | "credit" }) {
       {s.inactive ? (
         <Hint className="text-sm">{t("edit.inactive")}</Hint>
       ) : (
-        <p className="text-sm">{t(edited!.kind === "journal" ? "edit.lockedPaid" : "edit.lockedFixed")}</p>
+        <p className="text-sm">{t(edited!.kind !== "journal" ? "edit.lockedFixed" : s.interestOnly ? "edit.lockedInterest" : "edit.lockedPaid")}</p>
       )}
     </div>
   );

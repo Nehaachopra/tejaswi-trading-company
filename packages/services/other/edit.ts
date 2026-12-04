@@ -162,6 +162,7 @@ export default class OtherEditService {
         // party whose dues it wrote off)
         locked: (kind === "journal" && use.used) || (kind === "oldDue" && !!madeDue) || kind === "badDebt",
         paidBack: use.paidBack / 100,
+        interestOnly: kind === "journal" && use.used && use.paidBack === 0,
         // (as Others' list leaves it out: inactive, one with its own page, or a landlord's)
         inactive: !l.isActive || !fitsJournal({ masterKey: place.masterKey, key: place.key, referenceId: place.referenceId }) || party?.type === "landlord",
         madeDue,
@@ -261,7 +262,7 @@ export default class OtherEditService {
       for (const s of ["debit", "credit"] as const) {
         if (!sides[s].locked) continue;
         if (picked[s] !== sides[s].ledgerId)
-          throw new TRPCError({ code: "BAD_REQUEST", message: kind === "journal" ? "Part of this loan is paid back, so that side stays as saved." : "That side stays as saved." });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That side stays as saved." });
         // and never less than what's been paid back on its loan or due
         if (amount < toPaise(sides[s].paidBack))
           throw new TRPCError({ code: "BAD_REQUEST", message: `${rupeesOf(toPaise(sides[s].paidBack))} is already paid back, so the amount can't be less.` });

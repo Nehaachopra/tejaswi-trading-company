@@ -386,9 +386,18 @@ export default class OtherService {
     const net = new Map<string, number>();
     for (const e of entries) net.set(e.ledgerId, (net.get(e.ledgerId) ?? 0) + (e.side === "debit" ? 1 : -1) * toPaise(Number(e.amount)));
     const moved = [...net].filter(([, p]) => p !== 0);
-    // a cancelled one nets to nothing: its lines as first posted
-    const shown = moved.length > 0 ? moved : [...new Map(entries.map((e) => [e.ledgerId, (e.side === "debit" ? 1 : -1) * toPaise(Number(e.amount))]))];
     const [other] = await db.select().from(othersTable).where(eq(othersTable.transactionId, t.id));
+    // a journal: its two lines from its own row (as saved, or as edited), so one ledger on both sides (two of a lender's
+    // or borrower's loans) stays two lines. An old due or a bad debt: what it moves now; a cancelled one nets to
+    // nothing: its lines as first posted
+    const shown: [string, number, "debit" | "credit"][] = other
+      ? [
+          [other.debitLedgerId, toPaise(other.total), "debit"],
+          [other.creditLedgerId, -toPaise(other.total), "credit"],
+        ]
+      : (moved.length > 0 ? moved : [...new Map(entries.map((e) => [e.ledgerId, (e.side === "debit" ? 1 : -1) * toPaise(Number(e.amount))]))]).map(
+          ([id, p]) => [id, p, p > 0 ? "debit" : "credit"] as [string, number, "debit" | "credit"],
+        );
     const snapshot = new Map(other ? [[other.debitLedgerId, other.debitLedgerNameSnapshot], [other.creditLedgerId, other.creditLedgerNameSnapshot]] : []);
 
     // the dues it made, and the ones it settled or wrote off
@@ -418,7 +427,7 @@ export default class OtherService {
     });
 
     const lines = await Promise.all(
-      shown.map(async ([ledgerId, paise]) => {
+      shown.map(async ([ledgerId, paise, side]) => {
         const [ledger] = await db.select().from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
         const place = await this.accounts.placeIn(db as unknown as Tx, ledgerId);
         const ref = ledger!.referenceId;
@@ -442,14 +451,17 @@ export default class OtherService {
                   ? ("transporter" as const)
                   : ("party" as const)
             : null;
-        // the dues on this ledger's party or lender
+        // the dues on this ledger's party or lender (a journal's by side: a loan taken made on the credit, given on the
+        // debit; settled the other way round)
+        const onSide = (d: typeof duesTable.$inferSelect, made: boolean) =>
+          kind !== "journal" || (side === "credit") === (made ? d.kind === "loan_taken" : d.kind === "loan_given");
         const mine = (d: typeof duesTable.$inferSelect) => !!ref && (d.partyId === ref || d.lenderId === ref);
         const loans = [
-          ...made.filter(mine).map((d) => loanOf(d, kind === "journal" ? "new" : "added")),
-          ...settled.filter((x) => mine(x.due)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : "settles")),
+          ...made.filter((d) => mine(d) && onSide(d, true)).map((d) => loanOf(d, kind === "journal" ? "new" : "added")),
+          ...settled.filter((x) => mine(x.due) && onSide(x.due, false)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : "settles")),
         ];
         return {
-          side: paise > 0 ? ("debit" as const) : ("credit" as const),
+          side,
           ledgerId,
           name: party ? (party.shortName ?? party.name) : lender ? lender.name : (snapshot.get(ledgerId) ?? ledger!.name),
           key: place.key,

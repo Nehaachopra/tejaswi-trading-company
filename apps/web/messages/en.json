@@ -2037,6 +2037,7 @@
         "confirmYes": "Yes, save",
         "confirmNo": "Go back",
         "lockedPaid": "Part paid back, can't be changed.",
+        "lockedInterest": "Interest paid on it, can't be changed.",
         "lockedFixed": "Can't be changed.",
         "atLeast": "At least {amount}: already paid back.",
         "onlyLeft": "Only {amount} was left to write off.",
