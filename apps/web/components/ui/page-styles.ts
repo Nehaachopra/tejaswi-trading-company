@@ -27,6 +27,16 @@ export const SEARCH_INPUT = "min-w-0 flex-1 bg-transparent text-base text-ivory 
 // a dropdown in the filters; the same size as a filter chip
 export const FILTER_TRIGGER = "min-h-9 min-w-0 max-w-48 gap-1.5 px-3 text-sm";
 
+// a tile on a hub page (Home, Stock): ivory, its icon above its name, two to a row on a phone and three from sm
+export const HUB_TILE =
+  "flex min-h-24 flex-col items-center justify-center gap-2 rounded-control bg-ivory p-3 text-center font-heading text-base font-bold text-chestnut";
+export const HUB_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+
+// a second button beside + Add on the chestnut page (See moves): see-through with a soft ivory edge; full width on a
+// phone
+export const QUIET_BUTTON =
+  "flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-ivory/40 px-5 text-sm font-medium text-ivory transition-colors hover:border-ivory sm:w-fit";
+
 // a list's + Add button on the chestnut page
 export const ADD_BUTTON =
   "on-ivory flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-ivory px-5 font-heading text-lg font-bold text-chestnut sm:w-fit";

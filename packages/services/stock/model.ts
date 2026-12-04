@@ -32,6 +32,8 @@ export const godownStockModel = z.object({
   // the main godown: returned items go into it
   isMain: z.boolean(),
   beingCounted: z.boolean(),
+  // owned or rented: a tag on its card
+  ownership: z.enum(["rented", "owned"]),
   productCount: z.number().int(),
   products: z.array(godownProductModel),
 });

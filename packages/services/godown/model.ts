@@ -105,13 +105,14 @@ export const godownSummaryModel = z.object({
   // pack sizes with stock in it, and whether its stock count is under way (then it is locked)
   productCount: z.number().int(),
   beingCounted: z.boolean(),
+  // owned or rented: a tag on its card
+  ownership: z.enum(["rented", "owned"]),
 });
 
 export type GodownSummaryModel = z.infer<typeof godownSummaryModel>;
 
 // a godown with its rental details, for the admin
 export const godownModel = godownSummaryModel.extend({
-  ownership: z.enum(["rented", "owned"]),
   rent: z.number().nullable(),
   rentTimingInMonths: z.number().int().nullable(),
   usedFrom: z.date().nullable(),

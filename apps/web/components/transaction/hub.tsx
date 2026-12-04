@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { PAGE } from "~/components/ui/page-styles";
+import { HUB_GRID, HUB_TILE, PAGE } from "~/components/ui/page-styles";
 import { toast } from "~/components/ui/toast";
 
 type Kind = { key: string; icon: LucideIcon; href?: string; adminOnly?: boolean };
@@ -59,8 +59,7 @@ const GROUPS: { key: string; kinds: Kind[] }[] = [
   },
 ];
 
-const tile =
-  "flex min-h-24 flex-col items-center justify-center gap-2 rounded-control bg-ivory p-3 text-center font-heading text-base font-bold text-chestnut";
+const tile = HUB_TILE;
 
 // /transaction: a tile for every kind of transaction the person may make, group by group under its heading (purchase
 // orders, drawings and others are the admin's; a group with nothing for the person isn't shown); a kind not
@@ -77,7 +76,7 @@ export function TransactionHub({ isAdmin }: { isAdmin: boolean }) {
           <h2 id={`hub-${g.key}`} className="mb-2 font-heading text-lg font-bold">
             {t(`groups.${g.key}`)}
           </h2>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className={HUB_GRID}>
             {g.kinds.map((k) => (
               <li key={k.key}>
                 {k.href ? (

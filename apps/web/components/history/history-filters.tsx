@@ -1,12 +1,10 @@
 "use client";
 
-import { Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { ClearButton } from "~/components/ui/clear-button";
+import { FilterSearch } from "~/components/ui/filter-search";
 import { FilterMenu } from "~/components/ui/filter-menu";
-import { FILTER_BAR, SEARCH_BOX, SEARCH_INPUT } from "~/components/ui/page-styles";
-import { cn } from "~/lib/utils";
+import { FILTER_BAR } from "~/components/ui/page-styles";
 import { useHistoryMonths } from "~/providers/history";
 
 // the kinds of transaction History lists (opening balances stay on their own page; returns join once they're built).
@@ -63,7 +61,6 @@ export function HistoryFilters({
   onChange: (next: HistoryFilterValues) => void;
 }) {
   const t = useTranslations("history");
-  const tc = useTranslations("common");
   const tt = useTranslations("accounts.types");
   const locale = useLocale();
   const { months: monthKeys } = useHistoryMonths();
@@ -97,24 +94,7 @@ export function HistoryFilters({
           onPick={(amount) => onChange({ ...value, amount })}
         />
         {/* the search, as short as the dropdowns */}
-        <label className={cn(SEARCH_BOX, "min-h-9 w-48 shrink-0")}>
-          <Search className="size-4 shrink-0 text-ivory/70" aria-hidden />
-          <span className="sr-only">{t("search")}</span>
-          <input
-            type="search"
-            value={value.search}
-            maxLength={50}
-            onChange={(e) => onChange({ ...value, search: e.target.value })}
-            placeholder={t("search")}
-            className={cn(SEARCH_INPUT, "text-sm")}
-          />
-          {value.search && (
-            <ClearButton
-              onClear={() => onChange({ ...value, search: "" })}
-              label={tc("clearSearch")}
-            />
-          )}
-        </label>
+        <FilterSearch label={t("search")} value={value.search} onChange={(search) => onChange({ ...value, search })} />
       </div>
     </div>
   );
