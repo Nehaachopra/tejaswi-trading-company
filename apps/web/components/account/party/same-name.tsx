@@ -27,7 +27,7 @@ const shortChars = (v: string) => v.toUpperCase().replace(/[^A-Z0-9 &.-]/g, "").
 // from it, so it asks first. Use them picks the saved one instead (`onUse`; without it, Go back); Add new needs a phone
 // or a short name (`phoneOnly`: a phone, for a name kept on an order) to tell the new one apart, filled in from what was
 // typed. `confirm` gives the party to save (with what was added there), or null to stop. `everyMatch` (Others): asked
-// for any saved one with that name and town, a phone or not
+// for any saved one with that name and town, a phone or not, unless a phone typed here tells them apart
 export function useSameNameConfirm() {
   const sameNameCheck = useSameNameCheck();
   const utils = trpc.useUtils();
@@ -51,7 +51,9 @@ export function useSameNameConfirm() {
     if (!name || !city) return d;
     // asked fresh each time (a party just added counts); one with a phone can already be told apart
     const found = await sameNameCheck({ name, city, exceptId }).catch(() => null);
-    const match = found?.sameInTown.find((m) => options.everyMatch || !m.phone);
+    // (`everyMatch`: one with another phone than the one typed is told apart by it, never asked)
+    const typed = d.phone.replace(/\D/g, "");
+    const match = found?.sameInTown.find((m) => (options.everyMatch ? !typed || (m.phone ?? "").replace(/\D/g, "") === typed : !m.phone));
     if (!match) return d;
     const answered = await new Promise<{ d: PartyDraft | null; use?: string }>((resolve) =>
       setAsking({ match, draft: d, exceptId, phoneOnly: !!options.phoneOnly, canUse: !!options.onUse, answer: (r, use) => resolve({ d: r, use }) }),
