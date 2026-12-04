@@ -312,7 +312,14 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
 
   // one picked from the list moves on by itself; a new one waits for its head and Next
   // (`as`: a party picked as an individual lender, or as a borrower)
+  // Bad debts debited: the credit opens on Asset, Entity, Party (whoever owes us: customers, agents, employees…), its
+  // list and search ready; another debit takes that start away again while nothing is picked on the credit
+  const PARTY_START: SideChoice = { head: "asset", kind: "entity", entity: "party", lenderType: null };
   function pickDebit(id: string | null, as: PickedAs = null) {
+    const bad = ledgers?.find((l) => l.id === id)?.key === "badDebts";
+    const creditEmpty = creditId === null && !newCredit && !newCreditEntity;
+    if (creditEmpty && bad) setCreditChoice(PARTY_START);
+    else if (creditEmpty && JSON.stringify(creditChoice) === JSON.stringify(PARTY_START)) setCreditChoice(null);
     setDebitId(id);
     setDebitIndividual(id !== null && as === "individual");
     setDebitBorrower(id !== null && as === "borrower");
