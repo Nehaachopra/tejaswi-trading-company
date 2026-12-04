@@ -16,7 +16,7 @@ function CardTop({ icon: Icon, name }: { icon: typeof Warehouse; name: string })
   return (
     <span className="flex items-center gap-2.5">
       <Icon className="size-7 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 font-heading text-2xl font-bold leading-7">{name}</span>
+      <span className="min-w-0 flex-1 font-heading text-lg font-bold leading-6">{name}</span>
       <ChevronRight className="size-6 shrink-0" aria-hidden />
     </span>
   );
