@@ -3168,6 +3168,41 @@
     "cartEmpty": "Nothing in the cart yet."
   },
   "history": {
+    "other": {
+      "title": "Journal Voucher",
+      "narration": "Narration",
+      "debit": "Debit (₹)",
+      "credit": "Credit (₹)",
+      "total": "Total",
+      "kinds": {
+        "journal": "Journal",
+        "oldDue": "Old due",
+        "badDebt": "Bad debt"
+      },
+      "entities": {
+        "party": "Party",
+        "transporter": "Transporter",
+        "employee": "Employee",
+        "landlord": "Landlord",
+        "bank": "Bank",
+        "nbfc": "NBFC",
+        "individualLender": "Individual lender",
+        "borrower": "Borrower"
+      },
+      "loan": {
+        "new": "New loan",
+        "addedLoan": "Old loan added",
+        "addedDue": "Old due added",
+        "settles": "Settles loan",
+        "settlesDue": "Settles due",
+        "writtenOff": "Written off",
+        "terms": "Terms",
+        "interest": "Interest {rate}% {frequency}",
+        "emi": "EMI {amount} × {count}",
+        "dueBack": "Due back",
+        "leftAfter": "Left after this"
+      }
+    },
     "title": "History",
     "type": "Type",
     "allTypes": "All types",

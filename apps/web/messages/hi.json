@@ -3167,6 +3167,41 @@
     "cartEmpty": "कार्ट में अभी कुछ नहीं है।"
   },
   "history": {
+    "other": {
+      "title": "जर्नल वाउचर",
+      "narration": "विवरण",
+      "debit": "डेबिट (₹)",
+      "credit": "क्रेडिट (₹)",
+      "total": "कुल",
+      "kinds": {
+        "journal": "जर्नल",
+        "oldDue": "पुराना बकाया",
+        "badDebt": "डूबा कर्ज़"
+      },
+      "entities": {
+        "party": "पार्टी",
+        "transporter": "ट्रांसपोर्टर",
+        "employee": "कर्मचारी",
+        "landlord": "मकान मालिक",
+        "bank": "बैंक",
+        "nbfc": "NBFC",
+        "individualLender": "व्यक्तिगत ऋणदाता",
+        "borrower": "उधारकर्ता"
+      },
+      "loan": {
+        "new": "नया ऋण",
+        "addedLoan": "पुराना ऋण जोड़ा",
+        "addedDue": "पुराना बकाया जोड़ा",
+        "settles": "ऋण चुकाया",
+        "settlesDue": "बकाया चुकाया",
+        "writtenOff": "बट्टे खाते में",
+        "terms": "शर्तें",
+        "interest": "ब्याज {rate}% {frequency}",
+        "emi": "EMI {amount} × {count}",
+        "dueBack": "वापसी की तारीख",
+        "leftAfter": "इसके बाद बाकी"
+      }
+    },
     "title": "इतिहास",
     "type": "प्रकार",
     "allTypes": "सभी प्रकार",

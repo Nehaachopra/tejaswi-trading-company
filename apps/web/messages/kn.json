@@ -3167,6 +3167,41 @@
     "cartEmpty": "ಕಾರ್ಟ್‌ನಲ್ಲಿ ಇನ್ನೂ ಏನೂ ಇಲ್ಲ."
   },
   "history": {
+    "other": {
+      "title": "ಜರ್ನಲ್ ವೋಚರ್",
+      "narration": "ವಿವರಣೆ",
+      "debit": "ಡೆಬಿಟ್ (₹)",
+      "credit": "ಕ್ರೆಡಿಟ್ (₹)",
+      "total": "ಒಟ್ಟು",
+      "kinds": {
+        "journal": "ಜರ್ನಲ್",
+        "oldDue": "ಹಳೆಯ ಬಾಕಿ",
+        "badDebt": "ಕೆಟ್ಟ ಸಾಲ"
+      },
+      "entities": {
+        "party": "ಪಾರ್ಟಿ",
+        "transporter": "ಸಾಗಣೆದಾರ",
+        "employee": "ನೌಕರ",
+        "landlord": "ಮನೆ ಮಾಲೀಕ",
+        "bank": "ಬ್ಯಾಂಕ್",
+        "nbfc": "NBFC",
+        "individualLender": "ವೈಯಕ್ತಿಕ ಸಾಲದಾತ",
+        "borrower": "ಸಾಲಗಾರ"
+      },
+      "loan": {
+        "new": "ಹೊಸ ಸಾಲ",
+        "addedLoan": "ಹಳೆಯ ಸಾಲ ಸೇರಿಸಲಾಗಿದೆ",
+        "addedDue": "ಹಳೆಯ ಬಾಕಿ ಸೇರಿಸಲಾಗಿದೆ",
+        "settles": "ಸಾಲ ತೀರಿಸಿದೆ",
+        "settlesDue": "ಬಾಕಿ ತೀರಿಸಿದೆ",
+        "writtenOff": "ಮನ್ನಾ ಮಾಡಲಾಗಿದೆ",
+        "terms": "ಷರತ್ತುಗಳು",
+        "interest": "ಬಡ್ಡಿ {rate}% {frequency}",
+        "emi": "EMI {amount} × {count}",
+        "dueBack": "ಹಿಂತಿರುಗಿಸುವ ದಿನ",
+        "leftAfter": "ಇದರ ನಂತರ ಉಳಿದದ್ದು"
+      }
+    },
     "title": "ಇತಿಹಾಸ",
     "type": "ಪ್ರಕಾರ",
     "allTypes": "ಎಲ್ಲಾ ಪ್ರಕಾರಗಳು",

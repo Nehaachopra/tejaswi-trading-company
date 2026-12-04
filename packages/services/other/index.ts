@@ -1,16 +1,17 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, eq, sql } from "@repo/database";
-import { duesTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, transactionsTable } from "@repo/database/schema";
+import { and, asc, db, eq, inArray, lte, sql } from "@repo/database";
+import { duesTable, dueSettlementsTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, partyAddressesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
 import DueService from "../due";
 import LenderService from "../lender";
 import PartyService from "../party";
+import SettingService from "../setting";
 import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type NewLedgerModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type NewLedgerModel, type OtherIdInputModel, type OtherModel, type OtherVoucherModel, type SavedOtherModel } from "./model";
 
 // a day in India, as YYYY-MM-DD
 // a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
@@ -44,6 +45,7 @@ export default class OtherService {
     private readonly dues = new DueService(),
     private readonly parties = new PartyService(accounts),
     private readonly lenders = new LenderService(accounts),
+    private readonly settings = new SettingService(),
   ) {}
 
   // inside the save: a picked entity's details changed in its popup, changed now (only the ledger's own entity)
@@ -347,6 +349,123 @@ export default class OtherService {
       credit: { id: o.creditLedgerId, name: o.creditLedgerNameSnapshot },
       remarks: t.remarks,
       createdByName: t.createdByName,
+    };
+  }
+
+  // an Others entry as History shows it: a journal entry, an old due added or a bad debt written off. Its lines are
+  // what it moves now (entries less their reversals, so an edited one reads as it stands), the debits first, each with
+  // what it is and the loans or dues it made or settled
+  async voucher(input: OtherIdInputModel): Promise<OtherVoucherModel> {
+    const [t] = await db.select().from(transactionsTable).where(eq(transactionsTable.id, input.transactionId));
+    if (!t || t.type !== "other") throw new TRPCError({ code: "NOT_FOUND", message: "Entry not found." });
+    const entries = await db
+      .select({ ledgerId: ledgerEntriesTable.ledgerId, amount: ledgerEntriesTable.amount, side: ledgerEntriesTable.transactionType })
+      .from(ledgerEntriesTable)
+      .where(eq(ledgerEntriesTable.transactionId, t.id))
+      .orderBy(asc(ledgerEntriesTable.createdAt));
+    // each ledger's net: debits less credits (paise), in the order first posted
+    const net = new Map<string, number>();
+    for (const e of entries) net.set(e.ledgerId, (net.get(e.ledgerId) ?? 0) + (e.side === "debit" ? 1 : -1) * toPaise(Number(e.amount)));
+    const moved = [...net].filter(([, p]) => p !== 0);
+    // a cancelled one nets to nothing: its lines as first posted
+    const shown = moved.length > 0 ? moved : [...new Map(entries.map((e) => [e.ledgerId, (e.side === "debit" ? 1 : -1) * toPaise(Number(e.amount))]))];
+    const [other] = await db.select().from(othersTable).where(eq(othersTable.transactionId, t.id));
+    const snapshot = new Map(other ? [[other.debitLedgerId, other.debitLedgerNameSnapshot], [other.creditLedgerId, other.creditLedgerNameSnapshot]] : []);
+
+    // the dues it made, and the ones it settled or wrote off
+    const made = await db.select().from(duesTable).where(eq(duesTable.transactionId, t.id));
+    const settled = await db
+      .select({ due: duesTable, amount: dueSettlementsTable.amount })
+      .from(dueSettlementsTable)
+      .innerJoin(duesTable, eq(duesTable.id, dueSettlementsTable.dueId))
+      .where(eq(dueSettlementsTable.transactionId, t.id));
+    // a due's name: its account at a bank or NBFC, otherwise the ID of what made it
+    const makers = [...new Set([...made, ...settled.map((x) => x.due)].map((d) => d.transactionId))];
+    const ids = new Map(
+      (makers.length ? await db.select({ id: transactionsTable.id, assignedId: transactionsTable.assignedId }).from(transactionsTable).where(inArray(transactionsTable.id, makers)) : []).map((r) => [r.id, r.assignedId]),
+    );
+    // what was left on a due once this entry was made: its amount less what standing entries up to this one's day settled
+    const leftAfter = async (dueId: string, amount: number) => {
+      const [row] = await db
+        .select({ paid: sql<string>`coalesce(sum(${dueSettlementsTable.amount}), 0)` })
+        .from(dueSettlementsTable)
+        .innerJoin(transactionsTable, eq(transactionsTable.id, dueSettlementsTable.transactionId))
+        .where(and(eq(dueSettlementsTable.dueId, dueId), eq(transactionsTable.status, "active"), lte(transactionsTable.dateTime, t.dateTime)));
+      return (toPaise(amount) - toPaise(Number(row?.paid ?? 0))) / 100;
+    };
+    const kind = t.subType === "old_due" ? "oldDue" : t.subType === "bad_debt" ? "badDebt" : "journal";
+    const DUE_KIND = { debtor: "debtor", creditor: "creditor", loan_given: "loanGiven", loan_taken: "loanTaken" } as const;
+    const loanOf = async (d: typeof duesTable.$inferSelect, action: "new" | "added" | "settles" | "writtenOff") => ({
+      action,
+      kind: DUE_KIND[d.kind],
+      name: d.loanAccountNumber ?? ids.get(d.transactionId) ?? "",
+      repayment: d.repayment,
+      interestRate: d.interestRate === null ? null : Number(d.interestRate),
+      frequency: d.frequency,
+      dueOn: d.dueOn,
+      emiAmount: d.emiAmount === null ? null : Number(d.emiAmount),
+      emiCount: d.emiCount,
+      leftAfter: action === "settles" || action === "writtenOff" ? await leftAfter(d.id, Number(d.amount)) : null,
+    });
+
+    const lines = await Promise.all(
+      shown.map(async ([ledgerId, paise]) => {
+        const [ledger] = await db.select().from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
+        const place = await this.accounts.placeIn(db as unknown as Tx, ledgerId);
+        const ref = ledger!.referenceId;
+        const [party] =
+          ledger!.referenceTable === "parties" && ref
+            ? await db
+                .select({ name: partiesTable.name, shortName: partiesTable.shortName, phone: partiesTable.phone, type: partiesTable.type, types: partiesTable.types, city: partyAddressesTable.city })
+                .from(partiesTable)
+                .leftJoin(partyAddressesTable, and(eq(partyAddressesTable.partyId, partiesTable.id), eq(partyAddressesTable.isDefault, true), eq(partyAddressesTable.isActive, true)))
+                .where(eq(partiesTable.id, ref))
+            : [];
+        const [lender] = ledger!.referenceTable === "lenders" && ref ? await db.select().from(lendersTable).where(eq(lendersTable.id, ref)) : [];
+        const entity = lender
+          ? lender.type === "nbfc" ? ("nbfc" as const) : ("bank" as const)
+          : party
+            ? party.type === "landlord"
+              ? ("landlord" as const)
+              : place.masterKey === "employees"
+                ? ("employee" as const)
+                : (party.types ?? []).includes("transporter")
+                  ? ("transporter" as const)
+                  : ("party" as const)
+            : null;
+        // the dues on this ledger's party or lender
+        const mine = (d: typeof duesTable.$inferSelect) => !!ref && (d.partyId === ref || d.lenderId === ref);
+        const loans = [
+          ...(await Promise.all(made.filter(mine).map((d) => loanOf(d, kind === "journal" ? "new" : "added")))),
+          ...(await Promise.all(settled.filter((x) => mine(x.due)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : "settles")))),
+        ];
+        return {
+          side: paise > 0 ? ("debit" as const) : ("credit" as const),
+          ledgerId,
+          name: party ? (party.shortName ?? party.name) : lender ? lender.name : (snapshot.get(ledgerId) ?? ledger!.name),
+          key: place.key,
+          head: place.head,
+          entity,
+          phone: party?.phone ?? null,
+          city: party?.city ?? null,
+          branch: lender?.branch ?? null,
+          amount: Math.abs(paise) / 100,
+          loans,
+        };
+      }),
+    );
+    lines.sort((a, b) => (a.side === b.side ? 0 : a.side === "debit" ? -1 : 1));
+    return {
+      transactionId: t.id,
+      assignedId: t.assignedId,
+      kind,
+      dateTime: t.dateTime,
+      status: t.status === "cancelled" ? "cancelled" : "active",
+      total: lines.filter((l) => l.side === "debit").reduce((sum, l) => sum + toPaise(l.amount), 0) / 100,
+      remarks: t.remarks,
+      createdByName: t.createdByName ?? "",
+      company: t.companySnapshot ?? (await this.settings.get("company")),
+      lines,
     };
   }
 

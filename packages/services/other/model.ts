@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { amountModel, customHeadModel, ledgerNameModel, ledgerSummaryModel } from "../accounts/model";
 import { lenderInputModel, updateLenderInputModel } from "../lender/model";
+import { companyModel } from "../setting/model";
 import { createPayeeInputModel, updatePartyInputModel } from "../party/model";
 
 const idModel = z.string().uuid();
@@ -150,3 +151,54 @@ export type OtherModel = z.infer<typeof otherModel>;
 export const savedOtherModel = otherModel.extend({ balances: z.array(ledgerSummaryModel) });
 
 export type SavedOtherModel = z.infer<typeof savedOtherModel>;
+
+// a loan a voucher line names: the one this entry made (a new loan, or one from before the app added), or the one it
+// settled or wrote off, with its terms and what was left on it after this entry
+const voucherLoanModel = z.object({
+  action: z.enum(["new", "added", "settles", "writtenOff"]),
+  // a loan given or taken, or (an old due, a bad debt) what a party owes us or we owe them
+  kind: z.enum(["debtor", "creditor", "loanGiven", "loanTaken"]),
+  // its account at a bank or NBFC; any other by the ID of what made it
+  name: z.string(),
+  repayment: z.enum(["interest", "emi"]).nullable(),
+  interestRate: z.number().nullable(),
+  frequency: z.enum(["monthly", "quarterly", "half_yearly", "yearly"]).nullable(),
+  dueOn: z.string().nullable(),
+  emiAmount: z.number().nullable(),
+  emiCount: z.number().nullable(),
+  // settled or written off: what was left on it once this entry was made
+  leftAfter: z.number().nullable(),
+});
+
+// one side of the voucher: a ledger, what it is (a party's phone and town, a lender's branch) and the loan it names
+const voucherLineModel = z.object({
+  side: z.enum(["debit", "credit"]),
+  ledgerId: idModel,
+  name: z.string(),
+  key: z.string().nullable(),
+  head: z.string(),
+  entity: z.enum(["party", "transporter", "employee", "landlord", "bank", "nbfc"]).nullable(),
+  phone: z.string().nullable(),
+  city: z.string().nullable(),
+  branch: z.string().nullable(),
+  amount: z.number(),
+  // the loans it names (a bad debt may write off several of a party's)
+  loans: z.array(voucherLoanModel),
+});
+
+// an Others entry as History shows it (a journal entry, an old due added, or a bad debt written off): its details,
+// its lines (debits first) and our details for the printed copy
+export const otherVoucherModel = z.object({
+  transactionId: idModel,
+  assignedId: z.string(),
+  kind: z.enum(["journal", "oldDue", "badDebt"]),
+  dateTime: z.date(),
+  status: z.enum(["active", "cancelled"]),
+  total: z.number(),
+  remarks: z.string().nullable(),
+  createdByName: z.string(),
+  lines: z.array(voucherLineModel),
+  company: companyModel,
+});
+
+export type OtherVoucherModel = z.infer<typeof otherVoucherModel>;

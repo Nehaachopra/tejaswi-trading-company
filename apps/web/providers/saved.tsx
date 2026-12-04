@@ -36,6 +36,12 @@ export function useSavedOther(transactionId: string, enabled: boolean) {
   return { saved: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
+// an Others entry (a journal entry, an old due added or a bad debt) as History shows it
+export function useOtherVoucher(transactionId: string) {
+  const q = trpc.transactions.other.voucher.useQuery({ transactionId });
+  return { voucher: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
 // a drawing (money or goods)
 export function useSavedDrawing(transactionId: string, enabled: boolean) {
   const q = trpc.transactions.drawing.get.useQuery({ transactionId }, { enabled });

@@ -54,7 +54,7 @@ import {
 } from "@repo/services/due/model";
 import { contraIdInputModel, contraModel, type ContraKind, createContraInputModel, createTransferInputModel, savedContraModel } from "@repo/services/contra/model";
 import { contraForEditModel, editContraInputModel, editTransferInputModel } from "@repo/services/contra/edit-model";
-import { createOtherInputModel, otherIdInputModel, otherModel, savedOtherModel } from "@repo/services/other/model";
+import { createOtherInputModel, otherIdInputModel, otherModel, otherVoucherModel, savedOtherModel } from "@repo/services/other/model";
 import { createDrawingInputModel, drawingIdInputModel, drawingModel, savedDrawingModel } from "@repo/services/drawing/model";
 import { drawingForEditModel, editDrawingInputModel } from "@repo/services/drawing/edit-model";
 import { paySalariesInputModel, paySalaryInputModel, salaryEmployeeModel, salaryIdInputModel, salaryPaymentModel, salaryVoucherModel } from "@repo/services/salary/model";
@@ -651,6 +651,14 @@ const otherRouter = router({
     .input(otherIdInputModel)
     .output(otherModel)
     .query(({ input }) => otherService.get(input)),
+
+  // a journal entry, an old due added or a bad debt written off, as History shows it: each line with what it is and
+  // the loans or dues it made or settled
+  voucher: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/transactions/others/{transactionId}/voucher", tags: ["transactions"] } })
+    .input(otherIdInputModel)
+    .output(otherVoucherModel)
+    .query(({ input }) => otherService.voucher(input)),
 });
 
 // salary: what each employee is owed, and paying them (a month's salary or an advance); the admin's only. Months are
