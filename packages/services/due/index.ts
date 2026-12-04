@@ -416,8 +416,16 @@ export default class DueService {
   }
 
   // the open loans of one kind, oldest first, for the chat to pick the one being repaid or paid interest on
+  // (`besides`: an entry being edited: its own settlement given back, so a loan it closed is open again here)
   async openLoans(input: OpenLoansInputModel): Promise<DueModel[]> {
-    return this.open(db, and(eq(duesTable.kind, DUE_KIND_DB[input.kind]), input.partyId ? eq(duesTable.partyId, input.partyId) : undefined));
+    const where = and(eq(duesTable.kind, DUE_KIND_DB[input.kind]), input.partyId ? eq(duesTable.partyId, input.partyId) : undefined);
+    if (!input.besides) return this.open(db, where);
+    const own = new Map(
+      (await db.select({ dueId: dueSettlementsTable.dueId, amount: dueSettlementsTable.amount }).from(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, input.besides))).map((s) => [s.dueId, toPaise(s.amount)]),
+    );
+    return (await this.dues(db, where))
+      .map((d) => ({ ...d, left: Number(fromPaise(toPaise(String(d.left)) + (own.get(d.id) ?? 0))) }))
+      .filter((d) => d.left > 0);
   }
 
   // an open loan's terms changed, from now on (interest paid before keeps what it was): its rate, how often the interest

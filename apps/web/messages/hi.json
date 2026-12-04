@@ -2010,7 +2010,10 @@
         "missingOld": "बाकी रकम, कब लिया, लोन खाता नंबर और उसकी शर्तें भरें।",
         "saveFirst": "पहले लोन की शर्तें सेव करें।",
         "accountTaken": "इस लेंडर का इस खाता नंबर से एक लोन पहले से है।",
-        "kinds": { "interest": "ब्याज", "emi": "EMI" }
+        "kinds": {
+          "interest": "ब्याज",
+          "emi": "EMI"
+        }
       },
       "addEntity": {
         "party": "नई पार्टी",
@@ -2018,7 +2021,28 @@
         "lender": "नया लेंडर",
         "borrower": "नया उधारकर्ता"
       },
-      "editedTag": "बदला गया"
+      "editedTag": "बदला गया",
+      "edit": {
+        "title": "एंट्री बदलें",
+        "loading": "लोड हो रहा है…",
+        "loadFailed": "लोड नहीं हो सका। कनेक्शन देखें और फिर से कोशिश करें।",
+        "cancelled": "बदल नहीं सकते: यह रद्द है।",
+        "save": "बदलाव सेव करें",
+        "confirm": {
+          "debit": "डेबिट खाता बदलें?",
+          "credit": "क्रेडिट खाता बदलें?",
+          "amount": "रकम बदलें?"
+        },
+        "confirmYes": "हाँ, सेव करें",
+        "confirmNo": "वापस जाएँ",
+        "lockedPaid": "कुछ हिस्सा चुकाया जा चुका है, बदल नहीं सकते।",
+        "lockedFixed": "बदल नहीं सकते।",
+        "atLeast": "कम से कम {amount}: इतना चुकाया जा चुका है।",
+        "onlyLeft": "बट्टे खाते में डालने के लिए सिर्फ़ {amount} बचा था।",
+        "done": "एंट्री बदल दी गई",
+        "number": "ट्रांज़ैक्शन ID",
+        "view": "एंट्री देखें"
+      }
     },
     "salary": {
       "voucher": {
@@ -3199,7 +3223,8 @@
         "interest": "ब्याज {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
         "dueBack": "वापसी की तारीख"
-      }
+      },
+      "edit": "एंट्री बदलें"
     },
     "title": "इतिहास",
     "type": "प्रकार",
@@ -3285,7 +3310,9 @@
         "receivedFrom": "किससे मिला",
         "emiCount": "EMI की संख्या",
         "emiAmount": "EMI राशि",
-        "loanAccountNumber": "लोन खाता संख्या"
+        "loanAccountNumber": "लोन खाता संख्या",
+        "debit": "डेबिट",
+        "credit": "क्रेडिट"
       },
       "none": "कोई नहीं",
       "bankMode": "{account} का तरीका",

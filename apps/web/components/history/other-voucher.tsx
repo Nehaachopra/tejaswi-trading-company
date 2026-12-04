@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, Download, Mail, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Download, Mail, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -27,7 +27,7 @@ type Loan = Line["loans"][number];
 // narration, then a line per ledger: its name with what it is and its Type in chips, a party's phone and town or a
 // lender's branch under it, and any loan or due it made or settled (which one, its terms, when it's due back); its amount in the Debit or Credit column, and the Total of each under them. Printed: our details
 // on top, the amount in words and the signatures below. Back goes to History (from the success card: back to it);
-// Download prints it. Opened from the success card (`record` none): no notes and no edits log
+// Download prints it; Edit (from History) opens its edit form. Opened from the success card (`record` none): no notes and no edits log
 export function OtherVoucher({ id, record }: { id: string; record?: HistoryTransaction }) {
   const t = useTranslations("transactions.voucher");
   const th = useTranslations("history");
@@ -63,9 +63,18 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
         <Link href={record ? "/history" : `/transaction/other/${id}`} className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
           <ArrowLeft className="size-4" aria-hidden /> {record ? th("title") : t("back")}
         </Link>
-        <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
-          <Download className="size-4" aria-hidden /> {t("download")}
-        </button>
+        {/* (from History, on a phone the buttons sit two to a row) */}
+        <div className={record && !cancelled ? "grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center" : undefined}>
+          <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
+            <Download className="size-4" aria-hidden /> {t("download")}
+          </button>
+          {/* Edit (from History; Others is the admin's) */}
+          {record && !cancelled && (
+            <Link href={`/history/${id}/edit`} className={pill}>
+              <Pencil className="size-4" aria-hidden /> {to("edit")}
+            </Link>
+          )}
+        </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
       {record && cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}

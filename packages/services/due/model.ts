@@ -172,7 +172,8 @@ export type WriteOffInputModel = z.infer<typeof writeOffInputModel>;
 export type ListDuesInputModel = z.infer<typeof listDuesInputModel>;
 
 // the open loans of one kind, for the chat to pick from (one party's, when given)
-export const openLoansInputModel = z.object({ kind: z.enum(["loanGiven", "loanTaken"]), partyId: idModel.nullable().default(null) });
+// (`besides`: an entry being edited, whose own settlement is given back, so a loan it closed shows as before it)
+export const openLoansInputModel = z.object({ kind: z.enum(["loanGiven", "loanTaken"]), partyId: idModel.nullable().default(null), besides: idModel.nullable().default(null) });
 
 export type OpenLoansInputModel = z.infer<typeof openLoansInputModel>;
 

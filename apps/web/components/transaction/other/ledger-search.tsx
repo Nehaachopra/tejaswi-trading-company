@@ -873,7 +873,7 @@ export function JournalLedgerSearch({
 
 // a picked ledger as a payment's Paid to shows a party: its name, bold, with its master in a small outlined chip beside
 // (more than one: the entity's own kind, then the Type)
-function NameAndType({ name, type }: { name: string; type: string | string[] }) {
+export function NameAndType({ name, type }: { name: string; type: string | string[] }) {
   const chips = (Array.isArray(type) ? type : [type]).filter(Boolean);
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">

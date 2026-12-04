@@ -2011,7 +2011,10 @@
         "missingOld": "Fill in the amount left, when it was taken, the loan account number and its terms.",
         "saveFirst": "Save the loan terms first.",
         "accountTaken": "This lender already has a loan with this account number.",
-        "kinds": { "interest": "Interest", "emi": "EMI" }
+        "kinds": {
+          "interest": "Interest",
+          "emi": "EMI"
+        }
       },
       "addEntity": {
         "party": "New party",
@@ -2019,7 +2022,28 @@
         "lender": "New lender",
         "borrower": "New borrower"
       },
-      "editedTag": "Edited"
+      "editedTag": "Edited",
+      "edit": {
+        "title": "Edit entry",
+        "loading": "Loading…",
+        "loadFailed": "Couldn't load it. Check the connection and try again.",
+        "cancelled": "Can't edit: it's cancelled.",
+        "save": "Save changes",
+        "confirm": {
+          "debit": "Change debit account?",
+          "credit": "Change credit account?",
+          "amount": "Change amount?"
+        },
+        "confirmYes": "Yes, save",
+        "confirmNo": "Go back",
+        "lockedPaid": "Part paid back, can't be changed.",
+        "lockedFixed": "Can't be changed.",
+        "atLeast": "At least {amount}: already paid back.",
+        "onlyLeft": "Only {amount} was left to write off.",
+        "done": "Entry edited successfully",
+        "number": "Transaction ID",
+        "view": "View entry"
+      }
     },
     "salary": {
       "voucher": {
@@ -3200,7 +3224,8 @@
         "interest": "Interest {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
         "dueBack": "Due back"
-      }
+      },
+      "edit": "Edit entry"
     },
     "title": "History",
     "type": "Type",
@@ -3286,7 +3311,9 @@
         "receivedFrom": "Received from",
         "emiCount": "Number of EMIs",
         "emiAmount": "EMI amount",
-        "loanAccountNumber": "Loan account number"
+        "loanAccountNumber": "Loan account number",
+        "debit": "Debit",
+        "credit": "Credit"
       },
       "none": "None",
       "bankMode": "{account} mode",

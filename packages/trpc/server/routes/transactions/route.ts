@@ -55,13 +55,14 @@ import {
 import { contraIdInputModel, contraModel, type ContraKind, createContraInputModel, createTransferInputModel, savedContraModel } from "@repo/services/contra/model";
 import { contraForEditModel, editContraInputModel, editTransferInputModel } from "@repo/services/contra/edit-model";
 import { createOtherInputModel, otherIdInputModel, otherModel, otherVoucherModel, savedOtherModel } from "@repo/services/other/model";
+import { editOtherInputModel, otherForEditModel } from "@repo/services/other/edit-model";
 import { createDrawingInputModel, drawingIdInputModel, drawingModel, savedDrawingModel } from "@repo/services/drawing/model";
 import { drawingForEditModel, editDrawingInputModel } from "@repo/services/drawing/edit-model";
 import { paySalariesInputModel, paySalaryInputModel, salaryEmployeeModel, salaryIdInputModel, salaryPaymentModel, salaryVoucherModel } from "@repo/services/salary/model";
 import { editSalaryInputModel, salaryForEditModel } from "@repo/services/salary/edit-model";
 import { noteKey, opensNote, opensSale, opensVoucher, saleKey, voucherKey } from "@repo/services/transaction/share-link";
 
-import { accountsService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
+import { accountsService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherEditService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../../trpc";
 import { checkDate, limitSaves, onceFor } from "../../guards";
 
@@ -659,6 +660,27 @@ const otherRouter = router({
     .input(otherIdInputModel)
     .output(otherVoucherModel)
     .query(({ input }) => otherService.voucher(input)),
+
+  // one as its edit form opens it (a journal entry, an old due or a bad debt)
+  forEdit: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/transactions/others/{transactionId}/edit", tags: ["transactions"] } })
+    .input(otherIdInputModel)
+    .output(otherForEditModel)
+    .query(({ input }) => otherEditService.forEdit(input)),
+
+  // an edit saved: dated today or before, within the saves a minute, once per form
+  edit: adminProcedure
+    .meta({ openapi: { method: "POST", path: "/transactions/others/{transactionId}/edit", tags: ["transactions"] } })
+    .input(editOtherInputModel)
+    .output(z.object({ transactionId: z.string().uuid() }))
+    .mutation(({ ctx, input }) => {
+      checkDate(input.other.dateTime, ctx.session.user.role);
+      const save = () => {
+        limitSaves(ctx.session.user.id);
+        return otherEditService.edit(input, ctx.session.user);
+      };
+      return input.other.saveKey ? onceFor(ctx.session.user.id, input.other.saveKey, save) : save();
+    }),
 });
 
 // salary: what each employee is owed, and paying them (a month's salary or an advance); the admin's only. Months are

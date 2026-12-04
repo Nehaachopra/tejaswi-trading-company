@@ -14,6 +14,8 @@ import { ContraEditForm } from "./contra/edit/form";
 import { ContraEditSuccess } from "./contra/edit/success";
 import { DrawingEditForm } from "./drawing/edit/form";
 import { DrawingEditSuccess } from "./drawing/edit/success";
+import { OtherEditForm } from "./other/edit/form";
+import { OtherEditSuccess } from "./other/edit/success";
 import { PaymentEditForm } from "./payment/edit/form";
 import { PaymentEditSuccess } from "./payment/edit/success";
 import { ReceiptEditForm } from "./receipt/edit/form";
@@ -22,7 +24,7 @@ import { SalaryEditForm } from "./salary/edit/form";
 import { SalaryEditSuccess } from "./salary/edit/success";
 
 // /history/[id]/edit (and its done page): a sale's edit form, a purchase's, a receipt's, a payment's, a salary's, a
-// deposit's or a withdrawal's, by
+// deposit's, a withdrawal's or an Others entry's, by
 // what the transaction is
 export function EditRoute({ id, done = false }: { id: string; done?: boolean }) {
   const t = useTranslations("history");
@@ -46,6 +48,8 @@ export function EditRoute({ id, done = false }: { id: string; done?: boolean }) 
   // a deposit, a withdrawal or an interbank transfer: its own form
   if (transaction.type === "deposit" || transaction.type === "withdrawal" || transaction.type === "transfer")
     return done ? <ContraEditSuccess kind={transaction.type} id={id} /> : <ContraEditForm kind={transaction.type} id={id} />;
+  // an Others entry (a journal entry, an old due or a bad debt): the Others form
+  if (transaction.type === "other") return done ? <OtherEditSuccess id={id} /> : <OtherEditForm id={id} />;
   // a salary or advance: paid from Payment, edited as one
   if (transaction.type === "salary") return done ? <SalaryEditSuccess id={id} /> : <SalaryEditForm id={id} />;
   if (transaction.type === "purchase") return done ? <PurchaseEditSuccess id={id} /> : <PurchaseEditForm id={id} />;

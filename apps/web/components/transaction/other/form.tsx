@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import { useTranslations } from "next-intl";
+
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { OtherProvider } from "~/providers/other";
 
 import { EntryNote, EntryPage, NextButton, StepCard, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
@@ -31,27 +34,30 @@ function OtherEntry({ onDiscard }: { onDiscard: () => void }) {
   );
 }
 
-// the page: what shows while it loads or can't, then the card on its own with the summary
-function OtherEntryView() {
-  const { t, tc, tpf, loading, loadFailed, retryLoad, value, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, summary, leaveDialog, show, next } =
+// the page: what shows while it loads or can't, then the card on its own with the summary (an edit: its own title, and
+// the question each card's Next asks when its account or amount changed)
+export function OtherEntryView({ title }: { title?: string }) {
+  const { t, tc, tpf, loading, loadFailed, retryLoad, value, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, summary, leaveDialog, show, next, asking } =
     useOtherEntry();
+  const te = useTranslations("transactions.other.edit");
+  const heading = title ?? t("title");
 
   if (loading)
     return (
-      <EntryNote title={t("title")} loading>
+      <EntryNote title={heading} loading>
         {tc("looking")}
       </EntryNote>
     );
   if (loadFailed)
     return (
-      <EntryNote title={t("title")} failed onRetry={retryLoad}>
+      <EntryNote title={heading} failed onRetry={retryLoad}>
         {t("loadFailed")}
       </EntryNote>
     );
 
   const lines = (
     <SummaryLines<OtherStep>
-      type={t("title")}
+      type={heading}
       items={summary}
       current={current}
       reachable={reachable}
@@ -63,7 +69,7 @@ function OtherEntryView() {
   );
   return (
     <EntryPage
-      title={t("title")}
+      title={heading}
       summaryLabel={tpf("summary")}
       // (on a phone: once anything is answered, a side picked or an amount)
       showBar={value > 0 || summary.some((s) => s.value !== null)}
@@ -79,6 +85,35 @@ function OtherEntryView() {
       }
     >
       {leaveDialog}
+      {/* an edit changing a card's account or amount: what changes, old to new, before going on */}
+      <ConfirmDialog
+        open={asking !== null}
+        tone="danger"
+        title={asking ? te(`confirm.${asking.step as "debit"}`) : ""}
+        body={
+          asking && (
+            <span className="tabular flex flex-wrap items-baseline justify-between gap-x-4">
+              <span>{asking.change.label}</span>
+              {/* the amount on one line; an account, the old one struck through on top and the new one under it */}
+              {asking.change.money ? (
+                <span>
+                  <s className="opacity-60">{asking.change.old}</s> <b>{asking.change.now}</b>
+                </span>
+              ) : (
+                <span className="flex flex-col items-end text-right">
+                  <s className="opacity-60">{asking.change.old}</s>
+                  <b>{asking.change.now}</b>
+                </span>
+              )}
+            </span>
+          )
+        }
+        confirmLabel={te("confirmYes")}
+        cancelLabel={te("confirmNo")}
+        busy={false}
+        onConfirm={() => asking?.answer(true)}
+        onCancel={() => asking?.answer(false)}
+      />
       <StepCard
         key={current}
         id={current}
@@ -86,7 +121,7 @@ function OtherEntryView() {
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
-        end={current === "details" ? <SaveBlock /> : <NextButton onClick={next} />}
+        end={current === "details" ? <SaveBlock /> : <NextButton onClick={() => void next()} />}
       >
         {current === "debit" ? <DebitCard /> : current === "credit" ? <CreditCard /> : current === "amount" ? <AmountCard /> : <DetailsCard />}
       </StepCard>

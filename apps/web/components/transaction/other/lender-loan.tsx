@@ -30,6 +30,7 @@ import { emptyLoan, type LoanDraft, loanInput, loanProblems, LoanTerms } from ".
 import { fieldRow, input, pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
+import { useEditingId } from "./editing";
 
 const ACCOUNT_MAX = 30;
 const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
@@ -448,7 +449,10 @@ export function NewLoanPart({
   const tl = useTranslations("transactions.other.loan");
   const tloan = useTranslations("transactions.loan");
   const termsText = useTermsText();
-  const { loans } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, lenderId !== null);
+  // (an edit: never the loan the entry itself made)
+  const editingId = useEditingId();
+  const { loans: open } = useOpenLoansOf({ kind: "loanTaken", partyId: null, besides: editingId }, lenderId !== null);
+  const loans = open?.filter((l) => l.transactionId !== editingId);
   // (the debit's loan's account: red, as one of its loans' is, with its own reason)
   const asDebit = debitAccount !== "" && draft.account.trim().toUpperCase() === debitAccount;
   const taken = accountUsed(loans, lenderId, draft.account) || asDebit;
@@ -541,7 +545,10 @@ export function SettleLoanPart({
   const tr = useTranslations("transactions.receipt.form");
   const individual = draft.loan.individual;
   const whose = individual ? partyId : lenderId;
-  const { loans, loading } = useOpenLoansOf({ kind: given ? "loanGiven" : "loanTaken", partyId: null }, whose !== null);
+  // (an edit: a loan it settled as before it, never the loan the entry itself made)
+  const editingId = useEditingId();
+  const { loans: open, loading } = useOpenLoansOf({ kind: given ? "loanGiven" : "loanTaken", partyId: null, besides: editingId }, whose !== null);
+  const loans = open?.filter((l) => l.transactionId !== editingId);
   const [search, setSearch] = useState("");
   const all =
     whose === null

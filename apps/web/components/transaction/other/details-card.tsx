@@ -8,7 +8,6 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { indiaDay } from "../../account/balance";
 import { fieldRow, input, REMARKS_MAX } from "../shared/form-basics";
 import { useOtherEntry } from "./state";
 
@@ -51,9 +50,10 @@ export function DetailsCard() {
 // the day as a row, on the app's calendar (today to start with; never after it), then Save with the amount on it, and
 // why a save failed
 export function SaveBlock() {
-  const { t, tc, day, setDay, tried, value, saving, creating, save, saveError } = useOtherEntry();
+  const { t, tc, day, setDay, tried, value, saving, creating, save, saveError, editing, dayMin, dayMax } = useOtherEntry();
   const busy = saving || creating;
-  const today = indiaDay(new Date());
+  // (an edit: within its own month, never after today)
+  const today = dayMax;
   return (
     <>
       <label className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
@@ -65,9 +65,10 @@ export function SaveBlock() {
           calendar
           calendarBeside
           value={day}
+          min={dayMin || undefined}
           max={today}
-          // a day after today is left as it was
-          onChange={(d) => setDay(d !== "" && d > today ? day : d)}
+          // a day after today (an edit: outside its month) is left as it was
+          onChange={(d) => setDay(d !== "" && (d > today || (dayMin !== "" && d < dayMin)) ? day : d)}
           calendarLabel={tc("q.date")}
           aria-invalid={(tried && day === "") || undefined}
           className={input(day === "")}
@@ -88,7 +89,7 @@ export function SaveBlock() {
           </>
         ) : (
           <>
-            <span>{t("save")}</span>
+            <span>{editing ? t("edit.save") : t("save")}</span>
             <span className="tabular">{rupees(value)}</span>
           </>
         )}

@@ -11,6 +11,7 @@ import DueService from "@repo/services/due";
 import LandlordService from "@repo/services/landlord";
 import LenderService from "@repo/services/lender";
 import OtherService from "@repo/services/other";
+import OtherEditService from "@repo/services/other/edit";
 import PartyService from "@repo/services/party";
 import PaymentService from "@repo/services/payment";
 import PaymentEditService from "@repo/services/payment/edit";
@@ -79,6 +80,7 @@ export const drawingService = new DrawingService(accountsService, transactionSer
 export const drawingEditService = new DrawingEditService(accountsService, transactionService, drawingService);
 
 export const otherService = new OtherService(accountsService, transactionService);
+export const otherEditService = new OtherEditService(accountsService, otherService);
 
 export const salaryService = new SalaryService(accountsService, transactionService);
 export const salaryEditService = new SalaryEditService(accountsService, salaryService);

@@ -3,6 +3,7 @@ import { and, asc, db, eq, inArray, sql } from "@repo/database";
 import { duesTable, dueSettlementsTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, partyAddressesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import LedgerEngine from "../accounts/engine";
 import DueService from "../due";
 import LenderService from "../lender";
 import PartyService from "../party";
@@ -46,6 +47,7 @@ export default class OtherService {
     private readonly parties = new PartyService(accounts),
     private readonly lenders = new LenderService(accounts),
     private readonly settings = new SettingService(),
+    private readonly engine = new LedgerEngine(),
   ) {}
 
   // inside the save: a picked entity's details changed in its popup, changed now (only the ledger's own entity)
@@ -115,9 +117,11 @@ export default class OtherService {
   }
 
   // a ledger an entry can use: active, one of our own heads, and never a landlord's
-  private async journalLedgerIn(tx: Tx, id: string) {
+  // (`check` off: a side an edit keeps as saved, taken as it is)
+  private async journalLedgerIn(tx: Tx, id: string, check = true) {
     const [ledger] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, id));
     if (!ledger) throw new TRPCError({ code: "NOT_FOUND", message: "Ledger not found." });
+    if (!check) return ledger;
     if (!ledger.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ledger.name} is inactive.` });
     if (!fitsJournal(await this.accounts.placeIn(tx, id))) throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger has its own page." });
     // never a landlord's (they're kept in Entities → Landlords)
@@ -142,7 +146,19 @@ export default class OtherService {
 
   async create(rawInput: CreateOtherInputModel, actor: ActorModel): Promise<SavedOtherModel> {
     const input = createOtherInputModel.parse(rawInput);
-    const saved = await db.transaction(async (tx) => {
+    const saved = await db.transaction((tx) => this.saveIn(tx, input, actor, null)).catch((error: unknown) => {
+      throw isUniqueViolation(error) ? new TRPCError({ code: "CONFLICT", message: "Something new in this entry is already saved." }) : error;
+    });
+    const [other, balances] = await Promise.all([this.get({ transactionId: saved.id }), this.balances({ transactionId: saved.id })]);
+    return { ...other, balances };
+  }
+
+  // the save itself, inside a database transaction: a new entry, or (`over`, an edit) the same one written again under
+  // its own id and number. `plain`: a side the edit keeps as saved (its loan or due is looked after by the edit), so
+  // here it's only its ledger, with no loan asked or made. `journal`: a journal entry keeps its own row (an old due or a
+  // bad debt never had one)
+  async saveIn(tx: Tx, input: CreateOtherInputModel, actor: ActorModel, over: { id: string; plain: { debit: boolean; credit: boolean }; journal: boolean } | null) {
+    {
       // each side: the ledger picked, or a new one made now under the head chosen (a name its head already has is refused)
       if (input.newDebitLedger) await this.assertNameUnused(tx, input.newDebitLedger.name);
       if (input.newCreditLedger) await this.assertNameUnused(tx, input.newCreditLedger.name);
@@ -166,11 +182,13 @@ export default class OtherService {
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
-      const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
+      // (a side an edit keeps as saved is the ledger it was: a bad debt's Bad debts too)
+      const [debit, credit] = [await this.journalLedgerIn(tx, debitId, !over?.plain.debit), await this.journalLedgerIn(tx, creditId, !over?.plain.credit)];
       // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans.
       // A party may be an individual lender: credited with a loan's terms (no account, no EMIs) it takes a new loan,
       // debited with a loan named it settles one; without them it's a plain entry
-      const [debitLender, creditLender] = [await this.lenderOf(tx, debit), await this.lenderOf(tx, credit)];
+      // (a side the edit keeps as saved is only its ledger here)
+      const [debitLender, creditLender] = [over?.plain.debit ? null : await this.lenderOf(tx, debit), over?.plain.credit ? null : await this.lenderOf(tx, credit)];
       const debitPerson = !debitLender && input.settleLoan ? await this.individualOf(tx, debit) : null;
       const creditPerson = !creditLender && input.newLoan ? await this.individualOf(tx, credit) : null;
       if (creditLender ? !input.newLoan?.loanAccountNumber : input.newLoan && !creditPerson)
@@ -214,20 +232,16 @@ export default class OtherService {
         input.newLoan.loanAccountNumber.toUpperCase() === input.settleLoan?.oldLoan?.terms.loanAccountNumber?.toUpperCase()
       )
         throw new TRPCError({ code: "BAD_REQUEST", message: "The new loan can't be the loan it settles." });
-      const t = await this.transactions.create(
-        tx,
-        {
-          type: "other",
-          dateTime: input.dateTime,
-          amount: input.amount,
-          remarks: input.remarks,
-          lines: [
-            { ledgerId: debit.id, side: "debit", amount: input.amount },
-            { ledgerId: credit.id, side: "credit", amount: input.amount },
-          ],
-        },
-        actor,
-      );
+      const lines = [
+        { ledgerId: debit.id, side: "debit" as const, amount: input.amount },
+        { ledgerId: credit.id, side: "credit" as const, amount: input.amount },
+      ];
+      // (an edit: the same transaction, its day, amount and narration as now, posted again)
+      const t = over ?? (await this.transactions.create(tx, { type: "other", dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
+      if (over) {
+        await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(toPaise(input.amount)), remarks: input.remarks }).where(eq(transactionsTable.id, over.id));
+        await this.engine.post(tx, { transactionId: over.id, dateTime: input.dateTime, lines });
+      }
       // a lender (or an individual) credited: the loan it took, made by this entry
       if ((creditLender || creditPerson) && input.newLoan) {
         const l = input.newLoan;
@@ -314,20 +328,17 @@ export default class OtherService {
         await this.dues.settleLoanIn(tx, due, t.id, input.amount);
       }
       // the two ledgers' names as they are now, so it reads the same on any later date
-      await tx.insert(othersTable).values({
-        transactionId: t.id,
-        debitLedgerId: debit.id,
-        debitLedgerNameSnapshot: debit.name.slice(0, 150),
-        creditLedgerId: credit.id,
-        creditLedgerNameSnapshot: credit.name.slice(0, 150),
-        total: fromPaise(toPaise(input.amount)),
-      });
-      return t;
-    }).catch((error: unknown) => {
-      throw isUniqueViolation(error) ? new TRPCError({ code: "CONFLICT", message: "Something new in this entry is already saved." }) : error;
-    });
-    const [other, balances] = await Promise.all([this.get({ transactionId: saved.id }), this.balances({ transactionId: saved.id })]);
-    return { ...other, balances };
+      if (over === null || over.journal)
+        await tx.insert(othersTable).values({
+          transactionId: t.id,
+          debitLedgerId: debit.id,
+          debitLedgerNameSnapshot: debit.name.slice(0, 150),
+          creditLedgerId: credit.id,
+          creditLedgerNameSnapshot: credit.name.slice(0, 150),
+          total: fromPaise(toPaise(input.amount)),
+        });
+      return { id: t.id };
+    }
   }
 
   // one entry's own details

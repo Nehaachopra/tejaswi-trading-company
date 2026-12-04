@@ -86,6 +86,9 @@ export function EditLog({
     add("date", day);
     add("paidTo", (v) => (typeof v === "string" ? titleCase(v) : "—"));
     add("receivedFrom", (v) => (typeof v === "string" ? titleCase(v) : "—"));
+    // an Others entry: the ledger debited and the one credited
+    add("debit", (v) => (typeof v === "string" ? titleCase(v) : "—"));
+    add("credit", (v) => (typeof v === "string" ? titleCase(v) : "—"));
     add("payee", (v) => (typeof v === "string" ? titleCase(v) : "—"));
     add("interestRate", (v) => (typeof v === "number" ? `${v}%` : "—"));
     add("frequency", (v) => (typeof v === "string" ? tf(v as never) : "—"));
