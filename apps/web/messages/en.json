@@ -3222,7 +3222,8 @@
         "terms": "Terms",
         "interest": "Interest {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
-        "dueBack": "Due back"
+        "dueBack": "Due back",
+        "addedSettles": "Old loan added and settled"
       },
       "edit": "Edit entry"
     },

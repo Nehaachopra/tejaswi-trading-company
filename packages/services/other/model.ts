@@ -155,7 +155,8 @@ export type SavedOtherModel = z.infer<typeof savedOtherModel>;
 // a loan a voucher line names: the one this entry made (a new loan, or one from before the app added), or the one it
 // settled or wrote off, with its terms
 const voucherLoanModel = z.object({
-  action: z.enum(["new", "added", "settles", "writtenOff"]),
+  // (`addedSettles`: an old loan from before the app added in this same entry, and settled by it)
+  action: z.enum(["new", "added", "settles", "addedSettles", "writtenOff"]),
   // a loan given or taken, or (an old due, a bad debt) what a party owes us or we owe them
   kind: z.enum(["debtor", "creditor", "loanGiven", "loanTaken"]),
   // its account at a bank or NBFC; any other by the ID of what made it

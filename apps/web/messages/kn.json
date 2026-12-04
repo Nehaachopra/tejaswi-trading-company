@@ -3221,7 +3221,8 @@
         "terms": "ಷರತ್ತುಗಳು",
         "interest": "ಬಡ್ಡಿ {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
-        "dueBack": "ಹಿಂತಿರುಗಿಸುವ ದಿನ"
+        "dueBack": "ಹಿಂತಿರುಗಿಸುವ ದಿನ",
+        "addedSettles": "ಹಳೆಯ ಸಾಲ ಸೇರಿಸಿ ತೀರಿಸಲಾಗಿದೆ"
       },
       "edit": "ನಮೂದು ಬದಲಿಸಿ"
     },

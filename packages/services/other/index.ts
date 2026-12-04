@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, db, eq, inArray, sql } from "@repo/database";
-import { duesTable, dueSettlementsTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, partyAddressesTable, transactionsTable } from "@repo/database/schema";
+import { duesTable, dueSettlementsTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, partyAddressesTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
@@ -429,12 +429,19 @@ export default class OtherService {
       .where(eq(dueSettlementsTable.transactionId, t.id));
     // a due's name: its account at a bank or NBFC, otherwise the ID of what made it
     const makers = [...new Set([...made, ...settled.map((x) => x.due)].map((d) => d.transactionId))];
-    const ids = new Map(
-      (makers.length ? await db.select({ id: transactionsTable.id, assignedId: transactionsTable.assignedId }).from(transactionsTable).where(inArray(transactionsTable.id, makers)) : []).map((r) => [r.id, r.assignedId]),
-    );
+    const makerRows = makers.length
+      ? await db.select({ id: transactionsTable.id, assignedId: transactionsTable.assignedId, subType: transactionsTable.subType, createdAt: transactionsTable.createdAt }).from(transactionsTable).where(inArray(transactionsTable.id, makers))
+      : [];
+    const ids = new Map(makerRows.map((r) => [r.id, r.assignedId]));
+    // an old loan added in this same entry (made in the same save as it, or as one of its edits)
+    const saves = new Set([
+      t.createdAt.getTime(),
+      ...(await db.select({ at: transactionEditLogsTable.createdAt }).from(transactionEditLogsTable).where(eq(transactionEditLogsTable.transactionId, t.id))).map((e) => e.at.getTime()),
+    ]);
+    const addedHere = new Set(makerRows.filter((r) => r.subType === "old_due" && saves.has(r.createdAt.getTime())).map((r) => r.id));
     const kind = t.subType === "old_due" ? "oldDue" : t.subType === "bad_debt" ? "badDebt" : "journal";
     const DUE_KIND = { debtor: "debtor", creditor: "creditor", loan_given: "loanGiven", loan_taken: "loanTaken" } as const;
-    const loanOf = (d: typeof duesTable.$inferSelect, action: "new" | "added" | "settles" | "writtenOff") => ({
+    const loanOf = (d: typeof duesTable.$inferSelect, action: "new" | "added" | "settles" | "addedSettles" | "writtenOff") => ({
       action,
       kind: DUE_KIND[d.kind],
       name: d.loanAccountNumber ?? ids.get(d.transactionId) ?? "",
@@ -478,7 +485,7 @@ export default class OtherService {
         const mine = (d: typeof duesTable.$inferSelect) => !!ref && (d.partyId === ref || d.lenderId === ref);
         const loans = [
           ...made.filter((d) => mine(d) && onSide(d, true)).map((d) => loanOf(d, kind === "journal" ? "new" : "added")),
-          ...settled.filter((x) => mine(x.due) && onSide(x.due, false)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : "settles")),
+          ...settled.filter((x) => mine(x.due) && onSide(x.due, false)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : addedHere.has(x.due.transactionId) ? "addedSettles" : "settles")),
         ];
         return {
           side,

@@ -3221,7 +3221,8 @@
         "terms": "शर्तें",
         "interest": "ब्याज {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
-        "dueBack": "वापसी की तारीख"
+        "dueBack": "वापसी की तारीख",
+        "addedSettles": "पुराना ऋण जोड़ा और चुकाया"
       },
       "edit": "एंट्री बदलें"
     },

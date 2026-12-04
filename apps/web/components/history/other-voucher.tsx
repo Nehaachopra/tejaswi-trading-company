@@ -254,7 +254,9 @@ function LoanRows({ loan }: { loan: Loan }) {
       ? to("loan.new")
       : loan.action === "added"
         ? to(isLoan ? "loan.addedLoan" : "loan.addedDue")
-        : loan.action === "settles"
+        : loan.action === "addedSettles"
+          ? to("loan.addedSettles")
+          : loan.action === "settles"
           ? to(isLoan ? "loan.settles" : "loan.settlesDue")
           : to("loan.writtenOff");
   const terms =
