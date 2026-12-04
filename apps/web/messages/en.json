@@ -1087,6 +1087,7 @@
     "title": "Bank accounts"
   },
   "common": {
+    "close": "Close",
     "active": "Active",
     "copy": "Copy",
     "copied": "Copied",
