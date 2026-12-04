@@ -1,6 +1,6 @@
 "use client";
 
-import type { RouterInputs, RouterOutputs } from "@repo/trpc/client";
+import type { RouterInputs } from "@repo/trpc/client";
 import { trpc } from "~/trpc/client";
 
 type In = RouterInputs["transactions"]["due"];
@@ -21,19 +21,6 @@ export function usePartyDues(input: In["party"]) {
 export function useOpenLoansOf(input: In["openLoans"], enabled: boolean) {
   const q = trpc.transactions.due.openLoans.useQuery(input, { enabled });
   return { loans: q.data, loading: q.isPending, loadFailed: q.isError };
-}
-
-// a due written off: the page takes what the server sends back, and the lists and balances are read again
-export function useWriteOff() {
-  const utils = trpc.useUtils();
-  return {
-    writeOff: trpc.transactions.due.writeOff.useMutation(),
-    keepWrittenOff: (input: In["party"], page: RouterOutputs["transactions"]["due"]["party"]) => {
-      utils.transactions.due.party.setData(input, page);
-      void utils.transactions.due.list.invalidate();
-      void utils.accounts.invalidate();
-    },
-  };
 }
 
 // an old due or loan (from before the website) added: balances are read again, and the dues are waited for

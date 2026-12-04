@@ -29,8 +29,6 @@ import {
   partyDuesInputModel,
   type UpdateLoanTermsInputModel,
   updateLoanTermsInputModel,
-  type WriteOffInputModel,
-  writeOffInputModel,
 } from "./model";
 
 // the kind back from how the database keeps it
@@ -400,39 +398,6 @@ export default class DueService {
       dues,
       settlements,
     };
-  }
-
-  // a debtor's or borrower's due they'll never pay (or all of them): what's left, posted today from their ledger to Bad
-  // debts (an OT, "bad_debt") and settling the due, so it leaves /dues
-  async writeOff(rawInput: WriteOffInputModel, actor: ActorModel): Promise<PartyDuesModel> {
-    const input = writeOffInputModel.parse(rawInput);
-    await db.transaction(async (tx) => {
-      const dues = await this.open(
-        tx,
-        and(eq(duesTable.kind, DUE_KIND_DB[input.kind]), eq(duesTable.partyId, input.partyId), input.dueId ? eq(duesTable.id, input.dueId) : undefined),
-        true,
-      );
-      if (dues.length === 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Nothing is left to write off." });
-      const total = Number(fromPaise(dues.reduce((sum, d) => sum + toPaise(d.left), 0)));
-      const ledger = await this.accounts.ledgerOf(tx, "parties", input.partyId);
-      const t = await this.transactions.create(
-        tx,
-        {
-          type: "other",
-          subType: "bad_debt",
-          dateTime: new Date(),
-          amount: total,
-          remarks: input.remarks,
-          lines: [
-            { ledgerId: await this.accounts.ledgerId(tx, "badDebts"), side: "debit", amount: total },
-            { ledgerId: ledger.id, side: "credit", amount: total },
-          ],
-        },
-        actor,
-      );
-      for (const d of dues) await tx.insert(dueSettlementsTable).values({ dueId: d.id, transactionId: t.id, amount: fromPaise(toPaise(d.left)) });
-    });
-    return this.party({ kind: input.kind, partyId: input.partyId });
   }
 
   // the open loans of one kind, oldest first, for the chat to pick the one being repaid or paid interest on

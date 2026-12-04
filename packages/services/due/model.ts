@@ -158,16 +158,6 @@ export const partyDuesModel = z.object({
 
 export type PartyDuesModel = z.infer<typeof partyDuesModel>;
 
-// what a debtor or a borrower will never pay: what's left on one due (or on all of theirs), written off to Bad debts
-// today
-export const writeOffInputModel = z.object({
-  kind: z.enum(["debtor", "loanGiven"]),
-  partyId: idModel,
-  dueId: idModel.nullable().default(null),
-  remarks: remarksModel,
-});
-
-export type WriteOffInputModel = z.infer<typeof writeOffInputModel>;
 
 export type ListDuesInputModel = z.infer<typeof listDuesInputModel>;
 

@@ -50,7 +50,6 @@ import {
   openLoansInputModel,
   partyDuesInputModel,
   partyDuesModel,
-  writeOffInputModel,
 } from "@repo/services/due/model";
 import { contraIdInputModel, contraModel, type ContraKind, createContraInputModel, createTransferInputModel, savedContraModel } from "@repo/services/contra/model";
 import { contraForEditModel, editContraInputModel, editTransferInputModel } from "@repo/services/contra/edit-model";
@@ -449,13 +448,6 @@ const dueRouter = router({
     .input(partyDuesInputModel)
     .output(partyDuesModel)
     .query(({ input }) => dueService.party(input)),
-
-  // a debtor's or borrower's dues booked as a bad debt; the admin only
-  writeOff: adminProcedure
-    .meta({ openapi: { method: "POST", path: "/transactions/dues/write-off", tags: ["transactions"] } })
-    .input(writeOffInputModel)
-    .output(partyDuesModel)
-    .mutation(({ ctx, input }) => dueService.writeOff(input, ctx.session.user)),
 
   // the open loans of one kind, for a receipt or payment to name the one it repays or pays interest on
   openLoans: protectedProcedure
