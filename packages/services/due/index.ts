@@ -265,6 +265,12 @@ export default class DueService {
     return Number(fromPaise(rest));
   }
 
+  // inside a save: what a party still owes us on open dues (sales and loans we gave), in rupees
+  async owedIn(tx: Tx, partyId: string) {
+    const dues = await this.open(tx, and(inArray(duesTable.kind, [DUE_KIND_DB.debtor, DUE_KIND_DB.loanGiven]), eq(duesTable.partyId, partyId)));
+    return Number(fromPaise(dues.reduce((sum, d) => sum + toPaise(d.left), 0)));
+  }
+
   // inside a save: a bad debt (Others: Bad debts debited, a party credited) writing off the party's open dues, what
   // they owe us on sales and the loans we gave them, oldest first, up to the amount; what's beyond them stays on account
   async writeOffOldestIn(tx: Tx, input: { partyId: string; transactionId: string; amount: number }) {

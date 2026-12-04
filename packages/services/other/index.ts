@@ -246,9 +246,11 @@ export default class OtherService {
       // (its credit: always a party, never a lender, a landlord, a loan or a plain ledger)
       if (badDebt && !over && (!(await this.individualOf(tx, credit)) || input.newLoan || input.settleGiven))
         throw new TRPCError({ code: "BAD_REQUEST", message: "A bad debt is written off a party." });
-      // (their ledger must show they owe us, dues or a balance from 1 April: never an advance, never a new party with
-      // no balance)
-      if (badDebt && !over && (credit.balanceType !== "debit" || toPaise(credit.balance) <= 0))
+      // (their ledger must show they owe us, from open dues or (a debtor under Asset) a balance from 1 April: never an
+      // advance we paid a supplier or an employee, never a new party with no balance)
+      const creditPlace = badDebt && !over ? await this.accounts.placeIn(tx, credit.id) : null;
+      const owesOnDues = badDebt && !over && credit.referenceId ? (await this.dues.owedIn(tx, credit.referenceId)) > 0 : false;
+      if (badDebt && !over && (credit.balanceType !== "debit" || toPaise(credit.balance) <= 0 || (creditPlace?.head !== "asset" && !owesOnDues)))
         throw new TRPCError({ code: "BAD_REQUEST", message: "They owe us nothing to write off." });
       const t =
         over ??

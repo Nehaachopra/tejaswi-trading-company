@@ -408,7 +408,21 @@ export default class AccountsService {
     const fit = ledgers.filter((l) => l.isActive && fitsJournal(l));
     // each with the party behind it (its balance kept as the summary has it)
     const parties = new Map((await this.withParties(fit)).map((l) => [l.id, l.party]));
-    return fit.map((l) => ({ ...l, party: parties.get(l.id) ?? null, transporter: l.referenceId !== null && isTransporter.has(l.referenceId) }));
+    // what each party still owes us on open dues (sales and loans we gave), from active entries only
+    const owed = await db.execute<{ party_id: string; left: string }>(sql`
+      select d.party_id, sum(d.amount - coalesce((
+        select sum(ds.amount) from due_settlements ds join transactions st on st.id = ds.transaction_id and st.status = 'active' where ds.due_id = d.id
+      ), 0)) as left
+      from dues d join transactions t on t.id = d.transaction_id and t.status = 'active'
+      where d.kind in ('debtor', 'loan_given') and d.party_id is not null
+      group by d.party_id`);
+    const owedBy = new Map(owed.rows.map((r) => [r.party_id, Number(r.left)]));
+    return fit.map((l) => ({
+      ...l,
+      party: parties.get(l.id) ?? null,
+      transporter: l.referenceId !== null && isTransporter.has(l.referenceId),
+      owed: l.referenceId !== null && l.masterKey !== "lenders" ? Math.max(0, owedBy.get(l.referenceId) ?? 0) : 0,
+    }));
   }
 
   // one sub-group's ledgers (bank loans, rent payable, employees), with a party's full name (its ledger is named by

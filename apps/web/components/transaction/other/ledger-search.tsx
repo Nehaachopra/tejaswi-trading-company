@@ -271,9 +271,10 @@ export function JournalLedgerSearch({
   // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. bank loans are Liability, a
   // transporter with no other role Asset)
   const anyHead = asIndividual || asBorrower || (entityHead && kind === "entity");
-  // (a bad debt's credit: only parties whose ledger shows they owe us, dues or a balance from 1 April; never one with
-  // an advance with us)
-  const owesUs = (l: (typeof matching)[number]) => l.balance.today.side === "debit" && l.balance.today.amount > 0;
+  // (a bad debt's credit: only parties whose ledger shows they owe us, from open dues or (a debtor under Asset) a
+  // balance from 1 April; never an advance we paid, a supplier's or an employee's)
+  const owesUs = (l: (typeof matching)[number]) =>
+    l.balance.today.side === "debit" && l.balance.today.amount > 0 && (l.owed > 0 || l.head === "asset");
   const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l) && (!fixed || owesUs(l)));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
   // and a lender's type)
