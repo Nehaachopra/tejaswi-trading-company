@@ -3192,14 +3192,13 @@
         "new": "ಹೊಸ ಸಾಲ",
         "addedLoan": "ಹಳೆಯ ಸಾಲ ಸೇರಿಸಲಾಗಿದೆ",
         "addedDue": "ಹಳೆಯ ಬಾಕಿ ಸೇರಿಸಲಾಗಿದೆ",
-        "settles": "ಸಾಲ ತೀರಿಸಿದೆ",
-        "settlesDue": "ಬಾಕಿ ತೀರಿಸಿದೆ",
+        "settles": "ಸಾಲ ತೀರಿಸಲಾಗಿದೆ",
+        "settlesDue": "ಬಾಕಿ ತೀರಿಸಲಾಗಿದೆ",
         "writtenOff": "ಮನ್ನಾ ಮಾಡಲಾಗಿದೆ",
         "terms": "ಷರತ್ತುಗಳು",
         "interest": "ಬಡ್ಡಿ {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
-        "dueBack": "ಹಿಂತಿರುಗಿಸುವ ದಿನ",
-        "leftAfter": "ಇದರ ನಂತರ ಉಳಿದದ್ದು"
+        "dueBack": "ಹಿಂತಿರುಗಿಸುವ ದಿನ"
       }
     },
     "title": "ಇತಿಹಾಸ",

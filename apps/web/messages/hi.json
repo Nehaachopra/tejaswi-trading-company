@@ -3192,14 +3192,13 @@
         "new": "नया ऋण",
         "addedLoan": "पुराना ऋण जोड़ा",
         "addedDue": "पुराना बकाया जोड़ा",
-        "settles": "ऋण चुकाया",
-        "settlesDue": "बकाया चुकाया",
+        "settles": "ऋण चुकाया गया",
+        "settlesDue": "बकाया चुकाया गया",
         "writtenOff": "बट्टे खाते में",
         "terms": "शर्तें",
         "interest": "ब्याज {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
-        "dueBack": "वापसी की तारीख",
-        "leftAfter": "इसके बाद बाकी"
+        "dueBack": "वापसी की तारीख"
       }
     },
     "title": "इतिहास",

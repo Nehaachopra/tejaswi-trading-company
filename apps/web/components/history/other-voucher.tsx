@@ -25,8 +25,7 @@ type Loan = Line["loans"][number];
 // /history/[id] for an Others entry (a journal entry, an old due added, or a bad debt written off), as a journal
 // voucher in the other vouchers' frame. Its details across the top (Type, Transaction ID, Dated, Entered by) and the
 // narration, then a line per ledger: its name with what it is and its Type in chips, a party's phone and town or a
-// lender's branch under it, and any loan or due it made or settled (which one, its terms, when it's due back, what was
-// left after this); its amount in the Debit or Credit column, and the Total of each under them. Printed: our details
+// lender's branch under it, and any loan or due it made or settled (which one, its terms, when it's due back); its amount in the Debit or Credit column, and the Total of each under them. Printed: our details
 // on top, the amount in words and the signatures below. Back goes to History; Download prints it
 export function OtherVoucher({ id, record }: { id: string; record: HistoryTransaction }) {
   const t = useTranslations("transactions.voucher");
@@ -235,8 +234,7 @@ function LineParticulars({ line }: { line: Line }) {
   );
 }
 
-// a loan or due a line names, a row each: which one and what this entry did to it, its terms, when it's due back, and
-// what was left on it after this
+// a loan or due a line names, a row each: which one and what this entry did to it, its terms and when it's due back
 function LoanRows({ loan }: { loan: Loan }) {
   const to = useTranslations("history.other");
   const tf = useTranslations("transactions.loan.frequencies");
@@ -259,7 +257,6 @@ function LoanRows({ loan }: { loan: Loan }) {
     [what, <span key="n" className="font-bold">{loan.name}</span>],
     ...(terms ? [[to("loan.terms"), terms] as [string, React.ReactNode]] : []),
     ...(loan.dueOn ? [[to("loan.dueBack"), dated(loan.dueOn)] as [string, React.ReactNode]] : []),
-    ...(loan.leftAfter !== null ? [[to("loan.leftAfter"), rupees(loan.leftAfter)] as [string, React.ReactNode]] : []),
   ];
   return (
     <span className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-xs">

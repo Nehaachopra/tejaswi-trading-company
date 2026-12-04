@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, eq, inArray, lte, sql } from "@repo/database";
+import { and, asc, db, eq, inArray, sql } from "@repo/database";
 import { duesTable, dueSettlementsTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, partyAddressesTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
@@ -384,18 +384,9 @@ export default class OtherService {
     const ids = new Map(
       (makers.length ? await db.select({ id: transactionsTable.id, assignedId: transactionsTable.assignedId }).from(transactionsTable).where(inArray(transactionsTable.id, makers)) : []).map((r) => [r.id, r.assignedId]),
     );
-    // what was left on a due once this entry was made: its amount less what standing entries up to this one's day settled
-    const leftAfter = async (dueId: string, amount: number) => {
-      const [row] = await db
-        .select({ paid: sql<string>`coalesce(sum(${dueSettlementsTable.amount}), 0)` })
-        .from(dueSettlementsTable)
-        .innerJoin(transactionsTable, eq(transactionsTable.id, dueSettlementsTable.transactionId))
-        .where(and(eq(dueSettlementsTable.dueId, dueId), eq(transactionsTable.status, "active"), lte(transactionsTable.dateTime, t.dateTime)));
-      return (toPaise(amount) - toPaise(Number(row?.paid ?? 0))) / 100;
-    };
     const kind = t.subType === "old_due" ? "oldDue" : t.subType === "bad_debt" ? "badDebt" : "journal";
     const DUE_KIND = { debtor: "debtor", creditor: "creditor", loan_given: "loanGiven", loan_taken: "loanTaken" } as const;
-    const loanOf = async (d: typeof duesTable.$inferSelect, action: "new" | "added" | "settles" | "writtenOff") => ({
+    const loanOf = (d: typeof duesTable.$inferSelect, action: "new" | "added" | "settles" | "writtenOff") => ({
       action,
       kind: DUE_KIND[d.kind],
       name: d.loanAccountNumber ?? ids.get(d.transactionId) ?? "",
@@ -405,7 +396,6 @@ export default class OtherService {
       dueOn: d.dueOn,
       emiAmount: d.emiAmount === null ? null : Number(d.emiAmount),
       emiCount: d.emiCount,
-      leftAfter: action === "settles" || action === "writtenOff" ? await leftAfter(d.id, Number(d.amount)) : null,
     });
 
     const lines = await Promise.all(
@@ -436,8 +426,8 @@ export default class OtherService {
         // the dues on this ledger's party or lender
         const mine = (d: typeof duesTable.$inferSelect) => !!ref && (d.partyId === ref || d.lenderId === ref);
         const loans = [
-          ...(await Promise.all(made.filter(mine).map((d) => loanOf(d, kind === "journal" ? "new" : "added")))),
-          ...(await Promise.all(settled.filter((x) => mine(x.due)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : "settles")))),
+          ...made.filter(mine).map((d) => loanOf(d, kind === "journal" ? "new" : "added")),
+          ...settled.filter((x) => mine(x.due)).map((x) => loanOf(x.due, kind === "badDebt" ? "writtenOff" : "settles")),
         ];
         return {
           side: paise > 0 ? ("debit" as const) : ("credit" as const),

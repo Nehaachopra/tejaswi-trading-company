@@ -153,7 +153,7 @@ export const savedOtherModel = otherModel.extend({ balances: z.array(ledgerSumma
 export type SavedOtherModel = z.infer<typeof savedOtherModel>;
 
 // a loan a voucher line names: the one this entry made (a new loan, or one from before the app added), or the one it
-// settled or wrote off, with its terms and what was left on it after this entry
+// settled or wrote off, with its terms
 const voucherLoanModel = z.object({
   action: z.enum(["new", "added", "settles", "writtenOff"]),
   // a loan given or taken, or (an old due, a bad debt) what a party owes us or we owe them
@@ -166,8 +166,6 @@ const voucherLoanModel = z.object({
   dueOn: z.string().nullable(),
   emiAmount: z.number().nullable(),
   emiCount: z.number().nullable(),
-  // settled or written off: what was left on it once this entry was made
-  leftAfter: z.number().nullable(),
 });
 
 // one side of the voucher: a ledger, what it is (a party's phone and town, a lender's branch) and the loan it names

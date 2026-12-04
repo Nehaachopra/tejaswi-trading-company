@@ -3193,14 +3193,13 @@
         "new": "New loan",
         "addedLoan": "Old loan added",
         "addedDue": "Old due added",
-        "settles": "Settles loan",
-        "settlesDue": "Settles due",
+        "settles": "Loan settled",
+        "settlesDue": "Due settled",
         "writtenOff": "Written off",
         "terms": "Terms",
         "interest": "Interest {rate}% {frequency}",
         "emi": "EMI {amount} × {count}",
-        "dueBack": "Due back",
-        "leftAfter": "Left after this"
+        "dueBack": "Due back"
       }
     },
     "title": "History",
