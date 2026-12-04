@@ -430,6 +430,7 @@
       "items": "Items",
       "quantity": "Total quantity",
       "loadError": "Couldn't load the stock. Check your connection and try again.",
+      "categories": "Categories",
       "tiles": {
         "stock": "Stock",
         "count": "Stock count"

@@ -1,75 +1,99 @@
 "use client";
 
-import { CircleAlert, ClipboardCheck, Warehouse } from "lucide-react";
+import { ChevronRight, CircleAlert, ClipboardCheck, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { HUB_GRID, HUB_TILE, PAGE } from "~/components/ui/page-styles";
+import { PAGE } from "~/components/ui/page-styles";
+import { titleCase } from "~/lib/format";
 import { useStockByGodown } from "~/providers/stock";
-
-// the two parts of stock, as tiles like Home's
-const TILES = [
-  { key: "stock", icon: Warehouse, href: "/stock/godowns" },
-  { key: "count", icon: ClipboardCheck, href: "/stock/count" },
-] as const;
 
 const indian = (n: number) => n.toLocaleString("en-IN");
 
-// /stock: the figures across every godown (how many godowns, items, total quantity), then a tile for each part
+// a part of stock as a wide ivory card: its icon and an arrow on top, its name under them
+const CARD = "on-ivory flex flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut";
+function CardTop({ icon: Icon, name }: { icon: typeof Warehouse; name: string }) {
+  return (
+    <>
+      <span className="flex items-center justify-between">
+        <Icon className="size-7" aria-hidden />
+        <ChevronRight className="size-6" aria-hidden />
+      </span>
+      <span className="font-heading text-2xl font-bold leading-7">{name}</span>
+    </>
+  );
+}
+
+// /stock: the Stock card (its figures across every godown, then each category's quantity) and the Stock count card
 export function StockHome() {
   const t = useTranslations("stock.home");
   const held = useStockByGodown();
 
-  // the figures: active godowns, pack sizes held anywhere, and every pack size's quantity added up
+  // the figures: active godowns, pack sizes held anywhere, every pack size's quantity added up
   const cards = held.stock ?? [];
-  const items = new Set(cards.flatMap((g) => g.products.flatMap((p) => p.packs.map((k) => k.productId)))).size;
-  const quantity = cards.reduce((sum, g) => sum + g.products.reduce((s, p) => s + p.packs.reduce((q, k) => q + k.quantity, 0), 0), 0);
+  const groups = cards.flatMap((g) => g.products);
+  const items = new Set(groups.flatMap((p) => p.packs.map((k) => k.productId))).size;
+  const sumOf = (p: (typeof groups)[number]) => p.packs.reduce((q, k) => q + k.quantity, 0);
+  const quantity = groups.reduce((sum, p) => sum + sumOf(p), 0);
   const figures = [
     { key: "godowns", value: cards.length },
     { key: "items", value: items },
     { key: "quantity", value: quantity },
   ] as const;
 
+  // each category's quantity, largest first
+  const byCategory = new Map<string, number>();
+  for (const p of groups) byCategory.set(p.categoryName, (byCategory.get(p.categoryName) ?? 0) + sumOf(p));
+  const categories = [...byCategory].sort((a, b) => b[1] - a[1]);
+  const largest = categories[0]?.[1] ?? 0;
+
   return (
-    <main className={`${PAGE} flex flex-col gap-6 pb-16`}>
+    <main className={`${PAGE} pb-16`}>
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* the figures: Godowns alone on top on a phone, Items and Total quantity under it; one row from sm */}
-      {held.loadFailed ? (
-        <p role="alert" className="flex items-center gap-2">
+      {held.loadFailed && (
+        <p role="alert" className="mb-4 flex items-center gap-2">
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
-      ) : (
-        <dl className="grid grid-cols-2 gap-y-4 sm:flex sm:w-fit sm:gap-y-0">
-          {figures.map((f, i) => (
-            <div
-              key={f.key}
-              className={
-                i === 0
-                  ? "col-span-2 sm:pr-8"
-                  : i === 1
-                    ? "border-t border-ivory/25 pt-4 sm:border-l sm:border-t-0 sm:px-8 sm:pt-0"
-                    : "border-l border-t border-ivory/25 pl-4 pt-4 sm:pl-8 sm:pt-0 sm:border-t-0"
-              }
-            >
-              <dt className="text-sm text-ivory/70">{t(f.key)}</dt>
-              <dd className="font-heading text-3xl font-bold tabular-nums">{held.loading ? "–" : indian(f.value)}</dd>
-            </div>
-          ))}
-        </dl>
       )}
 
-      {/* Stock, Stock count */}
-      <ul className={HUB_GRID}>
-        {TILES.map((k) => (
-          <li key={k.key}>
-            <Link href={k.href} className={`on-ivory ${HUB_TILE}`}>
-              <k.icon className="size-7" aria-hidden />
-              {t(`tiles.${k.key}`)}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        {/* Stock: the figures, then the categories (four in view, the rest scroll inside) */}
+        <Link href="/stock/godowns" className={`${CARD} lg:col-span-2`}>
+          <CardTop icon={Warehouse} name={t("tiles.stock")} />
+
+          <dl className="grid grid-cols-3">
+            {figures.map((f, i) => (
+              // the number on top, its name under it (the name stays first for screen readers)
+              <div key={f.key} className={`flex flex-col-reverse ${i > 0 ? "border-l border-chestnut/20 pl-3" : "pr-3"}`}>
+                <dt className="text-xs text-chestnut/70">{t(f.key)}</dt>
+                <dd className="tabular font-heading text-2xl font-bold leading-8">{held.loading ? "–" : indian(f.value)}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {categories.length > 0 && (
+            <ul aria-label={t("categories")} className="flex max-h-[14.75rem] flex-col overflow-y-auto overscroll-contain border-t border-chestnut/15">
+              {categories.map(([name, q]) => (
+                <li key={name} className="flex shrink-0 flex-col gap-1.5 border-b border-chestnut/15 py-2.5 last:border-b-0">
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate font-medium">{titleCase(name)}</span>
+                    <span className="tabular font-semibold">{indian(q)}</span>
+                  </span>
+                  <span className="h-2 overflow-hidden rounded-full bg-chestnut/10">
+                    <span className="block h-full rounded-full bg-chestnut" style={{ width: `${largest ? (q / largest) * 100 : 0}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Link>
+
+        {/* Stock count: only its icon, arrow and name */}
+        <Link href="/stock/count" className={CARD}>
+          <CardTop icon={ClipboardCheck} name={t("tiles.count")} />
+        </Link>
+      </div>
     </main>
   );
 }
