@@ -684,7 +684,7 @@ export function JournalLedgerSearch({
           onEdit={editNew}
           onChange={change}
         >
-          <NameAndType name={made.name} type={[...(made.head ? [th(made.head)] : []), t("newTag")]} />
+          <NameAndType name={made.name} type={made.head ? [th(made.head)] : []} tag={t("newTag")} />
         </PickedCard>
       )}
 
@@ -702,7 +702,8 @@ export function JournalLedgerSearch({
               {...faceOf(madeEntity)}
               head={head ? th(head) : undefined}
               types={[]}
-              labels={[individual ? tl("lenders.individual") : borrower ? t("entities.borrower") : t(`entities.${madeEntity.entity}`), t("newTag")]}
+              labels={[individual ? tl("lenders.individual") : borrower ? t("entities.borrower") : t(`entities.${madeEntity.entity}`)]}
+              tag={t("newTag")}
             />
           ) : (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -713,8 +714,8 @@ export function JournalLedgerSearch({
                     ? tl(`lenders.${madeEntity.input.lender.type}`)
                     : t(`entities.${madeEntity.entity}`),
                   ...(head ? [th(head)] : []),
-                  t("newTag"),
                 ]}
+                tag={t("newTag")}
               />
               {madeEntity.sub && (
                 <span className="flex items-center gap-1 text-xs">
@@ -999,11 +1000,11 @@ function PickedAccount({
   if (extra)
     return (
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <NameAndType name={name} type={newTag ? [master, newTag] : master} />
+        <NameAndType name={name} type={master} tag={newTag} />
         {extra}
       </span>
     );
-  return <NameAndType name={name} type={newTag ? [master, newTag] : master} />;
+  return <NameAndType name={name} type={master} tag={newTag} />;
 }
 
 // a party's face: names, phone and town

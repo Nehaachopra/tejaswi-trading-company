@@ -28,7 +28,10 @@ export function PartyFace({
   city,
   labels,
   head,
+  tag,
 }: {
+  // a chip set apart after its Type: "New" on one just added (Others)
+  tag?: string;
   // a chip after the rest: the Type its ledger sits under (Others' picked account: Liability, Asset…)
   head?: string;
   name: string;
@@ -53,6 +56,8 @@ export function PartyFace({
             {c}
           </span>
         ))}
+        {/* (something just added: "New" after its Type, set apart) */}
+        {tag && <span className="ml-2 shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{tag}</span>}
       </span>
       {shortName && <span className="truncate text-sm">{titleCase(name)}</span>}
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
