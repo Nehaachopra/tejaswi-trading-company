@@ -8,7 +8,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { amountInWords } from "~/lib/amount-words";
 import { useBankName } from "~/lib/bank-names";
-import { titleCase } from "~/lib/format";
+import { sentenceCase, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 
@@ -218,7 +218,7 @@ function useParticulars() {
       if (r.kind === "loanTaken") return [[withDueBy(loan(t)), r.amount]];
       // a scrap sale: the dust at its price before GST (the GST has its own rows under the lines)
       if (r.kind === "otherIncome" && r.gst) return [[t("scrap"), r.gst.taxable]];
-      if (r.kind === "otherIncome") return [[titleCase(r.counterName), r.amount]];
+      if (r.kind === "otherIncome") return [[sentenceCase(r.counterName), r.amount]];
       // more than they owed: the due (with the TDS they took) and the advance, a line each; together the breakup's Total
       if (r.split) {
         const handed = Math.max(0, Math.round((r.split.due - (r.tdsAmount ?? 0)) * 100) / 100);
@@ -250,9 +250,9 @@ function useParticulars() {
         return [[tp("interest"), r.amount]];
       // an expense: its head ("Expense: Electricity paid"); a tax: which one ("Tax: CGST paid")
       case "expense":
-        return [[tp("expensePaid", { head: titleCase(r.counterName) }), r.amount]];
+        return [[tp("expensePaid", { head: r.counterName.toLowerCase() }), r.amount]];
       case "taxPaid":
-        return [[tp("taxPaid", { head: /[csi]?gst|tds|tcs/i.exec(r.counterName)?.[0]?.toUpperCase() ?? titleCase(r.counterName) }), r.amount]];
+        return [[tp("taxPaid", { head: /[csi]?gst|tds|tcs/i.exec(r.counterName)?.[0]?.toUpperCase() ?? r.counterName.toLowerCase() }), r.amount]];
       default:
         return [[tp(r.kind as never), r.amount]];
     }

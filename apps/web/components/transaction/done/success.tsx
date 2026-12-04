@@ -171,7 +171,7 @@ export function ReceiptSuccess({
   const paid = paymentGet.saved;
   const taxPaid =
     isPayment && paid?.paidFor === "taxPaid"
-      ? { tax: /[csi]?gst|tds|tcs/i.exec(paid.paidToName)?.[0]?.toUpperCase() ?? titleCase(paid.paidToName), amount: paid.amount }
+      ? { tax: /[csi]?gst|tds|tcs/i.exec(paid.paidToName)?.[0]?.toUpperCase() ?? paid.paidToName.toLowerCase(), amount: paid.amount }
       : null;
   // a supplier, a loan repaid or its interest: what was handed over
   const handedKey =
@@ -438,7 +438,7 @@ export function ReceiptSuccess({
           {expense && (
             <div className={cn("tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left", expense.parts && "pb-2")}>
               <p className={cn("flex items-baseline justify-between gap-4", expense.parts ? "pb-1 pt-3" : "py-3")}>
-                <span className="min-w-0 truncate text-sm font-semibold">{particulars("expensePaid", { head: titleCase(expense.head) })}</span>
+                <span className="min-w-0 truncate text-sm font-semibold">{particulars("expensePaid", { head: expense.head.toLowerCase() })}</span>
                 <span className="shrink-0 font-heading text-xl font-bold">{rupees(expense.booked)}</span>
               </p>
               {expense.parts && <FlowParts parts={expense.parts} />}

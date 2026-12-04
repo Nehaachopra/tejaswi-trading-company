@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { rupees, titleCase } from "~/lib/format";
+import { rupees, sentenceCase } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import type { RouterInputs } from "@repo/trpc/client";
 import { useOther } from "~/providers/other";
 import { type OtherForEdit } from "~/providers/other-edit";
 
 import { indiaDay } from "../../account/balance";
-import { useLedgerName } from "../../account/ledger-name";
+import { useLedgerSentenceName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
@@ -91,7 +91,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   const t = useTranslations("transactions.other");
   const tc = useTranslations("transactions.chat");
   const tpf = useTranslations("transactions.payment.form");
-  const nameOf = useLedgerName();
+  // (names with only their first letter a capital, as the voucher's particulars)
+  const nameOf = useLedgerSentenceName();
   const router = useRouter();
   const { ledgers, loading, loadFailed, retryLoad, refreshLedgers, nameUsed, saveOther, saving: newSaving, saved: newSaved } = useOther();
   const creating = edit ? edit.saving : newSaving;
@@ -223,9 +224,9 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   const underLeast = value > 0 && value < least;
   // what a side reads as in the summary
   // (a kept side not in the list, as Bad debts: its name as saved)
-  const savedName = (s: OtherForEdit["debit"]) => (s.key ? nameOf({ key: s.key, name: s.name }) : titleCase(s.name));
+  const savedName = (s: OtherForEdit["debit"]) => nameOf({ key: s.key, name: s.name });
   const sideName = (picked: typeof debit, made: NewLedger | null, entity: PendingEntity | null, locked: OtherForEdit["debit"] | null = null) =>
-    locked ? savedName(locked) : picked ? nameOf(picked) : entity ? entity.name : made?.name.trim() ? titleCase(made.name.trim()) : null;
+    locked ? savedName(locked) : picked ? nameOf(picked) : entity ? sentenceCase(entity.name.toLowerCase()) : made?.name.trim() ? sentenceCase(made.name.trim().toLowerCase()) : null;
 
   // when each card is filled in
   const complete: Record<OtherStep, boolean> = {

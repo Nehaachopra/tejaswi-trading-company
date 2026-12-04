@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { amountInWords } from "~/lib/amount-words";
 import { useBankName } from "~/lib/bank-names";
-import { titleCase } from "~/lib/format";
+import { sentenceCase, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { useSalaryVoucher } from "~/providers/saved";
@@ -214,7 +214,7 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
                   <td className={cn(cell, "border-r")}>1</td>
                   {/* the employee: their name, then their phone, then their address */}
                   <td className={cn(cell, "border-r")}>
-                    <span className="block font-semibold">{titleCase(v.employee.name.toLowerCase())}</span>
+                    <span className="block font-semibold">{sentenceCase(v.employee.name.toLowerCase())}</span>
                     {v.employee.phone && <span className="block text-xs opacity-75">+91 {v.employee.phone}</span>}
                     {v.employee.address && (
                       <span className="block text-xs opacity-75">

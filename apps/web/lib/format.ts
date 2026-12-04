@@ -14,6 +14,10 @@ export const placeFilled = (v: string) => v.replace(/[^a-zA-Z0-9 .-]/g, "");
 
 export const titleCase = (name: string) => name.replace(/(^|[\s-])(\p{L})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase());
 
+// only the first letter a capital, the rest as stored ("bank of baroda hiriyur" → "Bank of baroda hiriyur"; a short
+// name kept in capitals stays as it is): particulars lines and the Others form
+export const sentenceCase = (name: string) => name.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+
 // rupees with Indian grouping; paise only when there are some: ₹1,45,000 · ₹620.50
 export const rupees = (amount: number) =>
   "₹ " +
