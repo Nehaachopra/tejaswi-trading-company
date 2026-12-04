@@ -345,7 +345,8 @@ export default class OtherService {
       // a bad debt: the party credited has its dues written off, oldest first (an edit writes off the same ones again
       // itself)
       if (badDebt && !over && credit.referenceTable === "parties" && credit.referenceId)
-        await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount });
+        if ((await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount })) === input.amount)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "They owe nothing on open dues." });
       // the two ledgers' names as they are now, so it reads the same on any later date
       if (over === null || over.journal)
         await tx.insert(othersTable).values({

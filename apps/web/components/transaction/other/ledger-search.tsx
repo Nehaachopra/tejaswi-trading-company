@@ -271,7 +271,8 @@ export function JournalLedgerSearch({
   // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. bank loans are Liability, a
   // transporter with no other role Asset)
   const anyHead = asIndividual || asBorrower || (entityHead && kind === "entity");
-  const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l));
+  // (a bad debt's credit: only parties who still owe us on open dues)
+  const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l) && (!fixed || l.owed > 0));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
   // and a lender's type)
   const canList =
@@ -591,23 +592,26 @@ export function JournalLedgerSearch({
           )}
 
           {/* + Add new ledger, or (an entity picked under Asset or Liability) the entity's own, its form a popup */}
-          <div className={PICK_NEW}>
-            <button
-              type="button"
-              onClick={
-                entityHead && kind === "entity" && entity
-                  ? // (an individual lender or a borrower: a new party, in the party popup)
-                    () => setEntityForm({ entity: asIndividual || asBorrower ? "party" : entity, id: "new" })
-                  : startNew
-              }
-              className={ADD_ON_IVORY}
-            >
-              <Plus className="size-4" aria-hidden />{" "}
-              {entityHead && kind === "entity" && entity
-                ? t(`addEntity.${entity}`)
-                : t("addLedger")}
-            </button>
-          </div>
+          {/* (a bad debt's credit: someone who already owes us, never a new party) */}
+          {!fixed && (
+            <div className={PICK_NEW}>
+              <button
+                type="button"
+                onClick={
+                  entityHead && kind === "entity" && entity
+                    ? // (an individual lender or a borrower: a new party, in the party popup)
+                      () => setEntityForm({ entity: asIndividual || asBorrower ? "party" : entity, id: "new" })
+                    : startNew
+                }
+                className={ADD_ON_IVORY}
+              >
+                <Plus className="size-4" aria-hidden />{" "}
+                {entityHead && kind === "entity" && entity
+                  ? t(`addEntity.${entity}`)
+                  : t("addLedger")}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
