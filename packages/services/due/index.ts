@@ -170,11 +170,11 @@ export default class DueService {
     return { ...due, left, overdue: left > 0 && due.dueOn !== null && due.dueOn < todayInIndia() };
   }
 
-  // inside a save: an open lender's loan given new terms (Others: Edit terms on the loan it settles), its account and
-  // either its interest (rate, how often, due back by) or its EMIs
+  // inside a save: an open loan given new terms (Others: Edit terms on the loan it settles, a lender's or a
+  // borrower's), its account and either its interest (rate, how often, due back by) or its EMIs
   async retermIn(tx: Tx, dueId: string, t: { loanAccountNumber: string | null; interestRate: number | null; frequency: "monthly" | "quarterly" | "half_yearly" | "yearly" | null; dueOn: string | null; emiAmount: number | null; emiCount: number | null }) {
     const [due] = await this.open(tx, eq(duesTable.id, dueId), true);
-    if (!due || due.kind !== "loanTaken") throw new TRPCError({ code: "NOT_FOUND", message: "That loan isn't open." });
+    if (!due || (due.kind !== "loanTaken" && due.kind !== "loanGiven")) throw new TRPCError({ code: "NOT_FOUND", message: "That loan isn't open." });
     const emi = t.emiCount !== null;
     // a bank's or NBFC's has its account there and may be on EMIs; an individual's has neither
     if (due.lenderId !== null && !t.loanAccountNumber) throw new TRPCError({ code: "BAD_REQUEST", message: "Type the loan account number." });

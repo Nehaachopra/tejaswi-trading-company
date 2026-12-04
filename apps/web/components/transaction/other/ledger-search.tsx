@@ -18,7 +18,7 @@ import {
   PICK_SEARCH,
   PICK_TWO_COLUMNS,
 } from "~/components/ui/page-styles";
-import { rupees, titleCase } from "~/lib/format";
+import { rupees, sentenceCase, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty } from "~/providers/accounts";
 import { useLenders } from "~/providers/entities";
@@ -133,6 +133,8 @@ export function JournalLedgerSearch({
     setCreditSettle,
     markStarted,
     edited: saved,
+    rename,
+    setRename,
     newDebit,
     newDebitEntity,
     debitLender,
@@ -751,7 +753,8 @@ export function JournalLedgerSearch({
             ) : (
               <PickedAccount
                 ledger={picked}
-                name={nameOf(picked)}
+                // (an edit: its new name, until the edit is saved)
+                name={rename[side] ? sentenceCase(rename[side]!) : nameOf(picked)}
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
               />
@@ -761,9 +764,19 @@ export function JournalLedgerSearch({
           {editingName && (
             <RenameLedgerPopup
               ledgerId={picked.id}
-              name={nameOf(picked)}
-              taken={nameTaken}
+              name={rename[side] ? sentenceCase(rename[side]!) : nameOf(picked)}
+              // (its own saved name is never taken)
+              taken={(n) => n.toLowerCase() !== picked.name.toLowerCase() && nameTaken(n)}
               confirm={saved ? t(side) : undefined}
+              // an edit: the new name kept in the form, saved with the edit (its own name back: no rename)
+              onPending={
+                saved
+                  ? (n) => {
+                      setRename((r) => ({ ...r, [side]: n.toLowerCase() === picked.name.toLowerCase() ? null : n }));
+                      setEditingName(false);
+                    }
+                  : undefined
+              }
               onSaved={() => {
                 setEditingName(false);
                 void refreshLedgers();

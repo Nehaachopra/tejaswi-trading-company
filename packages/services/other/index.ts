@@ -279,6 +279,8 @@ export default class OtherService {
             actor,
           ));
         const { due } = await this.dues.loanIn(tx, dueId, "loanTaken");
+        // never paid back before the day it was taken
+        if (indiaDay(due.dated) > day) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan was taken after this day." });
         if (debitLender ? due.lenderId !== debitLender.id : due.lenderId !== null || due.partyId !== debitPerson!.id)
           throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this lender's." });
         // the same lender credited: its new loan is never the one this settles (an individual's new loan is always another)
@@ -322,6 +324,8 @@ export default class OtherService {
             actor,
           ));
         const { due } = await this.dues.loanIn(tx, dueId, "loanGiven");
+        // never paid back before the day it was given
+        if (indiaDay(due.dated) > day) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan was given after this day." });
         if (due.lenderId !== null || due.partyId !== creditBorrower.id) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan isn't this borrower's." });
         // its terms changed with Edit terms in the form: rewritten now, with the entry
         if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });

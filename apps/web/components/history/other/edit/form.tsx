@@ -73,11 +73,11 @@ function EditEntry({ saved, onDiscard }: { saved: OtherForEdit; onDiscard: () =>
       saved,
       saving,
       done,
-      save: async (other) => {
-        // nothing changed: back to its page, nothing saved
-        const same = JSON.stringify({ ...other, saveKey: null, remarks: text(other.remarks) }) === opened;
+      save: async (other, rename) => {
+        // nothing changed (no rename either): back to its page, nothing saved
+        const same = JSON.stringify({ ...other, saveKey: null, remarks: text(other.remarks) }) === opened && !rename.debit && !rename.credit;
         if (same) return router.replace(`/history/${saved.transactionId}`);
-        await saveEdit({ transactionId: saved.transactionId, other });
+        await saveEdit({ transactionId: saved.transactionId, other, rename });
         router.replace(`/history/${saved.transactionId}/edit/done`);
       },
     },

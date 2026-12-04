@@ -1952,7 +1952,8 @@
         "bank": "A bank can't be a ledger here. Add it as a bank account or a lender.",
         "sameBoth": "Debit and credit can't be the same ledger.",
         "sameLoan": "Debit account uses same number. Please change.",
-        "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again."
+        "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again.",
+        "beforeLoan": "The loan it pays back is dated {day}: pick that day or after."
       },
       "success": {
         "title": "Entry created successfully",
@@ -3312,11 +3313,18 @@
         "emiAmount": "EMI amount",
         "loanAccountNumber": "Loan account number",
         "debit": "Debit",
-        "credit": "Credit"
+        "credit": "Credit",
+        "loan": "Loan"
       },
       "none": "None",
       "bankMode": "{account} mode",
-      "bankReference": "{account} reference"
+      "bankReference": "{account} reference",
+      "loans": {
+        "taken": "Loan taken",
+        "given": "Loan given",
+        "repaid": "Loan repaid",
+        "returned": "Loan paid back to us"
+      }
     },
     "pendingReturn": "Pending return",
     "replacements": "Replacements",

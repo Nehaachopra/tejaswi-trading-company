@@ -1,14 +1,17 @@
 import { z } from "zod";
 
+import { ledgerNameModel } from "../accounts/model";
 import { createOtherInputModel } from "./model";
 
 const idModel = z.string().uuid();
 
 // an Others entry edited (the admin's): its form's own save, over the saved one. The amount, the day (within its own
-// month), the narration and a loan's terms can change; both sides stay the ledgers they were
+// month), the narration and a loan's terms can change; both sides stay the ledgers they were. A side the admin named
+// may be renamed (Edit on it), saved only with the edit
 export const editOtherInputModel = z.object({
   transactionId: idModel,
   other: createOtherInputModel,
+  rename: z.object({ debit: ledgerNameModel.nullable().default(null), credit: ledgerNameModel.nullable().default(null) }).default({ debit: null, credit: null }),
 });
 
 export type EditOtherInputModel = z.infer<typeof editOtherInputModel>;
@@ -35,7 +38,8 @@ const sideForEditModel = z.object({
   head: z.string(),
   as: z.enum(["lender", "individual", "borrower"]).nullable(),
   made: loanTermsModel.nullable(),
-  settles: z.object({ dueId: idModel, left: z.number() }).nullable(),
+  // (`dated`: the day the loan was taken or given; the entry is never before it)
+  settles: z.object({ dueId: idModel, left: z.number(), dated: z.string() }).nullable(),
   locked: z.boolean(),
   paidBack: z.number(),
 });

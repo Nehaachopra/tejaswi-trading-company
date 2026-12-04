@@ -507,6 +507,18 @@ export default class AccountsService {
   }
 
   // a new name for a ledger the admin added (built-in ledgers keep theirs); an expense head's TDS, built-in ones too
+  // inside a save: a ledger the admin named, renamed with it (Others: Edit on a side of an entry being edited, saved
+  // only with the edit). Built-in, party and lender ledgers keep their names
+  async renameLedgerIn(tx: Tx, id: string, name: string) {
+    const [row] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, id)).for("update");
+    if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Ledger not found." });
+    if (row.name === name) return;
+    const place = await this.placeIn(tx, id);
+    if (row.referenceId !== null || place.key !== null || place.masterKey !== null) throw new TRPCError({ code: "BAD_REQUEST", message: "A built-in ledger keeps its name." });
+    await this.assertNameFree(tx, row.ledgerGroupId, name, id);
+    await tx.update(ledgersTable).set({ name }).where(eq(ledgersTable.id, id));
+  }
+
   async updateLedger(rawInput: UpdateLedgerInputModel): Promise<LedgerModel> {
     const input = updateLedgerInputModel.parse(rawInput);
     const current = await this.ledger({ id: input.id });

@@ -81,7 +81,8 @@ export function EditLog({
     const rows: Row[] = [];
     const add = (field: string, show: (v: unknown) => string) => {
       const x = c(field);
-      if (x) rows.push({ key: `${key}-${field}`, label: t(`fields.${field}`), old: show(x.old), now: show(x.new) });
+      // (a loan's field under its group, "taken.dueOn": labelled as the field alone)
+      if (x) rows.push({ key: `${key}-${field}`, label: t(`fields.${field.split(".").at(-1)!}` as never), old: show(x.old), now: show(x.new) });
     };
     add("date", day);
     add("paidTo", (v) => (typeof v === "string" ? titleCase(v) : "—"));
@@ -97,6 +98,18 @@ export function EditLog({
     add("emiCount", (v) => (typeof v === "number" ? String(v) : "—"));
     add("emiAmount", money);
     add("loanAccountNumber", plain);
+    // an Others entry: each loan it made or settled under its own heading (which loan, then its terms)
+    for (const g of ["taken", "given", "repaid", "returned"] as const) {
+      const before = rows.length;
+      add(`${g}.loan`, plain);
+      add(`${g}.loanAccountNumber`, plain);
+      add(`${g}.interestRate`, (v) => (typeof v === "number" ? `${v}%` : "—"));
+      add(`${g}.frequency`, (v) => (typeof v === "string" ? tf(v as never) : "—"));
+      add(`${g}.dueOn`, (v) => (typeof v === "string" ? day(v) : t("none")));
+      add(`${g}.emiCount`, (v) => (typeof v === "number" ? String(v) : "—"));
+      add(`${g}.emiAmount`, money);
+      if (rows.length > before) rows.splice(before, 0, { key: `${key}-${g}-group`, group: t(`loans.${g}`) });
+    }
     add("total", money);
     add("tds", money);
     add("advance", money);

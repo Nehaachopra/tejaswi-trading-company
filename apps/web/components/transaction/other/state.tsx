@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { rupees, sentenceCase } from "~/lib/format";
@@ -41,7 +41,7 @@ export type OtherEdit = {
   saved: OtherForEdit;
   saving: boolean;
   done: boolean;
-  save: (input: OtherIn) => Promise<void>;
+  save: (input: OtherIn, rename: { debit: string | null; credit: string | null }) => Promise<void>;
 };
 
 // a loan's terms as saved, as the form's loan part takes them (folded, as terms saved in the form are)
@@ -58,7 +58,7 @@ const loanDraftOf = (m: NonNullable<OtherForEdit["debit"]["made"]>, individual: 
 
 // a loan the entry settled, as the form's loan part takes it: picked, with what was left on it before the entry
 const settleDraftOf = (s: OtherForEdit["debit"]["settles"], individual: boolean): SettleDraft =>
-  s ? { ...emptySettle(individual), dueId: s.dueId, left: s.left } : emptySettle(individual);
+  s ? { ...emptySettle(individual), dueId: s.dueId, left: s.left, taken: s.dated } : emptySettle(individual);
 
 // runs `fn` when the deps change from what they were when the form opened (never on opening, so an edit's loans opened
 // from the saved entry stay; a new form's are empty then anyway)
@@ -89,6 +89,9 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   const plainDebit = lockedDebit && ed?.kind !== "journal";
   const plainCredit = lockedCredit && ed?.kind !== "journal";
   const t = useTranslations("transactions.other");
+  const locale = useLocale();
+  // a day in words ("4 Dec 2026")
+  const dayWords = (d: string) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const tc = useTranslations("transactions.chat");
   const tpf = useTranslations("transactions.payment.form");
   // (names with only their first letter a capital, as the voucher's particulars)
@@ -117,6 +120,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   const [debitChoice, setDebitChoice] = useState<SideChoice | null>(null);
   const [creditChoice, setCreditChoice] = useState<SideChoice | null>(null);
   const [remarks, setRemarks] = useState(ed?.remarks ?? "");
+  // an edit: a side the admin named, renamed by its Edit (saved only with the edit)
+  const [rename, setRename] = useState<{ debit: string | null; credit: string | null }>({ debit: null, credit: null });
   // (an edit: each side's loan as saved: the one it made, or the one it settled)
   const debitAs = ed?.debit.as ?? null;
   const creditAs = ed?.credit.as ?? null;
@@ -142,7 +147,9 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   );
   // the day it's for: today to start with (the admin may go back as far as needed); an edit its own, within its month
   const [day, setDay] = useState(() => (ed ? indiaDay(ed.dateTime) : indiaDay(new Date())));
-  const dayMin = ed?.dayMin ?? "";
+  // (never before a loan it pays back: the day it was taken, given or, one added here, dated)
+  const loanDays = [debitSettle, creditSettle].map((d) => (d.dueId !== null ? d.taken : d.adding ? d.dated : "")).filter((d) => d !== "");
+  const dayMin = [ed?.dayMin ?? "", ...loanDays].sort().at(-1) ?? "";
   const dayMax = ed?.dayMax ?? indiaDay(new Date());
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
   const [saveKey] = useState(() => crypto.randomUUID());
@@ -233,7 +240,7 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
     debit: debitDone,
     credit: creditDone,
     amount: value > 0 && !overCap && !underLeast,
-    details: remarks.trim() !== "" && day !== "",
+    details: remarks.trim() !== "" && day !== "" && (dayMin === "" || day >= dayMin),
   };
   const [at, setAt] = useState<OtherStep>("debit");
   const current = at;
@@ -302,7 +309,7 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
 
   const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
   const missingOf = (s: OtherStep) => {
-    if (s === "details") return t("missing.remarks");
+    if (s === "details") return remarks.trim() === "" ? t("missing.remarks") : t("errors.beforeLoan", { day: dayWords(dayMin) });
     if (s === "credit" && sameNew) return t("errors.sameBoth");
     if (s === "credit" && sameLoan) return t("errors.sameLoan");
     if (s === "amount")
@@ -333,8 +340,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
 
   // what's answered so far, a line each, for the summary
   const summary: SummaryItem<OtherStep>[] = [
-    { key: "debit", step: "debit", heading: t("debit"), value: sideName(debit, newDebit, newDebitEntity, lockedDebit ? ed!.debit : null) },
-    { key: "credit", step: "credit", heading: t("credit"), value: sideName(credit, newCredit, newCreditEntity, lockedCredit ? ed!.credit : null) },
+    { key: "debit", step: "debit", heading: t("debit"), value: rename.debit ? sentenceCase(rename.debit) : sideName(debit, newDebit, newDebitEntity, lockedDebit ? ed!.debit : null) },
+    { key: "credit", step: "credit", heading: t("credit"), value: rename.credit ? sentenceCase(rename.credit) : sideName(credit, newCredit, newCreditEntity, lockedCredit ? ed!.credit : null) },
     { key: "details", step: "details", heading: stepName("details"), value: remarks.trim() || null },
   ];
 
@@ -343,7 +350,7 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   const [started, setStarted] = useState(false);
   const markStarted = () => setStarted(true);
   // (an edit: once anything differs from how it opened)
-  const inputKey = JSON.stringify({ ...inputOf(), saveKey: null, dateTime: day });
+  const inputKey = JSON.stringify({ ...inputOf(), saveKey: null, dateTime: day, rename });
   const [openedKey, setOpenedKey] = useState<string | null>(null);
   useEffect(() => {
     if (openedKey === null) setOpenedKey(inputKey);
@@ -395,7 +402,7 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
     setSaveError(null);
     try {
       // an edit: saved over it, then on to Edit successful (or back to its page, nothing changed)
-      if (edit) return void (await edit.save(inputOf()));
+      if (edit) return void (await edit.save(inputOf(), rename));
       const o = await saveOther(inputOf());
       // on to its own page; replace, so going back doesn't land on the filled form
       router.replace(`/transaction/other/${o.transactionId}`);
@@ -494,6 +501,8 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
     setCreditChoice,
     remarks,
     setRemarks,
+    rename,
+    setRename,
     day,
     setDay,
     saveError,

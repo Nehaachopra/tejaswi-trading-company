@@ -121,12 +121,13 @@ export function NewLedgerPopup({
 
 // Edit on a picked ledger the admin named (not a party's or entity's), in Others, Paid to and Received from: Save
 // renames it at once; unchanged just closes. `confirm` (an Others entry being edited, the side's label): Save asks
-// first, Go back leaving the popup open
+// first, Go back leaving the popup open, and the new name goes to `onPending`, saved only with the edit
 export function RenameLedgerPopup({
   ledgerId,
   name,
   taken,
   confirm,
+  onPending,
   onSaved,
   onClose,
 }: {
@@ -135,6 +136,7 @@ export function RenameLedgerPopup({
   // another ledger already has this name (Others knows its list; elsewhere the server refuses it)
   taken?: (name: string) => boolean;
   confirm?: string;
+  onPending?: (name: string) => void;
   onSaved: (name: string) => void;
   onClose: () => void;
 }) {
@@ -154,6 +156,8 @@ export function RenameLedgerPopup({
         if (next.toLowerCase() !== name.trim().toLowerCase() && taken?.(next)) return "taken";
         // (an edited entry: asked first; Go back keeps the popup)
         if (confirm && !(await ask({ label: confirm, old: name, now: next }))) return;
+        // (an edit: kept until the edit is saved)
+        if (onPending) return onPending(next);
         try {
           await update.mutateAsync({ id: ledgerId, name: next });
         } catch {

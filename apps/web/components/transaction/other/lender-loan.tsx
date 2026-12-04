@@ -30,6 +30,7 @@ import { emptyLoan, type LoanDraft, loanInput, loanProblems, LoanTerms } from ".
 import { fieldRow, input, pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
+import { indiaDay } from "../../account/balance";
 import { useEditingId } from "./editing";
 
 const ACCOUNT_MAX = 30;
@@ -114,6 +115,8 @@ export type SettleDraft = {
   // a picked loan's terms: open under it (Edit terms), and changed (kept in `loan`, sent with the entry)
   termsOpen: boolean;
   termsEdited: boolean;
+  // a picked loan's day it was taken or given: the entry is never before it
+  taken: string;
 };
 
 export const emptySettle = (individual = false): SettleDraft => ({
@@ -127,6 +130,7 @@ export const emptySettle = (individual = false): SettleDraft => ({
   before: null,
   termsOpen: false,
   termsEdited: false,
+  taken: "",
 });
 
 // an old loan added here: what's left, when it was taken (on or before the entry's day), its account and terms
@@ -745,7 +749,7 @@ export function SettleLoanPart({
               <button
                 key={l.id}
                 type="button"
-                onClick={() => onChange({ dueId: l.id, left: l.left, adding: false, loan: draftOf(l) })}
+                onClick={() => onChange({ dueId: l.id, left: l.left, adding: false, loan: draftOf(l), taken: indiaDay(l.dated) })}
                 className={PICK_ROW}
               >
                 <span className="flex min-w-0 flex-1 flex-col">

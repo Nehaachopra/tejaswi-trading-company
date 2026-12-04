@@ -258,6 +258,8 @@ function PartyDetailBody({
     const sure = sameAsSaved
       ? draft
       : await sameName.confirm(draft, party?.id ?? null, {
+          // (any party, transporter or individual lender saved with this name and town, a phone or not)
+          everyMatch: true,
           onUse: (ledger) => {
             if (same?.ledger(ledger.id)) return refuse("name");
             onUse(ledger.id);
