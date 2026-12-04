@@ -247,14 +247,18 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
     ((!!debitLender && debitLender === creditLender) || sameNewLender(newDebitEntity, newCreditEntity)) &&
     creditLoan.account.trim() !== "" &&
     creditLoan.account.trim().toUpperCase() === debitSettle.loan.account.trim().toUpperCase();
-  // (a kept side is done as saved)
+  // a journal's kept side that made a loan (some paid back or interest paid on it): its terms still editable, under
+  // the fixed ledger
+  const keptGiven = lockedDebit && ed?.kind === "journal" && !!ed.debit.made && debitAs === "borrower";
+  const keptLoan = lockedCredit && ed?.kind === "journal" && !!ed.credit.made && creditAs !== "borrower";
+  // (a kept side is done as saved, its loan's terms saved)
   const debitDone =
-    lockedDebit ||
+    (lockedDebit && (!keptGiven || (debitGiven.saved && lenderLoanOk(debitGiven, day)))) ||
     inactiveDebit ||
     ((!!debit || !!newDebitEntity) && (!debitIsLender || settleOk(debitSettle, day)) && (!debitIsBorrower || (debitGiven.saved && lenderLoanOk(debitGiven, day)))) ||
     newDone(newDebit);
   const creditDone =
-    lockedCredit ||
+    (lockedCredit && (!keptLoan || (creditLoan.saved && lenderLoanOk(creditLoan, day)))) ||
     inactiveCredit ||
     (((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day))) && (!creditIsBorrower || settleOk(creditSettle, day))) ||
       newDone(newCredit)) &&
@@ -389,6 +393,9 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
             ? t("edit.atLeast", { amount: rupees(least) })
             : t("missing.amount");
     // (a loan filled in but its terms not saved: Save them first)
+    // (a kept side's loan: its terms opened and not saved)
+    if (s === "credit" && keptLoan) return !creditLoan.saved && lenderLoanOk(creditLoan, day) ? t("loan.saveFirst") : t("missing.loan");
+    if (s === "debit" && keptGiven) return !debitGiven.saved && lenderLoanOk(debitGiven, day) ? t("loan.saveFirst") : t("missing.loan");
     if (s === "debit" && (debit || newDebitEntity) && debitIsLender)
       return (debitSettle.adding && !debitSettle.saved && oldLoanOk(debitSettle, day)) || (debitSettle.dueId !== null && debitSettle.termsOpen)
         ? t("loan.saveFirst")
@@ -563,6 +570,8 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
     edited: ed ?? null,
     lockedDebit,
     lockedCredit,
+    keptGiven,
+    keptLoan,
     inactiveDebit,
     inactiveCredit,
     savedName,

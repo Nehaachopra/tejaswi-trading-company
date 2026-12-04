@@ -15,6 +15,7 @@ import { fieldRow, input } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { NameAndType } from "../shared/name-and-type";
 import { JournalLedgerSearch } from "./ledger-search";
+import { NewLoanPart } from "./lender-loan";
 import { useOtherEntry } from "./state";
 
 // the ledger debited: any (the credit's Next says when both are the same); one picked from the list moves on by itself; a new one waits for its head
@@ -100,7 +101,7 @@ function CreditSearch() {
 // ledger inactive now): its ledger alone with its Type, no Edit or Change, and why under it (inactive: a hint, just
 // above Next)
 function FixedSide({ side }: { side: "debit" | "credit" }) {
-  const { t, edited, savedName } = useOtherEntry();
+  const { t, edited, savedName, keptLoan, keptGiven, creditLoan, setCreditLoan, debitGiven, setDebitGiven, tried, day } = useOtherEntry();
   const th = useTranslations("accounts.overview.heads");
   const s = edited![side];
   return (
@@ -112,6 +113,13 @@ function FixedSide({ side }: { side: "debit" | "credit" }) {
         <Hint className="text-sm">{t("edit.inactive")}</Hint>
       ) : (
         <p className="text-sm">{t(edited!.kind !== "journal" ? "edit.lockedFixed" : s.interestOnly ? "edit.lockedInterest" : "edit.lockedPaid")}</p>
+      )}
+      {/* (the loan it made: its terms still editable) */}
+      {side === "credit" && keptLoan && !s.inactive && (
+        <NewLoanPart draft={creditLoan} onChange={(patch) => setCreditLoan((d) => ({ ...d, ...patch }))} tried={tried} day={day} />
+      )}
+      {side === "debit" && keptGiven && !s.inactive && (
+        <NewLoanPart draft={debitGiven} onChange={(patch) => setDebitGiven((d) => ({ ...d, ...patch }))} tried={tried} day={day} />
       )}
     </div>
   );
