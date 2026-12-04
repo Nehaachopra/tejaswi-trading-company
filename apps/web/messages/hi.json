@@ -1993,7 +1993,6 @@
       "entities": {
         "party": "पार्टी",
         "transporter": "ट्रांसपोर्टर",
-        "landlord": "मकान मालिक",
         "lender": "ऋणदाता"
       },
       "cancel": "रद्द करें",
@@ -2014,7 +2013,6 @@
       "addEntity": {
         "party": "नई पार्टी",
         "transporter": "नया ट्रांसपोर्टर",
-        "landlord": "नया मकान मालिक",
         "lender": "नया लेंडर"
       },
       "editedTag": "बदला गया"

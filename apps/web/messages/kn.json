@@ -1993,7 +1993,6 @@
       "entities": {
         "party": "ಪಾರ್ಟಿ",
         "transporter": "ಸಾಗಣೆದಾರ",
-        "landlord": "ಮನೆ ಮಾಲೀಕ",
         "lender": "ಸಾಲದಾತ"
       },
       "cancel": "ರದ್ದುಮಾಡಿ",
@@ -2014,7 +2013,6 @@
       "addEntity": {
         "party": "ಹೊಸ ಪಾರ್ಟಿ",
         "transporter": "ಹೊಸ ಸಾಗಣೆದಾರ",
-        "landlord": "ಹೊಸ ಮನೆ ಮಾಲೀಕ",
         "lender": "ಹೊಸ ಸಾಲದಾತ"
       },
       "editedTag": "ಬದಲಾಯಿಸಲಾಗಿದೆ"

@@ -31,7 +31,6 @@ import { Field, FieldRows, SECTION_TITLE } from "../../account/party/party-field
 import { pickRow } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
-import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-form";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
@@ -45,9 +44,9 @@ type Head = (typeof HEADS)[number];
 // the heads an entity's ledger sits under: only there does + New ledger ask whether it's one
 const ENTITY_HEADS: Head[] = ["asset", "liability"];
 
-// the entities a new one can be: a party or a transporter (added in Others' own party detail form), a landlord, or a
-// bank or NBFC we borrow from (each in its own Entities form)
-const ENTITIES = ["party", "transporter", "landlord", "lender"] as const;
+// the entities a new one can be: a party or a transporter (added in Others' own party detail form), or a lender (a bank
+// or NBFC in its own form, an individual in the party form). Never a landlord (they're kept in Entities → Landlords)
+const ENTITIES = ["party", "transporter", "lender"] as const;
 type Entity = (typeof ENTITIES)[number];
 // a lender: a bank or NBFC (each in the lenders table), or an individual (any party, as a receipt's loan allows)
 const LENDER_TYPES = ["bank", "nbfc", "individual"] as const;
@@ -60,8 +59,8 @@ const ledgerName = (raw: string) =>
     .replace(/\s{2,}/g, " ")
     .slice(0, 150);
 
-// which entity a ledger belongs to, by the sub-group it sits in (none: one of our own heads)
-const entityOf = (l: { masterKey: string | null; referenceId: string | null }): Entity | null =>
+// which entity a ledger belongs to, by the sub-group it sits in (none: one of our own heads; a landlord's is never listed)
+const entityOf = (l: { masterKey: string | null; referenceId: string | null }): Entity | "landlord" | null =>
   l.referenceId === null
     ? null
     : l.masterKey === "lenders"
@@ -102,7 +101,7 @@ export function JournalLedgerSearch({
   onIndividual: (on: boolean) => void;
   made: NewLedger | null;
   onMade: (made: NewLedger | null) => void;
-  // a party, transporter, landlord or lender added in its popup: made only when the entry is saved
+  // a party, transporter or lender added in its popup: made only when the entry is saved
   madeEntity: PendingEntity | null;
   onMadeEntity: (made: PendingEntity | null) => void;
   // the picked entity's details changed in its popup: saved only with the entry
@@ -170,7 +169,8 @@ export function JournalLedgerSearch({
     const l = ledgers?.find((x) => x.id === value);
     // (an individual lender is a party, picked as a lender)
     if (individual) return "lender";
-    return madeEntity ? madeEntity.entity : l ? entityOf(l) : null;
+    const of = l ? entityOf(l) : null;
+    return madeEntity ? madeEntity.entity : of === "landlord" ? null : of;
   });
   // a lender's type, asked once Entity type is Lender: the list shows only those, + New lender opens that one's popup
   const { lenders } = useLenders(true);
@@ -225,9 +225,11 @@ export function JournalLedgerSearch({
     madeEntity?.entity === "lender" ||
     (individual && (!!picked || madeEntity?.entity === "party"));
 
-  // the matches: any but the other side's (a lender's may be on both, for two of its loans), by name; the head's own, and (once something's typed) those under others
+  // the matches: any but the other side's (a lender's may be on both, for two of its loans) and never a landlord's, by
+  // name; the head's own, and (once something's typed) those under others
   const q = search.trim().toLowerCase();
   const matching = (ledgers ?? [])
+    .filter((l) => entityOf(l) !== "landlord")
     .filter((l) => (l.id !== except || entityOf(l) === "lender" || asIndividual) && (q === "" || nameOf(l).toLowerCase().includes(q)))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   // (a party's list is a transporter's too: both are parties)
@@ -243,8 +245,8 @@ export function JournalLedgerSearch({
             : entityOf(l) === "lender" && lenders?.find((x) => x.id === l.referenceId)?.type === lenderType
           : entityOf(l) === entity
       : entityOf(l) === null);
-  // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. landlords and bank loans are
-  // Liability, a transporter with no other role Asset)
+  // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. bank loans are Liability, a
+  // transporter with no other role Asset)
   const anyHead = asIndividual || (entityHead && kind === "entity");
   const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
@@ -481,7 +483,7 @@ export function JournalLedgerSearch({
           each with its head under it; + New ledger last */}
       {listing && canList && (
         <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
-          {/* a party or landlord as a payment's list shows them (names, types, phone and town; due or advance); any
+          {/* a party as a payment's list shows them (names, types, phone and town; due or advance); any
               other ledger its name and balance */}
           {shown.map((l) =>
             l.party ? (
@@ -645,7 +647,7 @@ export function JournalLedgerSearch({
           onEdit={() => setEntityForm({ entity: madeEntity.entity, id: "pending" })}
           onChange={change}
         >
-          {/* a party, transporter or landlord as a picked party shows: names, phone and town (its kind in the chip);
+          {/* a party or transporter as a picked party shows: names, phone and town (its kind in the chip);
               a lender its name and branch */}
           {madeEntity.entity !== "lender" ? (
             <PartyFace
@@ -681,26 +683,23 @@ export function JournalLedgerSearch({
         <>
           <PickedCard
             onEdit={
-              entityOf(picked)
-                ? () => setEntityForm({ entity: entityOf(picked)!, id: picked.referenceId! })
+              entityOf(picked) && entityOf(picked) !== "landlord"
+                ? () => setEntityForm({ entity: entityOf(picked) as Entity, id: picked.referenceId! })
                 : picked.custom
                   ? () => setEditingName((on) => !on)
                   : undefined
             }
             onChange={change}
-            // a party or landlord, as a payment's Paid to shows them: what's due or in advance on the right
+            // a party, as a payment's Paid to shows them: what's due or in advance on the right
             aside={
-              entityOf(picked) === "party" || entityOf(picked) === "landlord" ? (
+              entityOf(picked) === "party" ? (
                 <PartyOwesAside ledger={picked} picked />
               ) : undefined
             }
           >
-            {/* its details changed here and not saved yet: a party or landlord as it now reads, "edited" under it; a
-                lender its new name and branch */}
-            {entityEdit &&
-            (entityEdit.entity === "party" ||
-              entityEdit.entity === "transporter" ||
-              entityEdit.entity === "landlord") ? (
+            {/* its details changed here and not saved yet: a party as it now reads, "edited" under it; a lender its
+                new name and branch */}
+            {entityEdit && (entityEdit.entity === "party" || entityEdit.entity === "transporter") ? (
               <PickedAccount
                 ledger={picked}
                 name={entityEdit.name}
@@ -805,31 +804,7 @@ export function JournalLedgerSearch({
           onUse={(ledgerId) => void refreshLedgers().then(() => pickLedger(ledgerId))}
         />
       )}
-      {/* a landlord or a bank or NBFC: its own form, as a popup too (a new one made with the entry) */}
-      {entityForm?.entity === "landlord" && (
-        <LandlordDetailForm
-          same={sameInPopup}
-          landlordId={
-            entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id
-          }
-          pending={
-            entityForm.id === "pending"
-              ? pendingOf<LandlordPopupDraft>("landlord")
-              : entityForm.id === "new"
-                ? undefined
-                : editedOf<LandlordPopupDraft>()
-          }
-          onClose={() => setEntityForm(null)}
-          onSaved={() => void entitySaved()}
-          onDraft={madeIt}
-          onEditDraft={edited}
-          onUse={(ledgerId) => {
-            setAdding(false);
-            onMadeEntity(null);
-            void refreshLedgers().then(() => pickLedger(ledgerId));
-          }}
-        />
-      )}
+      {/* a bank or NBFC: its own form, as a popup too (a new one made with the entry) */}
       {entityForm?.entity === "lender" && (
         <LenderDetailForm
           same={sameInPopup}
@@ -875,7 +850,7 @@ function NameAndType({ name, type }: { name: string; type: string | string[] }) 
   );
 }
 
-// a picked ledger as a payment's Paid to shows it, its master in the chip: a party or landlord (both parties) with
+// a picked ledger as a payment's Paid to shows it, its master in the chip: a party with
 // short name, full name, phone and town; a bank or NBFC with its name and branch; any other ledger its name alone
 function PickedAccount({
   ledger,
@@ -890,13 +865,13 @@ function PickedAccount({
   kind?: string;
   name: string;
   master: string;
-  // a party's or landlord's details as changed in its popup (not saved yet), shown in place of the saved ones
+  // a party's details as changed in its popup (not saved yet), shown in place of the saved ones
   edited?: Face;
-  // a lender's: its new loan's account and terms, under its branch; a landlord's: Rent details edited
+  // a line under it
   extra?: React.ReactNode;
 }) {
   const entity = entityOf(ledger);
-  const isParty = entity === "party" || entity === "landlord";
+  const isParty = entity === "party";
   const { party } = useParty(ledger.referenceId ?? "", isParty);
   const { lenders } = useLenders(true);
   const tl = useTranslations("transactions.loan");
@@ -919,7 +894,7 @@ function PickedAccount({
         labels={kind ? [kind] : undefined}
       />
     );
-    // a line under it (a landlord's Rent details edited)
+    // a line under it
     return extra ? (
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         {face}
@@ -952,7 +927,7 @@ function PickedAccount({
         {extra}
       </span>
     );
-  // a line under it (a landlord's Rent details edited)
+  // a line under it
   if (extra)
     return (
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -963,19 +938,18 @@ function PickedAccount({
   return <NameAndType name={name} type={master} />;
 }
 
-// a party's or landlord's face: names, phone and town
+// a party's face: names, phone and town
 type Face = { name: string; shortName: string | null; phone: string | null; city: string | null };
 
-// a picked party's or landlord's changes, as its card shows them: from its popup's form as typed
+// a picked party's changes, as its card shows them: from its popup's form as typed
 function faceOf(e: Pick<PendingEdit, "draft">): Face {
   const d = e.draft as {
     name: string;
     shortName: string;
     phone: string;
     addresses?: { city: string }[];
-    address?: { city: string };
   };
-  const city = d.addresses?.[0]?.city ?? d.address?.city ?? "";
+  const city = d.addresses?.[0]?.city ?? "";
   return {
     name: d.name.trim(),
     shortName: d.shortName.trim() || null,
@@ -984,7 +958,7 @@ function faceOf(e: Pick<PendingEdit, "draft">): Face {
   };
 }
 
-// what's due or in advance with a party or landlord, on the right of its picked card as a payment's Paid to has it:
+// what's due or in advance with a party, on the right of its picked card as a payment's Paid to has it:
 // due when the balance sits on its head's own side (an asset's debit, a liability's credit), advance otherwise
 // (picked: the amount level with the name, the word down on the phone and town line)
 function PartyOwesAside({

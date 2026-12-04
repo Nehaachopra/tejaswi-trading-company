@@ -3,10 +3,10 @@ import type { RouterInputs } from "@repo/trpc/client";
 type NewEntityIn = NonNullable<RouterInputs["transactions"]["other"]["create"]["newDebitEntity"]>;
 type EntityEditIn = NonNullable<RouterInputs["transactions"]["other"]["create"]["debitEntityEdit"]>;
 
-// a party, transporter, landlord or lender added in its popup but not saved yet: it's made only when the entry is
+// a party, transporter or lender added in its popup but not saved yet: it's made only when the entry is
 // saved. `draft` is the popup's own form, so Edit opens it again as it was typed; `input` is what the save sends
 export type PendingEntity = {
-  entity: "party" | "transporter" | "landlord" | "lender";
+  entity: "party" | "transporter" | "lender";
   name: string;
   // a lender's branch, shown under its name
   sub: string | null;
@@ -14,33 +14,28 @@ export type PendingEntity = {
   draft: unknown;
 };
 
-// a picked party, transporter, landlord or lender whose details were changed in its popup: changed only when the entry
+// a picked party, transporter or lender whose details were changed in its popup: changed only when the entry
 // is saved. As a new one: its popup's form as typed, and what the save sends
 export type PendingEdit = {
-  entity: "party" | "transporter" | "landlord" | "lender";
+  entity: "party" | "transporter" | "lender";
   name: string;
   sub: string | null;
   input: EntityEditIn;
   draft: unknown;
 };
 
-// the phone a new party or landlord was given (none for a lender, or when left out)
-const phoneOf = (p: PendingEntity) =>
-  p.input.kind === "party" ? (p.input.party.details.phone ?? "") : p.input.kind === "landlord" ? (p.input.landlord.phone ?? "") : "";
+// the phone a new party was given (none for a lender, or when left out)
+const phoneOf = (p: PendingEntity) => (p.input.kind === "party" ? (p.input.party.details.phone ?? "") : "");
 
-// a new party's or landlord's town (a party's billing address, a landlord's one address)
-const cityOf = (p: PendingEntity) =>
-  (p.input.kind === "party" ? (p.input.party.addresses?.[0]?.city ?? "") : p.input.kind === "landlord" ? (p.input.landlord.address?.city ?? "") : "")
-    .trim()
-    .toLowerCase();
+// a new party's town (its billing address's)
+const cityOf = (p: PendingEntity) => (p.input.kind === "party" ? (p.input.party.addresses?.[0]?.city ?? "") : "").trim().toLowerCase();
 
-// two new ones that are the same one. A party, transporter, individual lender or landlord (all parties): both with a
-// phone, the same phone; one with a phone and one without, never; neither with one, the same full name in the same
-// town. A bank or NBFC: the same name and branch
+// two new ones that are the same one. A party, transporter or individual lender (all parties): both with a phone, the
+// same phone; one with a phone and one without, never; neither with one, the same full name in the same town. A bank
+// or NBFC: the same name and branch
 export function samePending(a: PendingEntity | null, b: PendingEntity | null) {
   if (!a || !b) return false;
-  const isParty = (p: PendingEntity) => p.input.kind === "party" || p.input.kind === "landlord";
-  if (isParty(a) && isParty(b)) {
+  if (a.input.kind === "party" && b.input.kind === "party") {
     const [pa, pb] = [phoneOf(a), phoneOf(b)];
     if (pa !== "" || pb !== "") return pa === pb;
     return a.name.trim().toLowerCase() === b.name.trim().toLowerCase() && cityOf(a) === cityOf(b);

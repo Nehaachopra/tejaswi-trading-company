@@ -4,7 +4,6 @@ import { duesTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable,
 
 import AccountsService from "../accounts";
 import DueService from "../due";
-import LandlordService from "../landlord";
 import LenderService from "../lender";
 import PartyService from "../party";
 import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accounts/model";
@@ -44,13 +43,12 @@ export default class OtherService {
     private readonly transactions = new TransactionService(),
     private readonly dues = new DueService(),
     private readonly parties = new PartyService(accounts),
-    private readonly landlords = new LandlordService(accounts),
     private readonly lenders = new LenderService(accounts),
   ) {}
 
   // inside the save: a picked entity's details changed in its popup, changed now (only the ledger's own entity)
   private async editIn(tx: Tx, ledgerId: string, e: EntityEditModel, actor: ActorModel) {
-    const id = e.kind === "party" ? e.party.id : e.kind === "landlord" ? e.landlord.id : e.lender.id;
+    const id = e.kind === "party" ? e.party.id : e.lender.id;
     const [ledger] = await tx.select({ referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
     if (ledger?.referenceId !== id) throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this ledger's." });
     if (e.kind === "party") {
@@ -61,7 +59,6 @@ export default class OtherService {
       }
       return;
     }
-    if (e.kind === "landlord") return this.landlords.updateIn(tx, e.landlord);
     await this.lenders.updateIn(tx, e.lender);
   }
 
@@ -81,14 +78,6 @@ export default class OtherService {
       const made = await this.parties.createIn(tx, e.party, lends ? "lender" : null, true);
       if (e.openingBalance)
         await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.party.details.shortName ?? e.party.details.name }, { ...e.openingBalance, date: fyStart() }, actor);
-      return made.ledgerId;
-    }
-    // a landlord (its details only)
-    if (e.kind === "landlord") {
-      const made = await this.landlords.createIn(tx, e.landlord);
-      // the rent owed to them on 1 April: owed by us, so on the credit side
-      if (e.openingBalance !== null)
-        await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.landlord.shortName ?? e.landlord.name }, { amount: e.openingBalance, side: "credit", date: fyStart() }, actor);
       return made.ledgerId;
     }
     return (await this.lenders.createIn(tx, e.lender)).ledgerId;
@@ -123,12 +112,17 @@ export default class OtherService {
     if (used) throw new TRPCError({ code: "BAD_REQUEST", message: "This lender already has a loan with that account number." });
   }
 
-  // a ledger an entry can use: active and one of our own heads
+  // a ledger an entry can use: active, one of our own heads, and never a landlord's
   private async journalLedgerIn(tx: Tx, id: string) {
     const [ledger] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, id));
     if (!ledger) throw new TRPCError({ code: "NOT_FOUND", message: "Ledger not found." });
     if (!ledger.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${ledger.name} is inactive.` });
     if (!fitsJournal(await this.accounts.placeIn(tx, id))) throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger has its own page." });
+    // never a landlord's (they're kept in Entities → Landlords)
+    if (ledger.referenceTable === "parties" && ledger.referenceId) {
+      const [party] = await tx.select({ type: partiesTable.type }).from(partiesTable).where(eq(partiesTable.id, ledger.referenceId));
+      if (party?.type === "landlord") throw new TRPCError({ code: "BAD_REQUEST", message: "A landlord can't be used in this entry." });
+    }
     return ledger;
   }
 

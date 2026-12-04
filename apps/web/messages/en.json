@@ -1970,8 +1970,6 @@
         "save": "Save party",
         "party": "Party details",
         "transporter": "Transporter details",
-        "landlord": "Landlord details",
-        "saveLandlord": "Save landlord",
         "lender": "Lender details",
         "balance": "Balance",
         "balanceSide": "Which way",
@@ -1996,7 +1994,6 @@
       "entities": {
         "party": "Party",
         "transporter": "Transporter",
-        "landlord": "Landlord",
         "lender": "Lender"
       },
       "cancel": "Cancel",
@@ -2017,7 +2014,6 @@
       "addEntity": {
         "party": "New party",
         "transporter": "New transporter",
-        "landlord": "New landlord",
         "lender": "New lender"
       },
       "editedTag": "Edited"

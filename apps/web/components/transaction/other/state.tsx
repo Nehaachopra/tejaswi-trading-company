@@ -25,7 +25,7 @@ export type NewLedger = { name: string; head: "asset" | "liability" | "income" |
 export type SideChoice = {
   head: NewLedger["head"];
   kind: "entity" | "none" | null;
-  entity: "party" | "transporter" | "landlord" | "lender" | null;
+  entity: "party" | "transporter" | "lender" | null;
   lenderType: "bank" | "nbfc" | "individual" | null;
 };
 
@@ -50,7 +50,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   const [creditId, setCreditId] = useState<string | null>(null);
   const [newDebit, setNewDebit] = useState<NewLedger | null>(null);
   const [newCredit, setNewCredit] = useState<NewLedger | null>(null);
-  // each side: a party, transporter, landlord or lender added in its popup, made only when the entry is saved
+  // each side: a party, transporter or lender added in its popup, made only when the entry is saved
   const [newDebitEntity, setNewDebitEntity] = useState<PendingEntity | null>(null);
   const [newCreditEntity, setNewCreditEntity] = useState<PendingEntity | null>(null);
   // each side: a picked entity's details changed in its popup, saved only with the entry
@@ -112,7 +112,7 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // (an individual's too)
   const debitIsLender = !!debitLender || debitNewLender || (debitIndividual && !!debit);
   const creditIsLender = !!creditLender || creditNewLender || (creditIndividual && !!credit);
-  // the same ledger on both sides (one picked, or a new ledger, party, transporter, landlord or lender made the same on
+  // the same ledger on both sides (one picked, or a new ledger, party, transporter or lender made the same on
   // both): either side takes it, and the credit's Next says so. A lender's (or individual's) may be on both, for two
   // of its loans: a new one credited, another settled
   const twoLoans = (!!debitLender && debitLender === creditLender) || (debitIndividual && creditIndividual);

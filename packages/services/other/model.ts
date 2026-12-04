@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { amountModel, customHeadModel, ledgerNameModel, ledgerSummaryModel } from "../accounts/model";
-import { landlordInputModel, updateLandlordInputModel } from "../landlord/model";
 import { lenderInputModel, updateLenderInputModel } from "../lender/model";
 import { createPayeeInputModel, updatePartyInputModel } from "../party/model";
 
@@ -18,21 +17,14 @@ const newLedgerModel = z
     message: "Only an Asset or Liability ledger has a balance to start with.",
   });
 
-// an entity made with the entry, from its popup: a party or transporter (phone optional), a landlord, or a bank or
-// NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind. A landlord comes with its
-// details only: godowns and offices are never made from an entry
+// an entity made with the entry, from its popup: a party or transporter (phone optional), or a bank or NBFC. Nothing
+// of it is saved until the entry is, and a failed save leaves none of it behind. Never a landlord
 const newEntityModel = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("party"),
     party: createPayeeInputModel,
     // what's between us on 1 April of this financial year: they owe us (debit) or we owe them (credit)
     openingBalance: z.object({ amount: amountModel, side: z.enum(["debit", "credit"]) }).nullable().default(null),
-  }),
-  z.object({
-    kind: z.literal("landlord"),
-    landlord: landlordInputModel,
-    // the rent owed to them on 1 April of this financial year
-    openingBalance: amountModel.nullable().default(null),
   }),
   z.object({ kind: z.literal("lender"), lender: lenderInputModel }),
 ]);
@@ -49,7 +41,6 @@ const entityEditModel = z.discriminatedUnion("kind", [
     // left out, their balance on 1 April stays; null takes it off (it changes only while it's their only entry)
     openingBalance: z.object({ amount: amountModel, side: z.enum(["debit", "credit"]) }).nullable().optional(),
   }),
-  z.object({ kind: z.literal("landlord"), landlord: updateLandlordInputModel }),
   z.object({ kind: z.literal("lender"), lender: updateLenderInputModel }),
 ]);
 
