@@ -1,6 +1,7 @@
 "use client";
 
-import { CircleAlert, History, Plus } from "lucide-react";
+import { CircleAlert, ClipboardCheck, History, Plus } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -18,10 +19,11 @@ import { EditGodownSheet } from "./edit-godown-sheet";
 import { GodownCard } from "./godown-card";
 import { type MoveStart, MoveStockSheet } from "./move-stock-sheet";
 import { MovesSheet } from "./moves-sheet";
+import { StockInsights } from "./stock-insights";
 
 type Sort = "fewest";
 
-// /stock/godowns (Stock's Stock tile): + Add godown (admin) and See moves on top; filters under the header (a godown,
+// /stock: the insights across every godown, then + Add godown (admin), See moves and Stock count; filters under the header (a godown,
 // Show inactive for the admin, most or fewest items first, a search of the items); then a card per godown with the
 // products it holds, each product's Move for everyone, Edit, Make main and Mark inactive for the admin
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
@@ -115,16 +117,29 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* + Add godown (admin) and See moves: full width and one under the other on a phone */}
+      {/* the insights across every godown, a phone's width on every screen */}
+      {!held.loadFailed && (
+        <div className="mb-4 sm:max-w-[26.25rem]">
+          <StockInsights stock={cards} loading={held.loading} />
+        </div>
+      )}
+
+      {/* + Add godown (admin) on its own line on a phone, See moves and Stock count side by side under it; one row from
+          sm */}
       <div className="flex flex-col gap-2 sm:flex-row">
         {isAdmin && (
           <button type="button" onClick={() => setAdding(true)} className={ADD_BUTTON}>
             <Plus className="size-5" aria-hidden /> {t("add")}
           </button>
         )}
-        <button type="button" onClick={() => setHistory(true)} className={QUIET_BUTTON}>
-          <History className="size-4" aria-hidden /> {t("seeMoves")}
-        </button>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <button type="button" onClick={() => setHistory(true)} className={QUIET_BUTTON}>
+            <History className="size-4" aria-hidden /> {t("seeMoves")}
+          </button>
+          <Link href="/stock/count" className={QUIET_BUTTON}>
+            <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
+          </Link>
+        </div>
       </div>
 
       {/* the filters, under the header while the list scrolls; on a phone they scroll sideways */}

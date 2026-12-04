@@ -424,17 +424,12 @@
     "home": "Go to home"
   },
   "stock": {
-    "home": {
-      "title": "Stock",
+    "insights": {
+      "label": "Stock at a glance",
       "godowns": "Godowns",
       "items": "Items",
       "quantity": "Total quantity",
-      "loadError": "Couldn't load the stock. Check your connection and try again.",
-      "categories": "Categories",
-      "tiles": {
-        "stock": "Stock",
-        "count": "Stock count"
-      }
+      "categories": "Categories"
     },
     "godowns": {
       "title": "Godowns",
@@ -476,7 +471,8 @@
       "search": "Search items",
       "items": "{count, plural, one {item} other {items}}",
       "quantity": "quantity",
-      "noMatch": "No items match your search."
+      "noMatch": "No items match your search.",
+      "stockCount": "Stock count"
     },
     "form": {
       "addTitle": "Add godown",
