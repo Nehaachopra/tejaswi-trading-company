@@ -52,13 +52,13 @@ export function StockHome() {
       <h1 className="sr-only">{t("title")}</h1>
 
       {held.loadFailed && (
-        <p role="alert" className="mx-auto mb-4 flex w-full max-w-2xl items-center gap-2">
+        <p role="alert" className="mx-auto mb-4 flex w-full max-w-[26.25rem] items-center gap-2">
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
       )}
 
-      {/* one column in the middle, as wide as History's list: Stock, then Stock count under it */}
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+      {/* one column in the middle, about a phone's width on every screen: Stock, then Stock count under it */}
+      <div className="mx-auto flex w-full max-w-[26.25rem] flex-col gap-3">
         {/* Stock: the figures, then the categories (four in view, the rest scroll inside) */}
         <Link href="/stock/godowns" className={CARD}>
           <CardTop icon={Warehouse} name={t("tiles.stock")} />
