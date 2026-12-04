@@ -219,6 +219,11 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
     (!!newDebit && !!newCredit && newDebit.name.trim().toLowerCase() === newCredit.name.trim().toLowerCase()) ||
     (samePending(newDebitEntity, newCreditEntity) && !sameNewLender(newDebitEntity, newCreditEntity)) ||
     (debitId !== null && debitId === creditId && !twoLoans);
+  // a bad debt's new party (one from before the app): needs what they owed us on 1 April
+  const newPartyOwesNothing =
+    debit?.key === "badDebts" &&
+    newCreditEntity?.input.kind === "party" &&
+    !(newCreditEntity.input.openingBalance?.side === "debit" && newCreditEntity.input.openingBalance.amount > 0);
   // one lender on both sides: its new loan's account never the one the debit settles
   // (the same new bank or NBFC added on both sides too)
   const sameLoan =
@@ -237,7 +242,8 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
     (((!!credit || !!newCreditEntity) && (!creditIsLender || (creditLoan.saved && lenderLoanOk(creditLoan, day))) && (!creditIsBorrower || settleOk(creditSettle, day))) ||
       newDone(newCredit)) &&
     !sameNew &&
-    !sameLoan;
+    !sameLoan &&
+    !newPartyOwesNothing;
   // a lender debited, or a borrower credited: never more than is left on the loan it settles
   // (an inactive side: what was left on the loan it settles)
   const caps = [
@@ -349,6 +355,7 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
   const missingOf = (s: OtherStep) => {
     if (s === "details") return remarks.trim() === "" ? t("missing.remarks") : t("errors.beforeLoan", { day: dayWords(dayMin) });
     if (s === "credit" && sameNew) return t("errors.sameBoth");
+    if (s === "credit" && newPartyOwesNothing) return t("errors.badDebtBalance");
     if (s === "credit" && sameLoan) return t("errors.sameLoan");
     if (s === "amount")
       return most !== null && value > most

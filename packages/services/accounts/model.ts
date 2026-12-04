@@ -260,8 +260,7 @@ export const OWN_SCREEN_LEDGERS = ["sale", "purchase", "saleReturn", "purchaseRe
 // Drawings (its own page)
 // one the Others form lists: a ledger, and whether its party is a transporter
 // (with the party behind it, as a payment's list shows them: names, types, phone and town)
-// (`owed`: what a party still owes us on open dues, sales and loans we gave: a bad debt's credit lists only those owing)
-export const journalLedgerModel = ledgerSummaryModel.extend({ transporter: z.boolean(), party: z.lazy(() => pickedPartyModel).nullable(), owed: z.number() });
+export const journalLedgerModel = ledgerSummaryModel.extend({ transporter: z.boolean(), party: z.lazy(() => pickedPartyModel).nullable() });
 
 export type JournalLedgerModel = z.infer<typeof journalLedgerModel>;
 

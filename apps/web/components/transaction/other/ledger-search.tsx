@@ -271,8 +271,9 @@ export function JournalLedgerSearch({
   // (an entity's list: all of that entity whatever Type its ledger sits under, e.g. bank loans are Liability, a
   // transporter with no other role Asset)
   const anyHead = asIndividual || asBorrower || (entityHead && kind === "entity");
-  // (a bad debt's credit: only parties who still owe us on open dues, never one with an advance with us)
-  const owesUs = (l: (typeof matching)[number]) => l.owed > 0 && l.balance.today.side === "debit" && l.balance.today.amount > 0;
+  // (a bad debt's credit: only parties whose ledger shows they owe us, dues or a balance from 1 April; never one with
+  // an advance with us)
+  const owesUs = (l: (typeof matching)[number]) => l.balance.today.side === "debit" && l.balance.today.amount > 0;
   const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l) && (!fixed || owesUs(l)));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
   // and a lender's type)
@@ -592,27 +593,25 @@ export function JournalLedgerSearch({
             </>
           )}
 
-          {/* + Add new ledger, or (an entity picked under Asset or Liability) the entity's own, its form a popup */}
-          {/* (a bad debt's credit: someone who already owes us, never a new party) */}
-          {!fixed && (
-            <div className={PICK_NEW}>
-              <button
-                type="button"
-                onClick={
-                  entityHead && kind === "entity" && entity
-                    ? // (an individual lender or a borrower: a new party, in the party popup)
-                      () => setEntityForm({ entity: asIndividual || asBorrower ? "party" : entity, id: "new" })
-                    : startNew
-                }
-                className={ADD_ON_IVORY}
-              >
-                <Plus className="size-4" aria-hidden />{" "}
-                {entityHead && kind === "entity" && entity
-                  ? t(`addEntity.${entity}`)
-                  : t("addLedger")}
-              </button>
-            </div>
-          )}
+          {/* + Add new ledger, or (an entity picked under Asset or Liability) the entity's own, its form a popup (a bad
+              debt's: a party from before the app, with what they owed on 1 April) */}
+          <div className={PICK_NEW}>
+            <button
+              type="button"
+              onClick={
+                entityHead && kind === "entity" && entity
+                  ? // (an individual lender or a borrower: a new party, in the party popup)
+                    () => setEntityForm({ entity: asIndividual || asBorrower ? "party" : entity, id: "new" })
+                  : startNew
+              }
+              className={ADD_ON_IVORY}
+            >
+              <Plus className="size-4" aria-hidden />{" "}
+              {entityHead && kind === "entity" && entity
+                ? t(`addEntity.${entity}`)
+                : t("addLedger")}
+            </button>
+          </div>
         </div>
       )}
 

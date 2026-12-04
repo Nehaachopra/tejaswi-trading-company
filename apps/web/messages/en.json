@@ -1953,7 +1953,8 @@
         "sameBoth": "Debit and credit can't be the same ledger.",
         "sameLoan": "Debit account uses same number. Please change.",
         "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again.",
-        "beforeLoan": "The loan it pays back is dated {day}: pick that day or after."
+        "beforeLoan": "The loan it pays back is dated {day}: pick that day or after.",
+        "badDebtBalance": "Add what they owed us on 1 April (their balance), to write it off."
       },
       "success": {
         "title": "Entry created successfully",

@@ -246,9 +246,10 @@ export default class OtherService {
       // (its credit: always a party, never a lender, a landlord, a loan or a plain ledger)
       if (badDebt && !over && (!(await this.individualOf(tx, credit)) || input.newLoan || input.settleGiven))
         throw new TRPCError({ code: "BAD_REQUEST", message: "A bad debt is written off a party." });
-      // (never one with an advance with us: their ledger must show they owe us)
+      // (their ledger must show they owe us, dues or a balance from 1 April: never an advance, never a new party with
+      // no balance)
       if (badDebt && !over && (credit.balanceType !== "debit" || toPaise(credit.balance) <= 0))
-        throw new TRPCError({ code: "BAD_REQUEST", message: "They have an advance with us, nothing to write off." });
+        throw new TRPCError({ code: "BAD_REQUEST", message: "They owe us nothing to write off." });
       const t =
         over ??
         (await this.transactions.create(tx, { type: "other", ...(badDebt ? { subType: "bad_debt" } : {}), dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
@@ -348,8 +349,7 @@ export default class OtherService {
       // a bad debt: the party credited has its dues written off, oldest first (an edit writes off the same ones again
       // itself)
       if (badDebt && !over && credit.referenceTable === "parties" && credit.referenceId)
-        if ((await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount })) === input.amount)
-          throw new TRPCError({ code: "BAD_REQUEST", message: "They owe nothing on open dues." });
+        await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount });
       // the two ledgers' names as they are now, so it reads the same on any later date
       if (over === null || over.journal)
         await tx.insert(othersTable).values({
