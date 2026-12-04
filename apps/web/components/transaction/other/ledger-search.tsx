@@ -859,6 +859,8 @@ export function JournalLedgerSearch({
         (entityForm.id === "new" || entityForm.id === "pending") && (
           <PartyDetailForm
             same={sameInPopup}
+            // (a bad debt's credit: what they owed us on 1 April asked)
+            owes={fixed}
             transporter={entityForm.entity === "transporter"}
             pending={pendingOf<PartyPopupDraft>(entityForm.entity)}
             onClose={() => setEntityForm(null)}

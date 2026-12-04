@@ -69,6 +69,7 @@ export function PartyDetailForm({
   partyId,
   pending,
   transporter,
+  owes = false,
   onClose,
   onSaved,
   onDraft,
@@ -81,6 +82,8 @@ export function PartyDetailForm({
   partyId?: string;
   pending?: PartyPopupDraft;
   transporter: boolean;
+  // a bad debt's new party (one from before the app): what they owed us on 1 April is asked, always "They owe us"
+  owes?: boolean;
   onClose: () => void;
   onSaved: (partyId: string) => void;
   onDraft?: (made: PendingEntity) => void;
@@ -110,6 +113,7 @@ export function PartyDetailForm({
       party={party ?? null}
       pending={pending}
       transporter={party ? party.transportDeclaration : transporter}
+      owes={!partyId && owes}
       onClose={onClose}
       onSaved={onSaved}
       onDraft={partyId ? undefined : onDraft}
@@ -125,6 +129,7 @@ function PartyDetailBody({
   party,
   pending,
   transporter,
+  owes,
   onClose,
   onSaved,
   onDraft,
@@ -133,6 +138,7 @@ function PartyDetailBody({
   same,
 }: {
   same?: SameAsOther;
+  owes: boolean;
   title: string;
   party: NonNullable<ReturnType<typeof useParty>["party"]> | null;
   pending?: PartyPopupDraft;
@@ -164,7 +170,10 @@ function PartyDetailBody({
   // then it's shown, not asked)
   const saved = party?.openingBalance ?? null;
   const [balance, setBalance] = useState(pending?.balance ?? (saved ? String(saved.amount) : ""));
-  const [balanceSide, setBalanceSide] = useState<"debit" | "credit" | null>(pending?.balanceSide ?? saved?.side ?? null);
+  // (a bad debt's new party: always "They owe us")
+  const [balanceSide, setBalanceSide] = useState<"debit" | "credit" | null>(owes ? "debit" : (pending?.balanceSide ?? saved?.side ?? null));
+  // (a bad debt's new party with no balance typed: Save asks for it, the box red)
+  const [owedMissing, setOwedMissing] = useState(false);
   const balanceLocked = !!party?.hasEntries;
   const hasBalance = !balanceLocked && Number(balance) > 0;
   const sideMissing = hasBalance && balanceSide === null;
@@ -249,6 +258,12 @@ function PartyDetailBody({
     if (wrongPart) {
       setTried((all) => ({ ...all, [wrongPart]: true }));
       return slide(wrongPart);
+    }
+    // a bad debt's new party: what they owed us on 1 April, asked when it isn't typed
+    if (owes && !hasBalance) {
+      setOwedMissing(true);
+      setError(to("errors.badDebtBalance"));
+      return slide("other");
     }
     // the same name in the same town: asked for a new one, and for one being edited only when its name or town changed
     const cityOf = (d: PartyDraft) => ((d.addresses.find((x) => x.isDefault) ?? d.addresses[0])?.city ?? "").trim().toLowerCase();
@@ -449,17 +464,25 @@ function PartyDetailBody({
                     )}
                     {!balanceLocked && (
                       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                        <Field label={tp("balance")}>
+                        <Field label={tp("balance")} required={owes} error={owedMissing && !hasBalance && to("errors.badDebtBalance")}>
                           <RupeeBox
                             value={balance}
                             onChange={(v) => {
                               setError(null);
+                              setOwedMissing(false);
                               setBalance(v);
                             }}
-                            bad={false}
+                            bad={owedMissing && !hasBalance}
                           />
                         </Field>
-                        {hasBalance && (
+                        {/* (a bad debt's new party: which way, fixed) */}
+                        {owes && (
+                          <div className={fieldRow}>
+                            <span>{tp("balanceSide")}</span>
+                            <span className="flex min-h-11 items-center">{tp("theyOweUs")}</span>
+                          </div>
+                        )}
+                        {hasBalance && !owes && (
                           // (a row of its own, not a label: a tap beside the chips mustn't pick one)
                           <div role="group" aria-label={tp("balanceSide")} className={fieldRow}>
                             <span>
