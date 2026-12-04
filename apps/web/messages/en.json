@@ -424,10 +424,16 @@
     "home": "Go to home"
   },
   "stock": {
-    "tabs": {
-      "label": "Stock",
+    "home": {
+      "title": "Stock",
       "godowns": "Godowns",
-      "count": "Stock count"
+      "items": "Items",
+      "quantity": "Total quantity",
+      "loadError": "Couldn't load the stock. Check your connection and try again.",
+      "tiles": {
+        "stock": "Stock",
+        "count": "Stock count"
+      }
     },
     "godowns": {
       "title": "Godowns",

@@ -4,13 +4,12 @@ import { CircleAlert, History, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { ADD_BUTTON, FILTER_BAR_UNDER_TABS, PAGE } from "~/components/ui/page-styles";
+import { ADD_BUTTON, FILTER_BAR, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
 import { useGodownActions, useGodowns, useStockByGodown } from "~/providers/stock";
 
 import { chip } from "../../product/row-styles";
-import { StockTabs } from "../stock-tabs";
 import { AddGodownSheet } from "./add-godown-sheet";
 import { EditGodownSheet } from "./edit-godown-sheet";
 import { GodownCard } from "./godown-card";
@@ -19,7 +18,7 @@ import { MovesSheet } from "./moves-sheet";
 
 const outline = `flex items-center gap-1.5 ${chip(false)}`;
 
-// /stock, the Godowns tab: a card per godown with the products it holds; Moves (and each product's Move) for
+// /stock/godowns (Stock's Stock tile): a card per godown with the products it holds; Moves (and each product's Move) for
 // everyone, Add godown, Edit and Mark inactive for the admin
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations("stock.godowns");
@@ -82,21 +81,18 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <main className={`${PAGE} pb-16`}>
-      {/* the page's name, for screen readers only: the tabs say it visually */}
+      {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
-
-      {/* Godowns · Stock count */}
-      <StockTabs />
 
       {/* Add godown (admin) */}
       {isAdmin && (
-        <button type="button" onClick={() => setAdding(true)} className={`mt-6 ${ADD_BUTTON}`}>
+        <button type="button" onClick={() => setAdding(true)} className={ADD_BUTTON}>
           <Plus className="size-5" aria-hidden /> {t("add")}
         </button>
       )}
 
-      {/* Moves, and Show inactive for the admin, under the tabs while the list scrolls */}
-      <div className={`mt-3 ${FILTER_BAR_UNDER_TABS}`}>
+      {/* Moves, and Show inactive for the admin, under the header while the list scrolls */}
+      <div className={`mt-3 ${FILTER_BAR}`}>
         <button type="button" onClick={() => setHistory(true)} className={outline}>
           <History className="size-4" aria-hidden /> {t("moves")}
         </button>
