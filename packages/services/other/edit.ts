@@ -8,6 +8,8 @@ import {
   lendersTable,
   othersTable,
   partiesTable,
+  partyAddressesTable,
+  partyUpiIdsTable,
   paymentsTable,
   receiptsTable,
   transactionEditLogsTable,
@@ -52,6 +54,32 @@ const termsOf = (d: Due) => ({
 // form's own save writes it again under its own number, on its own month's day. A side whose loan or due is partly paid
 // back (and an old due's party, a bad debt's party) stays as saved, its due kept and rewritten in place. Each edit is
 // kept in the edit log
+// a ledger's party or lender details as the Edits log shows them (null for any other ledger): a party's name, short
+// name, phone, email, PAN, billing address, GSTIN and UPI ID; a lender's name, branch and PAN
+async function detailsOf(q: Tx, ledgerId: string) {
+  const [l] = await q.select({ table: ledgersTable.referenceTable, id: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
+  if (!l?.id) return null;
+  if (l.table === "lenders") {
+    const [x] = await q.select({ name: lendersTable.name, branch: lendersTable.branch, pan: lendersTable.pan }).from(lendersTable).where(eq(lendersTable.id, l.id));
+    return x ? { name: x.name, branch: x.branch, pan: x.pan, shortName: null, phone: null, email: null, address: null, gstin: null, upiId: null } : null;
+  }
+  if (l.table !== "parties") return null;
+  const [p] = await q
+    .select({ name: partiesTable.name, shortName: partiesTable.shortName, phone: partiesTable.phone, email: partiesTable.email, pan: partiesTable.pan })
+    .from(partiesTable)
+    .where(eq(partiesTable.id, l.id));
+  if (!p) return null;
+  const [a] = await q
+    .select({ line1: partyAddressesTable.addressLine1, line2: partyAddressesTable.addressLine2, city: partyAddressesTable.city, pin: partyAddressesTable.postalCode, gstin: partyAddressesTable.gstin })
+    .from(partyAddressesTable)
+    .where(and(eq(partyAddressesTable.partyId, l.id), eq(partyAddressesTable.isActive, true)))
+    .orderBy(sql`${partyAddressesTable.isDefault} desc`, asc(partyAddressesTable.createdAt))
+    .limit(1);
+  const [u] = await q.select({ upiId: partyUpiIdsTable.upiId }).from(partyUpiIdsTable).where(eq(partyUpiIdsTable.partyId, l.id)).limit(1);
+  const address = a ? [a.line1, a.line2, a.city, a.pin].filter((x) => x && x.trim() !== "").join(", ") : null;
+  return { name: p.name, branch: null, pan: p.pan, shortName: p.shortName, phone: p.phone, email: p.email, address, gstin: a?.gstin ?? null, upiId: u?.upiId ?? null };
+}
+
 export default class OtherEditService {
   constructor(
     private readonly accounts = new AccountsService(),
@@ -276,6 +304,8 @@ export default class OtherEditService {
       // what it was, for the edit log: the loans it made and the ones it settled too
       const madeBefore = await tx.select().from(duesTable).where(eq(duesTable.transactionId, t.id));
       const loansBefore = await this.loansOf(tx, t.id, kind);
+      // (and each side's party or lender details, which its popup may change with the edit)
+      const detailsBefore = { debit: await detailsOf(tx, loaded.debit.id), credit: await detailsOf(tx, loaded.credit.id) };
       const before = {
         date: indiaDay(t.dateTime),
         debit: loaded.debit.name,
@@ -380,12 +410,20 @@ export default class OtherEditService {
         if (g !== "taken" && g !== "given" && was?.id !== is?.id) return [{ field: `${g}.loan`, old: was?.name ?? null, new: is?.name ?? null }];
         return TERM_FIELDS.map((f) => ({ field: `${g}.${f}`, old: was?.terms[f] ?? null, new: is?.terms[f] ?? null }));
       });
+      // each side's party or lender details that changed ("creditDetails.phone")
+      const detailChanges = [];
+      for (const s of ["debit", "credit"] as const) {
+        const [was, is] = [detailsBefore[s], await detailsOf(tx, now[s].id)];
+        if (!was || !is) continue;
+        for (const f of Object.keys(was) as (keyof typeof was)[]) detailChanges.push({ field: `${s}Details.${f}`, old: was[f], new: is[f] });
+      }
       const changes = [
         { field: "date", old: before.date, new: after.date },
         { field: "debit", old: before.debit, new: after.debit },
         { field: "credit", old: before.credit, new: after.credit },
         { field: "total", old: before.total, new: after.total },
         ...loanChanges,
+        ...detailChanges,
         { field: "remarks", old: before.remarks, new: after.remarks },
       ].filter((c) => JSON.stringify(c.old) !== JSON.stringify(c.new));
       // nothing changed: no edit is recorded

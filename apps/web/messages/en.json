@@ -3313,7 +3313,16 @@
         "loanAccountNumber": "Loan account number",
         "debit": "Debit",
         "credit": "Credit",
-        "loan": "Loan"
+        "loan": "Loan",
+        "name": "Name",
+        "shortName": "Short name",
+        "branch": "Branch",
+        "phone": "Phone",
+        "email": "Email",
+        "pan": "PAN",
+        "address": "Address",
+        "gstin": "GSTIN",
+        "upiId": "UPI ID"
       },
       "none": "None",
       "bankMode": "{account} mode",
@@ -3323,6 +3332,10 @@
         "given": "Loan given",
         "repaid": "Loan repaid",
         "returned": "Loan paid back to us"
+      },
+      "details": {
+        "debit": "Debit's details",
+        "credit": "Credit's details"
       }
     },
     "pendingReturn": "Pending return",

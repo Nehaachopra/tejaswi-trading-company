@@ -3312,7 +3312,16 @@
         "loanAccountNumber": "ಸಾಲದ ಖಾತೆ ಸಂಖ್ಯೆ",
         "debit": "ಡೆಬಿಟ್",
         "credit": "ಕ್ರೆಡಿಟ್",
-        "loan": "ಸಾಲ"
+        "loan": "ಸಾಲ",
+        "name": "ಹೆಸರು",
+        "shortName": "ಚಿಕ್ಕ ಹೆಸರು",
+        "branch": "ಶಾಖೆ",
+        "phone": "ಫೋನ್",
+        "email": "ಇಮೇಲ್",
+        "pan": "PAN",
+        "address": "ವಿಳಾಸ",
+        "gstin": "GSTIN",
+        "upiId": "UPI ID"
       },
       "none": "ಇಲ್ಲ",
       "bankMode": "{account} ವಿಧಾನ",
@@ -3322,6 +3331,10 @@
         "given": "ಕೊಟ್ಟ ಸಾಲ",
         "repaid": "ತೀರಿಸಿದ ಸಾಲ",
         "returned": "ನಮಗೆ ಹಿಂತಿರುಗಿಸಿದ ಸಾಲ"
+      },
+      "details": {
+        "debit": "ಡೆಬಿಟ್ ವಿವರಗಳು",
+        "credit": "ಕ್ರೆಡಿಟ್ ವಿವರಗಳು"
       }
     },
     "pendingReturn": "ಹಿಂತಿರುಗಿಸುವಿಕೆ ಬಾಕಿ",

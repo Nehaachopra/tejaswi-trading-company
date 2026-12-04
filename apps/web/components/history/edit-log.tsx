@@ -110,6 +110,20 @@ export function EditLog({
       add(`${g}.emiAmount`, money);
       if (rows.length > before) rows.splice(before, 0, { key: `${key}-${g}-group`, group: t(`loans.${g}`) });
     }
+    // an Others entry: each side's party or lender details changed in its popup, under its own heading
+    for (const s of ["debit", "credit"] as const) {
+      const before = rows.length;
+      add(`${s}Details.name`, (v) => (typeof v === "string" ? titleCase(v) : "—"));
+      add(`${s}Details.shortName`, plain);
+      add(`${s}Details.branch`, (v) => (typeof v === "string" ? titleCase(v) : "—"));
+      add(`${s}Details.phone`, plain);
+      add(`${s}Details.email`, plain);
+      add(`${s}Details.pan`, plain);
+      add(`${s}Details.address`, plain);
+      add(`${s}Details.gstin`, plain);
+      add(`${s}Details.upiId`, plain);
+      if (rows.length > before) rows.splice(before, 0, { key: `${key}-${s}-details`, group: t(`details.${s}`) });
+    }
     add("total", money);
     add("tds", money);
     add("advance", money);

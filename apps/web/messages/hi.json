@@ -3312,7 +3312,16 @@
         "loanAccountNumber": "लोन खाता संख्या",
         "debit": "डेबिट",
         "credit": "क्रेडिट",
-        "loan": "ऋण"
+        "loan": "ऋण",
+        "name": "नाम",
+        "shortName": "छोटा नाम",
+        "branch": "शाखा",
+        "phone": "फ़ोन",
+        "email": "ईमेल",
+        "pan": "PAN",
+        "address": "पता",
+        "gstin": "GSTIN",
+        "upiId": "UPI ID"
       },
       "none": "कोई नहीं",
       "bankMode": "{account} का तरीका",
@@ -3322,6 +3331,10 @@
         "given": "दिया गया ऋण",
         "repaid": "चुकाया गया ऋण",
         "returned": "हमें लौटाया गया ऋण"
+      },
+      "details": {
+        "debit": "डेबिट का विवरण",
+        "credit": "क्रेडिट का विवरण"
       }
     },
     "pendingReturn": "वापसी बाकी",
