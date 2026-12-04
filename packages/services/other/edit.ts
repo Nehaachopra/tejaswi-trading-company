@@ -310,7 +310,8 @@ export default class OtherEditService {
           ...(plain.credit ? { newLoan: null, settleGiven: null, newCreditLedger: null, newCreditEntity: null } : {}),
         },
         actor,
-        { id: t.id, plain, journal: kind === "journal", asSaved: { debit: sides.debit.inactive, credit: sides.credit.inactive } },
+        // (a bad debt made in Others has its own row too)
+        { id: t.id, plain, journal: !!loaded.row, asSaved: { debit: sides.debit.inactive, credit: sides.credit.inactive } },
       );
 
       // a fixed side's loan or due, kept in place (what came back on it stays with it): its amount as now, and a

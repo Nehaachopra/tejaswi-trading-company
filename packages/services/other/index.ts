@@ -241,7 +241,11 @@ export default class OtherService {
         { ledgerId: credit.id, side: "credit" as const, amount: input.amount },
       ];
       // (an edit: the same transaction, its day, amount and narration as now, posted again)
-      const t = over ?? (await this.transactions.create(tx, { type: "other", dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
+      // Bad debts debited: a bad debt (its party's dues written off below)
+      const badDebt = (await this.accounts.placeIn(tx, debit.id)).key === "badDebts";
+      const t =
+        over ??
+        (await this.transactions.create(tx, { type: "other", ...(badDebt ? { subType: "bad_debt" } : {}), dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
       if (over) {
         await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(toPaise(input.amount)), remarks: input.remarks }).where(eq(transactionsTable.id, over.id));
         await this.engine.post(tx, { transactionId: over.id, dateTime: input.dateTime, lines });
@@ -335,6 +339,10 @@ export default class OtherService {
         if (s.dueId && s.terms) await this.dues.retermIn(tx, s.dueId, { ...s.terms, ...termsOf(s.terms) });
         await this.dues.settleLoanIn(tx, due, t.id, input.amount);
       }
+      // a bad debt: the party credited has its dues written off, oldest first (an edit writes off the same ones again
+      // itself)
+      if (badDebt && !over && credit.referenceTable === "parties" && credit.referenceId)
+        await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount });
       // the two ledgers' names as they are now, so it reads the same on any later date
       if (over === null || over.journal)
         await tx.insert(othersTable).values({

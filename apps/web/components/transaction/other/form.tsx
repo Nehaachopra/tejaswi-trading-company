@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
@@ -25,8 +26,11 @@ export function OtherForm() {
   );
 }
 
+// (from a party's dues, Write off: ?debit=badDebts&party=<their id>, both sides picked)
 function OtherEntry({ onDiscard }: { onDiscard: () => void }) {
-  const state = useOtherEntryState({ onDiscard });
+  const params = useSearchParams();
+  const party = params.get("party");
+  const state = useOtherEntryState({ onDiscard, start: params.get("debit") === "badDebts" && party ? { badDebtOf: party } : undefined });
   return (
     <OtherEntryProvider value={state}>
       <OtherEntryView />

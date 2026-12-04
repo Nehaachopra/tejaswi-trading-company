@@ -266,7 +266,8 @@ export type JournalLedgerModel = z.infer<typeof journalLedgerModel>;
 
 export function fitsJournal(l: { masterKey: string | null; key: string | null; referenceId: string | null }) {
   if (l.masterKey === "bank") return false;
-  return l.key === null || !(OWN_SCREEN_LEDGERS.includes(l.key) || l.key === "cash" || l.key === "drawings");
+  // (Bad debts: only Others posts to it, a party's dues written off)
+  return l.key === null || l.key === "badDebts" || !(OWN_SCREEN_LEDGERS.includes(l.key) || l.key === "cash" || l.key === "drawings");
 }
 
 // the kinds that come from a party (its own ledger, whatever its type); a loan returned and its interest come from the

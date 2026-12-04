@@ -23,7 +23,7 @@ import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { rupees } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
 import { cn } from "~/lib/utils";
-import { usePartyDues, useWriteOff } from "~/providers/dues";
+import { usePartyDues } from "~/providers/dues";
 import type { RouterOutputs } from "@repo/trpc/client";
 
 import { kindOf, PARTY_KINDS } from "../account/party/party-kinds";
@@ -33,8 +33,6 @@ import { dayText, daysUntil, NEAR_DAYS, ShortNameBadge } from "./due-parts";
 
 type Page = RouterOutputs["transactions"]["due"]["party"];
 type Due = Page["dues"][number];
-
-const REMARKS_MAX = 100;
 
 // the table's filters: all, overdue, or due within 2 days; and its order
 type Status = "overdue" | "near";
@@ -215,7 +213,7 @@ export function PartyDues({ kind, partyId }: { kind: DueKind; partyId: string })
             {tp("noDues")}
           </p>
         ) : (
-          <DuesTable page={d} kind={kind} partyName={name} actions={owedToUs} />
+          <DuesTable page={d} partyName={name} actions={owedToUs} />
         )}
       </section>
     </main>
@@ -223,23 +221,19 @@ export function PartyDues({ kind, partyId }: { kind: DueKind; partyId: string })
 }
 
 // the open dues, one table at every width: transaction (and its date), the due (overdue out of its total, or what's
-// due), and its actions. Booking one as a bad debt asks first, right under that due
+// due), and its actions. Write off opens Others with Bad debts and the party picked
 function DuesTable({
   page,
-  kind,
   partyName,
   actions,
 }: {
   page: Page;
-  kind: DueKind;
   partyName: string;
   actions: boolean;
 }) {
-  const t = useTranslations("dues");
   const tp = useTranslations("dues.party");
   const tf = useTranslations("transactions.loan.frequencies");
   const dueIn = useDueIn();
-  const { writeOff, keepWrittenOff } = useWriteOff();
   const tfl = useTranslations("dues.filters");
   const [status, setStatus] = useState<Status | null>(null);
   const [sort, setSort] = useState<Sort>("oldest");
@@ -252,9 +246,6 @@ function DuesTable({
           ? b.left - a.left
           : new Date(a.dated).getTime() - new Date(b.dated).getTime(),
     );
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [failed, setFailed] = useState(false);
 
   const tone = (x: Due) =>
     x.overdue
@@ -285,24 +276,6 @@ function DuesTable({
       : "";
     return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
   };
-
-  // booking one due as a bad debt, once confirmed
-  async function bookBadDebt(x: Due) {
-    setFailed(false);
-    try {
-      const r = await writeOff.mutateAsync({
-        kind: kind as "debtor" | "loanGiven",
-        partyId: page.party.id,
-        dueId: x.id,
-        remarks: reason,
-      });
-      keepWrittenOff({ kind, partyId: page.party.id }, r);
-      setConfirming(null);
-      setReason("");
-    } catch {
-      setFailed(true);
-    }
-  }
 
   const txn = (x: Due) => {
     const href = pageOf(x);
@@ -348,76 +321,17 @@ function DuesTable({
           <span className="max-sm:sr-only">{tp("remind")}</span>
         </a>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          setConfirming(confirming === x.id ? null : x.id);
-          setFailed(false);
-        }}
-        aria-expanded={confirming === x.id}
+      {/* Write off: a bad debt is an Others entry, opened with Bad debts and this party picked (their dues written
+          off oldest first) */}
+      <Link
+        href={`/transaction/other?debit=badDebts&party=${page.party.id}`}
         title={tp("badDebt")}
-        className={cn(
-          act,
-          "border border-danger text-danger hover:bg-danger/[0.06]",
-          confirming === x.id && "bg-danger/[0.08]",
-        )}
+        className={cn(act, "border border-danger text-danger hover:bg-danger/[0.06]")}
       >
         <Ban className="size-3.5" aria-hidden />{" "}
         <span className="max-sm:sr-only">{tp("badDebtShort")}</span>
-      </button>
+      </Link>
     </span>
-  );
-
-  // the question before booking a bad debt: what it does, an optional reason, and the two answers
-  const confirm = (x: Due) => (
-    <div
-      role="alertdialog"
-      aria-labelledby={`bad-${x.id}`}
-      className="flex flex-col gap-3 rounded-xl border-2 border-danger bg-danger/[0.05] p-4 text-left"
-    >
-      <p id={`bad-${x.id}`} className="font-heading text-base font-bold text-danger">
-        {tp("badDebtConfirm", { amount: rupees(x.left), id: x.assignedId })}
-      </p>
-      <p className="text-sm opacity-80">{tp("badDebtNote", { name: partyName })}</p>
-      <label className="flex flex-col gap-1 text-sm font-medium" htmlFor={`reason-${x.id}`}>
-        {tp("reason")}
-        <input
-          id={`reason-${x.id}`}
-          value={reason}
-          maxLength={REMARKS_MAX}
-          onChange={(e) => setReason(e.target.value)}
-          className="min-h-11 rounded-control border border-chestnut/40 bg-ivory px-3 font-normal outline-none focus:border-chestnut"
-        />
-      </label>
-      {failed && (
-        <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-danger">
-          <CircleAlert className="size-4" aria-hidden /> {tp("badDebtFailed")}
-        </p>
-      )}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button
-          type="button"
-          onClick={() => void bookBadDebt(x)}
-          disabled={writeOff.isPending}
-          aria-busy={writeOff.isPending}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-control bg-danger px-3.5 text-sm font-semibold text-ivory aria-busy:opacity-80"
-        >
-          {writeOff.isPending ? (
-            <Spinner className="size-4" />
-          ) : (
-            <Ban className="size-4" aria-hidden />
-          )}{" "}
-          {tp("confirm")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirming(null)}
-          className="inline-flex min-h-10 items-center justify-center rounded-control border-2 border-chestnut px-3.5 text-sm font-semibold hover:bg-chestnut/[0.06]"
-        >
-          {tp("cancel")}
-        </button>
-      </div>
-    </div>
   );
 
   return (
@@ -574,13 +488,6 @@ function DuesTable({
                     </td>
                     {actions && <td className="py-3 pl-1 pr-3 sm:px-4">{rowActions(x)}</td>}
                   </tr>
-                  {actions && confirming === x.id && (
-                    <tr>
-                      <td colSpan={5} className="px-3 pb-4 sm:px-4">
-                        {confirm(x)}
-                      </td>
-                    </tr>
-                  )}
                 </Fragment>
               ))}
             </tbody>

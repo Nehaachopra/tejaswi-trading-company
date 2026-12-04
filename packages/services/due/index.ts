@@ -265,6 +265,20 @@ export default class DueService {
     return Number(fromPaise(rest));
   }
 
+  // inside a save: a bad debt (Others: Bad debts debited, a party credited) writing off the party's open dues, what
+  // they owe us on sales and the loans we gave them, oldest first, up to the amount; what's beyond them stays on account
+  async writeOffOldestIn(tx: Tx, input: { partyId: string; transactionId: string; amount: number }) {
+    let rest = toPaise(input.amount);
+    const dues = await this.open(tx, and(inArray(duesTable.kind, [DUE_KIND_DB.debtor, DUE_KIND_DB.loanGiven]), eq(duesTable.partyId, input.partyId)), true);
+    for (const due of dues) {
+      if (rest <= 0) break;
+      const take = Math.min(rest, toPaise(due.left));
+      await tx.insert(dueSettlementsTable).values({ dueId: due.id, transactionId: input.transactionId, amount: fromPaise(take) });
+      rest -= take;
+    }
+    return Number(fromPaise(rest));
+  }
+
   // inside a save: the loan a repayment or interest is on, of that kind and still open
   async loanIn(tx: Tx, dueId: string, kind: "loanGiven" | "loanTaken") {
     const [due] = await this.open(tx, and(eq(duesTable.id, dueId), eq(duesTable.kind, DUE_KIND_DB[kind])), true);

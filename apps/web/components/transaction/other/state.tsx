@@ -78,7 +78,7 @@ const STEPS: OtherStep[] = ["debit", "credit", "amount", "details"];
 
 // everything the Others form holds and works out: what's typed, what the server says, and the moves between cards.
 // Made once in OtherEntry; every card reads it with useOtherEntry()
-export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void; edit?: OtherEdit }) {
+export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () => void; edit?: OtherEdit; start?: { badDebtOf: string } }) {
   // editing: the saved one, the form starting from its answers
   const ed = edit?.saved;
   const editing = !!ed;
@@ -120,6 +120,19 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   // another ledger picked on a side: changes made to the one before go with it
   useOnChange(() => setDebitEntityEdit(null), [debitId]);
   useOnChange(() => setCreditEntityEdit(null), [creditId]);
+  // opened from a party's dues (Write off): Bad debts debited and the party credited, once the ledgers are in; on to
+  // the amount
+  const [started0, setStarted0] = useState(false);
+  useEffect(() => {
+    if (!start || started0 || !ledgers) return;
+    setStarted0(true);
+    const bad = ledgers.find((l) => l.key === "badDebts");
+    const party = ledgers.find((l) => l.referenceId === start.badDebtOf && l.party);
+    if (!bad || !party) return;
+    setDebitId(bad.id);
+    setCreditId(party.id);
+    setAt("amount");
+  }, [start, started0, ledgers]);
   const [debitChoice, setDebitChoice] = useState<SideChoice | null>(null);
   const [creditChoice, setCreditChoice] = useState<SideChoice | null>(null);
   const [remarks, setRemarks] = useState(ed?.remarks ?? "");
