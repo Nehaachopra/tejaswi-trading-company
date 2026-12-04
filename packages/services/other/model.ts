@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { amountModel, customHeadModel, ledgerNameModel, ledgerSummaryModel } from "../accounts/model";
-import { rentedPlaceInputModel } from "../godown/model";
 import { landlordInputModel, updateLandlordInputModel } from "../landlord/model";
 import { lenderInputModel, updateLenderInputModel } from "../lender/model";
 import { createPayeeInputModel, updatePartyInputModel } from "../party/model";
@@ -20,8 +19,8 @@ const newLedgerModel = z
   });
 
 // an entity made with the entry, from its popup: a party or transporter (phone optional), a landlord, or a bank or
-// NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind. A landlord comes with the
-// place they rent to us (a godown or an office), and any more added in its Edit rent details
+// NBFC. Nothing of it is saved until the entry is, and a failed save leaves none of it behind. A landlord comes with its
+// details only: godowns and offices are never made from an entry
 const newEntityModel = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("party"),
@@ -32,8 +31,6 @@ const newEntityModel = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("landlord"),
     landlord: landlordInputModel,
-    place: rentedPlaceInputModel,
-    morePlaces: z.array(rentedPlaceInputModel).max(20).default([]),
     // the rent owed to them on 1 April of this financial year
     openingBalance: amountModel.nullable().default(null),
   }),
@@ -57,15 +54,6 @@ const entityEditModel = z.discriminatedUnion("kind", [
 ]);
 
 export type EntityEditModel = z.infer<typeof entityEditModel>;
-
-// a picked landlord's places changed in Edit rent details: the ones changed (by id) and the ones added, saved only with
-// the entry
-const placesEditModel = z.object({
-  edits: z.array(z.object({ id: idModel, place: rentedPlaceInputModel })).max(50),
-  added: z.array(rentedPlaceInputModel).max(20),
-});
-
-export type PlacesEditModel = z.infer<typeof placesEditModel>;
 
 const dayModel = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -115,12 +103,10 @@ export const createOtherInputModel = z
     newDebitLedger: newLedgerModel.nullable().default(null),
     newDebitEntity: newEntityModel.nullable().default(null),
     debitEntityEdit: entityEditModel.nullable().default(null),
-    debitPlacesEdit: placesEditModel.nullable().default(null),
     creditLedgerId: idModel.nullable().default(null),
     newCreditLedger: newLedgerModel.nullable().default(null),
     newCreditEntity: newEntityModel.nullable().default(null),
     creditEntityEdit: entityEditModel.nullable().default(null),
-    creditPlacesEdit: placesEditModel.nullable().default(null),
     amount: amountModel,
     remarks: z.string().trim().min(1, "Say why.").max(100),
     // a lender credited: the new loan's account and terms (the amount and day are the entry's)
@@ -132,8 +118,6 @@ export const createOtherInputModel = z
   .refine((o) => [o.creditLedgerId, o.newCreditLedger, o.newCreditEntity].filter((v) => v !== null).length === 1, { message: "Pick the ledger to credit, or add one.", path: ["creditLedgerId"] })
   .refine((o) => o.debitEntityEdit === null || o.debitLedgerId !== null, { message: "Only a picked entity's details change.", path: ["debitEntityEdit"] })
   .refine((o) => o.creditEntityEdit === null || o.creditLedgerId !== null, { message: "Only a picked entity's details change.", path: ["creditEntityEdit"] })
-  .refine((o) => o.debitPlacesEdit === null || o.debitLedgerId !== null, { message: "Only a picked landlord's places change.", path: ["debitPlacesEdit"] })
-  .refine((o) => o.creditPlacesEdit === null || o.creditLedgerId !== null, { message: "Only a picked landlord's places change.", path: ["creditPlacesEdit"] })
   // (one lender on both sides is fine when the loans differ: a new loan credited, another settled; checked in the save)
   .refine((o) => o.debitLedgerId === null || o.debitLedgerId !== o.creditLedgerId || (o.newLoan !== null && o.settleLoan !== null), {
     message: "Pick two different ledgers.",

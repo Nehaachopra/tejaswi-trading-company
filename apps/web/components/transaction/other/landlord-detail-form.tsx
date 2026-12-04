@@ -17,7 +17,6 @@ import { capPhone, phoneStartsBad, spokenDigits, wholePhone } from "~/lib/number
 import { cn } from "~/lib/utils";
 import { useLandlord, useLandlordActions } from "~/providers/entities";
 
-import { indiaDay } from "../../account/balance";
 import { AddressFields, Field, FieldRows, SECTION_TITLE, upiKey } from "../../account/party/party-fields";
 import { partyLabel } from "../../account/party/party-kinds";
 import {
@@ -31,22 +30,19 @@ import {
 import { usePhoneMatches } from "../pickers/party-finder";
 import { MatchBox } from "../shared/customer-stage";
 import { type PendingEdit, type PendingEntity, type SameAsOther } from "./pending-entity";
-import { emptyPlace, type PlaceDraft, placeInput, placeOk, placeProblems, RentDetailsFields, RupeeBox, useTakenPlaceNames } from "./rent-details-fields";
+import { RupeeBox } from "./rupee-box";
 import { Hint } from "~/components/ui/hint";
 
-// the parts, side by side, one showing at a time: a new landlord's has Rent details (the place they rent to us); an
-// edited one's, or a new one's opened again, doesn't (Edit rent details on its card changes its places)
-const NEW_STEPS = ["personal", "address", "rent", "other"] as const;
-const EDIT_STEPS = ["personal", "address", "other"] as const;
-type Step = (typeof NEW_STEPS)[number];
+// the parts, side by side, one showing at a time: the landlord's details only (no places: godowns and offices are
+// never made from an entry)
+const STEPS = ["personal", "address", "other"] as const;
+type Step = (typeof STEPS)[number];
 
 // lengths: name 150, short name 20, PAN 10, GSTIN 15, UPI ID 255, remarks 500 (parties, party_upi_ids)
 const MAX = { name: 150, shortName: 20, pan: 10, gstin: 15, upi: 255, remarks: 500 };
 
-// the popup's form: the landlord as typed, and (a new one) the place they rent to us, with any more added in its Edit
-// rent details
-// rent details, and the rent owed to them on 1 April
-export type LandlordPopupDraft = LandlordDraft & { place?: PlaceDraft; morePlaces?: PlaceDraft[]; balance?: string };
+// the popup's form: the landlord as typed, and (a new one) the rent owed to them on 1 April
+export type LandlordPopupDraft = LandlordDraft & { balance?: string };
 
 const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
@@ -131,11 +127,6 @@ function LandlordDetailBody({
   const to = useTranslations("transactions.other");
   const { create, update, refreshLandlords } = useLandlordActions();
   const [draft, setDraft] = useState<LandlordDraft>(start);
-  const [place, setPlaceDraft] = useState<PlaceDraft>(start.place ?? emptyPlace());
-  const setPlace = (patch: Partial<PlaceDraft>) => {
-    setError(null);
-    setPlaceDraft((p) => ({ ...p, ...patch }));
-  };
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<LandlordDraft>) => {
     setError(null);
@@ -143,30 +134,21 @@ function LandlordDetailBody({
   };
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
-  // a saved one, or a new one opened again (its places are then changed in Edit rent details): no Rent details part
-  const STEPS: readonly Step[] = landlordId || start.place ? EDIT_STEPS : NEW_STEPS;
-  // a new one's places added in Edit rent details, kept as they are
-  const morePlaces = start.morePlaces ?? [];
   // a new one only: the rent owed to them on 1 April
   const [balance, setBalance] = useState(start.balance ?? "");
   const [step, setStep] = useState<Step>("personal");
-  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, rent: false, other: false });
+  const [tried, setTried] = useState<Record<Step, boolean>>({ personal: false, address: false, other: false });
   const at = STEPS.indexOf(step);
   const count = STEPS.length;
 
   // one of ours with the phone typed (never the one being edited)
   const matched = usePhoneMatches(draft.phone, "customer").find((l) => l.referenceId !== landlordId) ?? null;
 
-  // the place: its name can't be another godown's or office's; what's missing or wrong in it
-  const today = indiaDay(new Date());
-  const rentBad = placeProblems(place, useTakenPlaceNames(null), today);
-
-  // whether each part is right: the personal details, the address and GSTIN, the place, the UPI ID
+  // whether each part is right: the personal details, the address and GSTIN, the UPI ID
   const bad = problems(draft);
   const right: Record<Step, boolean> = {
     personal: !matched && !bad.name && !bad.shortName && !bad.phone && !bad.pan,
     address: !bad.address && !bad.gstin,
-    rent: placeOk(rentBad),
     other: !bad.upi,
   };
   const show = (field: keyof typeof bad, part: Step) => tried[part] && bad[field];
@@ -207,7 +189,7 @@ function LandlordDetailBody({
     setTried((all) => ({ ...all, [step]: true }));
     if (!right[step]) return;
     if (step !== "other") return slide(STEPS[at + 1]!);
-    // a new one, with their place: handed back as typed, made only with the entry
+    // a new one: handed back as typed, made only with the entry
     if (onDraft) {
       const made: PendingEntity = {
         entity: "landlord",
@@ -216,11 +198,9 @@ function LandlordDetailBody({
         input: {
           kind: "landlord",
           landlord: detailsOf(draft),
-          place: placeInput(place),
-          morePlaces: morePlaces.map(placeInput),
           openingBalance: Number(balance) > 0 ? Number(balance) : null,
         },
-        draft: { ...draft, place, morePlaces, balance } satisfies LandlordPopupDraft,
+        draft: { ...draft, balance } satisfies LandlordPopupDraft,
       };
       // (the debit's own: refused here, the fields starting again)
       if (same?.entity(made)) return refuse(draft.phone.trim() !== "" ? "phone" : "name");
@@ -435,22 +415,6 @@ function LandlordDetailBody({
                   {!draft.registered && <Note className="text-chestnut/70">{t("unregisteredNote")}</Note>}
                 </FieldRows>
               </div>
-
-              {/* Rent details (a new landlord only): the place they rent to us, its name, rent, how often, from when, deposit */}
-              {STEPS.includes("rent") && (
-                <div
-                  ref={(el) => {
-                    paneRefs.current[STEPS.indexOf("rent")] = el;
-                  }}
-                  inert={step !== "rent"}
-                  className="@container flex min-w-0 flex-col gap-3 px-5 pb-5"
-                  style={{ width: `${100 / count}%` }}
-                >
-                  {backRow(STEPS.indexOf("rent"))}
-                  <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("rent")}</h3>
-                  <RentDetailsFields place={place} onChange={setPlace} bad={rentBad} tried={tried.rent} today={today} />
-                </div>
-              )}
 
               {/* Other details: the UPI ID they're paid on, then remarks */}
               <div

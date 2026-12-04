@@ -15,7 +15,7 @@ import { useOtherEntry } from "./state";
 
 // the ledger debited: any (the credit's Next says when both are the same); one picked from the list moves on by itself; a new one waits for its head
 export function DebitCard() {
-  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity, debitEntityEdit, setDebitEntityEdit, debitPlacesEdit, setDebitPlacesEdit, debitIndividual, setDebitIndividual, debitChoice, setDebitChoice } =
+  const { debitId, pickDebit, newDebit, setNewDebit, newDebitEntity, setNewDebitEntity, debitEntityEdit, setDebitEntityEdit, debitIndividual, setDebitIndividual, debitChoice, setDebitChoice } =
     useOtherEntry();
   return (
     <JournalLedgerSearch
@@ -30,8 +30,6 @@ export function DebitCard() {
       onMadeEntity={setNewDebitEntity}
       entityEdit={debitEntityEdit}
       onEntityEdit={setDebitEntityEdit}
-      placesEdit={debitPlacesEdit}
-      onPlacesEdit={setDebitPlacesEdit}
       choice={debitChoice}
       onChoice={setDebitChoice}
     />
@@ -49,8 +47,6 @@ export function CreditCard() {
     setNewCreditEntity,
     creditEntityEdit,
     setCreditEntityEdit,
-    creditPlacesEdit,
-    setCreditPlacesEdit,
     debitId,
     creditIndividual,
     setCreditIndividual,
@@ -70,8 +66,6 @@ export function CreditCard() {
       onMadeEntity={setNewCreditEntity}
       entityEdit={creditEntityEdit}
       onEntityEdit={setCreditEntityEdit}
-      placesEdit={creditPlacesEdit}
-      onPlacesEdit={setCreditPlacesEdit}
       choice={creditChoice}
       onChoice={setCreditChoice}
       except={debitId}

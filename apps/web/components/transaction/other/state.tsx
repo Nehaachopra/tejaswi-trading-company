@@ -13,7 +13,7 @@ import { useLedgerName } from "../../account/ledger-name";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { momentOf } from "../shared/form-basics";
-import { type PendingEdit, type PendingEntity, type PlacesEdit, samePending, sameNewLender } from "./pending-entity";
+import { type PendingEdit, type PendingEntity, samePending, sameNewLender } from "./pending-entity";
 import { emptyLenderLoan, emptySettle, oldLoanOk, type LenderLoanDraft, lenderLoanInput, lenderLoanOk, type SettleDraft, settleCap, settleOk } from "./lender-loan";
 
 // a ledger made with the entry: the name typed, and the head picked for it (none yet until a chip is tapped)
@@ -56,17 +56,12 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
   // each side: a picked entity's details changed in its popup, saved only with the entry
   const [debitEntityEdit, setDebitEntityEdit] = useState<PendingEdit | null>(null);
   const [creditEntityEdit, setCreditEntityEdit] = useState<PendingEdit | null>(null);
-  // each side: a picked landlord's places changed or added in Edit rent details, saved only with the entry
-  const [debitPlacesEdit, setDebitPlacesEdit] = useState<PlacesEdit | null>(null);
-  const [creditPlacesEdit, setCreditPlacesEdit] = useState<PlacesEdit | null>(null);
   // another ledger picked on a side: changes made to the one before go with it
   useEffect(() => {
     setDebitEntityEdit(null);
-    setDebitPlacesEdit(null);
   }, [debitId]);
   useEffect(() => {
     setCreditEntityEdit(null);
-    setCreditPlacesEdit(null);
   }, [creditId]);
   const [debitChoice, setDebitChoice] = useState<SideChoice | null>(null);
   const [creditChoice, setCreditChoice] = useState<SideChoice | null>(null);
@@ -256,12 +251,10 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
         newDebitLedger: newDebit ? { name: newDebit.name.trim(), head: newDebit.head!, openingBalance: newDebit.openingBalance } : null,
         newDebitEntity: newDebitEntity?.input ?? null,
         debitEntityEdit: debitEntityEdit?.input ?? null,
-        debitPlacesEdit: debitPlacesEdit?.input ?? null,
         creditLedgerId: newCredit || newCreditEntity ? null : creditId,
         newCreditLedger: newCredit ? { name: newCredit.name.trim(), head: newCredit.head!, openingBalance: newCredit.openingBalance } : null,
         newCreditEntity: newCreditEntity?.input ?? null,
         creditEntityEdit: creditEntityEdit?.input ?? null,
-        creditPlacesEdit: creditPlacesEdit?.input ?? null,
         amount: value,
         remarks,
         newLoan: creditIsLender ? lenderLoanInput(creditLoan) : null,
@@ -341,10 +334,6 @@ export function useOtherEntryState({ onDiscard }: { onDiscard: () => void }) {
     setDebitEntityEdit,
     creditEntityEdit,
     setCreditEntityEdit,
-    debitPlacesEdit,
-    setDebitPlacesEdit,
-    creditPlacesEdit,
-    setCreditPlacesEdit,
     creditLoan,
     setCreditLoan,
     debitSettle,

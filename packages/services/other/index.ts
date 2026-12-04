@@ -4,7 +4,6 @@ import { duesTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable,
 
 import AccountsService from "../accounts";
 import DueService from "../due";
-import GodownService from "../godown";
 import LandlordService from "../landlord";
 import LenderService from "../lender";
 import PartyService from "../party";
@@ -12,7 +11,7 @@ import { type ActorModel, fitsJournal, type LedgerSummaryModel } from "../accoun
 import { fromPaise, toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
-import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type NewLedgerModel, type OtherIdInputModel, type PlacesEditModel, type OtherModel, type SavedOtherModel } from "./model";
+import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel, type LenderLoanTermsModel, type NewEntityModel, type NewLedgerModel, type OtherIdInputModel, type OtherModel, type SavedOtherModel } from "./model";
 
 // a day in India, as YYYY-MM-DD
 // a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
@@ -47,7 +46,6 @@ export default class OtherService {
     private readonly parties = new PartyService(accounts),
     private readonly landlords = new LandlordService(accounts),
     private readonly lenders = new LenderService(accounts),
-    private readonly godowns = new GodownService(),
   ) {}
 
   // inside the save: a picked entity's details changed in its popup, changed now (only the ledger's own entity)
@@ -65,21 +63,6 @@ export default class OtherService {
     }
     if (e.kind === "landlord") return this.landlords.updateIn(tx, e.landlord);
     await this.lenders.updateIn(tx, e.lender);
-  }
-
-  // inside the save: a picked landlord's places changed in Edit rent details (only that landlord's), then the ones added
-  private async placesIn(tx: Tx, ledgerId: string, e: PlacesEditModel) {
-    const [ledger] = await tx
-      .select({ referenceId: ledgersTable.referenceId, referenceTable: ledgersTable.referenceTable })
-      .from(ledgersTable)
-      .where(eq(ledgersTable.id, ledgerId));
-    const [landlord] =
-      ledger?.referenceTable === "parties" && ledger.referenceId
-        ? await tx.select({ id: partiesTable.id }).from(partiesTable).where(and(eq(partiesTable.id, ledger.referenceId), eq(partiesTable.type, "landlord")))
-        : [];
-    if (!landlord) throw new TRPCError({ code: "BAD_REQUEST", message: "Those places aren't this ledger's." });
-    for (const { id, place } of e.edits) await this.godowns.updateRentedIn(tx, landlord.id, id, place);
-    for (const place of e.added) await this.godowns.createRentedIn(tx, landlord.id, place);
   }
 
   // inside the save: a new ledger, with its balance on 1 April when one was given (an asset's held, a liability's owed)
@@ -100,10 +83,9 @@ export default class OtherService {
         await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.party.details.shortName ?? e.party.details.name }, { ...e.openingBalance, date: fyStart() }, actor);
       return made.ledgerId;
     }
-    // a landlord, then the place they rent to us, as a rented godown or office of theirs
+    // a landlord (its details only)
     if (e.kind === "landlord") {
       const made = await this.landlords.createIn(tx, e.landlord);
-      for (const place of [e.place, ...e.morePlaces]) await this.godowns.createRentedIn(tx, made.partyId, place);
       // the rent owed to them on 1 April: owed by us, so on the credit side
       if (e.openingBalance !== null)
         await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: e.landlord.shortName ?? e.landlord.name }, { amount: e.openingBalance, side: "credit", date: fyStart() }, actor);
@@ -188,8 +170,6 @@ export default class OtherService {
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
-      if (input.debitPlacesEdit) await this.placesIn(tx, debitId, input.debitPlacesEdit);
-      if (input.creditPlacesEdit) await this.placesIn(tx, creditId, input.creditPlacesEdit);
       const [debit, credit] = [await this.journalLedgerIn(tx, debitId), await this.journalLedgerIn(tx, creditId)];
       // a lender credited takes a new loan (its account and terms asked); a lender debited settles one of its loans.
       // A party may be an individual lender: credited with a loan's terms (no account, no EMIs) it takes a new loan,

@@ -35,9 +35,8 @@ import { LandlordDetailForm, type LandlordPopupDraft } from "./landlord-detail-f
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
-import { type PendingEdit, type PendingEntity, type PlacesEdit, type SameAsOther, samePending, sameNewLender } from "./pending-entity";
-import { RentDetailsForm } from "./rent-details-form";
-import { placeInput, RupeeBox } from "./rent-details-fields";
+import { type PendingEdit, type PendingEntity, type SameAsOther, samePending, sameNewLender } from "./pending-entity";
+import { RupeeBox } from "./rupee-box";
 import { type NewLedger, type SideChoice, useOtherEntry } from "./state";
 
 // the six heads a new ledger can sit under (one under Profit or Loss counts in the worked-out result)
@@ -90,8 +89,6 @@ export function JournalLedgerSearch({
   onMadeEntity,
   entityEdit,
   onEntityEdit,
-  placesEdit,
-  onPlacesEdit,
   choice,
   onChoice,
   except = null,
@@ -111,9 +108,6 @@ export function JournalLedgerSearch({
   // the picked entity's details changed in its popup: saved only with the entry
   entityEdit: PendingEdit | null;
   onEntityEdit: (edited: PendingEdit | null) => void;
-  // a picked landlord's places changed or added in Edit rent details: saved only with the entry
-  placesEdit: PlacesEdit | null;
-  onPlacesEdit: (edit: PlacesEdit | null) => void;
   // the choices above the list as last picked (none yet: worked out from what's picked or made)
   choice: SideChoice | null;
   onChoice: (choice: SideChoice) => void;
@@ -218,8 +212,6 @@ export function JournalLedgerSearch({
     side === "credit"
       ? { entity: (p) => samePending(p, otherNewEntity) && !sameNewLender(p, otherNewEntity), ledger: (id) => id === except && !asIndividual }
       : undefined;
-  // a picked landlord's Edit rent details open
-  const [editingRent, setEditingRent] = useState(false);
 
   const picked = ledgers?.find((l) => l.id === value);
   // a new one being added: out of the list, on its own; one saved shows as a pick does
@@ -284,7 +276,6 @@ export function JournalLedgerSearch({
     onMade(null);
     onMadeEntity(null);
     onEntityEdit(null);
-    onPlacesEdit(null);
     onPick(null);
   };
 
@@ -651,11 +642,6 @@ export function JournalLedgerSearch({
       {madeEntity && (
         <PickedCard
           aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
-          more={
-            madeEntity.entity === "landlord"
-                ? { label: tp("editRent"), onClick: () => setEditingRent(true) }
-                : undefined
-          }
           onEdit={() => setEntityForm({ entity: madeEntity.entity, id: "pending" })}
           onChange={change}
         >
@@ -689,44 +675,11 @@ export function JournalLedgerSearch({
           )}
         </PickedCard>
       )}
-      {/* a landlord added in this entry: its places, all new, changed or added more in the same Rent details popup */}
-      {madeEntity?.entity === "landlord" && editingRent && (
-        <RentDetailsForm
-          landlordId={null}
-          name={madeEntity.name}
-          pending={newLandlordPlaces(madeEntity)}
-          onClose={() => setEditingRent(false)}
-          onDone={(edit) => {
-            const rows = edit?.rows ?? [];
-            if (rows.length === 0 || madeEntity.input.kind !== "landlord") return;
-            const [first, ...more] = rows.map((r) => r.draft);
-            onMadeEntity({
-              ...madeEntity,
-              input: {
-                ...madeEntity.input,
-                place: placeInput(first!),
-                morePlaces: more.map(placeInput),
-              },
-              draft: {
-                ...(madeEntity.draft as LandlordPopupDraft),
-                place: first,
-                morePlaces: more,
-              },
-            });
-          }}
-        />
-      )}
-
       {/* an existing one, alone: Edit for an entity's details or a ledger the admin named (built-in ones keep their
           names), and Change */}
       {picked && (
         <>
           <PickedCard
-            more={
-              entityOf(picked) === "landlord"
-                  ? { label: tp("editRent"), onClick: () => setEditingRent(true) }
-                  : undefined
-            }
             onEdit={
               entityOf(picked)
                 ? () => setEntityForm({ entity: entityOf(picked)!, id: picked.referenceId! })
@@ -777,16 +730,6 @@ export function JournalLedgerSearch({
               />
             )}
           </PickedCard>
-          {/* a picked landlord's godowns and offices: changed or added in their popup, saved with the entry */}
-          {editingRent && entityOf(picked) === "landlord" && (
-            <RentDetailsForm
-              landlordId={picked.referenceId!}
-              name={entityEdit?.name ?? nameOf(picked)}
-              pending={placesEdit}
-              onClose={() => setEditingRent(false)}
-              onDone={onPlacesEdit}
-            />
-          )}
           {editingName && (
             <HeadEdit
               ledgerId={picked.id}
@@ -1018,17 +961,6 @@ function PickedAccount({
       </span>
     );
   return <NameAndType name={name} type={master} />;
-}
-
-// a landlord added in this entry: its places as Edit rent details' rows (the first as typed in its popup, then any
-// added after), all new
-function newLandlordPlaces(made: PendingEntity) {
-  const d = made.draft as LandlordPopupDraft;
-  const all = d.place ? [d.place, ...(d.morePlaces ?? [])] : [];
-  return {
-    input: { edits: [], added: [] },
-    rows: all.map((draft, i) => ({ key: `new-${i}`, id: null, saved: null, draft })),
-  };
 }
 
 // a party's or landlord's face: names, phone and town
