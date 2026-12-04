@@ -252,6 +252,9 @@ export default class OtherService {
       const owesOnDues = badDebt && !over && credit.referenceId ? (await this.dues.owedIn(tx, credit.referenceId)) > 0 : false;
       if (badDebt && !over && (credit.balanceType !== "debit" || toPaise(credit.balance) <= 0 || (creditPlace?.head !== "asset" && !owesOnDues)))
         throw new TRPCError({ code: "BAD_REQUEST", message: "They owe us nothing to write off." });
+      // (never more than they owe us)
+      if (badDebt && !over && toPaise(input.amount) > toPaise(credit.balance))
+        throw new TRPCError({ code: "BAD_REQUEST", message: `Only ₹${credit.balance} is owed.` });
       const t =
         over ??
         (await this.transactions.create(tx, { type: "other", ...(badDebt ? { subType: "bad_debt" } : {}), dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
@@ -351,7 +354,7 @@ export default class OtherService {
       // a bad debt: the party credited has its dues written off, oldest first (an edit writes off the same ones again
       // itself)
       if (badDebt && !over && credit.referenceTable === "parties" && credit.referenceId)
-        await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount });
+        await this.dues.writeOffOldestIn(tx, { partyId: credit.referenceId, transactionId: t.id, amount: input.amount, day: indiaDay(input.dateTime) });
       // the two ledgers' names as they are now, so it reads the same on any later date
       if (over === null || over.journal)
         await tx.insert(othersTable).values({

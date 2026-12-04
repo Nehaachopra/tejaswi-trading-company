@@ -408,20 +408,24 @@ export default class AccountsService {
     const fit = ledgers.filter((l) => l.isActive && fitsJournal(l));
     // each with the party behind it (its balance kept as the summary has it)
     const parties = new Map((await this.withParties(fit)).map((l) => [l.id, l.party]));
-    // what each party still owes us on open dues (sales and loans we gave), from active entries only
-    const owed = await db.execute<{ party_id: string; left: string }>(sql`
-      select d.party_id, sum(d.amount - coalesce((
-        select sum(ds.amount) from due_settlements ds join transactions st on st.id = ds.transaction_id and st.status = 'active' where ds.due_id = d.id
-      ), 0)) as left
-      from dues d join transactions t on t.id = d.transaction_id and t.status = 'active'
-      where d.kind in ('debtor', 'loan_given') and d.party_id is not null
-      group by d.party_id`);
-    const owedBy = new Map(owed.rows.map((r) => [r.party_id, Number(r.left)]));
+    // each party's open dues with us (sales and loans we gave), oldest first, from active entries only: the day (India)
+    // and what's left of each (a bad debt writes them off in that order)
+    const owed = await db.execute<{ party_id: string; day: string; left: string }>(sql`
+      select * from (
+        select d.party_id, to_char(t.date_time at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, t.date_time, d.amount - coalesce((
+          select sum(ds.amount) from due_settlements ds join transactions st on st.id = ds.transaction_id and st.status = 'active' where ds.due_id = d.id
+        ), 0) as left
+        from dues d join transactions t on t.id = d.transaction_id and t.status = 'active'
+        where d.kind in ('debtor', 'loan_given') and d.party_id is not null
+      ) o where o.left > 0
+      order by o.date_time`);
+    const owedBy = new Map<string, { day: string; left: number }[]>();
+    for (const r of owed.rows) owedBy.set(r.party_id, [...(owedBy.get(r.party_id) ?? []), { day: r.day, left: Number(r.left) }]);
     return fit.map((l) => ({
       ...l,
       party: parties.get(l.id) ?? null,
       transporter: l.referenceId !== null && isTransporter.has(l.referenceId),
-      owed: l.referenceId !== null && l.masterKey !== "lenders" ? Math.max(0, owedBy.get(l.referenceId) ?? 0) : 0,
+      owedDues: l.referenceId !== null && l.masterKey !== "lenders" ? (owedBy.get(l.referenceId) ?? []) : [],
     }));
   }
 

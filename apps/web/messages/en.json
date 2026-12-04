@@ -1954,7 +1954,9 @@
         "sameLoan": "Debit account uses same number. Please change.",
         "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again.",
         "beforeLoan": "The loan it pays back is dated {day}: pick that day or after.",
-        "badDebtBalance": "Add what they owed us"
+        "badDebtBalance": "Add what they owed us",
+        "onlyOwed": "Only {amount} is owed.",
+        "beforeDue": "It writes off a due dated {day}: pick that day or after."
       },
       "success": {
         "title": "Entry created successfully",

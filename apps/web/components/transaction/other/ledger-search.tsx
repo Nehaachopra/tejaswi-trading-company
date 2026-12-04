@@ -274,7 +274,7 @@ export function JournalLedgerSearch({
   // (a bad debt's credit: only parties whose ledger shows they owe us, from open dues or (a debtor under Asset) a
   // balance from 1 April; never an advance we paid, a supplier's or an employee's)
   const owesUs = (l: (typeof matching)[number]) =>
-    l.balance.today.side === "debit" && l.balance.today.amount > 0 && (l.owed > 0 || l.head === "asset");
+    l.balance.today.side === "debit" && l.balance.today.amount > 0 && (l.owedDues.length > 0 || l.head === "asset");
   const shown = matching.filter((l) => (l.head === head || anyHead) && fitsKind(l) && (!fixed || owesUs(l)));
   // the list once there's enough to list: the head, and under Asset or Liability the account type (and entity type,
   // and a lender's type)

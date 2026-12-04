@@ -271,12 +271,15 @@ export default class DueService {
 
   // inside a save: a bad debt (Others: Bad debts debited, a party credited) writing off the party's open dues, what
   // they owe us on sales and the loans we gave them, oldest first, up to the amount; what's beyond them stays on account
-  async writeOffOldestIn(tx: Tx, input: { partyId: string; transactionId: string; amount: number }) {
+  // (`day`: the bad debt's own; never a due raised after it)
+  async writeOffOldestIn(tx: Tx, input: { partyId: string; transactionId: string; amount: number; day: string }) {
     let rest = toPaise(input.amount);
     const dues = await this.open(tx, and(inArray(duesTable.kind, [DUE_KIND_DB.debtor, DUE_KIND_DB.loanGiven]), eq(duesTable.partyId, input.partyId)), true);
     for (const due of dues) {
       if (rest <= 0) break;
       const take = Math.min(rest, toPaise(due.left));
+      if (new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(due.dated) > input.day)
+        throw new TRPCError({ code: "BAD_REQUEST", message: "It writes off a due raised after this day." });
       await tx.insert(dueSettlementsTable).values({ dueId: due.id, transactionId: input.transactionId, amount: fromPaise(take) });
       rest -= take;
     }

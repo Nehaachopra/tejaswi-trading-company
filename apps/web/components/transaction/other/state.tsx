@@ -165,7 +165,6 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
   const [day, setDay] = useState(() => (ed ? indiaDay(ed.dateTime) : indiaDay(new Date())));
   // (never before a loan it pays back: the day it was taken, given or, one added here, dated)
   const loanDays = [debitSettle, creditSettle].map((d) => (d.dueId !== null ? d.taken : d.adding ? d.dated : "")).filter((d) => d !== "");
-  const dayMin = [ed?.dayMin ?? "", ...loanDays].sort().at(-1) ?? "";
   const dayMax = ed?.dayMax ?? indiaDay(new Date());
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
   const [saveKey] = useState(() => crypto.randomUUID());
@@ -190,6 +189,24 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
   const value = Number(amount) || 0;
   const debit = ledgers?.find((l) => l.id === debitId);
   const credit = ledgers?.find((l) => l.id === creditId);
+  // a new bad debt: never more than the party owes us (their ledger, or a new one's 1 April balance), and dated on or
+  // after the last of their dues it writes off, oldest first
+  const newBadDebt = !ed && debit?.key === "badDebts";
+  const newOwed =
+    newCreditEntity?.input.kind === "party" && newCreditEntity.input.openingBalance?.side === "debit" ? newCreditEntity.input.openingBalance.amount : 0;
+  const owedCap = !newBadDebt ? null : credit ? (credit.balance.today.side === "debit" ? credit.balance.today.amount : 0) : newCreditEntity ? newOwed : null;
+  const badDebtDay = (() => {
+    if (!newBadDebt || !credit) return "";
+    let rest = Math.round(value * 100);
+    let last = "";
+    for (const d of credit.owedDues) {
+      if (rest <= 0) break;
+      last = d.day;
+      rest -= Math.round(d.left * 100);
+    }
+    return last;
+  })();
+  const dayMin = [ed?.dayMin ?? "", badDebtDay, ...loanDays].sort().at(-1) ?? "";
   // a new ledger's name a ledger already has (the server checks cash and banks too)
   const nameTaken = (name: string) => {
     const n = name.trim().toLowerCase();
@@ -251,9 +268,10 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
     creditIsBorrower ? settleCap(creditSettle) : inactiveCredit ? (ed?.credit.settles?.left ?? null) : null,
   ].filter((c): c is number => c !== null);
   const cap = caps.length > 0 ? Math.min(...caps) : null;
+  const overOwed = owedCap !== null && value > owedCap;
   // (a bad debt: never more than was left on the dues it wrote off)
   const most = ed?.most ?? null;
-  const overCap = (cap !== null && value > cap) || (most !== null && value > most);
+  const overCap = (cap !== null && value > cap) || (most !== null && value > most) || overOwed;
   // (an edit: never less than what's been paid back on a kept side's loan or due)
   const least = Math.max(lockedDebit ? (ed?.debit.paidBack ?? 0) : 0, lockedCredit ? (ed?.credit.paidBack ?? 0) : 0);
   const underLeast = value > 0 && value < least;
@@ -353,13 +371,18 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
 
   const stepName = (s: OtherStep) => (s === "debit" || s === "credit" ? t(s) : s === "amount" ? tc("q.amount") : t(`steps.${s}`));
   const missingOf = (s: OtherStep) => {
-    if (s === "details") return remarks.trim() === "" ? t("missing.remarks") : t("errors.beforeLoan", { day: dayWords(dayMin) });
+    if (s === "details")
+      return remarks.trim() === ""
+        ? t("missing.remarks")
+        : t(badDebtDay !== "" && badDebtDay === dayMin ? "errors.beforeDue" : "errors.beforeLoan", { day: dayWords(dayMin) });
     if (s === "credit" && sameNew) return t("errors.sameBoth");
     if (s === "credit" && newPartyOwesNothing) return t("errors.badDebtBalance");
     if (s === "credit" && sameLoan) return t("errors.sameLoan");
     if (s === "amount")
       return most !== null && value > most
         ? t("edit.onlyLeft", { amount: rupees(most) })
+        : overOwed
+          ? t("errors.onlyOwed", { amount: rupees(owedCap!) })
         : overCap
           ? t("loan.onlyCan", { amount: rupees(cap!) })
           : underLeast
