@@ -4,27 +4,34 @@ import { CircleAlert, History, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { ADD_BUTTON, FILTER_BAR, PAGE } from "~/components/ui/page-styles";
+import { FilterMenu } from "~/components/ui/filter-menu";
+import { FilterSearch } from "~/components/ui/filter-search";
+import { ADD_BUTTON, FILTER_BAR, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
 import { useGodownActions, useGodowns, useStockByGodown } from "~/providers/stock";
 
 import { chip } from "../../product/row-styles";
+import { productTitle } from "../../product/products/product-tile";
 import { AddGodownSheet } from "./add-godown-sheet";
 import { EditGodownSheet } from "./edit-godown-sheet";
 import { GodownCard } from "./godown-card";
 import { type MoveStart, MoveStockSheet } from "./move-stock-sheet";
 import { MovesSheet } from "./moves-sheet";
 
-const outline = `flex items-center gap-1.5 ${chip(false)}`;
+type Sort = "fewest";
 
-// /stock/godowns (Stock's Stock tile): a card per godown with the products it holds; Moves (and each product's Move) for
-// everyone, Add godown, Edit and Mark inactive for the admin
+// /stock/godowns (Stock's Stock tile): + Add godown (admin) and See moves on top; filters under the header (a godown,
+// Show inactive for the admin, most or fewest items first, a search of the items); then a card per godown with the
+// products it holds, each product's Move for everyone, Edit, Make main and Mark inactive for the admin
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations("stock.godowns");
   const tf = useTranslations("stock.form");
   const held = useStockByGodown();
   const [showInactive, setShowInactive] = useState(false);
+  const [godownPick, setGodownPick] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort | null>(null);
+  const [search, setSearch] = useState("");
   const read = useGodowns(showInactive);
   const { setActive, makeMain, refreshGodowns } = useGodownActions();
 
@@ -47,6 +54,30 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       products: [],
     }));
   const cards = held.stock ?? [];
+
+  // what's shown: the picked godown (or all), most or fewest items first (inactive ones last), and with a search only the
+  // godowns holding a matching item, with just those items
+  const query = search.trim().toLowerCase();
+  const matches = (g: (typeof cards)[number]) =>
+    query === ""
+      ? g.products
+      : g.products.filter((p) => [productTitle(p), p.categoryName, p.subCategoryName].some((v) => v.toLowerCase().includes(query)));
+  const byItems = (a: (typeof cards)[number], b: (typeof cards)[number]) =>
+    (sort === "fewest" ? a.productCount - b.productCount : b.productCount - a.productCount) || a.godownName.localeCompare(b.godownName);
+  const shown = [
+    ...[...cards].sort(byItems).map((g) => ({ g, isActive: true })),
+    ...(showInactive ? inactive.map((g) => ({ g, isActive: false })) : []),
+  ]
+    .filter(({ g }) => godownPick === null || g.godownId === godownPick)
+    .map((c) => ({ ...c, products: matches(c.g) }))
+    .filter((c) => query === "" || c.products.length > 0);
+  const godownOptions = [...cards, ...(showInactive ? inactive : [])].map((g) => ({ key: g.godownId, label: g.godownName }));
+
+  // hiding the inactive godowns lets go of a picked inactive one
+  function toggleInactive() {
+    if (showInactive && inactive.some((g) => g.godownId === godownPick)) setGodownPick(null);
+    setShowInactive((v) => !v);
+  }
 
   // mark a godown inactive or active again
   async function toggleActive(godownId: string, name: string, makeActive: boolean) {
@@ -84,28 +115,36 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* Add godown (admin) */}
-      {isAdmin && (
-        <button type="button" onClick={() => setAdding(true)} className={ADD_BUTTON}>
-          <Plus className="size-5" aria-hidden /> {t("add")}
-        </button>
-      )}
-
-      {/* Moves, and Show inactive for the admin, under the header while the list scrolls */}
-      <div className={`mt-3 ${FILTER_BAR}`}>
-        <button type="button" onClick={() => setHistory(true)} className={outline}>
-          <History className="size-4" aria-hidden /> {t("moves")}
-        </button>
+      {/* + Add godown (admin) and See moves: full width and one under the other on a phone */}
+      <div className="flex flex-col gap-2 sm:flex-row">
         {isAdmin && (
-          <button
-            type="button"
-            aria-pressed={showInactive}
-            onClick={() => setShowInactive((v) => !v)}
-            className={chip(showInactive)}
-          >
-            {t("showInactive")}
+          <button type="button" onClick={() => setAdding(true)} className={ADD_BUTTON}>
+            <Plus className="size-5" aria-hidden /> {t("add")}
           </button>
         )}
+        <button type="button" onClick={() => setHistory(true)} className={QUIET_BUTTON}>
+          <History className="size-4" aria-hidden /> {t("seeMoves")}
+        </button>
+      </div>
+
+      {/* the filters, under the header while the list scrolls; on a phone they scroll sideways */}
+      <div className={`mt-3 ${FILTER_BAR}`}>
+        <div className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
+          <FilterMenu label={t("godown")} allLabel={t("allGodowns")} value={godownPick} options={godownOptions} onPick={setGodownPick} />
+          {isAdmin && (
+            <button type="button" aria-pressed={showInactive} onClick={toggleInactive} className={`shrink-0 ${chip(showInactive)}`}>
+              {t("showInactive")}
+            </button>
+          )}
+          <FilterMenu
+            label={t("sort")}
+            allLabel={t("mostItems")}
+            value={sort}
+            options={[{ key: "fewest" as const, label: t("fewestItems") }]}
+            onPick={setSort}
+          />
+          <FilterSearch label={t("search")} value={search} onChange={setSearch} />
+        </div>
       </div>
 
       {/* the godown cards */}
@@ -119,33 +158,23 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
         </p>
       ) : cards.length + inactive.length === 0 ? (
         <p className="mt-16 text-center text-ivory/70">{isAdmin ? t("emptyAdmin") : t("empty")}</p>
+      ) : shown.length === 0 ? (
+        <p className="mt-16 text-center text-ivory/70">{t("noMatch")}</p>
       ) : (
         <div className="mt-4 flex flex-col gap-3">
-          {cards.map((g) => (
+          {shown.map(({ g, isActive, products }) => (
             <GodownCard
               key={g.godownId}
               godown={g}
-              isActive
+              shown={products}
+              isActive={isActive}
               isAdmin={isAdmin}
               onEdit={() => setEditing(g.godownId)}
-              onToggleActive={() => void toggleActive(g.godownId, g.godownName, false)}
+              onToggleActive={() => void toggleActive(g.godownId, g.godownName, !isActive)}
               onMakeMain={() => void moveMain(g.godownId, g.godownName)}
               onMove={(productId) => setMoving({ fromGodownId: g.godownId, productId })}
             />
           ))}
-          {showInactive &&
-            inactive.map((g) => (
-              <GodownCard
-                key={g.godownId}
-                godown={g}
-                isActive={false}
-                isAdmin={isAdmin}
-                onEdit={() => setEditing(g.godownId)}
-                onToggleActive={() => void toggleActive(g.godownId, g.godownName, true)}
-                onMakeMain={() => undefined}
-                onMove={() => undefined}
-              />
-            ))}
         </div>
       )}
 

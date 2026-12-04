@@ -60,10 +60,14 @@ function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; c
   );
 }
 
-// one godown: a header (name, how many pack sizes, its tags, the admin's ⋯ menu) that opens and closes
+// a tag beside the godown's name (Main, Owned or Rented, Being counted, Inactive)
+const tag = "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";
+
+// one godown: a header (name and tags, how many items and how much in all, the admin's ⋯ menu) that opens and closes
 // the products it holds
 export function GodownCard({
   godown,
+  shown,
   isActive,
   isAdmin,
   onEdit,
@@ -72,6 +76,8 @@ export function GodownCard({
   onMove,
 }: {
   godown: GodownStock;
+  // the products a search left (the header still counts all of them)
+  shown: GodownProduct[];
   isActive: boolean;
   isAdmin: boolean;
   onEdit: () => void;
@@ -80,7 +86,10 @@ export function GodownCard({
   onMove: (productId: string) => void;
 }) {
   const t = useTranslations("stock.godowns");
+  const tf = useTranslations("stock.form");
   const [open, setOpen] = useState(true);
+  // every pack size's quantity in it, added up
+  const quantity = godown.products.reduce((sum, p) => sum + p.packs.reduce((q, k) => q + k.quantity, 0), 0);
   const bodyId = `godown-${godown.godownId}`;
   // a godown holding stock, or being counted, can't be made inactive; the menu says why
   // (nor can the main godown: another is made main first)
@@ -89,27 +98,37 @@ export function GodownCard({
   return (
     <section
       className={cn(
-        "rounded-control border",
+        "overflow-hidden rounded-control border",
         isActive ? "on-ivory border-ivory bg-ivory text-chestnut" : "border-dashed border-ivory/60 text-ivory",
       )}
     >
-      {/* the header: tap to open or close; the ⋯ menu beside it */}
-      <header className="flex items-center gap-2 p-2 pl-4">
+      {/* the header: the name and its tags, then how many items and how much in all; tap to open or close, the ⋯ menu
+          before the arrow */}
+      <header className="flex items-center gap-2 py-3 pl-4 pr-2">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((v) => !v)}
           disabled={!isActive}
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 text-left"
         >
-          <h2 className="truncate font-heading text-xl font-bold leading-7">{godown.godownName}</h2>
-          <span className="tabular shrink-0 text-sm opacity-70">{t("products", { count: godown.productCount })}</span>
-          {/* the main godown: returned items go into it */}
-          {godown.isMain && <span className="shrink-0 rounded-control border border-chestnut px-2 py-0.5 text-xs font-semibold">{t("main")}</span>}
-          {godown.beingCounted && <span className="shrink-0 rounded-control bg-chestnut px-2 py-0.5 text-xs font-medium text-ivory">{t("beingCounted")}</span>}
-          {!isActive && <span className="shrink-0 rounded-control border border-current px-2 py-0.5 text-xs">{t("inactive")}</span>}
-          {isActive && <ChevronDown className={cn("ml-auto size-5 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />}
+          <span className="flex flex-wrap items-center gap-2">
+            <h2 className="min-w-0 truncate font-heading text-xl font-bold leading-7">{godown.godownName}</h2>
+            {/* the main godown: returned items go into it */}
+            {godown.isMain && <span className={tag}>{t("main")}</span>}
+            <span className={tag}>{tf(godown.ownership)}</span>
+            {godown.beingCounted && <span className={tag}>{t("beingCounted")}</span>}
+            {!isActive && <span className={tag}>{t("inactive")}</span>}
+          </span>
+          <span className="flex gap-4 text-sm">
+            <span>
+              <b className="tabular">{godown.productCount.toLocaleString("en-IN")}</b> {t("items", { count: godown.productCount })}
+            </span>
+            <span>
+              <b className="tabular">{quantity.toLocaleString("en-IN")}</b> {t("quantity")}
+            </span>
+          </span>
         </button>
         {isAdmin && (
           <Menu plain
@@ -158,16 +177,21 @@ export function GodownCard({
             )}
           </Menu>
         )}
+        {isActive && (
+          <button type="button" tabIndex={-1} aria-hidden onClick={() => setOpen((v) => !v)} className="grid size-11 shrink-0 place-items-center">
+            <ChevronDown className={cn("size-5 transition-transform", open && "rotate-180")} />
+          </button>
+        )}
       </header>
 
       {/* the products it holds */}
       {isActive && open && (
         <div id={bodyId} className="border-t border-chestnut/15 p-3">
-          {godown.products.length === 0 ? (
+          {shown.length === 0 ? (
             <p className="py-4 text-center text-sm text-chestnut/70">{t("emptyGodown")}</p>
           ) : (
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {godown.products.map((group) => (
+              {shown.map((group) => (
                 <GodownProductCard key={group.key} group={group} canMove={!godown.beingCounted} onMove={onMove} />
               ))}
             </ul>

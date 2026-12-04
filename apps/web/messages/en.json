@@ -438,14 +438,12 @@
     "godowns": {
       "title": "Godowns",
       "add": "Add godown",
-      "moves": "Moves",
       "showInactive": "Show inactive",
       "loading": "Loading godowns",
       "loadError": "Couldn't load the godowns. Check your connection and try again.",
       "empty": "No godowns yet.",
       "emptyAdmin": "No godowns yet. Add the first one.",
       "emptyGodown": "Nothing in this godown yet.",
-      "products": "{count, plural, one {# pack size} other {# pack sizes}}",
       "beingCounted": "Being counted",
       "inactive": "Inactive",
       "menu": "Godown options",
@@ -467,7 +465,17 @@
       },
       "main": "Main",
       "makeMain": "Make main",
-      "isMainNow": "Make another godown main first"
+      "isMainNow": "Make another godown main first",
+      "seeMoves": "See moves",
+      "godown": "Godown",
+      "allGodowns": "All godowns",
+      "sort": "Sort",
+      "mostItems": "Most items",
+      "fewestItems": "Fewest items",
+      "search": "Search items",
+      "items": "{count, plural, one {item} other {items}}",
+      "quantity": "quantity",
+      "noMatch": "No items match your search."
     },
     "form": {
       "addTitle": "Add godown",
