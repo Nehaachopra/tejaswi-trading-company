@@ -55,3 +55,4 @@ export const othersTable = pgTable("others", {
 export type OthersType = typeof othersTable.$inferSelect;
 
 export type InsertOthersType = typeof othersTable.$inferInsert;
+

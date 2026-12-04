@@ -24,13 +24,15 @@ import { useParty } from "~/providers/accounts";
 import { useLenders } from "~/providers/entities";
 
 import { SignedAmount } from "../../account/signed-amount";
-import { HeadEdit } from "../pickers/ledger-picker";
 import { PartyFace } from "../pickers/party-finder";
 import { Field, FieldRows, SECTION_TITLE } from "../../account/party/party-fields";
 
 import { pickRow } from "../shared/form-basics";
+import { ledgerName } from "../shared/ledger-name";
+import { NameAndType } from "../shared/name-and-type";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
+import { RenameLedgerPopup } from "../shared/ledger-name-popup";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
 import { NewLoanPart, SettleLoanPart } from "./lender-loan";
@@ -52,13 +54,6 @@ type Entity = (typeof ENTITIES)[number];
 // a lender: a bank or NBFC (each in the lenders table), or an individual (any party, as a receipt's loan allows)
 const LENDER_TYPES = ["bank", "nbfc", "individual"] as const;
 type LenderType = (typeof LENDER_TYPES)[number];
-
-// a new ledger's name: letters, digits, spaces and & . - ( ) / only, up to 150 (ledgers.name)
-const ledgerName = (raw: string) =>
-  raw
-    .replace(/[^\p{L}\p{N} &.\-()/]/gu, "")
-    .replace(/\s{2,}/g, " ")
-    .slice(0, 150);
 
 // which entity a ledger belongs to, by the sub-group it sits in (none: one of our own heads; a landlord's is never listed)
 const entityOf = (l: { masterKey: string | null; referenceId: string | null }): Entity | "landlord" | null =>
@@ -136,11 +131,14 @@ export function JournalLedgerSearch({
     creditSettle,
     setCreditSettle,
     markStarted,
+    edited: saved,
     newDebit,
     newDebitEntity,
     debitLender,
     debitLoanAccount,
   } = useOtherEntry();
+  // an edit: a plain ledger the saved entry made (it shows "New"; moving away from it deletes it on Save if unused)
+  const madeBefore = (id: string) => !!saved && [saved.debit, saved.credit].some((x) => x.madeHere && x.ledgerId === id);
   // the credit: never the debit's new ledger or new entity (the debit takes anything; the credit's Next checks again)
   const otherNew = side === "credit" ? newDebit : null;
   const otherNewEntity = side === "credit" ? newDebitEntity : null;
@@ -650,22 +648,20 @@ export function JournalLedgerSearch({
         </Sheet>
       )}
 
-      {/* a new one saved: its name with its type beside, "new" on the right, then Edit and Change */}
+      {/* a new one saved: its name with its type and "New" in chips beside it, then Edit and Change */}
       {made && (
         <PickedCard
-          aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
           onEdit={editNew}
           onChange={change}
         >
-          <NameAndType name={made.name} type={made.head ? th(made.head) : ""} />
+          <NameAndType name={made.name} type={[...(made.head ? [th(made.head)] : []), t("newTag")]} />
         </PickedCard>
       )}
 
       {/* an entity added in its popup, not saved yet: its name (a lender's branch under it), "new" on the right, then
-          Edit (the popup again, as typed) and Change */}
+          Edit (the popup again, as typed) and Change; "New" in its chips */}
       {madeEntity && (
         <PickedCard
-          aside={<span className="shrink-0 text-xs opacity-80">{t("newTag")}</span>}
           onEdit={() => setEntityForm({ entity: madeEntity.entity, id: "pending" })}
           onChange={change}
         >
@@ -676,7 +672,7 @@ export function JournalLedgerSearch({
               {...faceOf(madeEntity)}
               head={head ? th(head) : undefined}
               types={[]}
-              labels={[individual ? tl("lenders.individual") : borrower ? t("entities.borrower") : t(`entities.${madeEntity.entity}`)]}
+              labels={[individual ? tl("lenders.individual") : borrower ? t("entities.borrower") : t(`entities.${madeEntity.entity}`), t("newTag")]}
             />
           ) : (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -687,6 +683,7 @@ export function JournalLedgerSearch({
                     ? tl(`lenders.${madeEntity.input.lender.type}`)
                     : t(`entities.${madeEntity.entity}`),
                   ...(head ? [th(head)] : []),
+                  t("newTag"),
                 ]}
               />
               {madeEntity.sub && (
@@ -708,7 +705,7 @@ export function JournalLedgerSearch({
               entityOf(picked) && entityOf(picked) !== "landlord"
                 ? () => setEntityForm({ entity: entityOf(picked) as Entity, id: picked.referenceId! })
                 : picked.custom
-                  ? () => setEditingName((on) => !on)
+                  ? () => setEditingName(true)
                   : undefined
             }
             onChange={change}
@@ -748,18 +745,21 @@ export function JournalLedgerSearch({
                 name={nameOf(picked)}
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
+                newTag={madeBefore(picked.id) ? t("newTag") : undefined}
               />
             )}
           </PickedCard>
+          {/* Edit on a ledger the admin named: its name in a popup, as + New ledger has it */}
           {editingName && (
-            <HeadEdit
+            <RenameLedgerPopup
               ledgerId={picked.id}
               name={nameOf(picked)}
+              taken={nameTaken}
               onSaved={() => {
                 setEditingName(false);
                 void refreshLedgers();
               }}
-              onCancel={() => setEditingName(false)}
+              onClose={() => setEditingName(false)}
             />
           )}
         </>
@@ -871,24 +871,6 @@ export function JournalLedgerSearch({
   );
 }
 
-// a picked ledger as a payment's Paid to shows a party: its name, bold, with its master in a small outlined chip beside
-// (more than one: the entity's own kind, then the Type)
-export function NameAndType({ name, type }: { name: string; type: string | string[] }) {
-  const chips = (Array.isArray(type) ? type : [type]).filter(Boolean);
-  return (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="flex items-center gap-2">
-        <span className="min-w-0 truncate font-heading text-base font-bold">{name}</span>
-        {chips.map((c) => (
-          <span key={c} className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
-            {c}
-          </span>
-        ))}
-      </span>
-    </span>
-  );
-}
-
 // a picked ledger as a payment's Paid to shows it, its master in the chip: a party with
 // short name, full name, phone and town; a bank or NBFC with its name and branch; any other ledger its name alone
 function PickedAccount({
@@ -898,8 +880,11 @@ function PickedAccount({
   extra,
   edited,
   kind,
+  newTag,
 }: {
   ledger: { masterKey: string | null; referenceId: string | null };
+  // a plain ledger the entry being edited made: "New" in a chip after its Type
+  newTag?: string;
   // the chip's word in place of its types (a transporter)
   kind?: string;
   name: string;
@@ -970,11 +955,11 @@ function PickedAccount({
   if (extra)
     return (
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <NameAndType name={name} type={master} />
+        <NameAndType name={name} type={newTag ? [master, newTag] : master} />
         {extra}
       </span>
     );
-  return <NameAndType name={name} type={master} />;
+  return <NameAndType name={name} type={newTag ? [master, newTag] : master} />;
 }
 
 // a party's face: names, phone and town

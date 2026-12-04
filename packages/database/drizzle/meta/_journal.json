@@ -421,6 +421,13 @@
       "when": 1796276788375,
       "tag": "0059_icy_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796372647231,
+      "tag": "0060_bizarre_toro",
+      "breakpoints": true
     }
   ]
 }

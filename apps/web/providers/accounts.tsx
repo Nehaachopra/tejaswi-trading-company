@@ -63,6 +63,12 @@ export function useLedgerActions() {
   };
 }
 
+// whether a ledger already has this name (cash and banks too), asked fresh each time: a new ledger's popup checks it
+export function useLedgerNameUsed() {
+  const utils = trpc.useUtils();
+  return (name: string) => utils.transactions.other.nameUsed.fetch({ name }, { staleTime: 0 });
+}
+
 // the opening balances sheet and its save
 export function useOpening() {
   return {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -8,13 +8,15 @@ import { CopyButton } from "~/components/ui/copy-button";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { PAGE } from "~/components/ui/page-styles";
 import { rupees } from "~/lib/format";
+import { NEW_TRANSACTION_HREF } from "~/components/shell/nav-items";
 import { useOtherVoucher } from "~/providers/saved";
 
 // /history/[id]/edit/done for an Others entry, as an edited deposit's: Edit successful, its transaction ID with its
-// copy button, its amount as on a new one's success card, and back to it in History
+// copy button, its amount as on a new one's success card, and on to a new transaction
 export function OtherEditSuccess({ id }: { id: string }) {
   const te = useTranslations("transactions.other.edit");
   const tc = useTranslations("transactions.chat");
+  const tn = useTranslations("shell.nav");
   const read = useOtherVoucher(id);
   const v = read.voucher;
 
@@ -53,12 +55,12 @@ export function OtherEditSuccess({ id }: { id: string }) {
             <span className="shrink-0 font-heading text-xl font-bold">{rupees(v.total)}</span>
           </p>
 
-          {/* back to it in History */}
+          {/* on to the next one */}
           <Link
-            href={`/history/${id}`}
+            href={NEW_TRANSACTION_HREF}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 sm:w-auto"
           >
-            {te("view")} <ArrowRight className="size-5" strokeWidth={2.5} aria-hidden />
+            <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {tn("newTransaction")}
           </Link>
         </section>
       )}

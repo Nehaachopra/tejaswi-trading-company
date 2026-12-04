@@ -35,6 +35,8 @@ const sideForEditModel = z.object({
   head: z.string(),
   as: z.enum(["lender", "individual", "borrower"]).nullable(),
   made: loanTermsModel.nullable(),
+  // a plain ledger this entry made (moving away from it deletes it, if nothing else used it)
+  madeHere: z.boolean(),
   settles: z.object({ dueId: idModel, left: z.number() }).nullable(),
   locked: z.boolean(),
   paidBack: z.number(),

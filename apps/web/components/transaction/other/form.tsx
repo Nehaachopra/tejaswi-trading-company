@@ -89,7 +89,7 @@ export function OtherEntryView({ title }: { title?: string }) {
       <ConfirmDialog
         open={asking !== null}
         tone="danger"
-        title={asking ? te(`confirm.${asking.step as "debit"}`) : ""}
+        title={te("confirm")}
         body={
           asking && (
             <span className="tabular flex flex-wrap items-baseline justify-between gap-x-4">

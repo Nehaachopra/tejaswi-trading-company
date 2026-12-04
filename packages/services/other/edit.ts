@@ -110,6 +110,8 @@ export default class OtherEditService {
       .from(dueSettlementsTable)
       .innerJoin(duesTable, eq(duesTable.id, dueSettlementsTable.dueId))
       .where(eq(dueSettlementsTable.transactionId, t.id));
+    // the plain ledgers this entry made with + Add new ledger
+    const madeLedgers = (await q.select({ ledgerId: ledgersTable.id }).from(ledgersTable).where(eq(ledgersTable.madeByTransactionId, t.id))).map((m) => m.ledgerId);
     // the due on a side's ledger (its party or lender)
     const on = (side: Side) => (d: Due) => {
       const l = loaded[side];
@@ -139,6 +141,8 @@ export default class OtherEditService {
         head: place.head,
         as,
         made: kind === "journal" && madeDue ? termsOf(madeDue) : null,
+        // made by this entry (its "New" chip in the form)
+        madeHere: madeLedgers.includes(l.id),
         settles: settles ? { dueId: settles.id, left: (await this.leftWithout(q, settles.id, t.id)) / 100 } : null,
         // fixed: a loan made that something else names; an old due's due; both sides of a bad debt (Bad debts and the
         // party whose dues it wrote off)
@@ -149,6 +153,27 @@ export default class OtherEditService {
       };
     };
     return { debit: await sideOf("debit"), credit: await sideOf("credit") };
+  }
+
+  // a ledger this entry made and left: its own lines from this entry (posted and taken back, so nothing on balance)
+  // and the ledger itself go, only when no other transaction has a line on it (its opening balance counts). Anything
+  // else that names it keeps it, as it is
+  private async dropIfUnused(tx: Tx, transactionId: string, ledgerId: string) {
+    const [other] = await tx
+      .select({ id: ledgerEntriesTable.id })
+      .from(ledgerEntriesTable)
+      .where(and(eq(ledgerEntriesTable.ledgerId, ledgerId), ne(ledgerEntriesTable.transactionId, transactionId)))
+      .limit(1);
+    if (other) return;
+    try {
+      // (a savepoint: a refusal leaves the rest of the edit as it is)
+      await tx.transaction(async (sp) => {
+        await sp.delete(ledgerEntriesTable).where(and(eq(ledgerEntriesTable.ledgerId, ledgerId), eq(ledgerEntriesTable.transactionId, transactionId)));
+        await sp.delete(ledgersTable).where(eq(ledgersTable.id, ledgerId));
+      });
+    } catch {
+      // something else still names it: kept
+    }
   }
 
   // the one being edited, as its form opens it
@@ -285,8 +310,12 @@ export default class OtherEditService {
         rest -= take;
       }
 
-      // the edit log: what changed, from what to what
+      // a plain ledger this entry made and no longer uses: deleted, unless something else has used it
       const now = await this.load(tx, t.id, false);
+      const made = await tx.select({ ledgerId: ledgersTable.id }).from(ledgersTable).where(eq(ledgersTable.madeByTransactionId, t.id));
+      for (const m of made) if (m.ledgerId !== now.debit.id && m.ledgerId !== now.credit.id) await this.dropIfUnused(tx, t.id, m.ledgerId);
+
+      // the edit log: what changed, from what to what
       const [madeAfter] = await tx.select().from(duesTable).where(eq(duesTable.transactionId, t.id));
       const after = {
         date: indiaDay(other.dateTime),

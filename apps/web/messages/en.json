@@ -1983,6 +1983,7 @@
       "newTag": "New",
       "accountType": "Account type",
       "newLedgerTitle": "New ledger",
+      "editLedgerTitle": "Edit ledger",
       "addLedger": "Add new ledger",
       "newDebit": "New debit account",
       "newCredit": "New credit account",
@@ -2029,11 +2030,7 @@
         "loadFailed": "Couldn't load it. Check the connection and try again.",
         "cancelled": "Can't edit: it's cancelled.",
         "save": "Save changes",
-        "confirm": {
-          "debit": "Change debit account?",
-          "credit": "Change credit account?",
-          "amount": "Change amount?"
-        },
+        "confirm": "Do you want these changes?",
         "confirmYes": "Yes, save",
         "confirmNo": "Go back",
         "lockedPaid": "Part paid back, can't be changed.",

@@ -1,0 +1,3 @@
+ALTER TABLE "ledgers" ADD COLUMN "made_by_transaction_id" uuid;--> statement-breakpoint
+ALTER TABLE "ledgers" ADD CONSTRAINT "ledgers_made_by_transaction_id_transactions_id_fk" FOREIGN KEY ("made_by_transaction_id") REFERENCES "public"."transactions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "ledgers_made_by_transaction_id_idx" ON "ledgers" USING btree ("made_by_transaction_id");

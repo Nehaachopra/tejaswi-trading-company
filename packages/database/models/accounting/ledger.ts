@@ -7,6 +7,7 @@ import { ledgerTransactionTypeEnum, tdsTypeEnum } from "../../utils/common/enum"
 
 import { ledgerGroupsTable } from "./ledger-group";
 import { ledgerMastersTable } from "./ledger-master";
+import { transactionsTable } from "../transaction/transaction";
 import { index } from "drizzle-orm/pg-core";
 import { uniqueIndex } from "drizzle-orm/pg-core";
 import { check } from "drizzle-orm/pg-core";
@@ -37,6 +38,12 @@ export const ledgersTable = pgTable(
     // an expense head's TDS (rent, contract work, brokerage); its payments then name who was paid
     tdsType: tdsTypeEnum("tds_type"),
 
+    // the Others entry whose + Add new ledger made this plain ledger: an edit that moves away from it deletes it,
+    // as long as nothing else has used it
+    madeByTransactionId: uuid("made_by_transaction_id").references(() => transactionsTable.id, {
+      onDelete: "set null",
+    }),
+
     // total of every entry, post-dated ones included, kept in step with each entry in the
     // same database transaction; "as of today" leaves out entries dated after today
     balance: money("balance").notNull(),
@@ -52,6 +59,7 @@ export const ledgersTable = pgTable(
   (table) => [
     index("ledgers_ledger_group_id_idx").on(table.ledgerGroupId),
     index("ledgers_ledger_master_id_idx").on(table.ledgerMasterId),
+    index("ledgers_made_by_transaction_id_idx").on(table.madeByTransactionId),
     // one ledger per party under a master (e.g. one debtor ledger and one creditor ledger)
     uniqueIndex("ledgers_master_reference_unique")
       .on(table.ledgerMasterId, table.referenceTable, table.referenceId)

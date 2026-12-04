@@ -18,11 +18,13 @@ import { fieldClass } from "~/components/ui/card-form";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import { useLedgerActions, usePickableLedgers } from "~/providers/accounts";
+import { usePickableLedgers } from "~/providers/accounts";
 import type { RouterInputs, RouterOutputs } from "@repo/trpc/client";
 
 import { useLedgerName } from "../../account/ledger-name";
 import { SignedAmount } from "../../account/signed-amount";
+import { NewLedgerPopup } from "../shared/ledger-name-popup";
+import { NameAndType } from "../shared/name-and-type";
 import { PickedCard } from "../shared/picked-card";
 import { PartyPick } from "./party-finder";
 
@@ -315,6 +317,7 @@ export function LedgerSearch({
   onEdit?: () => void;
 }) {
   const t = useTranslations("transactions.picker");
+  const to = useTranslations("transactions.other");
   const tc = useTranslations("common");
   const nameOf = useLedgerName();
   const [search, setSearch] = useState("");
@@ -403,7 +406,7 @@ export function LedgerSearch({
           own under it, both in words (someone new has theirs beside the card's name, over their details) */}
       {!listing && value !== null && value.kind !== "party" && (
         <PickedCard
-          oneLine={!(value.kind === "ledger" && value.ledger.party)}
+          oneLine={value.kind === "ledger" && !value.ledger.party}
           aside={
             value.kind === "ledger" && value.ledger.party && asideOf ? (
               asideOf(value.ledger, true)
@@ -411,7 +414,8 @@ export function LedgerSearch({
               <PartyOwes ledger={value.ledger} owedBy={owedBy} picked />
             ) : undefined
           }
-          onEdit={onEdit}
+          // (a new one: its popup again, the name in the box)
+          onEdit={value.kind === "new" ? () => setAdding(value.name) : onEdit}
           onChange={
             locked
               ? undefined
@@ -423,10 +427,11 @@ export function LedgerSearch({
         >
           {value.kind === "ledger" && value.ledger.party ? (
             <PartyPick ledger={value.ledger} party={value.ledger.party} />
+          ) : value.kind === "new" ? (
+            // a new one, as Others shows its new ledger: the name, "New" in the chip beside it
+            <NameAndType name={value.name} type={to("newTag")} />
           ) : (
-            <span className="min-w-0 flex-1 truncate font-semibold">
-              {value.kind === "ledger" ? nameOf(value.ledger) : `${value.name} · ${t("new")}`}
-            </span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(value.ledger)}</span>
           )}
         </PickedCard>
       )}
@@ -493,106 +498,30 @@ export function LedgerSearch({
                     <Plus className="size-4" aria-hidden /> {t("newParty")}
                   </button>
                 )}
-                {!addParty &&
-                  (adding !== null ? (
-                    <div className="flex w-full gap-2">
-                      <input
-                        autoFocus
-                        value={adding}
-                        maxLength={150}
-                        onChange={(e) => setAdding(e.target.value)}
-                        placeholder={t("newName")}
-                        className={cn("min-h-11 min-w-0 flex-1 px-3 text-base", fieldClass(false))}
-                      />
-                      <button
-                        type="button"
-                        disabled={adding.trim() === ""}
-                        onClick={() => pick({ kind: "new", name: adding.trim() })}
-                        className="min-h-11 shrink-0 rounded-control bg-chestnut px-3 text-sm font-semibold text-ivory disabled:opacity-40"
-                      >
-                        {t("useNew")}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setAdding(search.trim())}
-                      className={ADD_ON_IVORY}
-                    >
-                      <Plus className="size-4" aria-hidden /> {t("newLedger")}
-                    </button>
-                  ))}
+                {/* + New ledger: Others' New ledger popup, its name box starting with what was searched */}
+                {!addParty && (
+                  <button
+                    type="button"
+                    onClick={() => setAdding(search.trim())}
+                    className={ADD_ON_IVORY}
+                  >
+                    <Plus className="size-4" aria-hidden /> {t("newLedger")}
+                  </button>
+                )}
                 {besideNew}
               </div>
             )}
           </div>
         </>
       )}
-    </div>
-  );
-}
 
-// an expense head of our own, its name changed right where it's picked; built-in heads keep theirs
-export function HeadEdit({
-  ledgerId,
-  name,
-  onSaved,
-  onCancel,
-}: {
-  ledgerId: string;
-  name: string;
-  onSaved: (name: string) => void;
-  onCancel: () => void;
-}) {
-  const t = useTranslations("transactions.picker");
-  const tc = useTranslations("transactions.chat");
-  const tf = useTranslations("accounts.party.form");
-  const { update, refreshAccounts } = useLedgerActions();
-  const [typed, setTyped] = useState(name);
-  const [failed, setFailed] = useState(false);
-
-  async function save() {
-    if (typed.trim() === "") return;
-    setFailed(false);
-    try {
-      const saved = await update.mutateAsync({ id: ledgerId, name: typed.trim() });
-      refreshAccounts();
-      onSaved(saved.name);
-    } catch {
-      setFailed(true);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <input
-        autoFocus
-        value={typed}
-        maxLength={150}
-        aria-label={t("edit")}
-        onChange={(e) => setTyped(e.target.value)}
-        className={cn("min-h-11 min-w-0 px-3 text-base sm:w-80", fieldClass(typed.trim() === ""))}
-      />
-      {failed && <p className="text-sm text-danger">{t("headTaken")}</p>}
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-11 rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut"
-        >
-          {tc("oldLoanCancel")}
-        </button>
-        <button
-          type="button"
-          data-recheck
-
-          onClick={() => void save()}
-          disabled={update.isPending}
-          className="min-h-11 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory disabled:opacity-60"
-        >
-          {tf("saveDetails")}
-        </button>
-      </div>
+      {adding !== null && (
+        <NewLedgerPopup
+          start={adding}
+          onUse={(name) => pick({ kind: "new", name })}
+          onClose={() => setAdding(null)}
+        />
+      )}
     </div>
   );
 }

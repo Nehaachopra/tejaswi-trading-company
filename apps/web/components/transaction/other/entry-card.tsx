@@ -12,7 +12,8 @@ import { cn } from "~/lib/utils";
 
 import { fieldRow, input } from "../shared/form-basics";
 import { PickedCard } from "../shared/picked-card";
-import { JournalLedgerSearch, NameAndType } from "./ledger-search";
+import { NameAndType } from "../shared/name-and-type";
+import { JournalLedgerSearch } from "./ledger-search";
 import { useOtherEntry } from "./state";
 
 // the ledger debited: any (the credit's Next says when both are the same); one picked from the list moves on by itself; a new one waits for its head

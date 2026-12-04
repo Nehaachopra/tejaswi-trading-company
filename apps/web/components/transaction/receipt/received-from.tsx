@@ -31,7 +31,8 @@ import { PartyEdit } from "../../account/party/party-sheet";
 import { emptyLender, LenderEdit, LenderFields } from "../loans/lender-fields";
 import { NewPartySave } from "../loans/new-party-save";
 import { OldLoanWho } from "../loans/old-loan-form";
-import { HeadEdit, LedgerSearch, type Pickable } from "../pickers/ledger-picker";
+import { LedgerSearch, type Pickable } from "../pickers/ledger-picker";
+import { RenameLedgerPopup } from "../shared/ledger-name-popup";
 import { PartyPick } from "../pickers/party-finder";
 import { FailNote } from "../shared/bank-mode";
 import { PartyEditor } from "../shared/party-editor";
@@ -346,7 +347,7 @@ export function FromPicker() {
           isAdmin &&
           from?.kind === "ledger" &&
           (from.ledger.party || (ownLedger && from.ledger.key === null))
-            ? () => setEditingFrom((on) => !on)
+            ? () => setEditingFrom(true)
             : undefined
         }
         // an edit (History): who it came from stays, only their details change
@@ -355,7 +356,7 @@ export function FromPicker() {
         placeholder={fromParty ? tc("hints.from") : tpf("searchLedger")}
       />
 
-      {/* what's picked, changed right here: a party's details, or the name of a ledger of our own */}
+      {/* what's picked, changed right here: a party's details, or the name of a ledger of our own (in a popup) */}
       {editingFrom && from?.kind === "ledger" && from.ledger.party && (
         <PartyEditor
           rows
@@ -365,14 +366,14 @@ export function FromPicker() {
         />
       )}
       {editingFrom && from?.kind === "ledger" && !from.ledger.party && (
-        <HeadEdit
+        <RenameLedgerPopup
           ledgerId={from.ledger.id}
           name={nameOf(from.ledger)}
           onSaved={(name) => {
             setEditingFrom(false);
             setFrom({ kind: "ledger", ledger: { ...from.ledger, name } });
           }}
-          onCancel={() => setEditingFrom(false)}
+          onClose={() => setEditingFrom(false)}
         />
       )}
 

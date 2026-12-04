@@ -26,7 +26,8 @@ import {
   PartyFields,
   type PartyDraft,
 } from "../../account/party/party-fields";
-import { HeadEdit, LedgerSearch, type Pickable } from "../pickers/ledger-picker";
+import { LedgerSearch, type Pickable } from "../pickers/ledger-picker";
+import { RenameLedgerPopup } from "../shared/ledger-name-popup";
 import { LenderEdit } from "../loans/lender-fields";
 import { PartySearchView } from "../shared/customer-stage";
 import { PartyEditor } from "../shared/party-editor";
@@ -308,7 +309,7 @@ export function ToPicker() {
           canAdd: isAdmin,
           // an edit (History): who was paid stays, only their details change
           locked: editing,
-          onEdit: isAdmin && picked?.party ? () => setEditingTo((on) => !on) : undefined,
+          onEdit: isAdmin && picked?.party ? () => setEditingTo(true) : undefined,
           placeholder: tc("hints.from"),
           asideOf: kind === "loanGiven" ? loanDueOf : undefined,
         }}
@@ -387,7 +388,7 @@ export function ToPicker() {
           isAdmin &&
           to?.kind === "ledger" &&
           (to.ledger.party || (kind === "expense" && to.ledger.key === null))
-            ? () => setEditingTo((on) => !on)
+            ? () => setEditingTo(true)
             : undefined
         }
         addParty={toParty}
@@ -396,7 +397,7 @@ export function ToPicker() {
         placeholder={toParty ? tc("hints.from") : t("searchLedger")}
       />
 
-      {/* what's picked, changed right here: a party's details, or the name of an expense head of our own */}
+      {/* what's picked, changed right here: a party's details, or the name of an expense head of our own (in a popup) */}
       {editingTo && to?.kind === "ledger" && to.ledger.party && (
         <PartyEditor
           rows
@@ -406,14 +407,14 @@ export function ToPicker() {
         />
       )}
       {editingTo && to?.kind === "ledger" && !to.ledger.party && (
-        <HeadEdit
+        <RenameLedgerPopup
           ledgerId={to.ledger.id}
           name={nameOf(to.ledger)}
           onSaved={(name) => {
             setEditingTo(false);
             setTo({ kind: "ledger", ledger: { ...to.ledger, name } });
           }}
-          onCancel={() => setEditingTo(false)}
+          onClose={() => setEditingTo(false)}
         />
       )}
 
