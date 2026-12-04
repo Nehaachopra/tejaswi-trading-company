@@ -368,7 +368,7 @@ export function ReceiptSuccess({
                   <CopyButton value={receipt.data.assignedId} />
                 </span>
               </p>
-              {!isDeposit && !isOther && !isDrawing && (
+              {!isDeposit && !isDrawing && (
                 <Link
                   // a salary's voucher is a payment's, under Payment
                   href={isSalary ? `/transaction/payment/salary/${id}/voucher` : `/transaction/${flow}/${id}/voucher`}

@@ -26,8 +26,9 @@ type Loan = Line["loans"][number];
 // voucher in the other vouchers' frame. Its details across the top (Type, Transaction ID, Dated, Entered by) and the
 // narration, then a line per ledger: its name with what it is and its Type in chips, a party's phone and town or a
 // lender's branch under it, and any loan or due it made or settled (which one, its terms, when it's due back); its amount in the Debit or Credit column, and the Total of each under them. Printed: our details
-// on top, the amount in words and the signatures below. Back goes to History; Download prints it
-export function OtherVoucher({ id, record }: { id: string; record: HistoryTransaction }) {
+// on top, the amount in words and the signatures below. Back goes to History (from the success card: back to it);
+// Download prints it. Opened from the success card (`record` none): no notes and no edits log
+export function OtherVoucher({ id, record }: { id: string; record?: HistoryTransaction }) {
   const t = useTranslations("transactions.voucher");
   const th = useTranslations("history");
   const tc = useTranslations("history.contra");
@@ -59,16 +60,16 @@ export function OtherVoucher({ id, record }: { id: string; record: HistoryTransa
 
       {/* back to History, and the download; on a phone the download is full width, under the back link */}
       <div className="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <Link href="/history" className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
-          <ArrowLeft className="size-4" aria-hidden /> {th("title")}
+        <Link href={record ? "/history" : `/transaction/other/${id}`} className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
+          <ArrowLeft className="size-4" aria-hidden /> {record ? th("title") : t("back")}
         </Link>
         <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
           <Download className="size-4" aria-hidden /> {t("download")}
         </button>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
-      {cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
-      {record.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {record && cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
+      {record?.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
 
       {/* the voucher itself: the same frame as the others */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
@@ -187,7 +188,7 @@ export function OtherVoucher({ id, record }: { id: string; record: HistoryTransa
       </article>
 
       {/* and its edits */}
-      <EditLog edits={record.edits} detailed />
+      {record && <EditLog edits={record.edits} detailed />}
     </main>
   );
 }
