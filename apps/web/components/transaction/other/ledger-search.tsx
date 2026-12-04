@@ -28,10 +28,11 @@ import { PartyFace } from "../pickers/party-finder";
 import { Field, FieldRows, SECTION_TITLE } from "../../account/party/party-fields";
 
 import { pickRow } from "../shared/form-basics";
-import { ledgerName } from "../shared/ledger-name";
+import { isBankName, ledgerName } from "../shared/ledger-name";
 import { NameAndType } from "../shared/name-and-type";
 import { PickedCard } from "../shared/picked-card";
 import { PlacePicker } from "../shared/place-picker";
+import { useChangeConfirm } from "../shared/change-confirm";
 import { RenameLedgerPopup } from "../shared/ledger-name-popup";
 import { type LenderDraft, LenderDetailForm } from "./lender-detail-form";
 import { PartyDetailForm, type PartyPopupDraft } from "./party-detail-form";
@@ -137,8 +138,6 @@ export function JournalLedgerSearch({
     debitLender,
     debitLoanAccount,
   } = useOtherEntry();
-  // an edit: a plain ledger the saved entry made (it shows "New"; moving away from it deletes it on Save if unused)
-  const madeBefore = (id: string) => !!saved && [saved.debit, saved.credit].some((x) => x.madeHere && x.ledgerId === id);
   // the credit: never the debit's new ledger or new entity (the debit takes anything; the credit's Next checks again)
   const otherNew = side === "credit" ? newDebit : null;
   const otherNewEntity = side === "credit" ? newDebitEntity : null;
@@ -200,7 +199,7 @@ export function JournalLedgerSearch({
   const [typed, setTyped] = useState("");
   // its Balance on 1 April (Asset or Liability only), as typed
   const [balance, setBalance] = useState("");
-  const [nameError, setNameError] = useState<"empty" | "taken" | "sameBoth" | null>(null);
+  const [nameError, setNameError] = useState<"empty" | "taken" | "sameBoth" | "bank" | null>(null);
   const [checking, setChecking] = useState(false);
   // a new one saved, opened again by Edit: given back on Cancel
   const [before, setBefore] = useState<NewLedger | null>(null);
@@ -333,6 +332,8 @@ export function JournalLedgerSearch({
   async function saveName() {
     const name = typed.trim();
     if (name === "" || !head) return setNameError("empty");
+    // (never a bank's name: a bank is a bank account or a lender)
+    if (isBankName(name)) return setNameError("bank");
     if (nameTaken(name)) return setNameError("taken");
     // never the new ledger the other side already has
     if (otherNew && otherNew.name.trim().toLowerCase() === name.toLowerCase())
@@ -385,14 +386,19 @@ export function JournalLedgerSearch({
   // a bank's or NBFC's ledger: its lender (name and branch apart)
   const lenderOfLedger = (l: { masterKey: string | null; referenceId: string | null }) =>
     entityOf(l) === "lender" ? lenders?.find((x) => x.id === l.referenceId) : undefined;
-  // a picked one's changes from its popup: kept in the form, the popup closed
-  const edited = (e: PendingEdit) => {
+  // a picked one's changes from its popup: kept in the form, the popup closed. An edited entry asks first (its old name
+  // and new); Go back keeps the popup open
+  const { ask, dialog: askDialog } = useChangeConfirm();
+  const edited = async (e: PendingEdit) => {
+    if (saved && picked && !(await ask({ label: t(side), old: entityEdit?.name ?? nameOf(picked), now: e.name }))) return false;
     onEntityEdit(e);
     setEntityForm(null);
+    return true;
   };
 
   return (
     <div className="flex flex-col gap-3">
+      {askDialog}
       {/* its Type (the six heads) on a line of its own, then under Asset or Liability Account type with (an entity's)
           Entity type beside it: all accordions, under each other on a phone; the list under them shows only those */}
       {(listing || isNew) && (
@@ -615,7 +621,9 @@ export function JournalLedgerSearch({
                         ? "errors.taken"
                         : nameError === "sameBoth"
                           ? "errors.sameBoth"
-                          : "missing.name",
+                          : nameError === "bank"
+                            ? "errors.bank"
+                            : "missing.name",
                     )
                   }
                 >
@@ -708,7 +716,8 @@ export function JournalLedgerSearch({
                   ? () => setEditingName(true)
                   : undefined
             }
-            onChange={change}
+            // (an edit: the ledger stays as saved, so no Change; Edit still renames it)
+            onChange={saved ? undefined : change}
             // a party, as a payment's Paid to shows them: what's due or in advance on the right
             aside={
               entityOf(picked) === "party" ? (
@@ -745,7 +754,6 @@ export function JournalLedgerSearch({
                 name={nameOf(picked)}
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
-                newTag={madeBefore(picked.id) ? t("newTag") : undefined}
               />
             )}
           </PickedCard>
@@ -755,6 +763,7 @@ export function JournalLedgerSearch({
               ledgerId={picked.id}
               name={nameOf(picked)}
               taken={nameTaken}
+              confirm={saved ? t(side) : undefined}
               onSaved={() => {
                 setEditingName(false);
                 void refreshLedgers();

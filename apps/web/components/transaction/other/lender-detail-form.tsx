@@ -55,7 +55,8 @@ export function LenderDetailForm({
   onSaved: (lenderId: string) => void;
   onDraft?: (made: PendingEntity) => void;
   // a picked one's changes, handed back to be saved with the entry
-  onEditDraft?: (edited: PendingEdit) => void;
+  // (an edit of the entry: false when the change isn't wanted, the popup staying open)
+  onEditDraft?: (edited: PendingEdit) => boolean | Promise<boolean>;
 }) {
   const { lenders } = useLenders(true);
   const lender = lenderId ? lenders?.find((l) => l.id === lenderId) : null;
@@ -98,7 +99,8 @@ function LenderDetailBody({
   onClose: () => void;
   onSaved: (lenderId: string) => void;
   onDraft?: (made: PendingEntity) => void;
-  onEditDraft?: (edited: PendingEdit) => void;
+  // (an edit of the entry: false when the change isn't wanted, the popup staying open)
+  onEditDraft?: (edited: PendingEdit) => boolean | Promise<boolean>;
 }) {
   const t = useTranslations("lenders");
   const tf = useTranslations("transactions.lender");
@@ -148,13 +150,14 @@ function LenderDetailBody({
     // a picked one's changes: handed back as typed, saved only with the entry
     if (onEditDraft && lender) {
       if (clash) return setFailed(t("duplicate"));
-      onEditDraft({
+      const kept = await onEditDraft({
         entity: "lender",
         name: details.name,
         sub: details.branch || null,
         input: { kind: "lender", lender: { id: lender.id, ...details } },
         draft: { type, ...details } satisfies LenderDraft,
       });
+      if (!kept) return;
       return onClose();
     }
     // a new one: handed back, made only with the entry

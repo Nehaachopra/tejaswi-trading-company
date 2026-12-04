@@ -84,7 +84,8 @@ export function PartyDetailForm({
   onClose: () => void;
   onSaved: (partyId: string) => void;
   onDraft?: (made: PendingEntity) => void;
-  onEditDraft?: (edited: PendingEdit) => void;
+  // (an edit of the entry: false when the change isn't wanted, the popup staying open)
+  onEditDraft?: (edited: PendingEdit) => boolean | Promise<boolean>;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -139,7 +140,8 @@ function PartyDetailBody({
   onClose: () => void;
   onSaved: (partyId: string) => void;
   onDraft?: (made: PendingEntity) => void;
-  onEditDraft?: (edited: PendingEdit) => void;
+  // (an edit of the entry: false when the change isn't wanted, the popup staying open)
+  onEditDraft?: (edited: PendingEdit) => boolean | Promise<boolean>;
   onUse: (ledgerId: string) => void;
 }) {
   const t = useTranslations("accounts.party.form");
@@ -286,7 +288,7 @@ function PartyDetailBody({
       }
       // a picked one's changes: handed back as typed, saved only with the entry
       if (onEditDraft && party) {
-        onEditDraft({
+        const kept = await onEditDraft({
           entity: transporter ? "transporter" : "party",
           name: titleCase(sure.name.trim()),
           sub: null,
@@ -297,6 +299,7 @@ function PartyDetailBody({
           },
           draft: { ...sure, balance, balanceSide } satisfies PartyPopupDraft,
         });
+        if (!kept) return;
         return onClose();
       }
       const saved = party ? await update.mutateAsync({ id: party.id, ...details }) : await create.mutateAsync(details);

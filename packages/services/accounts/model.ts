@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isBankName } from "./bank-name";
+
 const idModel = z.string().uuid();
 
 export const sideModel = z.enum(["debit", "credit"]);
@@ -172,8 +174,15 @@ export type GroupLedgerModel = z.infer<typeof groupLedgerModel>;
 // the heads a ledger the admin adds can sit under: all six (a profit or loss ledger counts in the worked-out result)
 export const customHeadModel = z.enum(["asset", "liability", "income", "expense", "profit", "loss"]);
 
-// names are stored in lowercase; screens start each word with a capital
-export const ledgerNameModel = z.string().trim().toLowerCase().min(1).max(150);
+// names are stored in lowercase; screens start each word with a capital. Never a bank's name (a bank is a bank
+// account or a lender, not a plain ledger)
+export const ledgerNameModel = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(150)
+  .refine((n) => !isBankName(n), { message: "A bank can't be a plain ledger." });
 
 // a ledger the admin adds under a head; its opening balance is set on the Opening balances page
 export const createLedgerInputModel = z

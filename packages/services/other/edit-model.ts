@@ -4,8 +4,8 @@ import { createOtherInputModel } from "./model";
 
 const idModel = z.string().uuid();
 
-// an Others entry edited (the admin's): its form's own save, over the saved one. Both sides, the amount, the day (within
-// its own month) and the narration can change; a side whose loan or due is partly paid back stays as saved
+// an Others entry edited (the admin's): its form's own save, over the saved one. The amount, the day (within its own
+// month), the narration and a loan's terms can change; both sides stay the ledgers they were
 export const editOtherInputModel = z.object({
   transactionId: idModel,
   other: createOtherInputModel,
@@ -35,8 +35,6 @@ const sideForEditModel = z.object({
   head: z.string(),
   as: z.enum(["lender", "individual", "borrower"]).nullable(),
   made: loanTermsModel.nullable(),
-  // a plain ledger this entry made (moving away from it deletes it, if nothing else used it)
-  madeHere: z.boolean(),
   settles: z.object({ dueId: idModel, left: z.number() }).nullable(),
   locked: z.boolean(),
   paidBack: z.number(),

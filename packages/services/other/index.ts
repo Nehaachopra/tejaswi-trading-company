@@ -162,17 +162,10 @@ export default class OtherService {
       // each side: the ledger picked, or a new one made now under the head chosen (a name its head already has is refused)
       if (input.newDebitLedger) await this.assertNameUnused(tx, input.newDebitLedger.name);
       if (input.newCreditLedger) await this.assertNameUnused(tx, input.newCreditLedger.name);
-      // the plain ledgers made here, kept against the entry so an edit moving away from one can delete it
-      const madeHere: string[] = [];
-      const newLedgerIn = async (l: NewLedgerModel) => {
-        const id = await this.ledgerIn(tx, l, actor);
-        madeHere.push(id);
-        return id;
-      };
       // (an entity from its popup is made only now, with the entry)
       const debitId =
         input.debitLedgerId ??
-        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity, actor, !!input.settleLoan) : await newLedgerIn(input.newDebitLedger!));
+        (input.newDebitEntity ? await this.entityIn(tx, input.newDebitEntity, actor, !!input.settleLoan) : await this.ledgerIn(tx, input.newDebitLedger!, actor));
       // the same new bank or NBFC on both sides (name and branch): made once, a new loan credited and another settled
       const dc = [input.newDebitEntity, input.newCreditEntity];
       const sameNewLender =
@@ -185,7 +178,7 @@ export default class OtherService {
       const creditId =
         input.creditLedgerId ??
         (sameNewLender ? debitId : null) ??
-        (input.newCreditEntity ?await this.entityIn(tx, input.newCreditEntity, actor, !!input.newLoan) : await newLedgerIn(input.newCreditLedger!));
+        (input.newCreditEntity ?await this.entityIn(tx, input.newCreditEntity, actor, !!input.newLoan) : await this.ledgerIn(tx, input.newCreditLedger!, actor));
       // a picked entity's details changed in its popup: changed now, before its name is read
       if (input.debitEntityEdit) await this.editIn(tx, debitId, input.debitEntityEdit, actor);
       if (input.creditEntityEdit) await this.editIn(tx, creditId, input.creditEntityEdit, actor);
@@ -245,8 +238,6 @@ export default class OtherService {
       ];
       // (an edit: the same transaction, its day, amount and narration as now, posted again)
       const t = over ?? (await this.transactions.create(tx, { type: "other", dateTime: input.dateTime, amount: input.amount, remarks: input.remarks, lines }, actor));
-      // the plain ledgers + Add new ledger made: marked as made by this entry
-      if (madeHere.length > 0) await tx.update(ledgersTable).set({ madeByTransactionId: t.id }).where(inArray(ledgersTable.id, madeHere));
       if (over) {
         await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(toPaise(input.amount)), remarks: input.remarks }).where(eq(transactionsTable.id, over.id));
         await this.engine.post(tx, { transactionId: over.id, dateTime: input.dateTime, lines });

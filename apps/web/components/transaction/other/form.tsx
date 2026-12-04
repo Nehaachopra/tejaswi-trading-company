@@ -85,7 +85,7 @@ export function OtherEntryView({ title }: { title?: string }) {
       }
     >
       {leaveDialog}
-      {/* an edit changing a card's account or amount: what changes, old to new, before going on */}
+      {/* an edit changing the amount: old to new, before going on */}
       <ConfirmDialog
         open={asking !== null}
         tone="danger"

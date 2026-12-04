@@ -9,9 +9,10 @@ import { cn } from "~/lib/utils";
 import { useLedgerActions, useLedgerNameUsed } from "~/providers/accounts";
 
 import { Field, FieldRows } from "../../account/party/party-fields";
-import { ledgerName } from "./ledger-name";
+import { useChangeConfirm } from "./change-confirm";
+import { isBankName, ledgerName } from "./ledger-name";
 
-type Refusal = "empty" | "taken";
+type Refusal = "empty" | "taken" | "bank";
 
 // the popup Others' + New ledger opens, its Ledger name in a box and Save at the foot: also Edit on a ledger the
 // admin named, and + New ledger in Paid to and Received from. Anything more (Others' Balance) goes in `extra`
@@ -39,6 +40,8 @@ function LedgerNamePopup({
   async function save() {
     const name = typed.trim();
     if (name === "") return setError("empty");
+    // (never a bank's name: a bank is a bank account or a lender)
+    if (isBankName(name)) return setError("bank");
     const refused = await onSave(name);
     if (refused) setError(refused);
   }
@@ -56,7 +59,7 @@ function LedgerNamePopup({
         {/* the name box (and anything the caller adds under it) */}
         <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
           <FieldRows>
-            <Field label={t("ledgerName")} required error={!!error && t(error === "taken" ? "errors.taken" : "missing.name")}>
+            <Field label={t("ledgerName")} required error={!!error && t(error === "taken" ? "errors.taken" : error === "bank" ? "errors.bank" : "missing.name")}>
               <input
                 autoFocus
                 value={typed}
@@ -117,11 +120,13 @@ export function NewLedgerPopup({
 }
 
 // Edit on a picked ledger the admin named (not a party's or entity's), in Others, Paid to and Received from: Save
-// renames it at once; unchanged just closes
+// renames it at once; unchanged just closes. `confirm` (an Others entry being edited, the side's label): Save asks
+// first, Go back leaving the popup open
 export function RenameLedgerPopup({
   ledgerId,
   name,
   taken,
+  confirm,
   onSaved,
   onClose,
 }: {
@@ -129,12 +134,16 @@ export function RenameLedgerPopup({
   name: string;
   // another ledger already has this name (Others knows its list; elsewhere the server refuses it)
   taken?: (name: string) => boolean;
+  confirm?: string;
   onSaved: (name: string) => void;
   onClose: () => void;
 }) {
   const t = useTranslations("transactions.other");
   const { update, refreshAccounts } = useLedgerActions();
+  const { ask, dialog } = useChangeConfirm();
   return (
+    <>
+    {dialog}
     <LedgerNamePopup
       title={t("editLedgerTitle")}
       start={name}
@@ -143,6 +152,8 @@ export function RenameLedgerPopup({
       onSave={async (next) => {
         if (next === name.trim()) return onClose();
         if (next.toLowerCase() !== name.trim().toLowerCase() && taken?.(next)) return "taken";
+        // (an edited entry: asked first; Go back keeps the popup)
+        if (confirm && !(await ask({ label: confirm, old: name, now: next }))) return;
         try {
           await update.mutateAsync({ id: ledgerId, name: next });
         } catch {
@@ -152,5 +163,6 @@ export function RenameLedgerPopup({
         onSaved(next);
       }}
     />
+    </>
   );
 }

@@ -13,9 +13,9 @@ import { OtherEntryView } from "../../../transaction/other/form";
 import { OtherEntryProvider, useOtherEntryState } from "../../../transaction/other/state";
 
 // /history/[id]/edit for an Others entry (a journal entry, an old due or a bad debt), from Edit on its voucher (the
-// admin's): the Others form's own cards (Debit, Credit, Amount, Details), opened on the saved one. Each card's Next asks
-// before its account or amount changes; a side whose loan or due is partly paid back stays as saved. Nothing changed:
-// Save goes back to its page. Discarding starts it again from the saved one
+// admin's): the Others form's own cards (Debit, Credit, Amount, Details), opened on the saved one. Debit and credit stay
+// the ledgers they were (a plain one renamed by its Edit, no Change); the amount's Next asks before it changes. Nothing
+// changed: Save goes back to its page. Discarding starts it again from the saved one
 export function OtherEditForm({ id }: { id: string }) {
   const [round, setRound] = useState(0);
   return (

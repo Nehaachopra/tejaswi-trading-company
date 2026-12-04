@@ -349,14 +349,10 @@ export function useOtherEntryState({ onDiscard, edit }: { onDiscard: () => void;
   }, [openedKey, inputKey]);
   const { dialog: leaveDialog } = useLeaveGuard(!saved && (editing ? openedKey !== null && inputKey !== openedKey : started), onDiscard);
 
-  // an edit changing a card's account or amount: asked on that card's Next (and again on Save if it's changed since),
+  // an edit changing the amount (the accounts stay as saved): asked on that card's Next (and again on Save if it's changed since),
   // the old one struck off and the new one beside it
   const changeOf = (s: OtherStep) => {
     if (!ed) return null;
-    if (s === "debit" && !lockedDebit && (newDebit || newDebitEntity || debitId !== ed.debit.ledgerId))
-      return { label: t("debit"), old: savedName(ed.debit), now: sideName(debit, newDebit, newDebitEntity) ?? "", money: false };
-    if (s === "credit" && !lockedCredit && (newCredit || newCreditEntity || creditId !== ed.credit.ledgerId))
-      return { label: t("credit"), old: savedName(ed.credit), now: sideName(credit, newCredit, newCreditEntity) ?? "", money: false };
     if (s === "amount" && Math.round(value * 100) !== Math.round(ed.amount * 100))
       return { label: tc("q.amount"), old: rupees(ed.amount), now: rupees(value), money: true };
     return null;
