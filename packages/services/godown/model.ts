@@ -1,32 +1,59 @@
 import { z } from "zod";
 
+import { partyAddressInputModel, partyAddressModel } from "../party/model";
+
 const idModel = z.string().uuid();
 
-// lengths follow the godowns table: name 20
-const godownNameModel = z.string().trim().min(1).max(20);
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => (v === "" ? null : v))
-    .nullable()
-    .default(null);
+// lengths follow the godowns table: name 20; letters, digits, spaces and . & - ("Godown 2", "K.R. Market")
+const godownNameModel = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20)
+  .regex(/^[a-zA-Z0-9 .&-]+$/, "A godown's name has only letters, digits, spaces and . & -");
 
 const rentModel = z.number().positive().max(9_999_999_999_999).multipleOf(0.01);
 
-// a godown's own details; rented ones carry the rent and the landlord, owned ones carry neither
+// where a godown is: a party's address without its name, use, GSTIN or default (the same parts, lengths and checks)
+const part = partyAddressInputModel.shape;
+export const godownAddressInputModel = z.object({
+  addressLine1: part.addressLine1,
+  addressLine2: part.addressLine2,
+  landmark: part.landmark,
+  city: part.city,
+  district: part.district,
+  state: part.state,
+  stateCode: part.stateCode,
+  postalCode: part.postalCode,
+});
+
+export const godownAddressModel = partyAddressModel.pick({
+  addressLine1: true,
+  addressLine2: true,
+  landmark: true,
+  city: true,
+  district: true,
+  state: true,
+  stateCode: true,
+  postalCode: true,
+});
+
+// a godown's own details, its address always whole; rented ones carry the rent and the landlord, owned ones carry neither
 export const godownDetailsInputModel = z
   .object({
     godownName: godownNameModel,
-    // left out (the godown form doesn't ask), a saved one's type and deposit stay as they are
+    // left out, a saved one's type and deposit stay as they are
     type: z.enum(["godown", "office"]).optional(),
-    address: optionalText(500),
+    address: godownAddressInputModel,
     ownership: z.enum(["rented", "owned"]).default("rented"),
     rent: rentModel.nullable().default(null),
-    rentTimingInMonths: z.number().int().positive().max(120).nullable().default(null),
-    usedFrom: z.coerce.date().nullable().default(null),
+    rentTimingInMonths: z.number().int().positive().max(12).nullable().default(null),
+    // never a day still to come (a day's grace for India being ahead of the server's clock)
+    usedFrom: z.coerce
+      .date()
+      .refine((d) => d.getTime() <= Date.now() + 86_400_000, "In use from can't be a day still to come.")
+      .nullable()
+      .default(null),
     landlordId: idModel.nullable().default(null),
     securityDeposit: rentModel.nullable().optional(),
   })
@@ -80,7 +107,14 @@ export const createGodownInputModel = z.object({ details: godownDetailsInputMode
 
 export type CreateGodownInputModel = z.input<typeof createGodownInputModel>;
 
-export const updateGodownInputModel = z.object({ id: idModel, details: godownDetailsInputModel });
+// its details, and with them (from the Edit popup's switches) the main godown moving here and it being made inactive or
+// active again; left out, neither changes
+export const updateGodownInputModel = z.object({
+  id: idModel,
+  details: godownDetailsInputModel,
+  makeMain: z.literal(true).optional(),
+  isActive: z.boolean().optional(),
+});
 
 export type UpdateGodownInputModel = z.input<typeof updateGodownInputModel>;
 
@@ -98,7 +132,6 @@ export type ListGodownsInputModel = z.infer<typeof listGodownsInputModel>;
 export const godownSummaryModel = z.object({
   id: idModel,
   godownName: z.string(),
-  address: z.string().nullable(),
   isActive: z.boolean(),
   // the main godown: returned items go into it
   isMain: z.boolean(),
@@ -111,8 +144,9 @@ export const godownSummaryModel = z.object({
 
 export type GodownSummaryModel = z.infer<typeof godownSummaryModel>;
 
-// a godown with its rental details, for the admin
+// a godown with its address and rental details, for the admin (no address: one saved before it was asked in parts)
 export const godownModel = godownSummaryModel.extend({
+  address: godownAddressModel.nullable(),
   rent: z.number().nullable(),
   rentTimingInMonths: z.number().int().nullable(),
   usedFrom: z.date().nullable(),

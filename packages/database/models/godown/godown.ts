@@ -4,7 +4,6 @@ import {
   boolean,
   pgEnum,
   pgTable,
-  text,
   check,
   uuid,
   integer,
@@ -14,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { money, timestamps } from "../../utils/common/column-type";
+import { gstPlaceOfSupplyEnum } from "../../utils/common/enum";
 import { partiesTable } from "../party/party";
 import { sql } from "drizzle-orm";
 
@@ -29,7 +29,23 @@ export const godownsTable = pgTable("godowns", {
 
   type: godownTypeEnum("type").notNull().default("godown"),
 
-  address: text("address"),
+  // where it is, as a party's address keeps it (lengths follow party_addresses); empty only on godowns saved before
+  // the address was asked in parts: the form asks it whole (line 1, town, district, state and PIN)
+  addressLine1: varchar("address_line_1", { length: 200 }),
+
+  addressLine2: varchar("address_line_2", { length: 200 }),
+
+  landmark: varchar("landmark", { length: 150 }),
+
+  city: varchar("city", { length: 100 }),
+
+  district: varchar("district", { length: 100 }),
+
+  state: varchar("state", { length: 100 }),
+
+  stateCode: gstPlaceOfSupplyEnum("state_code"),
+
+  postalCode: varchar("postal_code", { length: 6 }),
 
   // a godown can be made inactive only once it holds no stock; the service checks that
   isActive: boolean("is_active").default(true).notNull(),

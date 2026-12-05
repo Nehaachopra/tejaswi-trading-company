@@ -17,6 +17,12 @@ export function useGodown(id: string | null) {
   return { godown: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
+// our place of business (the settings' address): a godown's address starts as it
+export function usePlaceOfBusiness(enabled: boolean) {
+  const q = trpc.transactions.sale.placeOfBusiness.useQuery(undefined, { enabled });
+  return { place: q.data ?? undefined, loading: q.isPending };
+}
+
 // what each godown holds, pack size by pack size
 export function useStockByGodown() {
   const q = trpc.inventory.stock.byGodown.useQuery();

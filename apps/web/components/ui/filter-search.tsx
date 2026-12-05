@@ -7,7 +7,8 @@ import { ClearButton } from "~/components/ui/clear-button";
 import { SEARCH_BOX, SEARCH_INPUT } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
-// a list's search in its filter row, as short as the dropdowns beside it: the magnifier, the box, and ✕ once something
+// a list's search in its filter row, as short as the dropdowns beside it and filling the rest of the row (never under
+// 12rem): the magnifier, the box, and ✕ once something
 // is typed. Every list page with filters (History, Stock) borrows this one, so they all look the same
 export function FilterSearch({
   label,
@@ -22,8 +23,9 @@ export function FilterSearch({
 }) {
   const tc = useTranslations("common");
   return (
-    <label className={cn(SEARCH_BOX, "min-h-9 w-48 shrink-0")}>
+    <label className={cn(SEARCH_BOX, "relative min-h-9 min-w-48 flex-1")}>
       <Search className="size-4 shrink-0 text-ivory/70" aria-hidden />
+      {/* the name for screen readers; the box is relative so this hidden name stays inside the scrolling row */}
       <span className="sr-only">{label}</span>
       <input
         type="search"

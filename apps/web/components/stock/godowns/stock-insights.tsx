@@ -10,7 +10,7 @@ type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
 const indian = (n: number) => n.toLocaleString("en-IN");
 
 // the top of /stock: across every active godown (whatever the filters below), how many godowns, items and how much in
-// all, each with the number on top; then each category's quantity, largest first, four in view and the rest scrolling
+// all, each with the number on top; then each category's quantity, largest first, three in view and the rest scrolling
 export function StockInsights({ stock, loading }: { stock: GodownStock[]; loading: boolean }) {
   const t = useTranslations("stock.insights");
 
@@ -46,7 +46,7 @@ export function StockInsights({ stock, loading }: { stock: GodownStock[]; loadin
 
       {/* each category's quantity */}
       {categories.length > 0 && (
-        <ul aria-label={t("categories")} className="flex max-h-[14.75rem] flex-col overflow-y-auto overscroll-contain border-t border-chestnut/15">
+        <ul aria-label={t("categories")} className="flex max-h-[11.0625rem] flex-col overflow-y-auto overscroll-contain border-t border-chestnut/15">
           {categories.map(([name, q]) => (
             <li key={name} className="flex shrink-0 flex-col gap-1.5 border-b border-chestnut/15 py-2.5 last:border-b-0">
               <span className="flex items-center gap-2">

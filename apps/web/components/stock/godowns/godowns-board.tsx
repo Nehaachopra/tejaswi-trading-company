@@ -9,14 +9,12 @@ import { FilterMenu } from "~/components/ui/filter-menu";
 import { FilterSearch } from "~/components/ui/filter-search";
 import { ADD_BUTTON, FILTER_BAR, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { toast } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
-import { useGodownActions, useGodowns, useStockByGodown } from "~/providers/stock";
+import { useGodowns, useStockByGodown } from "~/providers/stock";
 
 import { chip } from "../../product/row-styles";
 import { productTitle } from "../../product/products/product-tile";
-import { AddGodownSheet } from "./add-godown-sheet";
-import { EditGodownSheet } from "./edit-godown-sheet";
+import { GodownPopup } from "./godown-popup";
 import { GodownCard } from "./godown-card";
 import { type MoveStart, MoveStockSheet } from "./move-stock-sheet";
 import { MovesSheet } from "./moves-sheet";
@@ -29,14 +27,12 @@ type Sort = "fewest";
 // products it holds, each product's Move for everyone, Edit, Make main and Mark inactive for the admin
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations("stock.godowns");
-  const tf = useTranslations("stock.form");
   const held = useStockByGodown();
   const [showInactive, setShowInactive] = useState(false);
   const [godownPick, setGodownPick] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort | null>(null);
   const [search, setSearch] = useState("");
   const read = useGodowns(showInactive);
-  const { setActive, makeMain, refreshGodowns } = useGodownActions();
 
   // the open sheets
   const [adding, setAdding] = useState(false);
@@ -82,44 +78,13 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
     setShowInactive((v) => !v);
   }
 
-  // mark a godown inactive or active again
-  async function toggleActive(godownId: string, name: string, makeActive: boolean) {
-    try {
-      await setActive.mutateAsync({ id: godownId, isActive: makeActive });
-      toast.success(t(makeActive ? "toast.reactivated" : "toast.deactivated", { name }));
-      refreshGodowns();
-    } catch (err) {
-      const code = (err as { data?: { code?: string } })?.data?.code;
-      const key =
-        code === "PRECONDITION_FAILED"
-          ? "hasProducts"
-          : code === "CONFLICT"
-            ? "counting"
-            : code === undefined
-              ? "network"
-              : "failed";
-      toast.error(tf(`errors.${key}`));
-    }
-  }
-
-  // the main godown moves to this one
-  async function moveMain(godownId: string, name: string) {
-    try {
-      await makeMain.mutateAsync({ id: godownId });
-      toast.success(t("toast.madeMain", { name }));
-      refreshGodowns();
-    } catch (err) {
-      toast.error(tf(`errors.${(err as { data?: { code?: string } })?.data?.code === undefined ? "network" : "failed"}`));
-    }
-  }
-
   return (
     <main className={`${PAGE} pb-16`}>
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
       {/* the insights with the actions beside them (under them on a phone), in History's narrower column, centred */}
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:flex-row">
         {/* the insights across every godown, a phone's width on every screen */}
         {!held.loadFailed && (
           <div className="sm:w-[26.25rem] sm:shrink-0">
@@ -128,20 +93,27 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
         )}
 
         {/* + Add godown (admin) on its own line on a phone, See moves and Stock count side by side under it; one
-            column beside the insights from sm */}
-        <div className="flex flex-col gap-2 sm:flex-1">
-          {isAdmin && (
-            <button type="button" onClick={() => setAdding(true)} className={cn(ADD_BUTTON, "sm:w-full")}>
-              <Plus className="size-5" aria-hidden /> {t("add")}
-            </button>
-          )}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-            <button type="button" onClick={() => setHistory(true)} className={cn(QUIET_BUTTON, "sm:w-full")}>
-              <History className="size-4" aria-hidden /> {t("seeMoves")}
-            </button>
-            <Link href="/stock/count" className={cn(QUIET_BUTTON, "sm:w-full")}>
-              <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
-            </Link>
+            column beside the insights from sm, never taller than them: more buttons scroll inside */}
+        <div className={cn("sm:flex-1", !held.loadFailed && "sm:relative")}>
+          <div
+            className={cn(
+              "flex flex-col gap-2",
+              !held.loadFailed && "sm:absolute sm:inset-0 sm:overflow-y-auto sm:overscroll-contain sm:scrollbar-none",
+            )}
+          >
+            {isAdmin && (
+              <button type="button" onClick={() => setAdding(true)} className={cn(ADD_BUTTON, "sm:w-full")}>
+                <Plus className="size-5" aria-hidden /> {t("add")}
+              </button>
+            )}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
+              <button type="button" onClick={() => setHistory(true)} className={cn(QUIET_BUTTON, "sm:w-full")}>
+                <History className="size-4" aria-hidden /> {t("seeMoves")}
+              </button>
+              <Link href="/stock/count" className={cn(QUIET_BUTTON, "sm:w-full")}>
+                <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -190,8 +162,6 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
               isActive={isActive}
               isAdmin={isAdmin}
               onEdit={() => setEditing(g.godownId)}
-              onToggleActive={() => void toggleActive(g.godownId, g.godownName, !isActive)}
-              onMakeMain={() => void moveMain(g.godownId, g.godownName)}
               onMove={(productId) => setMoving({ fromGodownId: g.godownId, productId })}
             />
           ))}
@@ -199,8 +169,8 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       )}
 
       {/* the sheets */}
-      {isAdmin && <AddGodownSheet open={adding} onClose={() => setAdding(false)} />}
-      {isAdmin && <EditGodownSheet godownId={editing} onClose={() => setEditing(null)} />}
+      {isAdmin && adding && <GodownPopup onClose={() => setAdding(false)} />}
+      {isAdmin && editing && <GodownPopup godownId={editing} onClose={() => setEditing(null)} />}
       <MoveStockSheet start={moving} cards={cards} onClose={() => setMoving(null)} />
       <MovesSheet
         open={history}

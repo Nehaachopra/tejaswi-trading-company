@@ -56,7 +56,6 @@ export default class GodownService {
       summary: {
         id: g.id,
         godownName: g.godownName,
-        address: g.address,
         isActive: g.isActive,
         isMain: g.isMain,
         productCount: heldBy.get(g.id) ?? 0,
@@ -69,6 +68,20 @@ export default class GodownService {
   private full({ row, summary }: Awaited<ReturnType<GodownService["summaries"]>>[number]): GodownModel {
     return {
       ...summary,
+      // (none on one saved before the address was asked in parts)
+      address:
+        row.city && row.district && row.state && row.stateCode && row.postalCode
+          ? {
+              addressLine1: row.addressLine1 ?? "",
+              addressLine2: row.addressLine2,
+              landmark: row.landmark,
+              city: row.city,
+              district: row.district,
+              state: row.state,
+              stateCode: row.stateCode,
+              postalCode: row.postalCode,
+            }
+          : null,
       ownership: row.ownership,
       rent: num(row.rent),
       rentTimingInMonths: row.rentTimingInMonths,
@@ -108,9 +121,11 @@ export default class GodownService {
     if (!landlord?.isActive) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick a landlord." });
   }
 
-  private values(details: ReturnType<typeof createGodownInputModel.parse>["details"]) {
+  // the details as the godowns row keeps them: the address in its own columns
+  private values({ address, ...details }: ReturnType<typeof createGodownInputModel.parse>["details"]) {
     return {
       ...details,
+      ...address,
       rent: details.rent == null ? null : details.rent.toFixed(2),
       securityDeposit: details.securityDeposit == null ? details.securityDeposit : details.securityDeposit.toFixed(2),
     };
@@ -225,13 +240,20 @@ export default class GodownService {
     }
   }
 
+  // its details, and with them the Edit popup's switches: made active again first (so it can then be made main), the
+  // main godown moved here, or made inactive last (once its details are saved); all together or not at all
   async update(rawInput: UpdateGodownInputModel): Promise<GodownModel> {
-    const { id, details } = updateGodownInputModel.parse(rawInput);
+    const { id, details, makeMain, isActive } = updateGodownInputModel.parse(rawInput);
     await this.assertNameFree(details.godownName, id);
     await this.assertLandlord(details.landlordId);
     try {
-      const updated = await db.update(godownsTable).set(this.values(details)).where(eq(godownsTable.id, id)).returning({ id: godownsTable.id });
-      if (updated.length === 0) throw notFound();
+      await db.transaction(async (tx) => {
+        if (isActive === true) await this.activeIn(tx, id, true);
+        const updated = await tx.update(godownsTable).set(this.values(details)).where(eq(godownsTable.id, id)).returning({ id: godownsTable.id });
+        if (updated.length === 0) throw notFound();
+        if (makeMain) await this.mainIn(tx, id);
+        if (isActive === false) await this.activeIn(tx, id, false);
+      });
     } catch (error) {
       if (isUniqueViolation(error)) throw nameTaken();
       throw error;
@@ -242,39 +264,43 @@ export default class GodownService {
   // inactive only once it holds nothing and no count is under way; reactivating is always allowed.
   // The godown row is locked first, so a move into it at the same moment either lands before the
   // check (and blocks this) or waits and then finds it inactive
-  async setActive(input: SetGodownActiveInputModel): Promise<GodownModel> {
-    await db.transaction(async (tx) => {
-      const [godown] = await tx.select({ id: godownsTable.id, isMain: godownsTable.isMain }).from(godownsTable).where(eq(godownsTable.id, input.id)).for("update");
-      if (!godown) throw notFound();
-      if (!input.isActive) {
-        if (godown.isMain) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This is the main godown. Make another one main first." });
-        const [held] = await tx
-          .select({ products: count() })
-          .from(productGodownsTable)
-          .where(and(eq(productGodownsTable.godownId, input.id), gt(productGodownsTable.quantity, 0)));
-        if ((held?.products ?? 0) > 0) {
-          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This godown still holds stock. Move it out first." });
-        }
-        const [counting] = await tx
-          .select({ id: stockCountGodownsTable.id })
-          .from(stockCountGodownsTable)
-          .where(and(eq(stockCountGodownsTable.godownId, input.id), eq(stockCountGodownsTable.status, "counting")));
-        if (counting) throw new TRPCError({ code: "CONFLICT", message: "This godown is being counted. Try again once its count is submitted." });
+  private async activeIn(tx: Tx, id: string, makeActive: boolean) {
+    const [godown] = await tx.select({ id: godownsTable.id, isMain: godownsTable.isMain }).from(godownsTable).where(eq(godownsTable.id, id)).for("update");
+    if (!godown) throw notFound();
+    if (!makeActive) {
+      if (godown.isMain) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This is the main godown. Make another one main first." });
+      const [held] = await tx
+        .select({ products: count() })
+        .from(productGodownsTable)
+        .where(and(eq(productGodownsTable.godownId, id), gt(productGodownsTable.quantity, 0)));
+      if ((held?.products ?? 0) > 0) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This godown still holds stock. Move it out first." });
       }
-      await tx.update(godownsTable).set({ isActive: input.isActive }).where(eq(godownsTable.id, input.id));
-    });
-    return this.get({ id: input.id });
+      const [counting] = await tx
+        .select({ id: stockCountGodownsTable.id })
+        .from(stockCountGodownsTable)
+        .where(and(eq(stockCountGodownsTable.godownId, id), eq(stockCountGodownsTable.status, "counting")));
+      if (counting) throw new TRPCError({ code: "CONFLICT", message: "This godown is being counted. Try again once its count is submitted." });
+    }
+    await tx.update(godownsTable).set({ isActive: makeActive }).where(eq(godownsTable.id, id));
   }
 
   // the main godown moves here (an active one): returned items go into it from now on
+  private async mainIn(tx: Tx, id: string) {
+    const [godown] = await tx.select({ isActive: godownsTable.isActive }).from(godownsTable).where(eq(godownsTable.id, id)).for("update");
+    if (!godown) throw notFound();
+    if (!godown.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An inactive godown can't be the main one." });
+    await tx.update(godownsTable).set({ isMain: false }).where(eq(godownsTable.isMain, true));
+    await tx.update(godownsTable).set({ isMain: true }).where(eq(godownsTable.id, id));
+  }
+
+  async setActive(input: SetGodownActiveInputModel): Promise<GodownModel> {
+    await db.transaction((tx) => this.activeIn(tx, input.id, input.isActive));
+    return this.get({ id: input.id });
+  }
+
   async makeMain(input: GodownIdInputModel): Promise<GodownModel> {
-    await db.transaction(async (tx) => {
-      const [godown] = await tx.select({ isActive: godownsTable.isActive }).from(godownsTable).where(eq(godownsTable.id, input.id)).for("update");
-      if (!godown) throw notFound();
-      if (!godown.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An inactive godown can't be the main one." });
-      await tx.update(godownsTable).set({ isMain: false }).where(eq(godownsTable.isMain, true));
-      await tx.update(godownsTable).set({ isMain: true }).where(eq(godownsTable.id, input.id));
-    });
+    await db.transaction((tx) => this.mainIn(tx, input.id));
     return this.get({ id: input.id });
   }
 }
