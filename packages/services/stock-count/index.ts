@@ -732,12 +732,19 @@ export default class StockCountService {
     });
   }
 
-  // cancel today's count (only by its Cancel button): every godown unlocks and what was counted is wiped; the day can
-  // be counted again from zero
+  // cancel today's count (only by its Cancel button, offered until a godown is submitted): what was counted is wiped;
+  // the day can be counted again from zero
   async cancel(): Promise<void> {
     await db.transaction(async (tx) => {
       const c = await this.todayRow(tx, true);
       if (!c || c.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Today's count isn't going on." });
+      // once a godown is submitted (compared, maybe resolved), the day can only be finished or closed the next day
+      const [submitted] = await tx
+        .select({ id: stockCountGodownsTable.id })
+        .from(stockCountGodownsTable)
+        .where(and(eq(stockCountGodownsTable.stockCountId, c.id), eq(stockCountGodownsTable.status, "submitted")))
+        .limit(1);
+      if (submitted) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A godown is submitted already: today's count can't be cancelled." });
       await tx.delete(stockCountProductsTable).where(eq(stockCountProductsTable.stockCountId, c.id));
       await tx.delete(stockCountGodownsTable).where(eq(stockCountGodownsTable.stockCountId, c.id));
       await tx.update(stockCountsTable).set({ status: "cancelled" }).where(eq(stockCountsTable.id, c.id));

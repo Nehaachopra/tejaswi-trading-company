@@ -75,8 +75,9 @@ export function TakeCountBoard() {
                 <TakeGodownCard key={g.godownId} godown={g} />
               ))}
 
-              {/* Cancel count, the card's last row once begun: asks first, then wipes today's count */}
-              {take.status === "counting" && (
+              {/* Cancel count, the card's last row once begun and until a godown is submitted: asks first, then
+                  wipes today's count */}
+              {take.status === "counting" && counted === 0 && (
                 <div className="border-t border-chestnut/15 p-3.5">
                   <button
                     type="button"
