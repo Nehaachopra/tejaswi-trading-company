@@ -140,12 +140,12 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
         const quantity = p.quantity + (own.get(p.productId)?.get(g.godownId) ?? 0);
         seen.add(p.productId);
         if (quantity > 0)
-          holds.set(p.productId, [...(holds.get(p.productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted }]);
+          holds.set(p.productId, [...(holds.get(p.productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted, countingBy: g.countingBy }]);
       }
     for (const [productId, godowns] of own) {
       const quantity = godowns.get(g.godownId) ?? 0;
       if (!seen.has(productId) && quantity > 0)
-        holds.set(productId, [...(holds.get(productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted }]);
+        holds.set(productId, [...(holds.get(productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted, countingBy: g.countingBy }]);
     }
   }
   const godownsOf = (productId: string) => holds.get(productId) ?? [];

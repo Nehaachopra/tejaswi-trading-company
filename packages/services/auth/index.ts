@@ -217,7 +217,7 @@ export default class AuthService {
   // who is counting on this device, while the hour lasts (nobody once it ran out)
   async countLogin(sessionId: string): Promise<CountLoginModel> {
     const [row] = await db
-      .select({ id: usersTable.id, name: usersTable.name })
+      .select({ id: usersTable.id, name: usersTable.name, role: usersTable.role })
       .from(sessionsTable)
       .innerJoin(usersTable, eq(usersTable.id, sessionsTable.countUserId))
       .where(and(eq(sessionsTable.id, sessionId), gt(sessionsTable.countUntil, new Date()), eq(usersTable.isActive, true)));

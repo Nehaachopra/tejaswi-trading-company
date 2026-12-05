@@ -42,9 +42,8 @@ function Toast({ id, tone, message }: { id: string | number; tone: Tone; message
 export const toast = {
   success: (message: string) =>
     sonner.custom((id) => <Toast id={id} tone="success" message={message} />, { duration: SUCCESS_MS }),
-  // (the same `key` again replaces it instead of stacking another)
-  info: (message: string, key?: string) =>
-    sonner.custom((id) => <Toast id={id} tone="info" message={message} />, { duration: SUCCESS_MS, id: key }),
+  info: (message: string) =>
+    sonner.custom((id) => <Toast id={id} tone="info" message={message} />, { duration: SUCCESS_MS }),
   error: (message: string) =>
     sonner.custom((id) => <Toast id={id} tone="error" message={message} />, { duration: Infinity }),
   // red like an error, but it goes by itself; the same `key` again replaces it instead of stacking another

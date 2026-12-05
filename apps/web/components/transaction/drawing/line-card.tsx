@@ -261,14 +261,15 @@ function GodownRows({
           const mine = Number(parts[g.godownId]) || 0;
           const most = Math.max(0, Math.min(g.held, quantity - (placedNow - mine)));
           return (
-            <div key={g.godownId} className="tabular grid min-h-12 grid-cols-[minmax(0,1fr)_3.5rem_7.5rem] items-center gap-3 px-0.5 py-1">
+            <div key={g.godownId} className={cn("tabular grid min-h-12 grid-cols-[minmax(0,1fr)_3.5rem_7.5rem] items-center gap-3 px-0.5 py-1", g.counting && "opacity-40")}>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold" title={g.name}>
                   {g.name}
                 </span>
+                {g.counting && <span className="block truncate text-xs">{g.countingBy ? ts("beingCountedBy", { person: g.countingBy }) : ts("beingCounted")}</span>}
               </span>
               <span className="text-center text-sm font-semibold">{g.held.toLocaleString("en-IN")}</span>
-              <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={false} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
+              <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={g.counting} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
             </div>
           );
         })}

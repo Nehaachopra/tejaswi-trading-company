@@ -2,7 +2,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { OpenApiMeta } from "trpc-to-openapi";
 
 import { createContext } from "./context";
-import { type LiveNote, publishChange } from "./live";
+import { publishChange } from "./live";
 import { authService } from "./services";
 
 // tRPC only hides stack traces when NODE_ENV is "production"; this app uses "prod"
@@ -19,13 +19,11 @@ export const tRPCContext = initTRPC
 export const router = tRPCContext.router;
 
 // after a change succeeds, tell every open tab which part of the app changed, so it refreshes what it shows
-// (a procedure may leave a note for the other screens in ctx.live.note)
 const announceChanges = tRPCContext.middleware(async ({ ctx, type, path, next }) => {
-  const live: { note?: LiveNote } = {};
-  const result = await next({ ctx: { live } });
+  const result = await next();
   if (type === "mutation" && result.ok) {
     const tab = ctx.req.headers["x-tab-id"];
-    publishChange({ scope: path.split(".")[0]!, path, tabId: typeof tab === "string" ? tab.slice(0, 64) : null, note: live.note });
+    publishChange({ scope: path.split(".")[0]!, path, tabId: typeof tab === "string" ? tab.slice(0, 64) : null });
   }
   return result;
 });

@@ -292,8 +292,8 @@ const stockCountRouter = router({
     .output(countDayModel)
     .query(({ input }) => stockCountService.day(input)),
 
-  // the count line a sale or purchase from Resolve is about to settle
-  line: adminProcedure
+  // the count line a sale or purchase from Resolve is about to settle (the admin signed in to the count)
+  line: countAdminProcedure
     .meta({ openapi: { method: "GET", path: "/inventory/stock-count/line", tags: ["inventory"] } })
     .input(countLineInputModel)
     .output(countLineToSettleModel)
@@ -334,10 +334,7 @@ const stockCountRouter = router({
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/set-count", tags: ["inventory"] } })
     .input(setCountInputModel)
     .output(z.void())
-    .mutation(async ({ ctx, input }) => {
-      // the other screens say who counted what, where
-      ctx.live.note = await stockCountService.setCount(input, ctx.counter);
-    }),
+    .mutation(({ ctx, input }) => stockCountService.setCount(input, ctx.counter)),
 
   // a pack size found that the app doesn't list in the godown
   addProduct: countProcedure
@@ -359,6 +356,13 @@ const stockCountRouter = router({
     .input(countGodownInputModel)
     .output(z.object({ done: z.boolean() }))
     .mutation(({ ctx, input }) => stockCountService.submitGodown(input, ctx.counter)),
+
+  // stop counting one godown: its counts are wiped and it unlocks
+  cancelGodown: countProcedure
+    .meta({ openapi: { method: "POST", path: "/inventory/stock-count/cancel-godown", tags: ["inventory"] } })
+    .input(countGodownInputModel)
+    .output(z.void())
+    .mutation(({ input }) => stockCountService.cancelGodown(input)),
 
   // cancel today's count (until a godown is submitted): everything counted is wiped
   cancel: countProcedure

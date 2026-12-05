@@ -65,7 +65,7 @@ export const countPersonModel = z.object({
 export type CountPersonModel = z.infer<typeof countPersonModel>;
 
 export const countLoginModel = z.object({
-  counter: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+  counter: z.object({ id: z.string().uuid(), name: z.string(), role: roleModel }).nullable(),
 });
 
 export type CountLoginModel = z.infer<typeof countLoginModel>;

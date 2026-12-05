@@ -41,7 +41,7 @@ export const billNumberOk = (v: string) => /^[A-Z0-9/-]{1,16}$/.test(v);
 export type CartLine = OrderLine & { godowns: Record<string, string> };
 
 // a godown and how many of a pack size it holds now, and whether it's being counted (locked)
-export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean };
+export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null };
 
 // the godowns' parts of a line, as numbers
 export const placedOf = (line: Pick<CartLine, "godowns">) => Object.values(line.godowns).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -132,7 +132,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const spotsOf = (productId: string): GodownSpot[] =>
     (godowns ?? []).map((g) => {
       const held = stock?.find((s) => s.godownId === g.id)?.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0;
-      return { godownId: g.id, name: g.godownName, held, counting: g.beingCounted };
+      return { godownId: g.id, name: g.godownName, held, counting: g.beingCounted, countingBy: g.countingBy };
     });
 
   // the cart, worked out

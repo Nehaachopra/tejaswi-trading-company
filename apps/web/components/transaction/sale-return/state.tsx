@@ -200,6 +200,7 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
         name: g.godownName,
         held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
         counting: g.beingCounted,
+      countingBy: g.countingBy,
       }))
       .filter((g) => g.held > 0);
   // the godowns a pack can go back into: every godown, with what it holds of that pack now (the ones it left first)
@@ -210,6 +211,7 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
       name: g.godownName,
       held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
       counting: g.beingCounted,
+      countingBy: g.countingBy,
     }));
     return [...all.filter((g) => left.includes(g.godownId)), ...all.filter((g) => !left.includes(g.godownId))];
   };

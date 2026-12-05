@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -16,6 +17,7 @@ import {
   useSubmittedGodown,
   useTakeCount,
 } from "~/providers/stock-count";
+import { useCountLogin } from "~/providers/count-login";
 
 import { ComparedGodown } from "../count-day";
 import type { CountLine } from "../count-product";
@@ -39,7 +41,20 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   const submittedNow = godown?.status === "submitted";
   const { compared, loadFailed: comparedFailed } = useSubmittedGodown(godownId, submittedNow);
   const [resolving, setResolving] = useState<CountLine | null>(null);
-  const { saveCount, submit, submitting, removeProduct, removing } = useCountActions();
+  const { saveCount, submit, submitting, removeProduct, removing, cancelGodown, cancellingGodown } =
+    useCountActions();
+  const router = useRouter();
+  // (Resolve shows for an admin, logged in to the app or to the count)
+  const { counter } = useCountLogin();
+  // begun: the godown is locked till it's submitted or cancelled, so the page is left only through one of them
+  const begun = godown?.status === "counting";
+  const [cancelling, setCancelling] = useState(false);
+  useEffect(() => {
+    if (!begun) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [begun]);
   // a pack size added while counting, about to be taken off (asks first)
   const [removingPack, setRemovingPack] = useState<{ productId: string; label: string } | null>(
     null,
@@ -66,7 +81,8 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         const saved = l.countedQuantity === null ? "" : String(l.countedQuantity);
         const before = fromServer.current.get(l.productId);
         if (!(l.productId in next)) next[l.productId] = saved;
-        else if (before !== undefined && before !== saved && !pending.current.has(l.productId)) next[l.productId] = saved;
+        else if (before !== undefined && before !== saved && !pending.current.has(l.productId))
+          next[l.productId] = saved;
         fromServer.current.set(l.productId, saved);
       }
       return next;
@@ -134,6 +150,21 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
     if (empty === 0) setConfirming(true);
   }
 
+  // Cancel: what's waiting to save is dropped, this godown's counts are wiped, it unlocks, and back to today's godowns
+  async function stopCounting() {
+    for (const { timer } of pending.current.values()) clearTimeout(timer);
+    pending.current.clear();
+    try {
+      await chain.current;
+      await cancelGodown({ godownId });
+      setCancelling(false);
+      router.push("/stock/count/take");
+    } catch (err) {
+      setCancelling(false);
+      setError(t(`errors.${countError(err)}`));
+    }
+  }
+
   async function submitGodown() {
     // the counts still waiting go first
     flush();
@@ -152,13 +183,15 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   return (
     <main className={`${PAGE} pb-16`}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-        {/* back to today's godowns */}
-        <Link
-          href="/stock/count/take"
-          className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
-        >
-          <ArrowLeft className="size-4" aria-hidden /> {t("title")}
-        </Link>
+        {/* back to today's godowns (not while it's being counted: Submit or Cancel then) */}
+        {!begun && (
+          <Link
+            href="/stock/count/take"
+            className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
+          >
+            <ArrowLeft className="size-4" aria-hidden /> {t("title")}
+          </Link>
+        )}
 
         {!godown ? (
           <p className="flex justify-center py-12 text-ivory/70">
@@ -169,7 +202,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
           compared ? (
             <ComparedGodown
               godown={compared}
-              isAdmin={isAdmin}
+              isAdmin={isAdmin || counter?.role === "admin"}
               onResolve={setResolving}
               collapsible={false}
             />
@@ -227,16 +260,27 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                 </button>
               </li>
 
-              {/* Submit, small, then the one line saying what's wrong */}
+              {/* Cancel (once begun) and Submit, small, then the one line saying what's wrong */}
               <li className="col-span-full flex flex-col items-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={askSubmit}
-                  disabled={submitting}
-                  className="flex min-h-11 w-full items-center justify-center rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
-                >
-                  {submitting ? <Spinner /> : t("submit")}
-                </button>
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                  {begun && (
+                    <button
+                      type="button"
+                      onClick={() => setCancelling(true)}
+                      className="flex min-h-11 w-full items-center justify-center rounded-control border border-chestnut px-5 text-sm font-semibold sm:w-auto"
+                    >
+                      {t("cancelGodown")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={askSubmit}
+                    disabled={submitting}
+                    className="flex min-h-11 w-full items-center justify-center rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
+                  >
+                    {submitting ? <Spinner /> : t("submit")}
+                  </button>
+                </div>
                 {attempt > 0 && empty > 0 && (
                   <FieldMessage className="mt-0">{t("errors.countAll", { n: empty })}</FieldMessage>
                 )}
@@ -266,6 +310,17 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         busy={removing}
         onConfirm={() => void removePack()}
         onCancel={() => setRemovingPack(null)}
+      />
+      <ConfirmDialog
+        open={cancelling}
+        sideBySide
+        title={t("cancelGodownTitle", { godown: godown?.godownName ?? "" })}
+        body={<p>{t("cancelGodownBody")}</p>}
+        confirmLabel={t("wipe")}
+        cancelLabel={t("keep")}
+        busy={cancellingGodown}
+        onConfirm={() => void stopCounting()}
+        onCancel={() => setCancelling(false)}
       />
       <ConfirmDialog
         open={confirming}

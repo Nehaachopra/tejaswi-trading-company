@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, db, eq, gt, inArray, isNull, sql } from "@repo/database";
+import { and, asc, count, db, eq, gt, inArray, isNull, lt, sql } from "@repo/database";
 import {
   categoriesTable,
   deletedProductsTable,
@@ -19,6 +19,7 @@ import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
 import { toPaise } from "../accounts/money";
 import StockEngine, { type Tx } from "../stock/engine";
+import { COUNT_IDLE_MS } from "./lock";
 import TransactionService from "../transaction";
 import {
   type AddCountProductInputModel,
@@ -26,7 +27,6 @@ import {
   type CountGodownInputModel,
   type CountingGodownModel,
   type CountingLineModel,
-  type CountNote,
   type SetCountInputModel,
   type TakeCountModel,
   type CountDayInputModel,
@@ -69,6 +69,7 @@ export default class StockCountService {
   // submitted that day are kept (partly completed), the rest of its counting is wiped; with none submitted, the day
   // is cancelled
   private async closeEarlierDays(): Promise<void> {
+    await this.wipeIdle();
     const today = indiaToday();
     const [stale] = await db
       .select({ id: stockCountsTable.id })
@@ -100,6 +101,29 @@ export default class StockCountService {
           .where(eq(stockCountsTable.id, c.id));
       }
     });
+  }
+
+  // a godown left counting with no count typed for an hour (the phone died, nobody carried on): its count is wiped and
+  // it unlocks (the lock itself already lapsed with the hour)
+  private async wipeIdle(): Promise<void> {
+    const g = stockCountGodownsTable;
+    const idle = and(eq(g.status, "counting"), lt(g.updatedAt, new Date(Date.now() - COUNT_IDLE_MS)));
+    const [any] = await db.select({ id: g.id }).from(g).where(idle).limit(1);
+    if (!any) return;
+    await db.transaction(async (tx) => {
+      const rows = await tx.select({ id: g.id, stockCountId: g.stockCountId, godownId: g.godownId }).from(g).where(idle).for("update");
+      for (const row of rows) {
+        await tx
+          .delete(stockCountProductsTable)
+          .where(and(eq(stockCountProductsTable.stockCountId, row.stockCountId), eq(stockCountProductsTable.godownId, row.godownId)));
+        await tx.delete(g).where(eq(g.id, row.id));
+      }
+    });
+  }
+
+  // a count typed, added or taken off in a godown: its hour starts again (the lock lasts an hour after the last one)
+  private async touch(tx: Tx, rowId: string): Promise<void> {
+    await tx.update(stockCountGodownsTable).set({ updatedAt: new Date() }).where(eq(stockCountGodownsTable.id, rowId));
   }
 
   // a month's finished counts, each day matched or mismatched, and whether only some godowns were counted
@@ -496,10 +520,11 @@ export default class StockCountService {
   }
 
   // begin counting a godown, as its first count is typed (already begun: nothing to do); today's count begins with the
-  // first godown. Nothing is locked: every pack size the app holds there is listed, counted empty, and the app's
-  // quantity is noted at Submit
+  // first godown. The godown is locked from now till it is submitted or cancelled (or an hour passes with no count
+  // typed): every pack size the app holds there is listed, counted empty, with the app's quantity
   private async begin(tx: Tx, godownId: string, actor: ActorModel): Promise<void> {
-      const [godown] = await tx.select().from(godownsTable).where(eq(godownsTable.id, godownId));
+      // the godown held first, so a sale or move saving into it right now finishes before its lock begins
+      const [godown] = await tx.select().from(godownsTable).where(eq(godownsTable.id, godownId)).for("update");
       if (!godown) throw new TRPCError({ code: "NOT_FOUND", message: "Godown not found." });
       if (!godown.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${godown.godownName} is inactive.` });
 
@@ -627,10 +652,12 @@ export default class StockCountService {
   }
 
   // what was counted of one pack size, saved as typed (empty again: not counted); the first count begins the godown
-  async setCount(input: SetCountInputModel, actor: ActorModel): Promise<CountNote> {
-    return db.transaction(async (tx) => {
+  async setCount(input: SetCountInputModel, actor: ActorModel): Promise<void> {
+    await this.wipeIdle();
+    await db.transaction(async (tx) => {
       await this.begin(tx, input.godownId, actor);
       const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
+      await this.touch(tx, g.id);
       await this.listHeld(tx, c.id, g.godownId, g.godownName);
       const [l] = await tx
         .update(stockCountProductsTable)
@@ -644,27 +671,17 @@ export default class StockCountService {
         )
         .returning({ id: stockCountProductsTable.id });
       if (!l) throw new TRPCError({ code: "NOT_FOUND", message: "This pack size isn't on the godown's list." });
-      return this.note(tx, actor, g, input.productId);
     });
-  }
-
-  // what the other screens say about a count typed: who, which product (brand, name and pack size), where
-  private async note(tx: Pick<Tx, "select">, actor: ActorModel, g: { godownId: string; godownName: string }, productId: string): Promise<CountNote> {
-    const [prod] = await tx
-      .select({ brand: productsTable.brand, name: productsTable.name, packSize: productsTable.packSize, code: productsTable.packSizeCode, packCount: productsTable.packCount })
-      .from(productsTable)
-      .where(eq(productsTable.id, productId));
-    const pack = prod?.packSize == null ? "" : ` ${Number(prod.packSize)} ${prod.code === "LTR" ? "ltr" : prod.code === "KGS" ? "kg" : (prod.code ?? "").toLowerCase()}`;
-    const product = prod ? `${[prod.brand, prod.name].filter(Boolean).join(" ")}${pack}` : "";
-    return { person: actor.name, product, godown: g.godownName, godownId: g.godownId };
   }
 
   // pack sizes found in the godown that the app doesn't list there, each with what was counted; the app's quantity
   // there is noted (0 if it holds none)
   async addProduct(input: AddCountProductInputModel, actor: ActorModel): Promise<void> {
+    await this.wipeIdle();
     await db.transaction(async (tx) => {
       await this.begin(tx, input.godownId, actor);
       const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
+      await this.touch(tx, g.id);
       const ids = input.items.map((i) => i.productId);
       const found = await tx
         .select({ id: productsTable.id })
@@ -704,8 +721,10 @@ export default class StockCountService {
 
   // a pack size added by + Product while counting, taken off the list again before Submit (one the app listed stays)
   async removeProduct(input: RemoveCountProductInputModel): Promise<void> {
+    await this.wipeIdle();
     await db.transaction(async (tx) => {
-      const { count: c } = await this.countingGodown(tx, input.godownId);
+      const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
+      await this.touch(tx, g.id);
       const gone = await tx
         .delete(stockCountProductsTable)
         .where(
@@ -724,6 +743,7 @@ export default class StockCountService {
   // submit a godown once every pack size in it is counted (compared with the app's quantity now); once every active
   // godown is submitted the day's count is done (on the calendar, mismatches to resolve)
   async submitGodown(input: CountGodownInputModel, actor: ActorModel): Promise<{ done: boolean }> {
+    await this.wipeIdle();
     return db.transaction(async (tx) => {
       // (a godown that holds nothing is submitted without a count typed: begun here)
       await this.begin(tx, input.godownId, actor);
@@ -767,6 +787,18 @@ export default class StockCountService {
       const done = Number(left?.n ?? 0) === 0;
       if (done) await tx.update(stockCountsTable).set({ status: "completed" }).where(eq(stockCountsTable.id, c.id));
       return { done };
+    });
+  }
+
+  // stop counting one godown (its page's Cancel): what was counted there is wiped and it unlocks; the rest of the day
+  // carries on
+  async cancelGodown(input: CountGodownInputModel): Promise<void> {
+    await db.transaction(async (tx) => {
+      const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
+      await tx
+        .delete(stockCountProductsTable)
+        .where(and(eq(stockCountProductsTable.stockCountId, c.id), eq(stockCountProductsTable.godownId, g.godownId)));
+      await tx.delete(stockCountGodownsTable).where(eq(stockCountGodownsTable.id, g.id));
     });
   }
 

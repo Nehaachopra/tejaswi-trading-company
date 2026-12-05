@@ -210,12 +210,3 @@ export const removeCountProductInputModel = z.object({ godownId: idModel, produc
 
 export type RemoveCountProductInputModel = z.infer<typeof removeCountProductInputModel>;
 
-// a count typed, as other screens hear of it: "{person} updated count of {product} in {godown}"
-export const countNoteModel = z.object({
-  person: z.string(),
-  product: z.string(),
-  godown: z.string(),
-  godownId: z.string().uuid(),
-});
-
-export type CountNote = z.infer<typeof countNoteModel>;

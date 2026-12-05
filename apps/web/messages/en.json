@@ -470,7 +470,8 @@
       "items": "{count, plural, one {item} other {items}}",
       "quantity": "quantity",
       "noMatch": "No items match your search.",
-      "stockCount": "Stock count"
+      "stockCount": "Stock count",
+      "beingCountedBy": "Being counted by {person}"
     },
     "form": {
       "addTitle": "Add godown",
@@ -665,7 +666,9 @@
         "removeConfirm": "Remove",
         "removeKeep": "Keep",
         "added": "Added",
-        "updatedBy": "{person} updated count of {product} in {godown}"
+        "cancelGodown": "Cancel",
+        "cancelGodownTitle": "Cancel counting {godown}?",
+        "cancelGodownBody": "Its counts get wiped and it opens for sales again."
       },
       "partial": "some godowns not counted",
       "partialMatched": "Partially counted and matched",
@@ -2583,7 +2586,8 @@
         "payBack": "Pay back in cash"
       },
       "amount": "Amount",
-      "cartEmpty": "Nothing in the cart yet."
+      "cartEmpty": "Nothing in the cart yet.",
+      "beingCountedBy": "Being counted by {person}"
     },
     "drawing": {
       "reference": "Cheque, UPI or voucher no.",
@@ -2802,7 +2806,8 @@
           "cart": "Cart",
           "details": "Details"
         }
-      }
+      },
+      "beingCountedBy": "Being counted by {person}"
     },
     "purchaseReturn": {
       "title": "Purchase return",

@@ -138,6 +138,8 @@ export const godownSummaryModel = z.object({
   // pack sizes with stock in it, and whether its stock count is under way (shown as a tag; nothing is blocked)
   productCount: z.number().int(),
   beingCounted: z.boolean(),
+  // who typed its last count, while it is being counted
+  countingBy: z.string().nullable(),
   // owned or rented: a tag on its card
   ownership: z.enum(["rented", "owned"]),
   // a godown or an office (an office is tagged on its card)

@@ -15,7 +15,7 @@ import { type FigureRow, FiguresTable } from "./figures-table";
 import { GodownStepper, SackMeter } from "./pack-parts";
 
 // a godown as the card lists it: its name, how many of this pack size it holds now, and whether it's being counted
-export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean };
+export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null };
 
 // where the packs go (a purchase) or leave from (a sale): the godowns, the quantity to share out among them, each
 // one's share, and the meter's words ("Left to place" / "Left to dispatch")
@@ -267,12 +267,12 @@ export function ProductDetailsCard({
 }
 
 // the godowns' part: what's left to place, then a row each: name left, what it holds now in the middle, how many go
-// (into it or out of it) right. With no quantity typed yet, only the godowns and what each
+// (into it or out of it) right; none for one being counted. With no quantity typed yet, only the godowns and what each
 // holds: no meter, no Quantity column
 export function GodownRows({ spots, quantity, parts, onPart, leftLabel, capAtHeld = false, hideHeld = false, name }: GodownsPart & { name: string }) {
   const t = useTranslations("transactions.sale");
-  // the godowns holding most of it first (one being counted takes part as any other: its count is compared at Submit)
-  const sorted = [...spots].sort((a, b) => b.held - a.held);
+  // the godowns holding most of it first, ones being counted last
+  const sorted = [...spots].sort((a, b) => Number(a.counting) - Number(b.counting) || b.held - a.held);
   const placedNow = Object.values(parts).reduce((a, v) => a + (Number(v) || 0), 0);
   const left = quantity - placedNow;
   // a quantity typed: the meter and the Quantity column show
@@ -303,15 +303,16 @@ export function GodownRows({ spots, quantity, parts, onPart, leftLabel, capAtHel
           const rest = quantity - (placedNow - mine);
           const most = Math.max(0, capAtHeld ? Math.min(g.held, rest) : rest);
           return (
-            <div key={g.godownId} className={cn("tabular grid min-h-12 items-center gap-3 px-0.5 py-1", cols)}>
+            <div key={g.godownId} className={cn("tabular grid min-h-12 items-center gap-3 px-0.5 py-1", cols, g.counting && "opacity-40")}>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold" title={g.name}>
                   {g.name}
                 </span>
+                {g.counting && <span className="block truncate text-xs">{g.countingBy ? t("beingCountedBy", { person: g.countingBy }) : t("beingCounted")}</span>}
               </span>
               {!hideHeld && <span className="text-center text-sm font-semibold">{g.held.toLocaleString("en-IN")}</span>}
               {placing && (
-                <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={false} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
+                <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={g.counting} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
               )}
             </div>
           );

@@ -470,7 +470,8 @@
       "items": "{count, plural, one {ಐಟಂ} other {ಐಟಂಗಳು}}",
       "quantity": "ಪ್ರಮಾಣ",
       "noMatch": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವ ಐಟಂ ಸಿಗಲಿಲ್ಲ.",
-      "stockCount": "ಸ್ಟಾಕ್ ಎಣಿಕೆ"
+      "stockCount": "ಸ್ಟಾಕ್ ಎಣಿಕೆ",
+      "beingCountedBy": "{person} ಎಣಿಸುತ್ತಿದ್ದಾರೆ"
     },
     "form": {
       "addTitle": "ಗೋದಾಮು ಸೇರಿಸಿ",
@@ -665,7 +666,9 @@
         "removeConfirm": "ತೆಗೆಯಿರಿ",
         "removeKeep": "ಇರಲಿ",
         "added": "ಸೇರಿಸಲಾಗಿದೆ",
-        "updatedBy": "{person} ಅವರು {godown} ನಲ್ಲಿ {product} ಎಣಿಕೆ ಬದಲಿಸಿದರು"
+        "cancelGodown": "ರದ್ದುಮಾಡಿ",
+        "cancelGodownTitle": "{godown} ಎಣಿಕೆ ರದ್ದುಮಾಡಬೇಕೆ?",
+        "cancelGodownBody": "ಇದರ ಎಣಿಕೆ ಅಳಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಮಾರಾಟಕ್ಕೆ ಮತ್ತೆ ತೆರೆಯುತ್ತದೆ."
       },
       "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ",
       "partialMatched": "ಭಾಗಶಃ ಎಣಿಕೆ, ಹೊಂದಿಕೆಯಾಗಿದೆ",
@@ -2582,7 +2585,8 @@
         "payBack": "ನಗದಿನಲ್ಲಿ ಹಿಂತಿರುಗಿಸಿ"
       },
       "amount": "ಮೊತ್ತ",
-      "cartEmpty": "ಕಾರ್ಟ್‌ನಲ್ಲಿ ಇನ್ನೂ ಏನೂ ಇಲ್ಲ."
+      "cartEmpty": "ಕಾರ್ಟ್‌ನಲ್ಲಿ ಇನ್ನೂ ಏನೂ ಇಲ್ಲ.",
+      "beingCountedBy": "{person} ಎಣಿಸುತ್ತಿದ್ದಾರೆ"
     },
     "drawing": {
       "reference": "ಚೆಕ್, UPI ಅಥವಾ ವೋಚರ್ ಸಂಖ್ಯೆ",
@@ -2801,7 +2805,8 @@
           "cart": "ಕಾರ್ಟ್",
           "details": "ವಿವರಗಳು"
         }
-      }
+      },
+      "beingCountedBy": "{person} ಎಣಿಸುತ್ತಿದ್ದಾರೆ"
     },
     "purchaseReturn": {
       "title": "ಖರೀದಿ ಹಿಂತಿರುಗಿಸುವಿಕೆ",

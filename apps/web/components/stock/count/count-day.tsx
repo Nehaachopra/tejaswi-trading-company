@@ -12,6 +12,8 @@ import { useCountDay } from "~/providers/stock-count";
 
 import { GodownShell } from "../godowns/godown-shell";
 import { CountCard, type CountLine } from "./count-product";
+import { useCountLogin } from "~/providers/count-login";
+
 import { ResolveSheet } from "./resolve-sheet";
 
 // a day in words: "3 December 2026"
@@ -30,6 +32,9 @@ const dayName = (date: string, locale: string) =>
 // then App quantity, Counted quantity and Difference. A mismatch's card ends with Resolve (the admin, a popup; a sale or
 // purchase not recorded is recorded from there), or Resolved after; a matched one has none
 export function CountDayPage({ date, isAdmin }: { date: string; isAdmin: boolean }) {
+  // Resolve shows for an admin, logged in to the app or to the count on this phone
+  const { counter } = useCountLogin();
+  const canResolve = isAdmin || counter?.role === "admin";
   const t = useTranslations("stock.count");
   const locale = useLocale();
   const { day, loading, loadFailed } = useCountDay(date);
@@ -55,7 +60,7 @@ export function CountDayPage({ date, isAdmin }: { date: string; isAdmin: boolean
             <ComparedGodown
               key={g.godownName}
               godown={g}
-              isAdmin={isAdmin}
+              isAdmin={canResolve}
               onResolve={setResolving}
             />
           ))

@@ -71,7 +71,7 @@ export type CartLine = {
 };
 
 // a godown holding a pack size: its name, how many it has, and whether it's being counted (locked)
-export type GodownHold = { godownId: string; name: string; held: number; counting: boolean };
+export type GodownHold = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null };
 
 // a line's figures in paise, as the server works them out: the rate before GST from the price with GST, its value, the
 // GST on it and its total
@@ -265,6 +265,7 @@ export function useSaleEntryState({
               name: g.godownName,
               held: p.quantity,
               counting: g.beingCounted,
+      countingBy: g.countingBy,
             },
           ]);
   // the godowns that hold a pack size now
@@ -278,7 +279,7 @@ export function useSaleEntryState({
         ...now.map((h) => ({ ...h, held: h.held + backPart(productId, h.godownId) })),
         ...back
           .filter((b) => !now.some((h) => h.godownId === b.godownId))
-          .map((b) => ({ godownId: b.godownId, name: named.get(b.godownId)?.godownName ?? "", held: b.quantity, counting: named.get(b.godownId)?.beingCounted ?? false })),
+          .map((b) => ({ godownId: b.godownId, name: named.get(b.godownId)?.godownName ?? "", held: b.quantity, counting: named.get(b.godownId)?.beingCounted ?? false, countingBy: named.get(b.godownId)?.countingBy ?? null })),
       ];
     }
     return now;

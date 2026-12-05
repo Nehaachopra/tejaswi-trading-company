@@ -62,6 +62,7 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
       name: g.godownName,
       held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
       counting: g.beingCounted,
+      countingBy: g.countingBy,
     }));
 
   // the answers: each item that came (nothing filled in), the bill, the vehicle, remarks

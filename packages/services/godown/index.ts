@@ -11,6 +11,7 @@ import {
 } from "@repo/database/schema";
 
 import StockEngine, { type Tx } from "../stock/engine";
+import { lockedGodowns } from "../stock-count/lock";
 
 import {
   type CreateGodownInputModel,
@@ -38,7 +39,7 @@ const nameTaken = () => new TRPCError({ code: "CONFLICT", message: "Another godo
 const isUniqueViolation = (error: unknown) =>
   ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code === "23505";
 
-// godowns hold the stock; one is made inactive only once it is empty
+// godowns hold the stock; one is made inactive only once it is empty (a count still open on it is dropped)
 export default class GodownService {
   constructor(private readonly engine = new StockEngine()) {}
 
@@ -51,13 +52,10 @@ export default class GodownService {
         .from(productGodownsTable)
         .where(gt(productGodownsTable.quantity, 0))
         .groupBy(productGodownsTable.godownId),
-      db
-        .select({ godownId: stockCountGodownsTable.godownId })
-        .from(stockCountGodownsTable)
-        .where(eq(stockCountGodownsTable.status, "counting")),
+      lockedGodowns(),
     ]);
     const heldBy = new Map(held.map((h) => [h.godownId, h.products]));
-    const counted = new Set(counting.map((c) => c.godownId));
+    const countedBy = new Map(counting.map((c) => [c.godownId, c.person]));
 
     return godowns.map((g) => ({
       row: g,
@@ -67,7 +65,8 @@ export default class GodownService {
         isActive: g.isActive,
         isMain: g.isMain,
         productCount: heldBy.get(g.id) ?? 0,
-        beingCounted: counted.has(g.id),
+        beingCounted: countedBy.has(g.id),
+        countingBy: countedBy.get(g.id) ?? null,
         ownership: g.ownership,
         type: g.type,
       } satisfies GodownSummaryModel,

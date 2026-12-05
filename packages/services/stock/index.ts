@@ -5,11 +5,11 @@ import {
   godownsTable,
   productGodownsTable,
   productsTable,
-  stockCountGodownsTable,
   stockMovesTable,
   subCategoriesTable,
 } from "@repo/database/schema";
 
+import { lockedGodowns } from "../stock-count/lock";
 import StockEngine from "./engine";
 import {
   type ActorModel,
@@ -72,12 +72,12 @@ export default class StockService {
           asc(productsTable.packSizeCode),
           asc(productsTable.packSize),
         ),
-      db.select({ godownId: stockCountGodownsTable.godownId }).from(stockCountGodownsTable).where(eq(stockCountGodownsTable.status, "counting")),
+      lockedGodowns(),
     ]);
-    const counted = new Set(counting.map((c) => c.godownId));
+    const countedBy = new Map(counting.map((c) => [c.godownId, c.person]));
 
     const cards = new Map<string, GodownStockModel>(
-      godowns.map((g) => [g.id, { godownId: g.id, godownName: g.godownName, isMain: g.isMain, beingCounted: counted.has(g.id), ownership: g.ownership, type: g.type, productCount: 0, products: [] }]),
+      godowns.map((g) => [g.id, { godownId: g.id, godownName: g.godownName, isMain: g.isMain, beingCounted: countedBy.has(g.id), countingBy: countedBy.get(g.id) ?? null, ownership: g.ownership, type: g.type, productCount: 0, products: [] }]),
     );
     for (const { godownId, quantity, product: p, categoryName, subCategoryName } of rows) {
       const card = cards.get(godownId);

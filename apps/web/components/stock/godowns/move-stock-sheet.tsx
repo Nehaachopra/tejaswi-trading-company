@@ -68,8 +68,9 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
   // if another device moves the last of it out, the popup stays, showing none left
   const group = liveGroup ?? seen?.group;
   const pack = livePack ?? (seen ? { ...seen.pack, quantity: 0 } : undefined);
-  // where it can go: any other godown (one being counted too: its count is compared at Submit)
-  const receivers = cards.filter((c) => c.godownId !== from?.godownId);
+  const locked = !!from?.beingCounted;
+  // where it can go: any other godown not being counted
+  const receivers = cards.filter((c) => c.godownId !== from?.godownId && !c.beingCounted);
   const to = receivers.find((c) => c.godownId === toId);
 
   // what's missing or wrong (the quantity is cut at what's available as it's typed; it can still be over when someone
@@ -86,6 +87,7 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
     if (!from || !group || !pack) return;
     // why it can't move at all, said under Save
     if (receivers.length === 0) return setError(t("noOther"));
+    if (locked) return setError(t("errors.counting"));
     if (pack.quantity === 0) return setError(t("errors.none", { from: from.godownName }));
     if (bad.to || bad.quantity) return;
     try {
@@ -104,7 +106,7 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
       onClose();
     } catch (err) {
       const code = (err as { data?: { code?: string } })?.data?.code;
-      setError(t(`errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "stock" : "failed"}`));
+      setError(t(`errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "stock" : code === "CONFLICT" ? "counting" : "failed"}`));
       refreshStock();
     }
   }

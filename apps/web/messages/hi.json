@@ -470,7 +470,8 @@
       "items": "{count, plural, one {आइटम} other {आइटम}}",
       "quantity": "मात्रा",
       "noMatch": "आपकी खोज से कोई आइटम नहीं मिला।",
-      "stockCount": "स्टॉक गिनती"
+      "stockCount": "स्टॉक गिनती",
+      "beingCountedBy": "{person} गिन रहे हैं"
     },
     "form": {
       "addTitle": "गोदाम जोड़ें",
@@ -665,7 +666,9 @@
         "removeConfirm": "हटाएँ",
         "removeKeep": "रखें",
         "added": "जोड़ा गया",
-        "updatedBy": "{person} ने {godown} में {product} की गिनती बदली"
+        "cancelGodown": "रद्द करें",
+        "cancelGodownTitle": "{godown} की गिनती रद्द करें?",
+        "cancelGodownBody": "इसकी गिनती मिट जाएगी और यह फिर से बिक्री के लिए खुल जाएगा।"
       },
       "partial": "कुछ गोदाम नहीं गिने गए",
       "partialMatched": "आंशिक गिनती, मिलान हुआ",
@@ -2582,7 +2585,8 @@
         "payBack": "नकद में लौटाएँ"
       },
       "amount": "राशि",
-      "cartEmpty": "कार्ट में अभी कुछ नहीं है।"
+      "cartEmpty": "कार्ट में अभी कुछ नहीं है।",
+      "beingCountedBy": "{person} गिन रहे हैं"
     },
     "drawing": {
       "reference": "चेक, UPI या वाउचर नंबर",
@@ -2801,7 +2805,8 @@
           "cart": "कार्ट",
           "details": "विवरण"
         }
-      }
+      },
+      "beingCountedBy": "{person} गिन रहे हैं"
     },
     "purchaseReturn": {
       "title": "खरीद वापसी",

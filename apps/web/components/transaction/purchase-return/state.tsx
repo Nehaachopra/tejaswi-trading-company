@@ -174,6 +174,7 @@ export function useReturnEntryState({
       held:
         g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
       counting: g.beingCounted,
+      countingBy: g.countingBy,
     }));
   // the godowns a pack can leave from (those holding it)
   const godownsOf = (productId: string) => spotsOf(productId).filter((g) => g.held > 0);
