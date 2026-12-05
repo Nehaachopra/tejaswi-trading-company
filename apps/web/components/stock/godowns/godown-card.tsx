@@ -88,13 +88,20 @@ export function GodownCard({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-control border",
+        // (clip, not hidden: the header stays stuck to the page while its products scroll by)
+        "overflow-clip rounded-control border",
         isActive ? "on-ivory border-ivory bg-ivory text-chestnut" : "border-dashed border-ivory/60 text-ivory",
       )}
     >
       {/* the header in two rows: the name and its tags with the arrow on the right, then how many items and how much in
-          all with Edit on the right; tap the name or the stats to open or close */}
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 py-3 pl-4 pr-3">
+          all with Edit on the right; tap the name or the stats to open or close. It stays under the filters (the header's
+          4rem and the filters' 3.25rem, as History's months) until its last product has scrolled past */}
+      <header
+        className={cn(
+          "sticky top-[7.25rem] z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-t-control py-3 pl-4 pr-3",
+          isActive ? "bg-ivory" : "bg-chestnut",
+        )}
+      >
         <button
           type="button"
           aria-expanded={open}

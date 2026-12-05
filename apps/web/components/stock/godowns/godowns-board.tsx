@@ -20,17 +20,14 @@ import { type MoveStart, MoveStockSheet } from "./move-stock-sheet";
 import { MovesSheet } from "./moves-sheet";
 import { StockInsights } from "./stock-insights";
 
-type Sort = "fewest";
-
-// /stock: the insights across every godown, then + Add godown (admin), See moves and Stock count; filters under the header (a godown,
-// Show inactive for the admin, most or fewest items first, a search of the items); then a card per godown with the
-// products it holds, each product's Move for everyone, Edit, Make main and Mark inactive for the admin
+// /stock: the insights across every godown, then + Add godown (admin), Moves history and Stock count; filters under the
+// header (a godown, Show inactive for the admin, a search of the items); then a card per godown with the products it
+// holds, each product's Move for everyone, Edit for the admin
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations("stock.godowns");
   const held = useStockByGodown();
   const [showInactive, setShowInactive] = useState(false);
   const [godownPick, setGodownPick] = useState<string | null>(null);
-  const [sort, setSort] = useState<Sort | null>(null);
   const [search, setSearch] = useState("");
   const read = useGodowns(showInactive);
 
@@ -54,7 +51,7 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
     }));
   const cards = held.stock ?? [];
 
-  // what's shown: the picked godown (or all), most or fewest items first (inactive ones last), and with a search only the
+  // what's shown: the picked godown (or all), most items first (inactive ones last), and with a search only the
   // godowns holding a matching item, with just those items
   const query = search.trim().toLowerCase();
   const matches = (g: (typeof cards)[number]) =>
@@ -62,7 +59,7 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       ? g.products
       : g.products.filter((p) => [productTitle(p), p.categoryName, p.subCategoryName].some((v) => v.toLowerCase().includes(query)));
   const byItems = (a: (typeof cards)[number], b: (typeof cards)[number]) =>
-    (sort === "fewest" ? a.productCount - b.productCount : b.productCount - a.productCount) || a.godownName.localeCompare(b.godownName);
+    b.productCount - a.productCount || a.godownName.localeCompare(b.godownName);
   const shown = [
     ...[...cards].sort(byItems).map((g) => ({ g, isActive: true })),
     ...(showInactive ? inactive.map((g) => ({ g, isActive: false })) : []),
@@ -127,13 +124,6 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
               {t("showInactive")}
             </button>
           )}
-          <FilterMenu
-            label={t("sort")}
-            allLabel={t("mostItems")}
-            value={sort}
-            options={[{ key: "fewest" as const, label: t("fewestItems") }]}
-            onPick={setSort}
-          />
           <FilterSearch label={t("search")} value={search} onChange={setSearch} />
         </div>
       </div>
