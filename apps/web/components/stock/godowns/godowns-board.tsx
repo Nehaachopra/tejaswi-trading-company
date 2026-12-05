@@ -10,6 +10,7 @@ import { FilterSearch } from "~/components/ui/filter-search";
 import { ADD_BUTTON, FILTER_BAR, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
+import { cn } from "~/lib/utils";
 import { useGodownActions, useGodowns, useStockByGodown } from "~/providers/stock";
 
 import { chip } from "../../product/row-styles";
@@ -117,34 +118,37 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* the insights across every godown, a phone's width on every screen */}
-      {!held.loadFailed && (
-        <div className="mb-4 sm:max-w-[26.25rem]">
-          <StockInsights stock={cards} loading={held.loading} />
-        </div>
-      )}
-
-      {/* + Add godown (admin) on its own line on a phone, See moves and Stock count side by side under it; one row from
-          sm */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        {isAdmin && (
-          <button type="button" onClick={() => setAdding(true)} className={ADD_BUTTON}>
-            <Plus className="size-5" aria-hidden /> {t("add")}
-          </button>
+      {/* the insights with the actions beside them (under them on a phone), in History's narrower column, centred */}
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:flex-row sm:items-start">
+        {/* the insights across every godown, a phone's width on every screen */}
+        {!held.loadFailed && (
+          <div className="sm:w-[26.25rem] sm:shrink-0">
+            <StockInsights stock={cards} loading={held.loading} />
+          </div>
         )}
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <button type="button" onClick={() => setHistory(true)} className={QUIET_BUTTON}>
-            <History className="size-4" aria-hidden /> {t("seeMoves")}
-          </button>
-          <Link href="/stock/count" className={QUIET_BUTTON}>
-            <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
-          </Link>
+
+        {/* + Add godown (admin) on its own line on a phone, See moves and Stock count side by side under it; one
+            column beside the insights from sm */}
+        <div className="flex flex-col gap-2 sm:flex-1">
+          {isAdmin && (
+            <button type="button" onClick={() => setAdding(true)} className={cn(ADD_BUTTON, "sm:w-full")}>
+              <Plus className="size-5" aria-hidden /> {t("add")}
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
+            <button type="button" onClick={() => setHistory(true)} className={cn(QUIET_BUTTON, "sm:w-full")}>
+              <History className="size-4" aria-hidden /> {t("seeMoves")}
+            </button>
+            <Link href="/stock/count" className={cn(QUIET_BUTTON, "sm:w-full")}>
+              <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* the filters, under the header while the list scrolls; on a phone they scroll sideways */}
       <div className={`mt-3 ${FILTER_BAR}`}>
-        <div className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
+        <div className="mx-auto flex w-full max-w-2xl flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
           <FilterMenu label={t("godown")} allLabel={t("allGodowns")} value={godownPick} options={godownOptions} onPick={setGodownPick} />
           {isAdmin && (
             <button type="button" aria-pressed={showInactive} onClick={toggleInactive} className={`shrink-0 ${chip(showInactive)}`}>
@@ -176,7 +180,8 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       ) : shown.length === 0 ? (
         <p className="mt-16 text-center text-ivory/70">{t("noMatch")}</p>
       ) : (
-        <div className="mt-4 flex flex-col gap-3">
+        // the godown cards, in the same narrower column as History's list
+        <div className="mx-auto mt-4 flex w-full max-w-2xl flex-col gap-3">
           {shown.map(({ g, isActive, products }) => (
             <GodownCard
               key={g.godownId}
