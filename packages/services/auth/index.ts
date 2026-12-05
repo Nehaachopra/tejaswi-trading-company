@@ -24,7 +24,7 @@ const OTP_SEND_WINDOW_MS = 15 * 60 * 1000;
 const OTP_MAX_SENDS_PER_WINDOW = 5;
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-// the stock count login lasts an hour after the last count action
+// the stock count login lasts an hour from the code typed
 const COUNT_LOGIN_MS = 60 * 60 * 1000;
 // the refusal's message when nobody is counting on the device: the app then asks who is counting
 export const COUNT_LOGIN_NEEDED = "COUNT_LOGIN_NEEDED";
@@ -224,14 +224,13 @@ export default class AuthService {
     return { counter: row ?? null };
   }
 
-  // a count action: the person counting on this device (refused once the hour ran out), and the hour starts again
+  // a count action: the person counting on this device, refused once the hour since their code ran out (counting
+  // doesn't stretch it: the code is asked again every hour)
   async touchCount(sessionId: string): Promise<{ id: string; name: string; role: "admin" | "staff" }> {
-    const now = new Date();
     const [row] = await db
-      .update(sessionsTable)
-      .set({ countUntil: new Date(now.getTime() + COUNT_LOGIN_MS) })
-      .where(and(eq(sessionsTable.id, sessionId), gt(sessionsTable.countUntil, now)))
-      .returning({ userId: sessionsTable.countUserId });
+      .select({ userId: sessionsTable.countUserId })
+      .from(sessionsTable)
+      .where(and(eq(sessionsTable.id, sessionId), gt(sessionsTable.countUntil, new Date())));
     const [user] = row?.userId
       ? await db
           .select({ id: usersTable.id, name: usersTable.name, role: usersTable.role })

@@ -38,7 +38,7 @@ export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
   return next({ ctx: { session: ctx.session } });
 });
 
-// stock count work: the person who verified as counting on this device, within the hour (each call starts it again)
+// stock count work: the person who verified as counting on this device, within the hour since their code
 export const countProcedure = protectedProcedure.use(async ({ ctx, next }) => {
   const counter = await authService.touchCount(ctx.session.sessionId);
   return next({ ctx: { counter } });

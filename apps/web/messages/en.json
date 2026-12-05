@@ -3631,8 +3631,8 @@
         "A godown's page can be left only by Submit or Cancel. Cancel wipes that godown's counts and unlocks it.",
         "Counted quantities can't be changed after Submit.",
         "Counts are saved as they are typed. If a phone dies, another person can log in and carry on.",
-        "The count login lasts 1 hour after the last count; after that the code is asked again.",
-        "A godown with no count typed for 1 hour unlocks, and its counts are wiped.",
+        "The count login lasts 1 hour from the code typed, whatever is counted; then the code is asked again.",
+        "A godown with no count typed for 1 hour unlocks, and its counts are wiped. Each count typed starts that hour again.",
         "The whole day's count can be cancelled only until the first godown is submitted.",
         "A day left unfinished closes the next day: submitted godowns are kept (partly counted), the rest are wiped.",
         "Only an admin resolves mismatches."
