@@ -428,6 +428,20 @@
       "when": 1796372647231,
       "tag": "0060_bizarre_toro",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796376421012,
+      "tag": "0061_polite_hellfire_club",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796443375042,
+      "tag": "0062_black_pete_wisdom",
+      "breakpoints": true
     }
   ]
 }
