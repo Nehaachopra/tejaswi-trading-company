@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
+import { PAGE } from "~/components/ui/page-styles";
 import { toast } from "~/components/ui/toast";
 import { useCountActions, useTakeCount } from "~/providers/stock-count";
 
@@ -16,7 +16,8 @@ import { countError } from "./count-error";
 import { TakeGodownCard } from "./take-godown";
 
 // /stock/count/take: counting today, in History's centred column: back to the calendar, today's progress (godowns
-// counted of all), then every godown as the Stock page's card, opened to count; Cancel count under them, once begun
+// counted of all) and every godown as a row under it, all one card, each opening its own counting page; Cancel count
+// under it, once begun
 export function TakeCountBoard() {
   const t = useTranslations("stock.count.take");
   const tc = useTranslations("stock.count");
@@ -34,35 +35,59 @@ export function TakeCountBoard() {
       <h1 className="sr-only">{t("title")}</h1>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
         {/* back to the calendar */}
-        <Link href="/stock/count" className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory">
+        <Link
+          href="/stock/count"
+          className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
+        >
           <ArrowLeft className="size-4" aria-hidden /> {tc("title")}
         </Link>
 
         {!take ? (
-          <p className="flex justify-center py-12 text-ivory/70">{loadFailed ? tc("loadError") : loading ? <Spinner /> : null}</p>
+          <p className="flex justify-center py-12 text-ivory/70">
+            {loadFailed ? tc("loadError") : loading ? <Spinner /> : null}
+          </p>
         ) : (
           <>
-            {/* today's count: how many godowns are counted, as a bar */}
-            <section aria-label={tc("today")} className="on-ivory flex flex-col gap-2 rounded-control bg-ivory p-3.5 text-chestnut">
-              <p className="flex justify-between text-sm">
-                <span>{tc("today")}</span>
-                <span className="tabular">{tc("progress", { counted, total })}</span>
-              </p>
-              <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={counted} className="h-2.5 overflow-hidden rounded-full bg-chestnut/[0.12]">
-                <i className="block h-full rounded-full bg-chestnut" style={{ width: `${share}%` }} />
+            {/* one card: today's progress (godowns counted, as a bar), then a row per godown */}
+            <section
+              aria-label={tc("today")}
+              className="on-ivory overflow-hidden rounded-control bg-ivory text-chestnut"
+            >
+              <div className="flex flex-col gap-2 p-3.5">
+                <p className="flex justify-between text-sm">
+                  <span>{tc("today")}</span>
+                  <span className="tabular">{tc("progress", { counted, total })}</span>
+                </p>
+                <div
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={total}
+                  aria-valuenow={counted}
+                  className="h-2.5 overflow-hidden rounded-full bg-chestnut/[0.12]"
+                >
+                  <i
+                    className="block h-full rounded-full bg-chestnut"
+                    style={{ width: `${share}%` }}
+                  />
+                </div>
               </div>
+              {take.godowns.map((g) => (
+                <TakeGodownCard key={g.godownId} godown={g} />
+              ))}
+
+              {/* Cancel count, the card's last row once begun: asks first, then wipes today's count */}
+              {take.status === "counting" && (
+                <div className="border-t border-chestnut/15 p-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setAsking(true)}
+                    className="flex min-h-11 w-full items-center justify-center rounded-control border border-chestnut/50 px-4 text-sm font-medium hover:border-chestnut sm:w-auto"
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
+              )}
             </section>
-
-            {take.godowns.map((g) => (
-              <TakeGodownCard key={g.godownId} godown={g} />
-            ))}
-
-            {/* Cancel count: asks first, then wipes today's count */}
-            {take.status === "counting" && (
-              <button type="button" onClick={() => setAsking(true)} className={QUIET_BUTTON}>
-                {t("cancel")}
-              </button>
-            )}
           </>
         )}
       </div>

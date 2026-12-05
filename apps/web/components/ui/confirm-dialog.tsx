@@ -17,7 +17,10 @@ export function ConfirmDialog({
   onCancel,
   tone = "danger",
   extra,
+  sideBySide = false,
 }: {
+  // a plain one's two short answers side by side, as a danger one's (a godown's count: Keep counting | Submit)
+  sideBySide?: boolean;
   // a plain one's second answer, under the first and as strong (New product / Change all, then Undo below)
   extra?: { label: string; busy: boolean; onClick: () => void };
   open: boolean;
@@ -72,7 +75,11 @@ export function ConfirmDialog({
           </div>
         </div>
         {/* the two answers, each with room inside; a plain one's stacked, its answer on top, so long labels never squeeze */}
-        <div className={plain ? "flex flex-col-reverse gap-2" : "grid grid-cols-2 gap-2"}>
+        <div
+          className={
+            plain && !sideBySide ? "flex flex-col-reverse gap-2" : "grid grid-cols-2 gap-2"
+          }
+        >
           <button
             type="button"
             autoFocus={!plain}

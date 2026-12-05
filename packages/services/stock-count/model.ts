@@ -142,6 +142,8 @@ export const takeCountModel = z.object({
       // pack sizes to count: listed once begun, else those the app holds there
       items: z.number().int(),
       status: z.enum(["not_started", "counting", "submitted"]),
+      // submitted with a mismatch nobody has resolved yet: its Counted shows red
+      mismatched: z.boolean(),
     }),
   ),
 });
@@ -154,7 +156,6 @@ export type CountGodownInputModel = z.infer<typeof countGodownInputModel>;
 
 // one pack size being counted: never the app's quantity (a blind count), only what's typed so far (empty: not yet)
 export const countingLineModel = z.object({
-  id: idModel,
   productId: idModel,
   // with brand, name and unit: which product card the pack size sits on
   subCategoryId: z.string().nullable(),
@@ -175,7 +176,7 @@ export type CountingLineModel = z.infer<typeof countingLineModel>;
 export const countingGodownModel = z.object({
   godownId: idModel,
   godownName: z.string(),
-  status: z.enum(["counting", "submitted"]),
+  status: z.enum(["not_started", "counting", "submitted"]),
   lines: z.array(countingLineModel),
 });
 
@@ -183,7 +184,7 @@ export type CountingGodownModel = z.infer<typeof countingGodownModel>;
 
 // what was counted of one pack size (empty: cleared again)
 export const COUNT_MAX = 1_000_000;
-export const setCountInputModel = z.object({ id: idModel, quantity: z.number().int().min(0).max(COUNT_MAX).nullable() });
+export const setCountInputModel = z.object({ godownId: idModel, productId: idModel, quantity: z.number().int().min(0).max(COUNT_MAX).nullable() });
 
 export type SetCountInputModel = z.infer<typeof setCountInputModel>;
 

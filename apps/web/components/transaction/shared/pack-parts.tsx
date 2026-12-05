@@ -19,7 +19,12 @@ export function QuantityBox({
   min = 1,
   belowNote,
   invalid = false,
+  keepZero = false,
+  maxDigits = 5,
 }: {
+  // a typed 0 stays 0 (a stock count: none found), instead of clearing the box
+  keepZero?: boolean;
+  maxDigits?: number;
   value: string;
   onChange: (v: string) => void;
   max: number;
@@ -68,10 +73,10 @@ export function QuantityBox({
         <NumberInput
           autoFocus={autoFocus}
           value={value}
-          maxDigits={5}
+          maxDigits={maxDigits}
           placeholder="0"
           onChange={(v) => {
-            const typed = v.replace(/^0+/, "");
+            const typed = keepZero && /^0+$/.test(v) ? "0" : v.replace(/^0+/, "");
             if (Number(typed) > max) warnOver();
             // (under the fewest is left alone while typing: a larger number passes through smaller ones, 10 → 1 → 12)
             else below.clear();

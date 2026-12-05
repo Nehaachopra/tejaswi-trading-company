@@ -627,13 +627,8 @@
       "left": "Left",
       "take": {
         "title": "Count stock",
-        "counted": "Counted",
         "countedOf": "Counted of {product}",
-        "less": "One less: {product}",
-        "more": "One more: {product}",
         "statusCounted": "Counted",
-        "statusCounting": "Counting",
-        "statusNotCounted": "Not counted",
         "product": "Product",
         "submit": "Submit",
         "submitted": "{godown} counted",
@@ -657,7 +652,12 @@
           "changed": "This count has changed: it may be submitted or cancelled. Refresh the page.",
           "listed": "A pack size is on the list already. Refresh the page.",
           "failed": "Something went wrong. Try again."
-        }
+        },
+        "submitTitle": "Want to submit count for {godown}?",
+        "submitBody": "Counted quantities can't be changed after submitting.",
+        "editCount": "Change the count of {product}",
+        "doneCount": "Done counting {product}",
+        "save": "Save"
       }
     }
   },

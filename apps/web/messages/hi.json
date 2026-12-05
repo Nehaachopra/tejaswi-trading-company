@@ -627,13 +627,8 @@
       "left": "बाकी",
       "take": {
         "title": "स्टॉक गिनें",
-        "counted": "गिना",
         "countedOf": "{product} की गिनती",
-        "less": "एक कम: {product}",
-        "more": "एक ज़्यादा: {product}",
         "statusCounted": "गिना गया",
-        "statusCounting": "गिनती जारी",
-        "statusNotCounted": "नहीं गिना",
         "product": "प्रोडक्ट",
         "submit": "जमा करें",
         "submitted": "{godown} गिना गया",
@@ -657,7 +652,12 @@
           "changed": "यह गिनती बदल गई है: शायद जमा या रद्द हो चुकी है। पेज रिफ्रेश करें।",
           "listed": "एक पैक साइज़ पहले से सूची में है। पेज रिफ्रेश करें।",
           "failed": "कुछ गलत हुआ। फिर कोशिश करें।"
-        }
+        },
+        "submitTitle": "क्या {godown} की गिनती जमा करनी है?",
+        "submitBody": "जमा करने के बाद गिनी हुई मात्रा बदली नहीं जा सकती।",
+        "editCount": "{product} की गिनती बदलें",
+        "doneCount": "{product} की गिनती पूरी",
+        "save": "सेव करें"
       }
     }
   },

@@ -7,7 +7,8 @@ import { type ReactNode, useState } from "react";
 import { cn } from "~/lib/utils";
 
 // a tag beside the godown's name (Main, Office, Being counted, Inactive)
-export const GODOWN_TAG = "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";
+export const GODOWN_TAG =
+  "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";
 
 // one godown's card, as the Stock page and a stock count's day both show it: a header in two rows (the name and its
 // tags with the arrow on the right, then how many items and how much in all with `corner` on the right: the Stock
@@ -26,8 +27,11 @@ export function GodownShell({
   stickTop,
   empty,
   grid = "stock",
+  collapsible = true,
   children,
 }: {
+  // off on a page holding one godown (a godown just counted): always open, no arrow
+  collapsible?: boolean;
   id: string;
   name: string;
   tags?: ReactNode;
@@ -55,7 +59,9 @@ export function GodownShell({
       className={cn(
         // (clip, not hidden: the header stays stuck to the page while its products scroll by)
         "overflow-clip rounded-control border",
-        isActive ? "on-ivory border-ivory bg-ivory text-chestnut" : "border-dashed border-ivory/60 text-ivory",
+        isActive
+          ? "on-ivory border-ivory bg-ivory text-chestnut"
+          : "border-dashed border-ivory/60 text-ivory",
       )}
     >
       <header
@@ -70,7 +76,7 @@ export function GodownShell({
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((v) => !v)}
-          disabled={!isActive}
+          disabled={!isActive || !collapsible}
           className="row-span-2 grid grid-rows-subgrid items-center text-left"
         >
           <span className="flex flex-wrap items-center gap-2">
@@ -79,7 +85,8 @@ export function GodownShell({
           </span>
           <span className="flex gap-4 text-sm">
             <span>
-              <b className="tabular">{items.toLocaleString("en-IN")}</b> {t("items", { count: items })}
+              <b className="tabular">{items.toLocaleString("en-IN")}</b>{" "}
+              {t("items", { count: items })}
             </span>
             {quantity !== undefined && (
               <span>
@@ -90,7 +97,7 @@ export function GodownShell({
         </button>
 
         {/* the arrow, in line with the name */}
-        {isActive && (
+        {isActive && collapsible && (
           <button
             type="button"
             tabIndex={-1}
@@ -109,7 +116,19 @@ export function GodownShell({
       {/* what it holds */}
       {isActive && open && (
         <div id={bodyId} className="border-t border-chestnut/15 p-3">
-          {empty ? <p className="py-4 text-center text-sm text-chestnut/70">{empty}</p> : <ul className={grid === "fixed" ? "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>{children}</ul>}
+          {empty ? (
+            <p className="py-4 text-center text-sm text-chestnut/70">{empty}</p>
+          ) : (
+            <ul
+              className={
+                grid === "fixed"
+                  ? "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
+                  : "grid grid-cols-1 gap-2 sm:grid-cols-2"
+              }
+            >
+              {children}
+            </ul>
+          )}
         </div>
       )}
     </section>

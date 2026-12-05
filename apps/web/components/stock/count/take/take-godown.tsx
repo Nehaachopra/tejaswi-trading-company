@@ -1,166 +1,83 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Building2, ChevronRight, Warehouse } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
 
-import { FieldMessage } from "~/components/ui/field-message";
-import { Spinner } from "~/components/ui/icons/spinner";
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
-import { toast } from "~/components/ui/toast";
-import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "@repo/trpc/client";
-import { useCountActions, useCountingGodown } from "~/providers/stock-count";
 
-import { GODOWN_TAG, GodownShell } from "../../godowns/godown-shell";
-import { AddCountProducts } from "./add-count-products";
-import { countError } from "./count-error";
-import { CountPackCard, groupLines } from "./count-pack-card";
+import { cn } from "~/lib/utils";
+
+import { GODOWN_TAG } from "../../godowns/godown-shell";
 
 type TakeGodown = RouterOutputs["inventory"]["stockCount"]["take"]["godowns"][number];
 
-// one godown to count, as the Stock page's card: its name and tags, how many items (no quantity: the count is blind)
-// and, where the Stock page has Edit, where it stands (Counted filled green). Opening it begins its count
-export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
+// a submitted godown's Counted, where the Stock page's card has Edit: filled green, or red while a mismatch waits to be
+// resolved; nothing before that
+export function CountStatus({
+  status,
+  mismatched,
+}: {
+  status: TakeGodown["status"];
+  mismatched: boolean;
+}) {
   const t = useTranslations("stock.count.take");
-  const tg = useTranslations("stock.godowns");
-  const counted = godown.status === "submitted";
+  if (status !== "submitted") return null;
   return (
-    <GodownShell
-      id={godown.godownId}
-      name={godown.godownName}
-      stickTop="top-16"
-      startOpen={false}
-      items={godown.items}
-      tags={
-        <>
-          {godown.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
-          {godown.type === "office" && <span className={GODOWN_TAG}>{tg("office")}</span>}
-        </>
-      }
-      corner={
-        <span
-          className={cn(
-            "inline-flex min-h-9 items-center rounded-control border px-3 text-sm font-semibold",
-            counted ? "border-success bg-success text-ivory" : "border-current",
-          )}
-        >
-          {t(counted ? "statusCounted" : godown.status === "counting" ? "statusCounting" : "statusNotCounted")}
-        </span>
-      }
+    <span
+      className={cn(
+        "inline-flex min-h-9 items-center rounded-control border px-3 text-sm font-semibold text-ivory",
+        mismatched ? "border-danger bg-danger" : "border-success bg-success",
+      )}
     >
-      <CountingList godownId={godown.godownId} submitted={counted} />
-    </GodownShell>
+      {t("statusCounted")}
+    </span>
   );
 }
 
-// an opened godown's list (begun as it opens): its products with Counted, then + Product and Submit. Counts save as
-// typed, so leaving and coming back keeps them; a submitted godown shows what was counted, plain
-function CountingList({ godownId, submitted }: { godownId: string; submitted: boolean }) {
-  const t = useTranslations("stock.count.take");
-  const router = useRouter();
-  const { godown, loading, loadFailed } = useCountingGodown(godownId, !submitted);
-  const { saveCount, submit, submitting } = useCountActions();
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [attempt, setAttempt] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  // counts typed but not yet sent, by line
-  const pending = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; value: string }>());
-  const saving = useRef(new Set<Promise<unknown>>());
+// before a godown's name (names are often numbers): a warehouse, or a building for an office
+export function GodownIcon({ type }: { type: TakeGodown["type"] }) {
+  const Icon = type === "office" ? Building2 : Warehouse;
+  // (nudged down: the heading font's figures sit low in their line, so a centred icon looks high beside them)
+  return <Icon className="size-4 shrink-0 translate-y-0.5" aria-hidden />;
+}
 
-  // each line's count as saved, taken once; what's typed here stays
-  useEffect(() => {
-    if (!godown) return;
-    setValues((v) => {
-      const next = { ...v };
-      for (const l of godown.lines) if (!(l.id in next)) next[l.id] = l.countedQuantity === null ? "" : String(l.countedQuantity);
-      return next;
-    });
-  }, [godown]);
-
-  // send one line's count
-  const send = (id: string, v: string) => {
-    pending.current.delete(id);
-    const p = saveCount({ id, quantity: v === "" ? null : Number(v) })
-      .catch((err: unknown) => setError(t(`errors.${countError(err)}`)))
-      .finally(() => saving.current.delete(p));
-    saving.current.add(p);
-  };
-
-  // a count typed: kept here at once, saved a moment after typing stops
-  const change = (id: string, v: string) => {
-    setError(null);
-    setValues((all) => ({ ...all, [id]: v }));
-    clearTimeout(pending.current.get(id)?.timer);
-    pending.current.set(id, { timer: setTimeout(() => send(id, v), 400), value: v });
-  };
-
-  // closed or left: whatever is still waiting is sent at once
-  const flush = () => {
-    for (const [id, { timer, value }] of pending.current) {
-      clearTimeout(timer);
-      send(id, value);
-    }
-  };
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useEffect(() => () => flushRef.current(), []);
-
-  if (!godown) {
-    return <li className="col-span-full flex justify-center py-6 text-chestnut/70">{loadFailed ? t("loadError") : loading ? <Spinner /> : null}</li>;
-  }
-
-  const { groups, lineOf } = groupLines(godown.lines);
-  const empty = godown.lines.filter((l) => (values[l.id] ?? "") === "").length;
-  const readOnly = submitted || godown.status === "submitted";
-
-  async function submitGodown() {
-    setAttempt((n) => n + 1);
-    setError(null);
-    if (empty > 0) return;
-    // the counts still waiting go first
-    flush();
-    await Promise.all(saving.current);
-    try {
-      const { done } = await submit({ godownId });
-      toast.success(t("submitted", { godown: godown!.godownName }));
-      if (done) {
-        toast.success(t("dayDone"));
-        router.push("/stock/count");
-      }
-    } catch (err) {
-      setError(t(`errors.${countError(err)}`));
-    }
-  }
-
+// a godown's or office's tags, as on the Stock page
+export function GodownTags({ godown }: { godown: Pick<TakeGodown, "isMain" | "type"> }) {
+  const tg = useTranslations("stock.godowns");
   return (
     <>
-      {groups.length === 0 && <li className="col-span-full py-4 text-center text-sm text-chestnut/70">{t("nothingListed")}</li>}
-      {groups.map((g) => (
-        <CountPackCard key={g.key} group={g} lineOf={lineOf} values={values} onChange={change} readOnly={readOnly} attempt={readOnly ? 0 : attempt} />
-      ))}
-
-      {/* + Product above Submit, then the one line saying what's wrong */}
-      {!readOnly && (
-        <li className="col-span-full flex flex-col gap-3 pt-1">
-          <button type="button" onClick={() => setAdding(true)} className={cn(ADD_ON_IVORY, "sm:w-full")}>
-            <Plus className="size-4" aria-hidden /> {t("product")}
-          </button>
-          <button
-            type="button"
-            onClick={() => void submitGodown()}
-            disabled={submitting}
-            className="flex min-h-12 w-full items-center justify-center rounded-control bg-chestnut font-heading text-lg font-bold text-ivory"
-          >
-            {submitting ? <Spinner /> : t("submit")}
-          </button>
-          {attempt > 0 && empty > 0 && <FieldMessage className="mt-0">{t("errors.countAll", { n: empty })}</FieldMessage>}
-          {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-          <AddCountProducts open={adding} godownId={godownId} listed={new Set(godown.lines.map((l) => l.productId))} onClose={() => setAdding(false)} />
-        </li>
-      )}
+      {godown.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
+      {godown.type === "office" && <span className={GODOWN_TAG}>{tg("office")}</span>}
     </>
+  );
+}
+
+// one godown to count, a row in today's card laid out as the Stock page card's header: its name and tags, how many
+// items (no quantity: the count is blind) with Counted where Edit sits there once submitted; the icon before the name, the arrow on the right;
+// tapping it opens the godown's own counting page
+export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
+  const tg = useTranslations("stock.godowns");
+  return (
+    <Link
+      href={`/stock/count/take/${godown.godownId}`}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 border-t border-chestnut/15 py-3 pl-4 pr-3 hover:bg-chestnut/[0.04]"
+    >
+      <span className="flex flex-wrap items-center gap-2">
+        <h2 className="flex min-w-0 items-center gap-2 font-heading text-xl font-bold leading-7">
+          <GodownIcon type={godown.type} />
+          <span className="truncate">{godown.godownName}</span>
+        </h2>
+        <GodownTags godown={godown} />
+      </span>
+      <ChevronRight className="size-5 justify-self-end" aria-hidden />
+      <span className="text-sm">
+        <b className="tabular">{godown.items.toLocaleString("en-IN")}</b>{" "}
+        {tg("items", { count: godown.items })}
+      </span>
+      <span className="justify-self-end">
+        <CountStatus status={godown.status} mismatched={godown.mismatched} />
+      </span>
+    </Link>
   );
 }

@@ -16,7 +16,12 @@ import { ResolveSheet } from "./resolve-sheet";
 
 // a day in words: "3 December 2026"
 const dayName = (date: string, locale: string) =>
-  new Date(`${date}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  new Date(`${date}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
 
 // /stock/count/[date]: a finished count's day as a page of its own, in History's centred column: back to the calendar,
 // the day in words, then each godown as the Stock page's card (its header stuck under the page header until its last
@@ -33,34 +38,26 @@ export function CountDayPage({ date, isAdmin }: { date: string; isAdmin: boolean
     <main className={`${PAGE} pb-16`}>
       {/* back to the calendar, then the day */}
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-        <Link href="/stock/count" className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory">
+        <Link
+          href="/stock/count"
+          className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
+        >
           <ArrowLeft className="size-4" aria-hidden /> {t("title")}
         </Link>
         <h1 className="font-heading text-2xl font-bold">{dayName(date, locale)}</h1>
 
         {!day ? (
-          <p className="flex justify-center py-12 text-ivory/70">{loadFailed ? t("loadError") : loading ? <Spinner /> : null}</p>
+          <p className="flex justify-center py-12 text-ivory/70">
+            {loadFailed ? t("loadError") : loading ? <Spinner /> : null}
+          </p>
         ) : (
           day.godowns.map((g) => (
-            // the godown as the Stock page shows it, Matched or Not matched where Edit sits there
-            <GodownShell
+            <ComparedGodown
               key={g.godownName}
-              id={g.godownId ?? g.godownName}
-              name={g.godownName}
-              stickTop="top-16"
-              grid="fixed"
-              items={g.lines.length}
-              quantity={g.lines.reduce((sum, l) => sum + l.countedQuantity, 0)}
-              corner={
-                <span className={cn("inline-flex min-h-9 items-center rounded-control border border-current px-3 text-sm font-semibold", g.matched ? "text-success" : "text-danger")}>
-                  {g.matched ? t("godownMatched") : t("godownNotMatched")}
-                </span>
-              }
-            >
-              {g.lines.map((l) => (
-                <CountCard key={l.id} line={l} action={<LineAction line={l} isAdmin={isAdmin} onResolve={() => setResolving(l)} />} />
-              ))}
-            </GodownShell>
+              godown={g}
+              isAdmin={isAdmin}
+              onResolve={setResolving}
+            />
           ))
         )}
       </div>
@@ -69,8 +66,64 @@ export function CountDayPage({ date, isAdmin }: { date: string; isAdmin: boolean
   );
 }
 
+type ComparedGodownData = NonNullable<ReturnType<typeof useCountDay>["day"]>["godowns"][number];
+
+// a counted godown as the Stock page shows it, Matched or Not matched where Edit sits there, its products as cards
+// with App, Counted and Difference, and Resolve on each mismatch (the day page, and a godown just submitted)
+export function ComparedGodown({
+  godown: g,
+  isAdmin,
+  onResolve,
+  collapsible = true,
+}: {
+  godown: ComparedGodownData;
+  isAdmin: boolean;
+  onResolve: (line: CountLine) => void;
+  // off on the godown's own counting page: always open, no arrow
+  collapsible?: boolean;
+}) {
+  const t = useTranslations("stock.count");
+  return (
+    <GodownShell
+      id={g.godownId ?? g.godownName}
+      name={g.godownName}
+      stickTop="top-16"
+      grid="fixed"
+      collapsible={collapsible}
+      items={g.lines.length}
+      quantity={g.lines.reduce((sum, l) => sum + l.countedQuantity, 0)}
+      corner={
+        <span
+          className={cn(
+            "inline-flex min-h-9 items-center rounded-control border border-current px-3 text-sm font-semibold",
+            g.matched ? "text-success" : "text-danger",
+          )}
+        >
+          {g.matched ? t("godownMatched") : t("godownNotMatched")}
+        </span>
+      }
+    >
+      {g.lines.map((l) => (
+        <CountCard
+          key={l.id}
+          line={l}
+          action={<LineAction line={l} isAdmin={isAdmin} onResolve={() => onResolve(l)} />}
+        />
+      ))}
+    </GodownShell>
+  );
+}
+
 // one line's action: nothing once nothing is left (matched or resolved); otherwise Resolve (the admin), or Waiting
-function LineAction({ line, isAdmin, onResolve }: { line: CountLine; isAdmin: boolean; onResolve: () => void }) {
+function LineAction({
+  line,
+  isAdmin,
+  onResolve,
+}: {
+  line: CountLine;
+  isAdmin: boolean;
+  onResolve: () => void;
+}) {
   const t = useTranslations("stock.count");
   if (line.countedQuantity === line.systemQuantity || line.resolved) return null;
   return isAdmin ? (
@@ -82,6 +135,8 @@ function LineAction({ line, isAdmin, onResolve }: { line: CountLine; isAdmin: bo
       {t("resolve")}
     </button>
   ) : (
-    <span className="flex min-h-10 items-center justify-center text-sm font-normal text-chestnut/70">{t("waiting")}</span>
+    <span className="flex min-h-10 items-center justify-center text-sm font-normal text-chestnut/70">
+      {t("waiting")}
+    </span>
   );
 }

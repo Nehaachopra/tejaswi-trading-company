@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { trpc } from "~/trpc/client";
 
 // a month's finished counts, each day matched or mismatched ("YYYY-MM")
@@ -49,21 +47,10 @@ export function useTakeCount() {
   return { take: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
-// a godown opened to count: begun (locked) first if it isn't, then its pack sizes with what's typed so far
-export function useCountingGodown(godownId: string, begin: boolean) {
-  const utils = trpc.useUtils();
-  const start = trpc.inventory.stockCount.startGodown.useMutation({
-    onSuccess: () => void utils.inventory.stockCount.invalidate(),
-  });
-  const [started, setStarted] = useState(!begin);
-  useEffect(() => {
-    if (!begin) return;
-    start.mutate({ godownId }, { onSuccess: () => setStarted(true) });
-    // (once per godown opened)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [godownId, begin]);
-  const q = trpc.inventory.stockCount.godown.useQuery({ godownId }, { enabled: started });
-  return { godown: q.data, loading: !q.data && !q.isError && !start.isError, loadFailed: q.isError || start.isError };
+// a godown opened to count: its pack sizes with what's typed so far (not begun yet: what the app holds there, empty)
+export function useCountingGodown(godownId: string) {
+  const q = trpc.inventory.stockCount.godown.useQuery({ godownId });
+  return { godown: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
 // counting's actions: a count saved as typed, pack sizes added, a godown submitted, the day cancelled; each reads the
@@ -74,7 +61,8 @@ export function useCountActions() {
     void utils.inventory.stockCount.invalidate();
     void utils.inventory.stock.byGodown.invalidate();
   };
-  const setCount = trpc.inventory.stockCount.setCount.useMutation();
+  // (the first count begins the godown: Counting on its card)
+  const setCount = trpc.inventory.stockCount.setCount.useMutation({ onSuccess: () => void utils.inventory.stockCount.take.invalidate() });
   const addProducts = trpc.inventory.stockCount.addProduct.useMutation({ onSuccess: refresh });
   const submit = trpc.inventory.stockCount.submitGodown.useMutation({ onSuccess: refresh });
   const cancel = trpc.inventory.stockCount.cancel.useMutation({ onSuccess: refresh });
@@ -87,4 +75,10 @@ export function useCountActions() {
     cancel: cancel.mutateAsync,
     cancelling: cancel.isPending,
   };
+}
+
+// a godown submitted today, compared at once: App, Counted, Difference (asked only once it's submitted)
+export function useSubmittedGodown(godownId: string, submitted: boolean) {
+  const q = trpc.inventory.stockCount.submittedGodown.useQuery({ godownId }, { enabled: submitted });
+  return { compared: q.data, loading: q.isPending, loadFailed: q.isError };
 }

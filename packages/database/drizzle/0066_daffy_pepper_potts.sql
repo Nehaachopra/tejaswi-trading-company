@@ -1,0 +1,1 @@
+ALTER TABLE "stock_count_products" ALTER COLUMN "counted_quantity" DROP NOT NULL;

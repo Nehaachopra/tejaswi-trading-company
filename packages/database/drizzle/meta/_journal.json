@@ -463,6 +463,13 @@
       "when": 1796463831116,
       "tag": "0065_massive_george_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796479601006,
+      "tag": "0066_daffy_pepper_potts",
+      "breakpoints": true
     }
   ]
 }

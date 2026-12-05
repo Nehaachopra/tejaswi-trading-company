@@ -49,7 +49,10 @@ export function AddCountProducts({
     setError(null);
     if (none || wrong.size > 0) return;
     try {
-      await addProducts({ godownId, items: typed.map(([productId, v]) => ({ productId, quantity: Number(v) })) });
+      await addProducts({
+        godownId,
+        items: typed.map(([productId, v]) => ({ productId, quantity: Number(v) })),
+      });
       close();
     } catch (err) {
       setError(t(`errors.${countError(err)}`));
@@ -63,6 +66,7 @@ export function AddCountProducts({
           <OpeningStock
             quantities={quantities}
             hide={listed}
+            showHint={false}
             onChange={(productId, v) => {
               setError(null);
               setQuantities((q) => ({ ...q, [productId]: v }));
@@ -75,7 +79,9 @@ export function AddCountProducts({
         <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
           <SubmitButton busy={adding}>{t("add")}</SubmitButton>
           {tried && none && <FieldMessage className="mt-0">{t("errors.addNone")}</FieldMessage>}
-          {tried && wrong.size > 0 && <FieldMessage className="mt-0">{t("errors.addQuantity")}</FieldMessage>}
+          {tried && wrong.size > 0 && (
+            <FieldMessage className="mt-0">{t("errors.addQuantity")}</FieldMessage>
+          )}
           {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
         </footer>
       </form>

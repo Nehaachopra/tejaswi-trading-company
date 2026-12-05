@@ -66,7 +66,12 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
     setError(null);
     if (!line || !reason || qtyMissing) return;
     try {
-      const done = await resolve({ id: line.id, reason, quantity: asksQty ? qtyN : null, remarks: remarks.trim() || null });
+      const done = await resolve({
+        id: line.id,
+        reason,
+        quantity: asksQty ? qtyN : null,
+        remarks: remarks.trim() || null,
+      });
       refresh();
       onClose();
       // a sale or purchase not recorded: on to record it, which resolves this line when saved
@@ -74,14 +79,23 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
       else toast.success(t("resolvedToast"));
     } catch (err) {
       const code = (err as { data?: { code?: string } })?.data?.code;
-      setError(t(`errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "precondition" : "failed"}`));
+      setError(
+        t(
+          `errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "precondition" : "failed"}`,
+        ),
+      );
       refresh();
     }
   }
 
   const pack = line ? linePack(line) : null;
   const title = line ? productTitle({ brand: line.brand ?? "", name: line.name }) : "";
-  const kind = line ? [line.categoryName, line.subCategoryName].filter(Boolean).map((v) => titleCase(v!)).join(" | ") : "";
+  const kind = line
+    ? [line.categoryName, line.subCategoryName]
+        .filter(Boolean)
+        .map((v) => titleCase(v!))
+        .join(" | ")
+    : "";
 
   return (
     <Sheet popup open={!!line} title={t("resolveTitle")} closeLabel={t("close")} onClose={onClose}>
@@ -89,15 +103,19 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
             {/* the product as a sale's product details card shows it: the pack chip,
-                then the photo on the left with the name and category | sub-category beside it */}
+                then the photo on the left with the name and category | sub-category beside it, level with its top */}
             <div className="flex min-w-0 flex-col gap-2">
               {pack && (
                 <span className="tabular inline-flex min-h-8 w-fit items-center rounded-control border border-chestnut bg-chestnut px-2.5 text-xs font-semibold text-ivory">
                   {pack}
                 </span>
               )}
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-                <ProductImage group={{ brand: line.brand ?? "" }} imageUrl={line.imageUrl} className="size-24 shrink-0 [&_span]:text-2xl" />
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
+                <ProductImage
+                  group={{ brand: line.brand ?? "" }}
+                  imageUrl={line.imageUrl}
+                  className="size-24 shrink-0 [&_span]:text-2xl"
+                />
                 <div className="min-w-0">
                   <p className="break-words font-heading text-base font-bold leading-6">{title}</p>
                   <p className="truncate text-xs opacity-70">{kind}</p>
@@ -112,12 +130,21 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
               <span className="text-right text-xs font-semibold opacity-60">{t("quantity")}</span>
               <div className="col-span-full -my-1 border-t border-chestnut/15" />
               <span>{t("app")}</span>
-              <span className="text-right font-heading text-lg font-bold">{line.systemQuantity.toLocaleString("en-IN")}</span>
+              <span className="text-right font-heading text-lg font-bold">
+                {line.systemQuantity.toLocaleString("en-IN")}
+              </span>
               <span>{t("counted")}</span>
-              <span className="text-right font-heading text-lg font-bold">{line.countedQuantity.toLocaleString("en-IN")}</span>
+              <span className="text-right font-heading text-lg font-bold">
+                {line.countedQuantity.toLocaleString("en-IN")}
+              </span>
               <div className="col-span-full -my-1 border-t border-chestnut/15" />
               <span>{t("difference")}</span>
-              <span className={cn("text-right font-heading text-lg font-bold", diff === 0 ? "text-success" : "text-danger")}>
+              <span
+                className={cn(
+                  "text-right font-heading text-lg font-bold",
+                  diff === 0 ? "text-success" : "text-danger",
+                )}
+              >
                 {diff > 0 ? "+" : diff < 0 ? "−" : ""}
                 {Math.abs(diff).toLocaleString("en-IN")}
               </span>
@@ -125,7 +152,9 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
               {line.left !== Math.abs(diff) && (
                 <>
                   <span>{t("left")}</span>
-                  <span className="text-right font-heading text-lg font-bold">{line.left.toLocaleString("en-IN")}</span>
+                  <span className="text-right font-heading text-lg font-bold">
+                    {line.left.toLocaleString("en-IN")}
+                  </span>
                 </>
               )}
             </div>
@@ -156,7 +185,13 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
                   {t("quantity")}
                   <RequiredMark />
                 </span>
-                <QuantityBox value={qty} max={line.left} label={t("quantity")} invalid={bad.quantity} onChange={setQty} />
+                <QuantityBox
+                  value={qty}
+                  max={line.left}
+                  label={t("quantity")}
+                  invalid={bad.quantity}
+                  onChange={setQty}
+                />
               </div>
             )}
 
@@ -174,8 +209,16 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
 
           {/* Resolve, and the one line saying what's wrong under it */}
           <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
-            <SubmitButton busy={resolving}>{reason === "sale_not_recorded" ? t("toSale") : reason === "purchase_not_recorded" ? t("toPurchase") : t("resolve")}</SubmitButton>
-            {(bad.reason || bad.quantity) && !error && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
+            <SubmitButton busy={resolving}>
+              {reason === "sale_not_recorded"
+                ? t("toSale")
+                : reason === "purchase_not_recorded"
+                  ? t("toPurchase")
+                  : t("resolve")}
+            </SubmitButton>
+            {(bad.reason || bad.quantity) && !error && (
+              <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>
+            )}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
           </footer>
         </form>
