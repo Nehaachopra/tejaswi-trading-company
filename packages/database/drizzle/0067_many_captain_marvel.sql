@@ -1,0 +1,1 @@
+ALTER TYPE "public"."stock_count_status" ADD VALUE 'partly_completed' BEFORE 'cancelled';

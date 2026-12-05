@@ -1,6 +1,7 @@
 // demo stock counts for the Stock count calendar, over every active godown and what it holds now: 2 December matched
 // (every pack size counted as the app holds it); 3 December one shortage and one excess; 28 November and 4 December
-// many of both (shortages of 1 to 4, excesses of 2 to 5), all waiting to be resolved. Only the count rows: no stock
+// many of both (shortages of 1 to 4, excesses of 2 to 5), all waiting to be resolved; partially counted (half the
+// godowns): 1 December matched, 30 November with shortages. Only the count rows: no stock
 // change, no ledger entries. Days already there are left alone, so it can run again to add new ones. The ids go to
 // .demo-stock-counts.json; `--remove` deletes exactly those, by id.
 //   pnpm --filter @repo/database seed:counts
@@ -15,12 +16,15 @@ import { db } from "../index";
 import { godownsTable, productGodownsTable, stockCountGodownsTable, stockCountProductsTable, stockCountResolutionsTable, stockCountsTable, usersTable } from "../schema";
 
 const IDS_FILE = join(__dirname, ".demo-stock-counts.json");
-// each day, and what was counted of the i-th pack size the app holds `held` of
-const DAYS: { date: string; counted: (held: number, i: number) => number }[] = [
+// each day, and what was counted of the i-th pack size the app holds `held` of; a partial day (closed unfinished the
+// next day) has only the first half of the godowns, by name, submitted
+const DAYS: { date: string; counted: (held: number, i: number) => number; partial?: boolean }[] = [
   { date: "2026-12-02", counted: (h) => h },
   { date: "2026-12-03", counted: (h, i) => (i === 0 ? Math.max(0, h - 2) : i === 1 ? h + 1 : h) },
   { date: "2026-11-28", counted: (h, i) => (i % 3 === 0 ? h + 5 : i % 3 === 1 ? Math.max(0, h - 4) : h) },
   { date: "2026-12-04", counted: (h, i) => [Math.max(0, h - 3), h + 2, Math.max(0, h - 1), h + 4, h][i % 5]! },
+  { date: "2026-12-01", counted: (h) => h, partial: true },
+  { date: "2026-11-30", counted: (h, i) => (i % 2 === 0 ? Math.max(0, h - 2) : h), partial: true },
 ];
 
 type Ids = { counts: string[]; godowns: string[]; products: string[] };
@@ -54,14 +58,18 @@ async function seed() {
   if (held.length < 2) throw new Error("Need at least two pack sizes in stock to seed a mismatch.");
 
   await db.transaction(async (tx) => {
-    for (const { date: day, counted: countOf } of todo) {
+    for (const { date: day, counted: countOf, partial } of todo) {
+      // the godowns counted that day: all, or the first half by name
+      const byName = [...godowns].sort((a, b) => a.godownName.localeCompare(b.godownName));
+      const counted = partial ? byName.slice(0, Math.ceil(byName.length / 2)) : byName;
+      const inDay = new Set(counted.map((g) => g.id));
       const [count] = await tx
         .insert(stockCountsTable)
-        .values({ countDate: day, status: "completed", countedBy: admin?.id ?? null })
+        .values({ countDate: day, status: partial ? "partly_completed" : "completed", countedBy: admin?.id ?? null })
         .returning({ id: stockCountsTable.id });
       ids.counts.push(count!.id);
       const at = new Date(`${day}T10:00:00+05:30`);
-      for (const g of godowns) {
+      for (const g of counted) {
         const [cg] = await tx
           .insert(stockCountGodownsTable)
           .values({ stockCountId: count!.id, godownId: g.id, godownName: g.godownName, status: "submitted", startedAt: at, submittedAt: at })
@@ -69,7 +77,7 @@ async function seed() {
         ids.godowns.push(cg!.id);
       }
       // every pack size held, counted as the day says
-      const lines = held.map((h, i) => {
+      const lines = held.filter((h) => inDay.has(h.godownId)).map((h, i) => {
         const counted = countOf(h.quantity, i);
         return {
           stockCountId: count!.id,
