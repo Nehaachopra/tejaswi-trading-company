@@ -1,13 +1,16 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { packLabel, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "@repo/trpc/client";
 
 import { ProductImage, productTitle } from "../../product/products/product-tile";
+import { FlowParts } from "../../transaction/shared/fold-group";
 
 export type CountLine = RouterOutputs["inventory"]["stockCount"]["day"]["godowns"][number]["lines"][number];
 
@@ -20,16 +23,21 @@ export function PackChip({ label }: { label: string }) {
 }
 
 // a counted product as a card, like a sale cart's: its pack size on top, the name and category | sub-category, the
-// photo, then a small table: App and Counted under a Quantity heading, and under a line Difference (green at 0, red
-// otherwise); `action` (a mismatch's Resolve,
-// Record sale or purchase, or Resolved) last
+// photo, then a small table: App, Counted and Resolved (a dropdown of how) under a Quantity heading, and under a line
+// Difference left (green at 0, red otherwise); `action` (a mismatch's Resolve or Waiting) last
+// a resolution made by recording a sale or purchase
+const record = (r: CountLine["resolutions"][number]) => r.type === "sale" || r.type === "purchase";
+
 export function CountCard({ line, action }: { line: CountLine; action?: ReactNode }) {
   const t = useTranslations("stock.count");
   const pack = linePack(line);
   const title = productTitle({ brand: line.brand ?? "", name: line.name });
   const kind = [line.categoryName, line.subCategoryName].filter(Boolean).map((v) => titleCase(v!)).join(" | ");
-  const diff = line.countedQuantity - line.systemQuantity;
+  // the difference still to resolve: 0 once resolved, less as parts of it are
+  const diff = Math.sign(line.countedQuantity - line.systemQuantity) * line.left;
   const diffText = diff === 0 ? "0" : `${diff > 0 ? "+" : "−"}${Math.abs(diff).toLocaleString("en-IN")}`;
+  const cleared = line.resolutions.reduce((a, r) => a + r.quantity, 0);
+  const [open, setOpen] = useState(false);
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/15 p-2.5">
       {/* the pack size */}
@@ -50,7 +58,7 @@ export function CountCard({ line, action }: { line: CountLine; action?: ReactNod
 
       {/* the figures as a small table under a line: App and Counted with their Quantity, then under another line the
           Difference (green at 0, red otherwise) */}
-      <table className="tabular mt-auto w-full border-t border-chestnut/15 text-xs">
+      <table className="tabular w-full border-t border-chestnut/15 text-xs">
         <thead>
           <tr className="text-chestnut/70">
             <th className="pb-1 pt-2 text-left font-normal">
@@ -68,14 +76,69 @@ export function CountCard({ line, action }: { line: CountLine; action?: ReactNod
             <td className="py-0.5">{t("counted")}</td>
             <td className="py-0.5 text-right text-sm font-bold">{line.countedQuantity.toLocaleString("en-IN")}</td>
           </tr>
+          {/* Resolved (once any is): how many, opening each reason and its quantity under it */}
+          {line.resolutions.length > 0 && (
+            <>
+              <tr>
+                <td colSpan={2} className="py-0.5">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpen((o) => !o)}
+                    className={cn("flex w-full items-center gap-1 text-left", line.resolved && "text-success")}
+                  >
+                    <span>{t("resolved")}</span>
+                    <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
+                    <span className="flex-1 text-right text-sm font-bold">{cleared.toLocaleString("en-IN")}</span>
+                  </button>
+                </td>
+              </tr>
+              {/* opened: a flow from Resolved into each reason and how many, as a receipt's due and advance; the remarks under it */}
+              {open && (
+                <tr>
+                  <td colSpan={2} className="pb-1">
+                    <FlowParts
+                      small
+                      format={(n) => n.toLocaleString("en-IN")}
+                      parts={line.resolutions.map((r, i) => {
+                        return {
+                          key: String(i),
+                          amount: r.quantity,
+                          label: (
+                            <span className="flex min-w-0 flex-col leading-4">
+                              <span className="truncate">{record(r) ? t(r.type === "sale" ? "viaSale" : "viaPurchase") : t(`reasons.${r.how}`)}</span>
+                              {/* a sale or purchase: its ID under it, leading to it in History */}
+                              {record(r) && (
+                                <Link href={`/history/${r.transactionId}`} className="w-fit font-semibold underline underline-offset-2">
+                                  {r.assignedId}
+                                </Link>
+                              )}
+                            </span>
+                          ),
+                        };
+                      })}
+                    />
+                    {line.resolutions.map((r, i) =>
+                      r.remarks ? (
+                        <p key={i} className="break-words pl-7 text-chestnut/80 opacity-70">
+                          {record(r) ? t(r.type === "sale" ? "viaSale" : "viaPurchase") : t(`reasons.${r.how}`)}: {r.remarks}
+                        </p>
+                      ) : null,
+                    )}
+                  </td>
+                </tr>
+              )}
+            </>
+          )}
           <tr className="border-t border-chestnut/15">
             <td className="pt-1.5">{t("difference")}</td>
-            <td className={cn("pt-1.5 text-right text-sm font-bold", diff === 0 ? "text-success" : "text-danger")}>{diffText}</td>
+            <td className={cn("pt-1.5 text-right font-heading text-lg font-bold", diff === 0 ? "text-success" : "text-danger")}>{diffText}</td>
           </tr>
         </tbody>
       </table>
 
-      {action}
+      {/* the action stays at the foot of the card; the table sits right under the photo */}
+      <div className="mt-auto empty:hidden">{action}</div>
     </li>
   );
 }

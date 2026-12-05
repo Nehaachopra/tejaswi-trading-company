@@ -27,7 +27,7 @@ const OVER: Reason[] = ["purchase_not_recorded", "other"];
 
 // resolving one mismatch (the admin), as a popup: the product as a sale's product details card shows it, then a Basis |
 // Quantity table (App, Counted, Difference), then the rows Reason (only those that fit a shortage or an excess),
-// Quantity (damage, theft or other: how many of what's left, all of it until lowered) and Remark (required with Other).
+// Quantity (damage, theft or other: how many of what's left, all of it until lowered) and Remark (optional).
 // Each part is resolved on its own, in any order, until all of it is. Damage, theft or
 // other resolve it at once; a sale or purchase not recorded goes on to record it, which resolves it when saved
 export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClose: () => void }) {
@@ -54,19 +54,17 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
   const diff = line ? line.countedQuantity - line.systemQuantity : 0;
   const reasons = diff < 0 ? SHORT : OVER;
 
-  // Other says nothing by itself: its remark is required
-  const remarkMissing = reason === "other" && remarks.trim() === "";
   // a sale or purchase asks its own quantity; the others say how many they explain here
   const asksQty = !!reason && reason !== "sale_not_recorded" && reason !== "purchase_not_recorded";
   const qtyN = Number(qty) || 0;
   const qtyMissing = asksQty && (qtyN < 1 || qtyN > (line?.left ?? 0));
-  const bad = { reason: tried && !reason, quantity: tried && qtyMissing, remark: tried && remarkMissing };
+  const bad = { reason: tried && !reason, quantity: tried && qtyMissing };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setTried(true);
     setError(null);
-    if (!line || !reason || remarkMissing || qtyMissing) return;
+    if (!line || !reason || qtyMissing) return;
     try {
       const done = await resolve({ id: line.id, reason, quantity: asksQty ? qtyN : null, remarks: remarks.trim() || null });
       refresh();
@@ -150,8 +148,9 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
               {bad.reason && <FieldMessage className="mt-0">{t("errors.reason")}</FieldMessage>}
             </div>
 
-            {/* damage, theft or other: how many of what's left it explains (the rest stays to resolve another way) */}
-            {asksQty && (
+            {/* damage, theft or other: how many of what's left it explains (the rest stays to resolve another way);
+                not asked when only 1 is left (it's that 1) */}
+            {asksQty && line.left > 1 && (
               <div className={fieldRow}>
                 <span>
                   {t("quantity")}
@@ -161,28 +160,22 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
               </div>
             )}
 
-            {/* a remark: required with Other (what happened), optional otherwise */}
+            {/* a remark, optional */}
             <label className={fieldRow}>
-              <span>
-                {t("remark")}
-                {reason === "other" && <RequiredMark />}
-              </span>
+              <span>{t("remark")}</span>
               <input
                 value={remarks}
                 maxLength={REMARKS_MAX}
                 onChange={(e) => setRemarks(e.target.value)}
-                aria-invalid={bad.remark || undefined}
-                aria-required={reason === "other"}
-                className={cn("min-h-11 w-full min-w-0 px-3 text-base", fieldClass(bad.remark))}
+                className={cn("min-h-11 w-full min-w-0 px-3 text-base", fieldClass(false))}
               />
-              {bad.remark && <FieldMessage className="mt-0">{t("errors.remark")}</FieldMessage>}
             </label>
           </div>
 
           {/* Resolve, and the one line saying what's wrong under it */}
           <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
             <SubmitButton busy={resolving}>{reason === "sale_not_recorded" ? t("toSale") : reason === "purchase_not_recorded" ? t("toPurchase") : t("resolve")}</SubmitButton>
-            {(bad.reason || bad.quantity || bad.remark) && !error && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
+            {(bad.reason || bad.quantity) && !error && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
           </footer>
         </form>

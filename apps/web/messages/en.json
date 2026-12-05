@@ -605,7 +605,7 @@
       "toPurchase": "Record the purchase",
       "resolvedToast": "Mismatch resolved",
       "reasons": {
-        "physical_damage": "Damage",
+        "physical_damage": "Spoil",
         "theft": "Theft",
         "sale_not_recorded": "Sale not recorded",
         "purchase_not_recorded": "Purchase not recorded",
@@ -616,8 +616,7 @@
         "fill": "Fill in what's marked.",
         "network": "Couldn't reach the server. Check your connection and try again.",
         "precondition": "This can't be resolved now: it may already be resolved, or the product has no cost or GST % yet.",
-        "failed": "Couldn't resolve this. Try again.",
-        "remark": "Say what happened."
+        "failed": "Couldn't resolve this. Try again."
       },
       "quantity": "Quantity",
       "figure": "Figure",

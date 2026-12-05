@@ -200,8 +200,6 @@ export default class StockCountService {
       // the reason must fit: a shortage's or an excess's
       const fits = diff < 0 ? (SHORTAGE_REASONS as readonly string[]) : (EXCESS_REASONS as readonly string[]);
       if (!fits.includes(input.reason)) throw new TRPCError({ code: "BAD_REQUEST", message: "That reason doesn't fit this difference." });
-      // Other says nothing by itself: what happened goes in the remark
-      if (input.reason === "other" && !input.remarks) throw new TRPCError({ code: "BAD_REQUEST", message: "Say what happened in the remark." });
       if (!l.godownId) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This godown is gone." });
       // what's still to clear (a sale or purchase may have cleared some)
       const left = Math.abs(diff) - (await this.cleared(tx, l.id));

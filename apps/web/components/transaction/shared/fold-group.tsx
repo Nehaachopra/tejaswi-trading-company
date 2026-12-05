@@ -48,15 +48,20 @@ export function FoldGroup({
 }
 
 // the parts a sum splits into, under the row it's in: a curved line from under that row's name into each part (each
-// row 32px, 2px apart), its name on the left and its amount on the right
+// row 32px, 2px apart), its name on the left and its amount on the right (in rupees, unless `format` says otherwise;
+// `small`: the text as the table it sits in, small and plain)
 export function FlowParts({
   parts,
+  format = rupees,
+  small = false,
 }: {
   parts: { key: string; label: React.ReactNode; amount: number }[];
+  format?: (n: number) => string;
+  small?: boolean;
 }) {
   const height = parts.length * 34;
   return (
-    <div className="tabular grid grid-cols-[1.75rem_minmax(0,1fr)] text-sm">
+    <div className={cn("tabular grid grid-cols-[1.75rem_minmax(0,1fr)]", small ? "text-xs text-chestnut/80" : "text-sm")}>
       <svg
         viewBox={`0 0 28 ${height}`}
         className="w-7 overflow-visible"
@@ -80,7 +85,7 @@ export function FlowParts({
         {parts.map((p) => (
           <div key={p.key} className="flex h-8 min-w-0 items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-1">{p.label}</span>
-            <span className="shrink-0 text-base font-semibold">{rupees(p.amount)}</span>
+            <span className={cn("shrink-0", !small && "text-base font-semibold")}>{format(p.amount)}</span>
           </div>
         ))}
       </div>

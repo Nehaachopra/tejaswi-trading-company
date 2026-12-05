@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -69,68 +69,19 @@ export function CountDayPage({ date, isAdmin }: { date: string; isAdmin: boolean
   );
 }
 
-// one line's action: nothing when it matched. Once some of it is cleared, a Resolved row (green when all is) that opens
-// how: each way and how many, a sale's or purchase's ID leading to it in History, the remark under it. While some is
-// left, Resolve (the admin) under it, or Waiting
+// one line's action: nothing once nothing is left (matched or resolved); otherwise Resolve (the admin), or Waiting
 function LineAction({ line, isAdmin, onResolve }: { line: CountLine; isAdmin: boolean; onResolve: () => void }) {
   const t = useTranslations("stock.count");
-  const [open, setOpen] = useState(false);
-  if (line.countedQuantity === line.systemQuantity) return null;
-  const button = "flex min-h-10 w-full items-center justify-center rounded-control border border-chestnut text-sm font-semibold hover:bg-chestnut/[0.06]";
-  const note = "flex min-h-10 items-center justify-center text-sm font-normal text-chestnut/70";
-  const cleared = line.resolutions.reduce((a, r) => a + r.quantity, 0);
-  return (
-    <div className="flex flex-col gap-2">
-      {line.resolutions.length > 0 && (
-        <div className="rounded-control border border-chestnut/15">
-          {/* Resolved, how many of the difference, and the arrow */}
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-            className={cn("flex min-h-10 w-full items-center gap-1.5 px-2.5 text-left text-sm font-semibold", line.resolved && "text-success")}
-          >
-            <span className="flex-1">{t("resolved")}</span>
-            <span className="tabular">{cleared.toLocaleString("en-IN")}</span>
-            <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
-          </button>
-
-          {/* how: each way, and how many */}
-          {open && (
-            <ul className="flex flex-col gap-1.5 border-t border-chestnut/15 px-2.5 py-2 text-xs">
-              {line.resolutions.map((r, i) => {
-                const record = r.type === "sale" || r.type === "purchase";
-                return (
-                  <li key={i} className="flex flex-col">
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0">
-                        {record ? t(r.type === "sale" ? "viaSale" : "viaPurchase") : t(`reasons.${r.how}`)}{" "}
-                        {record ? (
-                          <Link href={`/history/${r.transactionId}`} className="font-semibold underline underline-offset-2">
-                            {r.assignedId}
-                          </Link>
-                        ) : null}
-                      </span>
-                      <b className="tabular shrink-0 text-sm">{r.quantity.toLocaleString("en-IN")}</b>
-                    </span>
-                    {r.remarks && <span className="break-words opacity-70">{r.remarks}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {/* what's left: Resolve (the admin), or Waiting */}
-      {!line.resolved &&
-        (isAdmin ? (
-          <button type="button" onClick={onResolve} className={button}>
-            {t("resolve")}
-          </button>
-        ) : (
-          <span className={note}>{t("waiting")}</span>
-        ))}
-    </div>
+  if (line.countedQuantity === line.systemQuantity || line.resolved) return null;
+  return isAdmin ? (
+    <button
+      type="button"
+      onClick={onResolve}
+      className="flex min-h-10 w-full items-center justify-center rounded-control border border-chestnut text-sm font-semibold hover:bg-chestnut/[0.06]"
+    >
+      {t("resolve")}
+    </button>
+  ) : (
+    <span className="flex min-h-10 items-center justify-center text-sm font-normal text-chestnut/70">{t("waiting")}</span>
   );
 }
