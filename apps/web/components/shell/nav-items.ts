@@ -5,6 +5,7 @@ import {
   History,
   House,
   Landmark,
+  Lightbulb,
   type LucideIcon,
   Package,
   Receipt,
@@ -29,7 +30,8 @@ export type NavItem = {
     | "dues"
     | "gst"
     | "jobs"
-    | "settings";
+    | "settings"
+    | "goodToKnow";
   icon: LucideIcon;
   adminOnly?: boolean;
   // on phones: in the bottom bar, in the More sheet, or not at all (Home: the logo goes there)
@@ -112,6 +114,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/gst", label: "gst", icon: Receipt, adminOnly: true, place: "more" },
   { href: "/jobs", label: "jobs", icon: Activity, adminOnly: true, place: "more" },
   { href: "/settings", label: "settings", icon: Settings, adminOnly: true, place: "more" },
+  // how things work and the rules behind them, a card each (Stock count first), for everyone
+  { href: "/good-to-know", label: "goodToKnow", icon: Lightbulb, place: "more" },
 ];
 
 export const NEW_TRANSACTION_HREF = "/transaction";

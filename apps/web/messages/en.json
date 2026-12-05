@@ -39,7 +39,8 @@
       "debit": "Debit",
       "credit": "Credit",
       "entities": "Entities",
-      "dues": "Dues"
+      "dues": "Dues",
+      "goodToKnow": "Good to know"
     }
   },
   "home": {
@@ -3609,6 +3610,33 @@
         "gstFiled": "Can't edit: this month's GSTR-3B is filed.",
         "rcmPaid": "Can't edit: its reverse-charge GST is already paid. Cancel that Tax paid payment first."
       }
+    }
+  },
+  "goodToKnow": {
+    "title": "Good to know",
+    "stockCount": {
+      "title": "Stock count",
+      "stepsTitle": "How to count",
+      "rulesTitle": "Rules",
+      "steps": [
+        "Open Stock, then Stock count, then Count stock.",
+        "Pick who is counting. A code goes to that person's phone; type it in.",
+        "Open a godown or office. Pick each pack size and type how many you find. Each count saves by itself.",
+        "Found something not on the list? Tap + Product and add it with its count. Added by mistake? Tap the bin.",
+        "When every pack size is counted, tap Submit and confirm. The app's quantity then shows beside the count.",
+        "An admin resolves each mismatch: damage, theft, other, or a sale or purchase not recorded (which opens that form)."
+      ],
+      "rules": [
+        "Once the first count is typed in a godown, it is locked: no sale, purchase, return, drawing or move in or out of it until it is submitted or cancelled. Other godowns work as normal.",
+        "A godown's page can be left only by Submit or Cancel. Cancel wipes that godown's counts and unlocks it.",
+        "Counted quantities can't be changed after Submit.",
+        "Counts are saved as they are typed. If a phone dies, another person can log in and carry on.",
+        "The count login lasts 1 hour after the last count; after that the code is asked again.",
+        "A godown with no count typed for 1 hour unlocks, and its counts are wiped.",
+        "The whole day's count can be cancelled only until the first godown is submitted.",
+        "A day left unfinished closes the next day: submitted godowns are kept (partly counted), the rest are wiped.",
+        "Only an admin resolves mismatches."
+      ]
     }
   }
 }
