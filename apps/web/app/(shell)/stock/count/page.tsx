@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 
-import { PAGE } from "~/components/ui/page-styles";
+import { CountBoard } from "~/components/stock/count/count-board";
 
 export const metadata: Metadata = { title: "Stock count · Tejaswi trading company" };
 
-// the day's count and its calendar: designed next, so only the page's name for now
+// the stock count calendar, today's progress and Start / Continue count; admin and staff (the shell already checked for
+// a session). A coloured day opens its own page
 export default function StockCountPage() {
-  return (
-    <main className={`${PAGE} pb-16`}>
-      <h1 className="sr-only">Stock count</h1>
-    </main>
-  );
+  return <CountBoard />;
 }

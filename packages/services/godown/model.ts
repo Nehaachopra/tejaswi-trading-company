@@ -140,6 +140,8 @@ export const godownSummaryModel = z.object({
   beingCounted: z.boolean(),
   // owned or rented: a tag on its card
   ownership: z.enum(["rented", "owned"]),
+  // a godown or an office (an office is tagged on its card)
+  type: z.enum(["godown", "office"]),
 });
 
 export type GodownSummaryModel = z.infer<typeof godownSummaryModel>;

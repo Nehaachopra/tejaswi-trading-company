@@ -4,7 +4,7 @@ import { Check, ChevronDown, IndianRupee, Info, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Note } from "~/components/ui/note";
 import { Reveal } from "~/components/ui/reveal";
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
@@ -325,7 +325,7 @@ export function AmountCard() {
           }}
           aria-expanded={dueOpen}
           aria-label={t("towardsGroup")}
-          className="ml-1 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
+          className={`${ICON_BUTTON} ml-1 size-8`}
         >
           <ChevronDown className={cn("size-4 transition-transform", dueOpen && "rotate-180")} aria-hidden />
         </button>
@@ -362,7 +362,7 @@ export function AmountCard() {
             type="button"
             onClick={() => setEditingInterest(true)}
             aria-label={t("interestDue")}
-            className="-my-2 grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+            className={`${ICON_BUTTON} -my-2 size-9`}
           >
             <Pencil className="size-4" aria-hidden />
           </button>,
@@ -955,7 +955,7 @@ export function AmountCard() {
                             type="button"
                             aria-label={`${t("rentPerMonth")}: ${row.name}`}
                             onClick={() => setEditingRent(row.id)}
-                            className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                            className={`${ICON_BUTTON} size-9`}
                           >
                             <Pencil className="size-4" aria-hidden />
                           </button>
@@ -1027,7 +1027,7 @@ export function AmountCard() {
                         type="button"
                         aria-label={`${t("rentPerMonth")}: ${row.name}`}
                         onClick={() => setEditingRent(row.id)}
-                        className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                        className={`${ICON_BUTTON} size-9`}
                       >
                         <Pencil className="size-4" aria-hidden />
                       </button>
@@ -1098,7 +1098,7 @@ export function AmountCard() {
               type="button"
               onClick={() => setPanEditing(true)}
               aria-label={t("editUpi")}
-              className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+              className={`${ICON_BUTTON} size-9`}
             >
               <Pencil className="size-4" aria-hidden />
             </button>
@@ -1156,7 +1156,7 @@ export function AmountCard() {
                 type="button"
                 onClick={() => setPanEditing(true)}
                 aria-label={t("editUpi")}
-                className="grid size-9 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                className={`${ICON_BUTTON} size-9`}
               >
                 <Pencil className="size-4" aria-hidden />
               </button>

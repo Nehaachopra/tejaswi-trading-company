@@ -15,6 +15,10 @@ import { transactionsTable } from "../transaction/transaction";
 export const discrepancyReasonEnum = pgEnum("discrepancy_reason", [
   "physical_damage",
   "theft",
+  // a shortage: goods went out on a sale nobody recorded; an excess: goods came in on a purchase nobody recorded (resolving
+  // either leads on to record that sale or purchase)
+  "sale_not_recorded",
+  "purchase_not_recorded",
   "other",
 ]);
 
@@ -44,12 +48,14 @@ export const stockCountProductsTable = pgTable(
 
     countedQuantity: integer("counted_quantity").notNull(),
 
-    // a shortage needs a reason; an excess needs none (treated as an accounting mismatch)
+    // why the count differs: a shortage (damage, theft, sale not recorded, other) or an excess (purchase not recorded, other)
     discrepancyReason: discrepancyReasonEnum("discrepancy_reason"),
 
     remarks: varchar("remarks", { length: 100 }),
 
-    // stock changes only once the admin approves; approval posts an "others" transaction
+    // the reason last picked (a sale or purchase not recorded: waiting for it) and its remark. How each part of the
+    // difference was cleared is in stock_count_resolutions; approved once those add up to all of it (approvedAt), and
+    // transactionId is the last record that cleared it
     approvedById: uuid("approved_by_id").references(() => usersTable.id, {
       onDelete: "no action",
     }),
@@ -63,10 +69,21 @@ export const stockCountProductsTable = pgTable(
     ...timestamps,
   },
   (table) => [
+    // the reason comes when a mismatch is resolved (approved), not while counting
     check(
-      "stock_count_shortage_needs_reason",
-      sql`${table.countedQuantity} >= ${table.systemQuantity}
+      "stock_count_resolved_mismatch_needs_reason",
+      sql`${table.approvedAt} IS NULL
+        OR ${table.countedQuantity} = ${table.systemQuantity}
         OR ${table.discrepancyReason} IS NOT NULL`,
+    ),
+    // a reason fits its side: a sale not recorded only explains a shortage, a purchase not recorded only an excess,
+    // damage and theft only a shortage
+    check(
+      "stock_count_reason_fits",
+      sql`${table.discrepancyReason} IS NULL
+        OR ${table.discrepancyReason} = 'other'
+        OR (${table.countedQuantity} < ${table.systemQuantity} AND ${table.discrepancyReason} IN ('physical_damage', 'theft', 'sale_not_recorded'))
+        OR (${table.countedQuantity} > ${table.systemQuantity} AND ${table.discrepancyReason} = 'purchase_not_recorded')`,
     ),
     check(
       "stock_count_approval_fields_together",

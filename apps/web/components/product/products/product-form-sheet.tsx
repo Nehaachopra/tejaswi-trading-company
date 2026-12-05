@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
@@ -121,7 +121,7 @@ export function ProductFormSheet({ group, onClose }: { group: ProductGroup | nul
                         type="button"
                         aria-label={t("removePack", { n: i + 1 })}
                         onClick={() => setPacks((all) => all.filter((x) => x.key !== p.key))}
-                        className="grid size-11 shrink-0 place-items-center rounded-control border border-chestnut/40 hover:border-chestnut"
+                        className={`${ICON_BUTTON} size-11`}
                       >
                         <X className="size-4" aria-hidden />
                       </button>

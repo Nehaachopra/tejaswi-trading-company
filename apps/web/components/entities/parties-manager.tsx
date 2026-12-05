@@ -5,14 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import {
-  ADD_BUTTON,
-  FILTER_ROW,
-  FILTER_CONTROL,
-  FILTER_STACK,
-  FILTER_TRIGGER,
-  PAGE,
-} from "~/components/ui/page-styles";
+import { ADD_BUTTON, FILTER_CONTROL, FILTER_ROW, FILTER_STACK, FILTER_TRIGGER, ICON_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { ClearButton } from "~/components/ui/clear-button";
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { PageTabs } from "~/components/ui/page-tabs";
@@ -293,7 +286,7 @@ export function PartiesManager() {
                 type="button"
                 onClick={() => edit(p)}
                 aria-label={t("edit")}
-                className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                className={`${ICON_BUTTON} size-11`}
               >
                 <Pencil className="size-4" aria-hidden />
               </button>

@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { FieldMessage } from "~/components/ui/field-message";
 import { packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../product/products/product-tile";
 import { type FigureRow, FiguresTable } from "./figures-table";
@@ -37,11 +38,12 @@ export type GodownsPart = {
 };
 
 // a card's second step (a return's Replace or Refund): ‹ back on top, then its own body in place of the figures and
-// godowns; the photo shrinks
+// godowns
 export type SecondStep = { open: boolean; backLabel: string; onBack: () => void; body: ReactNode };
 
 // the product details card shared by sale, purchase, sale order and purchase order: one pack size zoomed in over the dimmed
-// page. On top its pack chip, a bin (when it can come out) and ✕; the name, category | sub-category and the photo;
+// page. On top its pack chip, a bin (when it can come out) and ✕; the photo on the left with the name and category |
+// sub-category beside it;
 // anything the transaction adds there (a purchase's cost chart); then the Basis | Current | New table. With godowns,
 // Godowns with › slides the card to them (‹ slides back), its arrow pulsing while some are still to place. Then the
 // line's total and the button (never disabled: tapped with something missing, the caller marks it red and the error
@@ -154,25 +156,27 @@ export function ProductDetailsCard({
                   }}
                   aria-label={removeLabel}
                   title={removeLabel}
-                  className="grid place-items-center rounded-control p-2 text-danger hover:bg-danger/[0.08]"
+                  className={`${ICON_BUTTON} p-2 text-danger`}
                 >
                   <Trash2 className="size-5" aria-hidden />
                 </button>
               )}
-              <button type="button" onClick={onClose} aria-label={t("close")} className="grid place-items-center rounded-control p-2 hover:bg-chestnut/8">
+              <button type="button" onClick={onClose} aria-label={t("close")} className={`${ICON_BUTTON} p-2`}>
                 <X className="size-5" aria-hidden />
               </button>
             </span>
           </div>
 
-          {/* the name, category | sub-category, then the square photo in the middle */}
-          <div className="min-w-0">
-            <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>
-            <p className="truncate text-xs opacity-70">
-              {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
-            </p>
+          {/* the photo on the left, the name and category | sub-category beside it */}
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <ProductImage group={group} imageUrl={pack.imageUrl} className="size-24 shrink-0 [&_span]:text-2xl" />
+            <div className="min-w-0">
+              <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>
+              <p className="truncate text-xs opacity-70">
+                {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
+              </p>
+            </div>
           </div>
-          <ProductImage group={group} imageUrl={pack.imageUrl} className={cn("self-center", onSecond ? "size-24" : "size-40")} />
 
           {/* the second step: ‹ back, then its body */}
           {second && onSecond && (

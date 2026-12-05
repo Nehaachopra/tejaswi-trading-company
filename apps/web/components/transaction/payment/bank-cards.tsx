@@ -3,7 +3,7 @@
 import { PlacePicker } from "../shared/place-picker";
 import { ChevronDown, IndianRupee, Plus, Trash2 } from "lucide-react";
 import { Reveal } from "~/components/ui/reveal";
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { bankNameIn } from "~/lib/bank-names";
@@ -200,7 +200,7 @@ export function AccountRows() {
                     setMoreParts((all) => all.filter((m) => m.key !== r.key));
                     setFoldedCards((all) => all.filter((k) => k !== r.key));
                   }}
-                  className="grid size-11 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                  className={`${ICON_BUTTON} size-11`}
                 >
                   <Trash2 className="size-4" aria-hidden />
                 </button>
@@ -214,7 +214,7 @@ export function AccountRows() {
                     e.stopPropagation();
                     toggle();
                   }}
-                  className="grid size-11 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                  className={`${ICON_BUTTON} size-11`}
                 >
                   <ChevronDown
                     className={cn("size-4 transition-transform", open && "rotate-180")}

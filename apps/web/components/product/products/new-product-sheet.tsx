@@ -15,6 +15,7 @@ import { packLabel, titleCase } from "~/lib/format";
 import { parseAmount } from "~/lib/price";
 import { cn } from "~/lib/utils";
 import { useProductActions, useProducts } from "~/providers/products";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { PickMenu } from "../../stock/pick-menu";
 import { PlainRows } from "../../transaction/shared/amount-table";
@@ -36,7 +37,7 @@ const part = "mt-2.5 border-t border-chestnut/15 pt-[18px]";
 // every value sits at the right end of its box, as in the rows
 const input = (bad: boolean) => cn("min-h-11 w-full min-w-0 px-3 text-right text-base placeholder:text-chestnut/50", fieldClass(bad));
 // a header button with no border (✕)
-const bareButton = "grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/8 disabled:opacity-30";
+const bareButton = `${ICON_BUTTON} size-11`;
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 

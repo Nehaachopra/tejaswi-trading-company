@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 // a day ("2026-11-14") moved by some days or months, and today's in India; all as "yyyy-mm-dd"
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -114,7 +115,7 @@ export function Calendar({
           }
           disabled={view === "days" ? !canBack : view === "months" ? !yearAllowed(year - 1) : !yearAllowed(yearsFrom - 1)}
           onClick={() => (view === "days" ? setMonth(plusMonths(month, -1)) : view === "months" ? setYear(year - 1) : setYearsFrom(yearsFrom - 12))}
-          className="grid size-11 place-items-center rounded-control transition-colors hover:bg-chestnut/[0.06] disabled:opacity-30 disabled:hover:bg-transparent"
+          className={`${ICON_BUTTON} size-11`}
         >
           <ChevronLeft className="size-5" aria-hidden />
         </button>
@@ -148,7 +149,7 @@ export function Calendar({
           }
           disabled={view === "days" ? !canOn : view === "months" ? !yearAllowed(year + 1) : !yearAllowed(yearsFrom + 12)}
           onClick={() => (view === "days" ? setMonth(plusMonths(month, 1)) : view === "months" ? setYear(year + 1) : setYearsFrom(yearsFrom + 12))}
-          className="grid size-11 place-items-center rounded-control transition-colors hover:bg-chestnut/[0.06] disabled:opacity-30 disabled:hover:bg-transparent"
+          className={`${ICON_BUTTON} size-11`}
         >
           <ChevronRight className="size-5" aria-hidden />
         </button>

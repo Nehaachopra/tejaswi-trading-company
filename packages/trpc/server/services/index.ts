@@ -32,6 +32,7 @@ import ProductService from "@repo/services/product";
 import PurchaseOrderService from "@repo/services/purchase-order";
 import SaleOrderService from "@repo/services/sale-order";
 import StockService from "@repo/services/stock";
+import StockCountService from "@repo/services/stock-count";
 import SettingService from "@repo/services/setting";
 
 export const authService = new AuthService(new QueuedOtpSender());
@@ -60,6 +61,7 @@ export const landlordService = new LandlordService();
 export const lenderService = new LenderService();
 
 export const transactionService = new TransactionService();
+export const stockCountService = new StockCountService(accountsService, transactionService);
 
 export const receiptService = new ReceiptService(accountsService, transactionService, partyService);
 export const receiptEditService = new ReceiptEditService(accountsService, transactionService, partyService);

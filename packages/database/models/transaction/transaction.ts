@@ -37,6 +37,8 @@ export const transactionTypeEnum = pgEnum("transaction_type", [
   "transfer",
   "salary",
   "other",
+  // a stock count's mismatch resolved as damage, theft or other: the loss (or excess) at cost against Stock
+  "stock_adjustment",
   // created automatically when a bank account, party or other ledger is added with an opening balance
   "opening_balance",
 ]);

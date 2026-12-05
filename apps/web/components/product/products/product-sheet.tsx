@@ -15,6 +15,7 @@ import { cn } from "~/lib/utils";
 import { useProductActions } from "~/providers/products";
 
 import { RequiredMark } from "~/components/ui/required-mark";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { PlainRows } from "../../transaction/shared/amount-table";
 import { pickRow } from "../../transaction/shared/form-basics";
@@ -221,7 +222,7 @@ export function ProductSheet({
               aria-label={t("deletePack", { pack: name })}
               title={t("delete")}
               onClick={() => setConfirming(true)}
-              className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
+              className={`${ICON_BUTTON} size-11`}
             >
               <Trash2 className="size-5" aria-hidden />
             </button>
@@ -230,7 +231,7 @@ export function ProductSheet({
             type="button"
             aria-label={t("close")}
             onClick={onClose}
-            className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
+            className={`${ICON_BUTTON} size-11`}
           >
             <X className="size-5" aria-hidden />
           </button>

@@ -1,3 +1,5 @@
+import { ICON_BUTTON } from "~/components/ui/page-styles";
+
 // shared by the category and sub-category rows (rows on phones, tiles from 1024px)
 
 // the row itself: both kinds carry a 2px ivory border (invisible on the ivory fill), so they're the same size;
@@ -26,9 +28,8 @@ export const segment =
 // one segment of the action box, always 44px square (inside a drawer)
 export const segmentInline = "grid size-11 place-items-center hover:bg-current/10 disabled:not-aria-busy:opacity-30 aria-busy:opacity-80";
 
-// a standalone 44px icon button (Save and Cancel while renaming)
-export const iconButton =
-  "grid size-11 shrink-0 place-items-center rounded-control border border-current/40 hover:border-current disabled:not-aria-busy:opacity-30 aria-busy:opacity-80";
+// a standalone 44px icon button (Save and Cancel while renaming): the shared icon button
+export const iconButton = `${ICON_BUTTON} size-11`;
 
 // a filter chip on the chestnut page
 export const chip = (pressed: boolean) =>

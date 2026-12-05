@@ -3,6 +3,7 @@
 import { Check, Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { ICON_BUTTON } from "./page-styles";
 
 // puts text on the clipboard; where the browser refuses the modern way (a page on plain http, say a phone on the local
 // network), through a hidden field instead
@@ -40,7 +41,7 @@ export function CopyButton({ value }: { value: string }) {
       onClick={() => void copyText(value).then(setCopied)}
       aria-label={t(copied ? "copied" : "copy")}
       title={t(copied ? "copied" : "copy")}
-      className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.06]"
+      className={`${ICON_BUTTON} size-11`}
     >
       {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
     </button>

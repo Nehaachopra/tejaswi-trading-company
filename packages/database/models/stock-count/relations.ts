@@ -7,6 +7,7 @@ import { transactionsTable } from "../transaction/transaction";
 import { stockCountsTable } from "./stock-count";
 import { stockCountGodownsTable } from "./stock-count-godown";
 import { stockCountProductsTable } from "./stock-count-product";
+import { stockCountResolutionsTable } from "./stock-count-resolution";
 
 export const stockCountsRelations = relations(stockCountsTable, ({ one, many }) => ({
   countedByUser: one(usersTable, {
@@ -30,7 +31,9 @@ export const stockCountGodownsRelations = relations(stockCountGodownsTable, ({ o
   }),
 }));
 
-export const stockCountProductsRelations = relations(stockCountProductsTable, ({ one }) => ({
+export const stockCountProductsRelations = relations(stockCountProductsTable, ({ one, many }) => ({
+  resolutions: many(stockCountResolutionsTable),
+
   stockCount: one(stockCountsTable, {
     fields: [stockCountProductsTable.stockCountId],
     references: [stockCountsTable.id],
@@ -54,5 +57,22 @@ export const stockCountProductsRelations = relations(stockCountProductsTable, ({
   transaction: one(transactionsTable, {
     fields: [stockCountProductsTable.transactionId],
     references: [transactionsTable.id],
+  }),
+}));
+
+export const stockCountResolutionsRelations = relations(stockCountResolutionsTable, ({ one }) => ({
+  line: one(stockCountProductsTable, {
+    fields: [stockCountResolutionsTable.stockCountProductId],
+    references: [stockCountProductsTable.id],
+  }),
+
+  transaction: one(transactionsTable, {
+    fields: [stockCountResolutionsTable.transactionId],
+    references: [transactionsTable.id],
+  }),
+
+  createdBy: one(usersTable, {
+    fields: [stockCountResolutionsTable.createdById],
+    references: [usersTable.id],
   }),
 }));

@@ -11,6 +11,7 @@ import { packLabel, rupees, titleCase } from "~/lib/format";
 import { asField, packPriceFromRate, parseAmount, rateFromPackPrice, unitsIn } from "~/lib/price";
 import { cn } from "~/lib/utils";
 import { useProductActions } from "~/providers/products";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { FiguresTable, MoneyBox } from "../../transaction/shared/figures-table";
 import { categoryError } from "../categories/category-errors";
@@ -138,7 +139,7 @@ export function PriceCard({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="grid place-items-center rounded-control p-2 hover:bg-chestnut/8"
+            className={`${ICON_BUTTON} p-2`}
           >
             <X className="size-5" aria-hidden />
           </button>

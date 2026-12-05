@@ -4,7 +4,7 @@ import { Lock, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { fieldClass } from "~/components/ui/card-form";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { nameChars, titleCase } from "~/lib/format";
@@ -442,7 +442,7 @@ export function BankFields({
                   type="button"
                   onClick={() => onChange({ upiIds: draft.upiIds.filter((x) => x.key !== u.key) })}
                   aria-label={t("removeUpi")}
-                  className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                  className={`${ICON_BUTTON} size-9`}
                 >
                   <Trash2 className="size-4" aria-hidden />
                 </button>

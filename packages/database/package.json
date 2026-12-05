@@ -8,6 +8,7 @@
     "seed:demo": "dotenv -e ../../.env -- tsx scripts/seed-demo-products.ts",
     "seed:purchases": "dotenv -e ../../.env -- tsx scripts/seed-demo-purchases.ts",
     "seed:settings": "dotenv -e ../../.env -- tsx scripts/seed-settings.ts",
+    "seed:counts": "dotenv -e ../../.env -- tsx scripts/seed-demo-stock-counts.ts",
     "dev": "dotenv -e ../../.env -- drizzle-kit studio",
     "ifsc:load": "dotenv -e ../../.env -- tsx scripts/load-ifsc.ts"
   },

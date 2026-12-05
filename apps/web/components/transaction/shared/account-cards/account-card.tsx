@@ -9,6 +9,7 @@ import { NumberInput } from "~/components/ui/number-input";
 import { Reveal } from "~/components/ui/reveal";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { BankRefField, ModeAccordion, ModeRows, refOkFor } from "../bank-mode";
 import { fieldRow, input, pickRow, pickRowTwo } from "../form-basics";
@@ -133,7 +134,7 @@ export function AccountCard({
       aria-expanded={!folded}
       aria-label={picked?.name ?? labels.account}
       onClick={() => onFold(!folded)}
-      className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+      className={`${ICON_BUTTON} size-9`}
     >
       <ChevronDown
         className={cn("size-4 transition-transform", !folded && "rotate-180")}
@@ -147,7 +148,7 @@ export function AccountCard({
       type="button"
       aria-label={labels.removeAccount}
       onClick={onRemove}
-      className="grid size-9 shrink-0 place-items-center rounded-control text-danger hover:bg-danger/10"
+      className={`${ICON_BUTTON} size-9 text-danger`}
     >
       <Trash2 className="size-4" aria-hidden />
     </button>

@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 
 import { packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import {
   type Pack,
@@ -107,7 +108,7 @@ export function CartCards({
                       e.stopPropagation();
                       onOpen(line.productId);
                     }}
-                    className="grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                    className={`${ICON_BUTTON} size-8`}
                   >
                     <Pencil className="size-4" aria-hidden />
                   </button>
@@ -121,7 +122,7 @@ export function CartCards({
                         e.stopPropagation();
                         onRemove(line.productId);
                       }}
-                      className="grid size-8 shrink-0 place-items-center rounded-control text-danger hover:bg-danger/[0.08]"
+                      className={`${ICON_BUTTON} size-8 text-danger`}
                     >
                       <Trash2 className="size-4" aria-hidden />
                     </button>

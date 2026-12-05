@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 
 import { packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../product/products/product-tile";
 import { FiguresTable } from "../shared/figures-table";
@@ -111,12 +112,12 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
                   }}
                   aria-label={ts("removeFromCart")}
                   title={ts("removeFromCart")}
-                  className="grid place-items-center rounded-control p-2 text-danger hover:bg-danger/[0.08]"
+                  className={`${ICON_BUTTON} p-2 text-danger`}
                 >
                   <Trash2 className="size-5" aria-hidden />
                 </button>
               )}
-              <button type="button" onClick={close} aria-label={ts("close")} className="grid place-items-center rounded-control p-2 hover:bg-chestnut/8">
+              <button type="button" onClick={close} aria-label={ts("close")} className={`${ICON_BUTTON} p-2`}>
                 <X className="size-5" aria-hidden />
               </button>
             </span>

@@ -92,6 +92,14 @@ export const LEDGERS = {
   interestPaid: { group: "expense", name: "interest paid" },
   // what a debtor or a borrower will never pay, written off in Others (a loss; moved there with its entries on start)
   badDebts: { group: "loss", name: "bad debts" },
+  // a stock count's mismatches, each at weighted average cost against Stock (an asset that gathers every count change,
+  // so Trading takes them as one line): goods damaged, stolen or short for another reason (a loss, the input GST on
+  // them reversed), or found over (a profit)
+  stock: { group: "asset", name: "stock" },
+  damagedGoods: { group: "loss", name: "damaged goods" },
+  lossByTheft: { group: "loss", name: "loss by theft" },
+  stockShortage: { group: "loss", name: "stock shortage" },
+  stockExcess: { group: "profit", name: "stock excess" },
 } as const satisfies Record<string, { group: GroupType; name: string; was?: string; alsoIn?: GroupType }>;
 
 export type LedgerKey = keyof typeof LEDGERS;

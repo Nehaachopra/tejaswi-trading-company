@@ -3,7 +3,7 @@ import { assignedIdCountersTable } from "@repo/database/schema";
 
 import type { Tx } from "../stock/engine";
 
-export type Prefix = "SA" | "PU" | "SR" | "PR" | "RE" | "PA" | "DE" | "WD" | "TR" | "DR" | "OT" | "SL" | "SO" | "PO" | "OB";
+export type Prefix = "SA" | "PU" | "SR" | "PR" | "RE" | "PA" | "DE" | "WD" | "TR" | "DR" | "OT" | "SL" | "SO" | "PO" | "OB" | "SC";
 
 // the year and month of a date in India, where the business is
 const indiaMonth = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" });

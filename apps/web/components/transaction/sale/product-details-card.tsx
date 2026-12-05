@@ -29,8 +29,10 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf } =
+  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf, countCap } =
     useSaleEntry();
+  // a count's sale: this is the counted item, never more than the shortage left, all from the counted godown
+  const counted = countCap?.productId === pack.productId ? countCap : null;
   const units = useTranslations("products.items.form.units");
   // a dispatch on a sale order: this pack's line on the order (how many were ordered, how many have gone out), while
   // the order still waits for some of it
@@ -62,7 +64,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   // the figures: the price it sells at, its rate before GST, the quantity and what's placed in godowns
   const price = priceOf(draft, pack);
   const quantity = Number(draft.quantity) || 0;
-  const available = freeOf(pack);
+  const available = counted ? Math.min(freeOf(pack), counted.quantity) : freeOf(pack);
   const placed = placedOf(draft);
   const { rate, total } = lineFigures(price, quantity, gst);
   // a new price below what a pack costs us can't be saved
@@ -123,8 +125,10 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       min={1}
       label={`${t("quantity")}: ${name}`}
       invalid={tried && bad.quantity}
-      // a new quantity clears the godowns, to be placed again
-      onChange={(v) => setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: {} }))}
+      // a new quantity clears the godowns, to be placed again (a count's: all of it from the counted godown)
+      onChange={(v) =>
+        setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} }))
+      }
     />
   );
   return (
@@ -132,7 +136,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       group={group}
       pack={pack}
       onClose={close}
-      onRemove={saved ? () => removeLine(pack.productId) : undefined}
+      onRemove={saved && !counted ? () => removeLine(pack.productId) : undefined}
       removeLabel={t("removeFromCart")}
       headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
       rows={[
@@ -205,8 +209,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           : // what's free to sell, and how many
             [{ key: "quantity", label: t("quantity"), current: available.toLocaleString("en-IN"), input: quantityBox }]),
       ]}
-      // the godowns the packs leave from (none gives more than it holds)
-      godowns={{
+      // the godowns the packs leave from (none gives more than it holds); a count's: the counted godown, not asked
+      godowns={counted ? undefined : {
         spots: godownsOf(pack.productId),
         quantity,
         parts: draft.godowns,

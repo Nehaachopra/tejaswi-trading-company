@@ -6,7 +6,7 @@ import { type ComponentProps, type Dispatch, type ReactNode, type SetStateAction
 
 import { fieldClass } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { nameChars } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -289,7 +289,7 @@ export function AddressOnlyView({
                 onClick={() => setAddresses((all) => all.slice(0, 1))}
                 aria-label={t("removeShipping")}
                 title={t("removeShipping")}
-                className="grid size-9 shrink-0 place-items-center self-end rounded-control text-danger hover:bg-danger/10"
+                className={`${ICON_BUTTON} size-9 self-end text-danger`}
               >
                 <Trash2 className="size-4" aria-hidden />
               </button>

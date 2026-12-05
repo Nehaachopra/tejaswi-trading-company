@@ -85,6 +85,8 @@ export const createSaleInputModel = z
     // a dispatch on a sale order: the sale is kept on the order, takes the stock the order held back, and completes
     // the order once everything ordered has gone out
     saleOrderId: idModel.nullable().default(null),
+    // opened from a stock count's mismatch (sale not recorded): saving it resolves that count line
+    stockCountLineId: idModel.nullable().default(null),
     // cash: the cash part, and each bank account's part with how it came in
     cashAmount: rupeesModel.default(0),
     bankParts: z.array(moreBankPartModel).max(5).default([]),

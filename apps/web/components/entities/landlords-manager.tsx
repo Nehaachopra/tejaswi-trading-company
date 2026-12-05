@@ -5,13 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ClearButton } from "~/components/ui/clear-button";
-import {
-  ADD_BUTTON,
-  FILTER_CONTROL,
-  FILTER_ROW,
-  FILTER_STACK,
-  PAGE,
-} from "~/components/ui/page-styles";
+import { ADD_BUTTON, FILTER_CONTROL, FILTER_ROW, FILTER_STACK, ICON_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
@@ -177,7 +171,7 @@ export function LandlordsManager() {
                 type="button"
                 onClick={() => setOpen(l.id)}
                 aria-label={t("edit")}
-                className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                className={`${ICON_BUTTON} size-11`}
               >
                 <Pencil className="size-4" aria-hidden />
               </button>

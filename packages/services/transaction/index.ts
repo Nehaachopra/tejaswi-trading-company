@@ -38,6 +38,8 @@ const PREFIX: Record<TransactionType, Prefix> = {
   transfer: "TR",
   drawing: "DR",
   other: "OT",
+  // a stock count's adjustment
+  stock_adjustment: "SC",
   // a salary or advance is paid from Payment, so it takes the payments' numbering
   salary: "PA",
   opening_balance: "OB",
@@ -312,6 +314,8 @@ export default class TransactionService {
           // a sale return shows under its sale (its log), not as a row of its own
           ne(transactionsTable.type, "sale_return"),
           ne(transactionsTable.type, "purchase_return"),
+          // a stock count's adjustment shows on its count's day (Stock count), not as a row of its own
+          ne(transactionsTable.type, "stock_adjustment"),
           // a return's replacement sale shows under that return (its sale's Returns log), not as a row of its own
           sql`not exists (select 1 from ${saleReturnsTable} sr inner join ${salesTable} s on s.id = sr.exchange_sale_id inner join ${transactionsTable} rt on rt.id = sr.transaction_id where s.transaction_id = ${transactionsTable.id} and rt.status = 'active')`,
           // a purchase return's replacement purchase shows under that return (its debit note's Replacements), not as a
@@ -773,7 +777,7 @@ export default class TransactionService {
     const rows = await db
       .selectDistinct({ ym })
       .from(transactionsTable)
-      .where(and(ne(transactionsTable.type, "opening_balance"), ne(transactionsTable.type, "sale_return"), ne(transactionsTable.type, "purchase_return"), viewer.role === "admin" ? undefined : eq(transactionsTable.createdById, viewer.id)))
+      .where(and(ne(transactionsTable.type, "opening_balance"), ne(transactionsTable.type, "sale_return"), ne(transactionsTable.type, "purchase_return"), ne(transactionsTable.type, "stock_adjustment"), viewer.role === "admin" ? undefined : eq(transactionsTable.createdById, viewer.id)))
       .orderBy(desc(ym));
     return rows.map((r) => ({ year: Number(r.ym.slice(0, 4)), month: Number(r.ym.slice(5, 7)) }));
   }

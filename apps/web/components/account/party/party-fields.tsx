@@ -25,7 +25,7 @@ import {
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, useLayoutEffect } from "react";
 
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { fieldClass } from "~/components/ui/card-form";
 import { capPhone, phoneStartsBad, spokenDigits, wholePhone } from "~/lib/number-words";
 import { DateInput } from "~/components/ui/date-input";
@@ -672,7 +672,7 @@ export function AddressFields({
                   type="button"
                   onClick={() => setNaming(true)}
                   aria-label={t("label")}
-                  className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                  className={`${ICON_BUTTON} size-9`}
                 >
                   <Pencil className="size-3.5" aria-hidden />
                 </button>
@@ -708,7 +708,7 @@ export function AddressFields({
               type="button"
               onClick={onRemove}
               aria-label={t("removeAddress")}
-              className="grid size-9 place-items-center rounded-control border border-chestnut/50 hover:border-chestnut"
+              className={`${ICON_BUTTON} size-9`}
             >
               <Trash2 className="size-4" aria-hidden />
             </button>
@@ -1462,7 +1462,7 @@ export function PartyFields({
                         type="button"
                         onClick={() => removeAddress(a.key)}
                         aria-label={t("removeShipping")}
-                        className="grid size-9 place-items-center rounded-control border border-chestnut/50 hover:border-chestnut"
+                        className={`${ICON_BUTTON} size-9`}
                       >
                         <Trash2 className="size-4" aria-hidden />
                       </button>
@@ -1579,7 +1579,7 @@ export function UpiIdsField({
                   type="button"
                   onClick={() => onChange(upiIds.filter((x) => x.key !== u.key))}
                   aria-label={t("removeUpi")}
-                  className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.06]"
+                  className={`${ICON_BUTTON} size-11`}
                 >
                   <Trash2 className="size-4" aria-hidden />
                 </button>

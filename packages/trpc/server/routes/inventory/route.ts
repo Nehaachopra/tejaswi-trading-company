@@ -42,7 +42,18 @@ import {
 
 import { z } from "../../schema";
 import { adminProcedure, protectedProcedure, router } from "../../trpc";
-import { categoryService, godownService, productService, stockService } from "../../services";
+import {
+  countDayInputModel,
+  countLineInputModel,
+  countLineToSettleModel,
+  countDayModel,
+  countDayStatusModel,
+  countMonthInputModel,
+  resolveCountLineInputModel,
+  resolvedCountLineModel,
+  todayCountModel,
+} from "@repo/services/stock-count/model";
+import { categoryService, godownService, productService, stockCountService, stockService } from "../../services";
 
 const categoryRowModel = z.object({ id: z.string().uuid(), name: z.string(), isActive: z.boolean() });
 
@@ -254,10 +265,46 @@ const stockRouter = router({
     .query(() => stockService.moveMonths()),
 });
 
+// stock count: the calendar, today's progress and a day's count for admin and staff; resolving a mismatch is the
+// admin's
+const stockCountRouter = router({
+  month: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/inventory/stock-count/month", tags: ["inventory"] } })
+    .input(countMonthInputModel)
+    .output(z.array(countDayStatusModel))
+    .query(({ input }) => stockCountService.month(input)),
+
+  today: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/inventory/stock-count/today", tags: ["inventory"] } })
+    .input(z.void())
+    .output(todayCountModel)
+    .query(() => stockCountService.today()),
+
+  day: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/inventory/stock-count/day", tags: ["inventory"] } })
+    .input(countDayInputModel)
+    .output(countDayModel)
+    .query(({ input }) => stockCountService.day(input)),
+
+  // the count line a sale or purchase from Resolve is about to settle
+  line: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/inventory/stock-count/line", tags: ["inventory"] } })
+    .input(countLineInputModel)
+    .output(countLineToSettleModel)
+    .query(({ input }) => stockCountService.line(input)),
+
+  resolve: adminProcedure
+    .meta({ openapi: { method: "POST", path: "/inventory/stock-count/resolve", tags: ["inventory"] } })
+    .input(resolveCountLineInputModel)
+    .output(resolvedCountLineModel)
+    .mutation(({ ctx, input }) => stockCountService.resolve(input, ctx.session.user)),
+});
+
 export const inventoryRouter = router({
   category: categoryRouter,
   subCategory: subCategoryRouter,
   product: productRouter,
   godown: godownRouter,
   stock: stockRouter,
+  stockCount: stockCountRouter,
 });

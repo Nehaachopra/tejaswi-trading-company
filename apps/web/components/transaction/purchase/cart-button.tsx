@@ -16,9 +16,10 @@ function useCartRows() {
 
 // the cart's cards, on the Cart card (its amounts beside them)
 export function PurchaseCartCards() {
-  const { t, packOf, itemsTotal, setCardFor, removeLine } = usePurchaseEntry();
+  const { t, packOf, itemsTotal, setCardFor, removeLine, kept } = usePurchaseEntry();
   return (
     <CartCards
+      canRemove={(id) => !kept(id)}
       lines={useCartRows()}
       packOf={packOf}
       priceLabel={t("rate")}

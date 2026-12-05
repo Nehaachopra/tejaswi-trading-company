@@ -30,7 +30,9 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { ts, lines, putLine, removeLine, setCardFor, orderLine, orderLeft, orderCost, spotsOf } = usePurchaseEntry();
+  const { ts, lines, putLine, removeLine, setCardFor, orderLine, orderLeft, orderCost, spotsOf, countCap } = usePurchaseEntry();
+  // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
+  const counted = countCap?.productId === pack.productId ? countCap : null;
   const t = useTranslations("orders");
   const units = useTranslations("products.items.form.units");
   const tp = useTranslations("transactions.purchase");
@@ -84,10 +86,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
     <div className="flex flex-col gap-1.5">
       <QuantityBox
         value={draft.quantity}
-        max={left > 0 ? left : undefined}
+        max={counted ? counted.quantity : left > 0 ? left : undefined}
         onChange={(v, cut) => {
-          if (cut) cutQty.nudge();
-          setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: {} }));
+          if (cut && !counted) cutQty.nudge();
+          // (a count's: all of it into the counted godown)
+          setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} }));
         }}
         name={name}
         invalid={tried && bad.quantity}
@@ -105,7 +108,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       group={group}
       pack={pack}
       onClose={close}
-      onRemove={saved ? () => removeLine(pack.productId) : undefined}
+      onRemove={saved && !counted ? () => removeLine(pack.productId) : undefined}
       removeLabel={ts("removeFromCart")}
       // what this pack size cost on its last purchases
       above={<CostChart productId={pack.productId} />}
@@ -146,8 +149,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
             ]
           : [{ key: "quantity", label: t("quantity"), current: inStock.toLocaleString("en-IN"), input: quantityBox }]),
       ]}
-      // the godowns the packs go into
-      godowns={{
+      // the godowns the packs go into; a count's: the counted godown, not asked
+      godowns={counted ? undefined : {
         spots: spotsOf(pack.productId),
         quantity,
         parts: draft.godowns,

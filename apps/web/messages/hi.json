@@ -571,6 +571,61 @@
       "loadError": "आवाजाही लोड नहीं हो सकी।",
       "month": "महीना",
       "allMonths": "सभी महीने"
+    },
+    "count": {
+      "title": "स्टॉक गिनती",
+      "calendar": "स्टॉक गिनती कैलेंडर",
+      "previous": "पिछला महीना",
+      "next": "अगला महीना",
+      "matched": "गिना और मिला",
+      "mismatched": "गिना और नहीं मिला",
+      "today": "आज की गिनती",
+      "progress": "{total} में से {counted} गोदाम",
+      "start": "गिनती शुरू करें",
+      "continue": "गिनती जारी रखें",
+      "close": "बंद करें",
+      "loadError": "यह गिनती लोड नहीं हो सकी। कनेक्शन जाँचें और फिर कोशिश करें।",
+      "godownMatched": "मिला",
+      "godownNotMatched": "नहीं मिला",
+      "product": "सामान",
+      "app": "ऐप",
+      "counted": "गिना",
+      "action": "काम",
+      "resolve": "सुलझाएँ",
+      "resolved": "सुलझा",
+      "waiting": "बाकी",
+      "resolveTitle": "सुलझाएँ",
+      "appQuantity": "ऐप मात्रा",
+      "countedQuantity": "गिनी मात्रा",
+      "difference": "अंतर",
+      "reason": "कारण",
+      "pickReason": "कारण चुनें",
+      "remark": "टिप्पणी",
+      "toSale": "बिक्री दर्ज करें",
+      "toPurchase": "खरीद दर्ज करें",
+      "resolvedToast": "अंतर सुलझ गया",
+      "reasons": {
+        "physical_damage": "नुकसान",
+        "theft": "चोरी",
+        "sale_not_recorded": "बिक्री दर्ज नहीं",
+        "purchase_not_recorded": "खरीद दर्ज नहीं",
+        "other": "अन्य"
+      },
+      "errors": {
+        "reason": "गिनती में अंतर का कारण चुनें।",
+        "fill": "जो चिह्नित है उसे भरें।",
+        "network": "सर्वर तक नहीं पहुँच सके। कनेक्शन जाँचें और फिर कोशिश करें।",
+        "precondition": "इसे अभी नहीं सुलझाया जा सकता: शायद यह पहले से सुलझा है, या सामान की लागत या GST % अभी नहीं है।",
+        "failed": "इसे सुलझा नहीं सके। फिर कोशिश करें।",
+        "remark": "बताएँ क्या हुआ।"
+      },
+      "quantity": "मात्रा",
+      "figure": "आँकड़ा",
+      "backToStock": "स्टॉक",
+      "basis": "आधार",
+      "viaSale": "बिक्री",
+      "viaPurchase": "खरीद",
+      "left": "बाकी"
     }
   },
   "accounts": {
@@ -808,7 +863,12 @@
       "scrapSale": "स्क्रैप बिक्री",
       "insuranceClaim": "बीमा दावा",
       "interestReceived": "प्राप्त ब्याज",
-      "trading": "ट्रेडिंग"
+      "trading": "ट्रेडिंग",
+      "stock": "स्टॉक",
+      "damagedGoods": "खराब माल",
+      "lossByTheft": "चोरी से हानि",
+      "stockShortage": "स्टॉक की कमी",
+      "stockExcess": "स्टॉक अधिक"
     },
     "party": {
       "titles": {
@@ -2385,7 +2445,8 @@
         "payment": "भुगतान",
         "newTransaction": "नया लेन-देन",
         "loading": "लोड हो रहा है…",
-        "loadError": "बिक्री लोड नहीं हो सकी। कनेक्शन जाँचकर फिर कोशिश करें।"
+        "loadError": "बिक्री लोड नहीं हो सकी। कनेक्शन जाँचकर फिर कोशिश करें।",
+        "backToCount": "स्टॉक गिनती पर वापस"
       },
       "invoice": {
         "settled": "निपटान",

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { Reveal } from "~/components/ui/reveal";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { fieldRow, input, pickRow } from "./form-basics";
 
@@ -72,7 +73,7 @@ export function UpiIdField({ show, label, row = false, tick = false, state }: { 
               type="button"
               onClick={() => setEditing(true)}
               aria-label={t("editUpi")}
-              className="-mr-2.5 grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+              className={`${ICON_BUTTON} -mr-2.5 size-9`}
             >
               <Pencil className="size-4" aria-hidden />
             </button>

@@ -9,6 +9,7 @@ import { Note } from "~/components/ui/note";
 import { Switch } from "~/components/ui/switch";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { FixedBanner, TypedBanner } from "../shared/amount-banner";
 import { type AccountCardsApi } from "../shared/account-cards/types";
@@ -101,7 +102,7 @@ export function PaymentStage() {
                       onClick={() => setOriginalOpen((o) => !o)}
                       aria-expanded={originalOpen}
                       aria-label={t("edit.originalBreakdown")}
-                      className="ml-1 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
+                      className={`${ICON_BUTTON} ml-1 size-8`}
                     >
                       <ChevronDown className={cn("size-4 transition-transform", originalOpen && "rotate-180")} aria-hidden />
                     </button>

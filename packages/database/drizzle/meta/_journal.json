@@ -442,6 +442,27 @@
       "when": 1796443375042,
       "tag": "0062_black_pete_wisdom",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796453085993,
+      "tag": "0063_broken_grandmaster",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796453420600,
+      "tag": "0064_gray_lifeguard",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796463831116,
+      "tag": "0065_massive_george_stacy",
+      "breakpoints": true
     }
   ]
 }

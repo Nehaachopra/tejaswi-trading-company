@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { Calendar } from "./calendar";
+import { ICON_BUTTON } from "./page-styles";
 
 // a day ("2026-10-30") as read out: "30 October 2026", month names in the app's language
 export function dayInWords(day: string, locale: string) {
@@ -89,7 +90,7 @@ export function DateInput({
             picker.current?.focus();
           }
         }}
-        className="grid size-11 shrink-0 place-items-center rounded-control transition-opacity hover:bg-chestnut/20"
+        className={`${ICON_BUTTON} size-11`}
       >
         <CalendarIcon className="size-5" aria-hidden />
       </button>
@@ -170,7 +171,7 @@ function CalendarField({
               button.current?.focus();
             }}
             aria-label={clearLabel}
-            className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control hover:bg-chestnut/10"
+            className={`${ICON_BUTTON} absolute right-1.5 top-1/2 size-8 -translate-y-1/2`}
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -184,7 +185,7 @@ function CalendarField({
           onClick={() => setOpen((o) => !o)}
           aria-label={calendarLabel}
           aria-expanded={open}
-          className="grid size-9 shrink-0 place-items-center rounded-control text-chestnut transition-colors hover:bg-chestnut/10"
+          className={`${ICON_BUTTON} size-9 text-chestnut`}
         >
           <CalendarIcon className="size-5" aria-hidden />
         </button>

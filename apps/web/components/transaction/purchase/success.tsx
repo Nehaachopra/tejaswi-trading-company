@@ -1,7 +1,8 @@
 "use client";
 
-import { CircleAlert, CircleCheck, Plus } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, Plus } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { CopyButton } from "~/components/ui/copy-button";
@@ -22,6 +23,9 @@ export function PurchaseSuccess({ id }: { id: string }) {
   const t = useTranslations("transactions.purchase.done");
   const tp = useTranslations("transactions.purchase");
   const read = useSavedPurchase(id);
+  const ts = useTranslations("transactions.sale.done");
+  // ?countDay= (a purchase for a stock count's excess): the count's day, "YYYY-MM-DD"
+  const countDay = useSearchParams().get("countDay")?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? null;
   const attach = useAttachBill();
 
   return (
@@ -79,12 +83,20 @@ export function PurchaseSuccess({ id }: { id: string }) {
             {attach.failed && <FieldMessage className="mt-0">{tp("billFailed")}</FieldMessage>}
           </div>
 
-          {/* on to the next one */}
+          {/* on to the next one; a count's purchase back to that count's day */}
           <Link
-            href={NEW_TRANSACTION_HREF}
+            href={countDay ? `/stock/count/${countDay}` : NEW_TRANSACTION_HREF}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 sm:w-auto"
           >
-            <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
+            {countDay ? (
+              <>
+                <ArrowLeft className="size-5" aria-hidden /> {ts("backToCount")}
+              </>
+            ) : (
+              <>
+                <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
+              </>
+            )}
           </Link>
         </section>
       )}

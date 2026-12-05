@@ -31,6 +31,7 @@ import PartyService from "../party";
 import { BANK_MODE_DB } from "../payment/model";
 import ProductService from "../product";
 import SettingService from "../setting";
+import StockCountService from "../stock-count";
 import StockEngine, { type Tx } from "../stock/engine";
 import { productNameSnapshot } from "../stock/index";
 import TransactionService from "../transaction";
@@ -70,6 +71,7 @@ export default class PurchaseService {
     private readonly settings = new SettingService(),
     private readonly stock = new StockEngine(),
     private readonly products = new ProductService(),
+    private readonly stockCounts = new StockCountService(),
   ) {}
 
   // the supplier: their ledger picked (a party's, active), or a party added now; either way a supplier from here on
@@ -231,6 +233,10 @@ export default class PurchaseService {
     }
 
     const t = await this.transactions.create(tx, { type: "purchase", dateTime: input.dateTime, amount: total / 100, remarks: input.remarks, lines }, actor);
+    // a purchase recorded for a stock count's mismatch settles that count line (all of it, or part)
+    if (input.stockCountLineId) {
+      await this.stockCounts.settleBy(tx, input.stockCountLineId, "purchase", { transactionId: t.id, lines: input.lines }, actor);
+    }
 
     // the purchase as it reads: the supplier, their bill, the figures
     const [purchase] = await tx

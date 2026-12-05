@@ -131,7 +131,8 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
   // came into) or credit, then who bought it
   const into = gridPlaces.filter((p) => p.amount > 0);
   const summary: SummaryItem<SaleStep>[] = [
-    productsLine<SaleStep>("products", t("steps.products"), lines, packOf, figures.map((f) => f?.total ?? 0)),
+    // (a count's sale has no products card: its items line opens the cart)
+    productsLine<SaleStep>(steps.includes("products") ? "products" : "amount", t("steps.products"), lines, packOf, figures.map((f) => f?.total ?? 0)),
     { key: "amount", step: "amount", heading: t("steps.amount"), value: complete.amount && index > 0 ? rupees(total) : null },
     // an exchange: the return, counted as received
     ...(exchange ? [{ key: "exchange", step: "amount" as const, heading: t("exchange.return"), value: `− ${rupees(exchange.total)}` }] : []),

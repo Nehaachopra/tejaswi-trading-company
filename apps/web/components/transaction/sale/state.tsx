@@ -1,7 +1,7 @@
 "use client";
 
 import type { BankMode, RouterInputs } from "@repo/trpc/client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
@@ -11,6 +11,7 @@ import { parseAmount } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { useSaleData } from "~/providers/sale";
 import { useSaveReturn } from "~/providers/sale-return";
+import { useCountLine } from "~/providers/stock-count";
 
 import { indiaDay } from "../../account/balance";
 
@@ -106,6 +107,11 @@ export function useSaleEntryState({
   const tp = useTranslations("transactions.purchase");
   const locale = useLocale();
   const router = useRouter();
+  // ?countLine= (from a stock count's mismatch, sale not recorded): saving resolves that count line
+  const countLine = useSearchParams().get("countLine");
+  const { countLine: counted } = useCountLine(countLine);
+  // a sale for a count's shortage: only the counted pack size, from the counted godown, at most the shortage left
+  const countCap = counted?.kind === "sale" ? counted : null;
   const sameName = useSameNameConfirm();
   const {
     products,
@@ -137,6 +143,8 @@ export function useSaleEntryState({
     })),
   );
   const fixed = (productId: string) => lines.some((l) => l.productId === productId && l.fixedRate != null);
+  // the counted item stays in the cart (its price and quantity can still change)
+  const kept = (productId: string) => fixed(productId) || countCap?.productId === productId;
   const [discount, setDiscount] = useState("");
   const [transport, setTransport] = useState("");
   const [packing, setPacking] = useState("");
@@ -354,7 +362,7 @@ export function useSaleEntryState({
         : [...all, line],
     );
   // (a replaced item stays)
-  const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId || l.fixedRate != null));
+  const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId || kept(productId)));
   // the product card over the page: the pack size being added or changed (never a replaced item)
   const [cardFor, setCardOpen] = useState<string | null>(null);
   const setCardFor = (productId: string | null) => {
@@ -517,7 +525,8 @@ export function useSaleEntryState({
     });
   const complete: Record<SaleStep, boolean> = {
     products: linesOk,
-    amount: total > 0,
+    // (a count's sale skips the products card: its items are checked here)
+    amount: total > 0 && linesOk,
     money: kind !== null,
     // nothing came in (the advance set off covers it): no account to place it in
     // credit: its due stage, the credit period never more than 365 days
@@ -533,8 +542,20 @@ export function useSaleEntryState({
   };
   // a credit sale takes no money now: its stage after the customer is its Due (the bill, the old due, the due and the
   // credit period), always; an exchange's walk-in is a cash sale: no Cash or credit
-  const STEPS = ALL_STEPS.filter((s) => !(s === "money" && exchangeWalkIn));
-  const [at, setAt] = useState<SaleStep>("products");
+  // a count's sale starts on the cart: no products card
+  const STEPS = ALL_STEPS.filter((s) => !(s === "money" && exchangeWalkIn) && !(s === "products" && countLine));
+  const [at, setAt] = useState<SaleStep>(countLine ? "amount" : "products");
+  // a count's sale: the counted item put in once it's known, the whole shortage left, all from the counted godown, and
+  // the sale dated the count's day
+  const countFilled = useRef(false);
+  useEffect(() => {
+    if (!countCap || countFilled.current) return;
+    countFilled.current = true;
+    const q = String(countCap.quantity);
+    setLines([{ productId: countCap.productId, newPrice: "", quantity: q, godowns: { [countCap.godownId]: q } }]);
+    // dated the count's day until changed
+    setDay(countCap.date);
+  }, [countCap]);
   const current = STEPS.includes(at) ? at : "customer";
   const index = STEPS.indexOf(current);
   const firstOpen = STEPS.findIndex((s) => !complete[s]);
@@ -544,7 +565,7 @@ export function useSaleEntryState({
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<SaleStep>("products", (card) => {
+  const remember = useCardHistory<SaleStep>(countLine ? "amount" : "products", (card) => {
     moveCard(() => {
       setTried(false);
       setAt(card);
@@ -759,6 +780,7 @@ export function useSaleEntryState({
     const saleInput = {
         ...base,
         saleOrderId: order?.id ?? null,
+        stockCountLineId: countLine,
         ...(kind === "cash"
           ? {
               cashAmount: gridPlaces[0]!.amount,
@@ -801,7 +823,8 @@ export function useSaleEntryState({
       }
       const sale = await saveSale(saleInput);
       // on to its success page; replace, so going back doesn't land on the filled form
-      router.replace(`/transaction/sale/${sale.transactionId}`);
+      // a count's sale: its success card leads back to that count's day
+      router.replace(`/transaction/sale/${sale.transactionId}${countCap ? `?countDay=${countCap.date}` : ""}`);
     } catch (err) {
       setSaving(false);
       setSaveError(saveErrorOf(err));
@@ -836,6 +859,8 @@ export function useSaleEntryState({
     putLine,
     removeLine,
     fixed,
+    kept,
+    countCap,
     cardFor,
     setCardFor,
     itemsTotal,

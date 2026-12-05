@@ -8,6 +8,7 @@ import QRCode from "react-qr-code";
 import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { PickMenu } from "~/components/stock/pick-menu";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { appOfUpi } from "@repo/trpc/client";
 
 import { oneLineRow, pickRow } from "./form-basics";
@@ -146,7 +147,7 @@ export function UpiQr({
                 type="button"
                 onClick={onEdit}
                 aria-label={tp2("editUpi")}
-                className="-mr-2.5 grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                className={`${ICON_BUTTON} -mr-2.5 size-9`}
               >
                 <Pencil className="size-4" aria-hidden />
               </button>
@@ -168,7 +169,7 @@ export function UpiQr({
                 type="button"
                 onClick={onEdit}
                 aria-label={tp2("editUpi")}
-                className="-mr-2 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                className={`${ICON_BUTTON} -mr-2 size-8`}
               >
                 <Pencil className="size-4" aria-hidden />
               </button>
@@ -184,7 +185,7 @@ export function UpiQr({
               type="button"
               onClick={onEdit}
               aria-label={tp2("editUpi")}
-              className="grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+              className={`${ICON_BUTTON} size-8`}
             >
               <Pencil className="size-4" aria-hidden />
             </button>
@@ -224,7 +225,7 @@ export function UpiQr({
                   type="button"
                   onClick={onEdit}
                   aria-label={tp2("editUpi")}
-                  className="-mr-2 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                  className={`${ICON_BUTTON} -mr-2 size-8`}
                 >
                   <Pencil className="size-4" aria-hidden />
                 </button>

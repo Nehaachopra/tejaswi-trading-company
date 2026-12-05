@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { CopyButton } from "~/components/ui/copy-button";
-import { PAGE } from "~/components/ui/page-styles";
+import { ICON_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { useBankName } from "~/lib/bank-names";
 import { rupees, titleCase } from "~/lib/format";
@@ -351,7 +351,7 @@ export function ReceiptSuccess({
                     <Link
                       href={`/transaction/payment/salary/${m.transactionId}/voucher`}
                       aria-label={t("voucher")}
-                      className="grid size-9 place-items-center rounded-control hover:bg-chestnut/8"
+                      className={`${ICON_BUTTON} size-9`}
                     >
                       <FileText className="size-4" aria-hidden />
                     </Link>

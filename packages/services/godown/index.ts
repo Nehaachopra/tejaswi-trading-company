@@ -61,6 +61,7 @@ export default class GodownService {
         productCount: heldBy.get(g.id) ?? 0,
         beingCounted: locked.has(g.id),
         ownership: g.ownership,
+        type: g.type,
       } satisfies GodownSummaryModel,
     }));
   }

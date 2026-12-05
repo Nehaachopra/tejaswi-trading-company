@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { type Pack, type ProductGroup } from "../../product/products/product-tile";
 import { CartCards } from "./cart-cards";
@@ -107,7 +108,7 @@ export function CartButton({
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label={ts("close")}
-                  className="grid place-items-center rounded-control p-2 hover:bg-chestnut/8"
+                  className={`${ICON_BUTTON} p-2`}
                 >
                   <X className="size-5" aria-hidden />
                 </button>

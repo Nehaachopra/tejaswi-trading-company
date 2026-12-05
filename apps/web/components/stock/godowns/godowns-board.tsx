@@ -46,6 +46,7 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       isMain: g.isMain,
       beingCounted: g.beingCounted,
       ownership: g.ownership,
+      type: g.type,
       productCount: 0,
       products: [],
     }));

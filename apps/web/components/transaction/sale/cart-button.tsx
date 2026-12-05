@@ -43,7 +43,7 @@ export function SaleCartButton({ onSlide }: { onSlide: () => void }) {
 
 // the cart's cards, in the Products card's cart panel (the Total row already shows above)
 export function SaleCartCards() {
-  const { t, packOf, itemsTotal, setCardFor, removeLine, fixed } = useSaleEntry();
+  const { t, packOf, itemsTotal, setCardFor, removeLine, kept } = useSaleEntry();
   return (
     <CartCards
       lines={useCartRows()}
@@ -53,7 +53,7 @@ export function SaleCartCards() {
       onOpen={setCardFor}
       onRemove={removeLine}
       // (a return's replaced item can't come out)
-      canRemove={(id) => !fixed(id)}
+      canRemove={(id) => !kept(id)}
       showTotal={false}
       twoPerRow
     />

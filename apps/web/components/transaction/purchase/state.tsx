@@ -1,7 +1,7 @@
 "use client";
 
 import { appOfUpi, type BankMode, upiFormatOk } from "@repo/trpc/client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
@@ -10,6 +10,7 @@ import { packLabel } from "~/lib/format";
 import { parseAmount, unitsIn } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { usePurchaseData } from "~/providers/purchase";
+import { useCountLine } from "~/providers/stock-count";
 
 import { indiaDay } from "../../account/balance";
 import { draftInput as partyInput, draftOk as partyOk, emptyDraft as emptyParty, type PartyDraft } from "../../account/party/party-fields";
@@ -18,7 +19,7 @@ import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
 import type { LedgerChoice } from "../pickers/ledger-picker";
 import { usePhoneMatches } from "../pickers/party-finder";
-import { lineFigures, type OrderLine } from "../order/new/state";
+import { emptyLine, lineFigures, type OrderLine } from "../order/new/state";
 import { refOkFor } from "../shared/bank-mode";
 import { type QrItem } from "../shared/qr-spot";
 import { moveCard, useCardHistory } from "../shared/card-steps";
@@ -27,7 +28,7 @@ import { momentOf } from "../shared/form-basics";
 // the cards, in order: the cart, the amount (charges, a cash discount), cash or credit, who it's from, what's paid now
 // (cash) or the credit period (credit), the supplier's bill, then the vehicle, remarks and Save
 export type PurchaseStep = "products" | "amount" | "money" | "supplier" | "paid" | "bill" | "details";
-const STEPS: PurchaseStep[] = ["products", "amount", "money", "supplier", "paid", "bill", "details"];
+const ALL_STEPS: PurchaseStep[] = ["products", "amount", "money", "supplier", "paid", "bill", "details"];
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -54,6 +55,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const tpf = useTranslations("transactions.payment.form");
   const locale = useLocale();
   const router = useRouter();
+  // ?countLine= (from a stock count's mismatch, purchase not recorded): saving resolves that count line
+  const countLine = useSearchParams().get("countLine");
+  const { countLine: counted } = useCountLine(countLine);
+  // a purchase for a count's excess: only the counted pack size, into the counted godown, at most the excess left
+  const countCap = counted?.kind === "purchase" ? counted : null;
   const sameName = useSameNameConfirm();
   const { products, categories, godowns, stock, sources, order, orderLedger, loading, loadFailed, retryLoad, savePurchase, saving: creating, saved } = usePurchaseData();
 
@@ -183,7 +189,9 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // change the cart: put one in (or change it, from the product card), or take it out
   const putLine = (line: CartLine) =>
     setLines((all) => (all.some((l) => l.productId === line.productId) ? all.map((l) => (l.productId === line.productId ? line : l)) : [...all, line]));
-  const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId));
+  // (the counted item stays in the cart: its cost and quantity can still change)
+  const kept = (productId: string) => countCap?.productId === productId;
+  const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId || kept(productId)));
   // the product card over the page: the pack size being added or changed
   const [cardFor, setCardFor] = useState<string | null>(null);
 
@@ -323,7 +331,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     });
   const complete: Record<PurchaseStep, boolean> = {
     products: linesOk,
-    amount: total > 0,
+    // (a count's purchase skips the products card: its items are checked here)
+    amount: total > 0 && linesOk,
     money: kind !== null,
     supplier:
       (supplier?.kind === "ledger" && !!supplier.ledger.party?.city) ||
@@ -333,7 +342,20 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     bill: billNumberOk(billNumber) && billDay !== "" && !billBusy,
     details: true,
   };
-  const [at, setAt] = useState<PurchaseStep>("products");
+  // a count's purchase starts on the cart: no products card
+  const STEPS = ALL_STEPS.filter((s) => !(s === "products" && countLine));
+  const [at, setAt] = useState<PurchaseStep>(countLine ? "amount" : "products");
+  // a count's purchase: the counted item put in once it's known, the whole excess left, all into the counted godown,
+  // its card open for the cost; the bill dated the count's day
+  const countFilled = useRef(false);
+  useEffect(() => {
+    if (!countCap || countFilled.current) return;
+    countFilled.current = true;
+    const q = String(countCap.quantity);
+    setLines([{ ...emptyLine(countCap.productId), quantity: q, godowns: { [countCap.godownId]: q } }]);
+    setBillDay(countCap.date);
+    setCardFor(countCap.productId);
+  }, [countCap]);
   const current = at;
   const index = STEPS.indexOf(current);
   const firstOpen = STEPS.findIndex((s) => !complete[s]);
@@ -343,7 +365,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<PurchaseStep>("products", (card) => {
+  const remember = useCardHistory<PurchaseStep>(countLine ? "amount" : "products", (card) => {
     moveCard(() => {
       setTried(false);
       setAt(card);
@@ -457,6 +479,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
         dateTime: momentOf(billDay),
         supplierLedgerId: supplier?.kind === "ledger" ? supplier.ledger.id : null,
         purchaseOrderId: order?.id ?? null,
+        stockCountLineId: countLine,
         newSupplier: supplier?.kind === "party" ? partyInput(supplierNow) : null,
         supplierInvoiceNumber: billNumber,
         lines: lines.map((l, i) => ({
@@ -488,7 +511,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
         invoiceUrl: billUrl,
       });
       // on to its success page; replace, so going back doesn't land on the filled form
-      router.replace(`/transaction/purchase/${purchase.transactionId}`);
+      // a count's purchase: its success card leads back to that count's day
+      router.replace(`/transaction/purchase/${purchase.transactionId}${countCap ? `?countDay=${countCap.date}` : ""}`);
     } catch (err) {
       setSaving(false);
       const e = err as { data?: { code?: string }; message?: string };
@@ -535,6 +559,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     figures,
     putLine,
     removeLine,
+    kept,
+    countCap,
     cardFor,
     setCardFor,
     itemsTotal,

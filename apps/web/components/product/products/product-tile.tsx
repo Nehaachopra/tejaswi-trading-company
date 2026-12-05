@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { RouterOutputs } from "@repo/trpc/client";
 
-import { addSquare } from "~/components/ui/page-styles";
+import { addSquare, ICON_BUTTON } from "~/components/ui/page-styles";
 import { initials, packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -242,7 +242,7 @@ export function ProductTile({
           aria-haspopup="dialog"
           aria-label={`${t("editPrice")}: ${name}`}
           title={t("editPrice")}
-          className="grid place-items-center rounded-control hover:bg-chestnut/8 p-2"
+          className={`${ICON_BUTTON} p-2`}
         >
           <Pencil className="size-4" aria-hidden />
         </button>

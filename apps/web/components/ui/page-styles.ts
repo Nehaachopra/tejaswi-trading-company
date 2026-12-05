@@ -64,3 +64,11 @@ export const PICK_NEW =
   "sticky bottom-0 col-span-full mt-auto flex flex-col gap-2 bg-ivory pt-4 sm:flex-row sm:justify-center";
 export const PICKED =
   "flex min-h-12 w-full shrink-0 items-center gap-2 rounded-control border-2 border-chestnut bg-chestnut px-3 py-2 text-left text-ivory";
+
+// every icon-only button (arrows, ✕, bin, pencil, Save/Cancel ticks): no border, a soft fill of its own ink on hover
+// (chestnut on ivory, ivory on chestnut, red on a red one), faded while it can't be used; its size (size-8 … size-11)
+// and any place it sits in are added where it's used
+export const ICON_BUTTON =
+  "grid shrink-0 place-items-center rounded-control transition-colors hover:bg-current/[0.08] disabled:not-aria-busy:opacity-30 disabled:hover:bg-transparent aria-busy:opacity-80";
+// the same look for an icon inside a larger button: it fills when that button (marked `group`) is hovered
+export const ICON_SPOT = "grid shrink-0 place-items-center rounded-control transition-colors group-hover:bg-current/[0.08]";

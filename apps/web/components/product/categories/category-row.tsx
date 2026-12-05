@@ -14,13 +14,11 @@ import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { useCategoryActions, useCategoryCache } from "~/providers/categories";
+import { iconButton } from "../row-styles";
 import { type CategoryError, categoryError, NAME_MAX, nameProblem } from "./category-errors";
 
 type Category = RouterOutputs["inventory"]["category"]["list"][number];
 
-// a 44px icon button whose outline follows the row's ink (chestnut on ivory, ivory on chestnut); used while renaming
-const iconButton =
-  "grid size-11 shrink-0 place-items-center rounded-control border border-current/40 hover:border-current disabled:not-aria-busy:opacity-30 aria-busy:opacity-80";
 
 // one segment of the action box: no outline of its own, the box draws it and the dividers between
 const segment =

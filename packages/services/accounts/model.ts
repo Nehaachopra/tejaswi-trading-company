@@ -45,7 +45,7 @@ export const savedOpeningBalanceModel = openingBalanceModel.extend({ assignedId:
 
 export type SavedOpeningBalanceModel = z.infer<typeof savedOpeningBalanceModel>;
 
-export const transactionTypeModel = z.enum(["sale", "purchase", "sale_return", "purchase_return", "payment", "receipt", "drawing", "deposit", "withdrawal", "transfer", "salary", "other", "opening_balance"]);
+export const transactionTypeModel = z.enum(["sale", "purchase", "sale_return", "purchase_return", "payment", "receipt", "drawing", "deposit", "withdrawal", "transfer", "salary", "other", "stock_adjustment", "opening_balance"]);
 
 // a statement for a date range (all of it when none is given), narrowed down if asked: some transaction types,
 // an amount range, and a search over the transaction's number and remarks

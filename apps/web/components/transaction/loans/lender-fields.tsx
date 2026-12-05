@@ -9,14 +9,7 @@ import { FieldMessage } from "~/components/ui/field-message";
 import { Hint } from "~/components/ui/hint";
 import { MicButton } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
-import {
-  ADD_ON_IVORY,
-  PICK_LIST,
-  PICK_NEW,
-  PICK_ROW,
-  PICK_SEARCH,
-  PICK_TWO_COLUMNS,
-} from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON, PICK_LIST, PICK_NEW, PICK_ROW, PICK_SEARCH, PICK_TWO_COLUMNS } from "~/components/ui/page-styles";
 import { PickedCard } from "../shared/picked-card";
 import { fieldRow } from "../shared/form-basics";
 import { RequiredMark } from "~/components/ui/required-mark";
@@ -137,7 +130,7 @@ function PickedBox({
         type="button"
         onClick={onClear}
         aria-label={clearLabel}
-        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control hover:bg-ivory/15"
+        className={`${ICON_BUTTON} absolute right-1.5 top-1/2 size-8 -translate-y-1/2`}
       >
         <X className="size-4" aria-hidden />
       </button>

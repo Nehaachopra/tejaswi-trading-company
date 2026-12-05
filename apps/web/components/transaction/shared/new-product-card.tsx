@@ -25,6 +25,7 @@ import { similarProducts } from "../../product/products/similar";
 import { PackCountInput } from "../../product/products/pack-count-input";
 import { PickMenu } from "../../stock/pick-menu";
 import { Reveal } from "~/components/ui/reveal";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { fieldRow, pickRow } from "./form-basics";
 
 // a box's value at its right end, as in the New product sheet
@@ -204,7 +205,7 @@ export function NewProductCard({
                   type="button"
                   onClick={onClose}
                   aria-label={t("close")}
-                  className="grid place-items-center rounded-control p-2 hover:bg-chestnut/8"
+                  className={`${ICON_BUTTON} p-2`}
                 >
                   <X className="size-5" aria-hidden />
                 </button>

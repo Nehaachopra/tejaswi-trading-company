@@ -7,13 +7,7 @@ import { useState } from "react";
 import { ClearButton } from "~/components/ui/clear-button";
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
-import {
-  ADD_BUTTON,
-  FILTER_CONTROL,
-  FILTER_ROW,
-  FILTER_STACK,
-  PAGE,
-} from "~/components/ui/page-styles";
+import { ADD_BUTTON, FILTER_CONTROL, FILTER_ROW, FILTER_STACK, ICON_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { ActiveRow } from "~/components/ui/active-row";
 import { Sheet } from "~/components/ui/sheet";
@@ -158,7 +152,7 @@ export function LendersManager() {
               type="button"
               onClick={() => setOpen(l)}
               aria-label={t("edit")}
-              className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+              className={`${ICON_BUTTON} size-11`}
             >
               <Pencil className="size-4" aria-hidden />
             </button>

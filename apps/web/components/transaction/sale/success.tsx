@@ -1,7 +1,8 @@
 "use client";
 
-import { CircleAlert, CircleCheck, FileText, Plus } from "lucide-react";
+import { ArrowLeft, CircleAlert, CircleCheck, FileText, Plus } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { CopyButton } from "~/components/ui/copy-button";
@@ -15,10 +16,12 @@ import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
 
 // /transaction/sale/[id], where a saved sale lands: as the purchase's success card, that it worked, its transaction ID
 // with its copy button and the invoice beside it (under it on a phone), then the items and total in one box (no payment
-// details), and the way to a new transaction
+// details), and the way to a new transaction (a stock count's sale: back to that count's day)
 export function SaleSuccess({ id }: { id: string }) {
   const t = useTranslations("transactions.sale.done");
   const read = useSavedSale(id);
+  // ?countDay= (a sale for a stock count's shortage): the count's day, "YYYY-MM-DD"
+  const countDay = useSearchParams().get("countDay")?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? null;
 
   return (
     <main className={`${PAGE} pb-28`}>
@@ -84,12 +87,20 @@ export function SaleSuccess({ id }: { id: string }) {
             ))}
           </div>
 
-          {/* on to the next one */}
+          {/* on to the next one; a count's sale back to that count's day */}
           <Link
-            href={NEW_TRANSACTION_HREF}
+            href={countDay ? `/stock/count/${countDay}` : NEW_TRANSACTION_HREF}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 sm:w-auto"
           >
-            <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
+            {countDay ? (
+              <>
+                <ArrowLeft className="size-5" aria-hidden /> {t("backToCount")}
+              </>
+            ) : (
+              <>
+                <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
+              </>
+            )}
           </Link>
         </section>
       )}

@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowRightLeft, ChevronDown, Pencil } from "lucide-react";
+import { ArrowRightLeft, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "@repo/trpc/client";
 
+import { GODOWN_TAG, GodownShell } from "./godown-shell";
 import { type GodownProduct, ProductFace } from "./product-face";
 
 type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
@@ -36,11 +36,8 @@ function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; c
   );
 }
 
-// a tag beside the godown's name (Main, Office, Being counted, Inactive)
-const tag = "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";
-
-// one godown: a header (name and tags with the arrow, how many items and how much in all with the admin's Edit) that opens and closes
-// the products it holds
+// one godown on the Stock page: the shared godown card with its tags (Main, Office, Being counted, Inactive), the
+// admin's Edit in the corner, and its products with Move
 export function GodownCard({
   godown,
   shown,
@@ -58,95 +55,45 @@ export function GodownCard({
   onMove: (productId: string) => void;
 }) {
   const t = useTranslations("stock.godowns");
-  const [open, setOpen] = useState(true);
   // every pack size's quantity in it, added up
   const quantity = godown.products.reduce((sum, p) => sum + p.packs.reduce((q, k) => q + k.quantity, 0), 0);
-  const bodyId = `godown-${godown.godownId}`;
 
   return (
-    <section
-      className={cn(
-        // (clip, not hidden: the header stays stuck to the page while its products scroll by)
-        "overflow-clip rounded-control border",
-        isActive ? "on-ivory border-ivory bg-ivory text-chestnut" : "border-dashed border-ivory/60 text-ivory",
-      )}
-    >
-      {/* the header in two rows: the name and its tags with the arrow on the right, then how many items and how much in
-          all with Edit on the right; tap the name or the stats to open or close. It stays under the filters (the header's
-          4rem and the filters' 3.25rem, as History's months) until its last product has scrolled past */}
-      <header
-        className={cn(
-          "sticky top-[7.25rem] z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-t-control py-3 pl-4 pr-3",
-          isActive ? "bg-ivory" : "bg-chestnut",
-        )}
-      >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((v) => !v)}
-          disabled={!isActive}
-          className="row-span-2 grid grid-rows-subgrid items-center text-left"
-        >
-          <span className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 truncate font-heading text-xl font-bold leading-7">{godown.godownName}</h2>
-            {/* the main godown: returned items go into it */}
-            {godown.isMain && <span className={tag}>{t("main")}</span>}
-            {/* an office says so; a godown needs no tag */}
-            {godown.type === "office" && <span className={tag}>{t("office")}</span>}
-            {godown.beingCounted && <span className={tag}>{t("beingCounted")}</span>}
-            {!isActive && <span className={tag}>{t("inactive")}</span>}
-          </span>
-          <span className="flex gap-4 text-sm">
-            <span>
-              <b className="tabular">{godown.productCount.toLocaleString("en-IN")}</b> {t("items", { count: godown.productCount })}
-            </span>
-            <span>
-              <b className="tabular">{quantity.toLocaleString("en-IN")}</b> {t("quantity")}
-            </span>
-          </span>
-        </button>
-
-        {/* the arrow, in line with the name */}
-        {isActive && (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden
-            onClick={() => setOpen((v) => !v)}
-            className="col-start-2 row-start-1 grid size-9 place-items-center justify-self-end"
-          >
-            <ChevronDown className={cn("size-5 transition-transform", open && "rotate-180")} />
-          </button>
-        )}
-
-        {/* Edit (admin), in line with the stats: opens the godown's popup, which also holds Make main and Mark inactive /
-            active */}
-        {isAdmin && (
+    <GodownShell
+      id={godown.godownId}
+      name={godown.godownName}
+      isActive={isActive}
+      // (under the page header's 4rem and the filters' 3.25rem, as History's months)
+      stickTop="top-[7.25rem]"
+      items={godown.productCount}
+      quantity={quantity}
+      tags={
+        <>
+          {/* the main godown: returned items go into it */}
+          {godown.isMain && <span className={GODOWN_TAG}>{t("main")}</span>}
+          {/* an office says so; a godown needs no tag */}
+          {godown.type === "office" && <span className={GODOWN_TAG}>{t("office")}</span>}
+          {godown.beingCounted && <span className={GODOWN_TAG}>{t("beingCounted")}</span>}
+          {!isActive && <span className={GODOWN_TAG}>{t("inactive")}</span>}
+        </>
+      }
+      corner={
+        // Edit (admin): opens the godown's popup, which also holds Make main and Mark inactive / active
+        isAdmin && (
           <button
             type="button"
             onClick={onEdit}
-            className="col-start-2 row-start-2 flex min-h-9 items-center gap-1.5 justify-self-end rounded-control border border-current/50 px-3 text-sm font-medium hover:border-current"
+            className="flex min-h-9 items-center gap-1.5 rounded-control border border-current/50 px-3 text-sm font-medium hover:border-current"
           >
             <Pencil className="size-4" aria-hidden /> {t("edit")}
           </button>
-        )}
-      </header>
-
-      {/* the products it holds */}
-      {isActive && open && (
-        <div id={bodyId} className="border-t border-chestnut/15 p-3">
-          {shown.length === 0 ? (
-            <p className="py-4 text-center text-sm text-chestnut/70">{t("emptyGodown")}</p>
-          ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {shown.map((group) => (
-                <GodownProductCard key={group.key} group={group} canMove={!godown.beingCounted} onMove={onMove} />
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </section>
+        )
+      }
+      empty={shown.length === 0 ? t("emptyGodown") : undefined}
+    >
+      {shown.map((group) => (
+        <GodownProductCard key={group.key} group={group} canMove={!godown.beingCounted} onMove={onMove} />
+      ))}
+    </GodownShell>
   );
 }

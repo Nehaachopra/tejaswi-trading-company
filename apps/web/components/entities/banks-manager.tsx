@@ -4,13 +4,7 @@ import { CircleAlert, Pencil, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import {
-  ADD_BUTTON,
-  FILTER_CONTROL,
-  FILTER_ROW,
-  FILTER_STACK,
-  PAGE,
-} from "~/components/ui/page-styles";
+import { ADD_BUTTON, FILTER_CONTROL, FILTER_ROW, FILTER_STACK, ICON_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { ClearButton } from "~/components/ui/clear-button";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
@@ -177,7 +171,7 @@ export function BanksManager() {
                   type="button"
                   onClick={() => setOpen(b.id)}
                   aria-label={tb("edit")}
-                  className="grid size-11 shrink-0 place-items-center rounded-control hover:bg-chestnut/[0.08]"
+                  className={`${ICON_BUTTON} size-11`}
                 >
                   <Pencil className="size-4" aria-hidden />
                 </button>

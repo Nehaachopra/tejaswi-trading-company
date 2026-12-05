@@ -32,6 +32,7 @@ import PartyService from "../party";
 import ProductService from "../product";
 import { BANK_MODE_DB } from "../payment/model";
 import SettingService from "../setting";
+import StockCountService from "../stock-count";
 import StockEngine, { type Tx } from "../stock/engine";
 import { productNameSnapshot } from "../stock/index";
 import TransactionService from "../transaction";
@@ -75,6 +76,7 @@ export default class SaleService {
     private readonly settings = new SettingService(),
     private readonly stock = new StockEngine(),
     private readonly products = new ProductService(),
+    private readonly stockCounts = new StockCountService(),
   ) {}
 
   // a party's saved address, which must be theirs and in use
@@ -252,6 +254,10 @@ export default class SaleService {
       if (igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), side: "credit", amount: igst / 100 });
 
       const t = await this.transactions.create(tx, { type: "sale", dateTime: input.dateTime, amount: total / 100, remarks: input.remarks, lines }, actor);
+      // a sale recorded for a stock count's mismatch settles that count line (all of it, or part)
+      if (input.stockCountLineId) {
+        await this.stockCounts.settleBy(tx, input.stockCountLineId, "sale", { transactionId: t.id, lines: input.lines }, actor);
+      }
 
       // a dispatch on a sale order: the order (still pending, and its own customer's), how many of each item it still
       // holds back, and whether this sale sends the last of it

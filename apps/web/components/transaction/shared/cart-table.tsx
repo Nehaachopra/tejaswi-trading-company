@@ -5,6 +5,7 @@ import { createContext, Fragment, useContext } from "react";
 
 import { packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../product/products/product-tile";
 import { useTranslations } from "next-intl";
@@ -205,7 +206,7 @@ function BinButton({ group, pack }: { group: ProductGroup; pack: Pack }) {
         e.stopPropagation();
         removeLine(pack.productId);
       }}
-      className="ml-auto grid size-8 shrink-0 place-items-center rounded-control text-danger hover:bg-danger/[0.08]"
+      className={`${ICON_BUTTON} ml-auto size-8 text-danger`}
     >
       <Trash2 className="size-4" aria-hidden />
     </button>

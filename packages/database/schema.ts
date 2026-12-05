@@ -36,6 +36,7 @@ export * from "./models/setting";
 export * from "./models/stock-count/stock-count";
 export * from "./models/stock-count/stock-count-godown";
 export * from "./models/stock-count/stock-count-product";
+export * from "./models/stock-count/stock-count-resolution";
 export * from "./models/transaction/assigned-id-counter";
 export * from "./models/transaction/contra";
 export * from "./models/transaction/drawing/drawing";

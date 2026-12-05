@@ -7,6 +7,7 @@ import { Switch } from "~/components/ui/switch";
 import { rupees } from "~/lib/format";
 import { usePhone } from "~/lib/use-phone";
 import { cn } from "~/lib/utils";
+import { ICON_BUTTON, ICON_SPOT } from "~/components/ui/page-styles";
 
 import { AccountCards } from "./account-cards/account-cards";
 import { type AccountCardsApi } from "./account-cards/types";
@@ -60,7 +61,7 @@ function FoldFigure({ label, amount, open, setOpen, toggleLabel }: { label: stri
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-label={toggleLabel}
-            className="ml-1 grid size-8 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
+            className={`${ICON_BUTTON} ml-1 size-8`}
           >
             <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
           </button>
@@ -296,7 +297,7 @@ export function PaymentStage({
             // an arrow on each line (both open the breakup): a soft-cornered tile, filled on hover; right, left once
             // open beside (on a phone always right: it slides there)
             slot={
-              <span className="grid size-9 place-items-center rounded-control transition-colors group-hover:bg-chestnut/10">
+              <span className={`${ICON_SPOT} size-9`}>
                 <ChevronRight className={cn("size-5 transition-transform", !phone && breakupOpen && "rotate-180")} aria-hidden />
               </span>
             }
@@ -320,7 +321,7 @@ export function PaymentStage({
                 aria-expanded={phone ? slid && slidTo === "second" : secondOpen}
                 aria-controls={`${breakupId}-second`}
                 aria-label={second.title}
-                className="grid size-9 place-items-center rounded-control transition-colors hover:bg-chestnut/10"
+                className={`${ICON_BUTTON} size-9`}
               >
                 <ChevronRight className={cn("size-5 transition-transform", !phone && secondOpen && "rotate-180")} aria-hidden />
               </button>

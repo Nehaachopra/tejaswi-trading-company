@@ -78,6 +78,8 @@ export const createPurchaseInputModel = z
     // an arrival on a purchase order: the purchase is kept on the order, which completes once everything ordered
     // has arrived
     purchaseOrderId: idModel.nullable().default(null),
+    // opened from a stock count's mismatch (purchase not recorded): saving it resolves that count line
+    stockCountLineId: idModel.nullable().default(null),
     // cash: the cash part, and each bank account's part with how it was paid
     cashAmount: rupeesModel.default(0),
     bankParts: z.array(moreBankPartModel).max(5).default([]),

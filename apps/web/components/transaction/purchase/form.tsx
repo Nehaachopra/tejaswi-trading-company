@@ -97,7 +97,8 @@ function PurchaseEntryView() {
   // a line for each card answered: each item, the total, cash or credit, who it's from, where it was paid from (or the
   // credit period), the bill, then the vehicle and remarks
   const summary: SummaryItem<PurchaseStep>[] = [
-    productsLine<PurchaseStep>("products", ts("steps.products"), lines, packOf, figures.map((f) => f?.total ?? 0)),
+    // (a count's purchase has no products card: its items line opens the cart)
+    productsLine<PurchaseStep>(steps.includes("products") ? "products" : "amount", ts("steps.products"), lines, packOf, figures.map((f) => f?.total ?? 0)),
     { key: "amount", step: "amount", heading: ts("steps.amount"), value: complete.amount && index > 0 ? rupees(total) : null },
     { key: "money", step: "money", heading: ts("steps.money"), value: kind ? ts(`kinds.${kind}`) : null },
     {
