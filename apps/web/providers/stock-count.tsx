@@ -73,8 +73,14 @@ export function useCountActions() {
     void utils.inventory.stockCount.invalidate();
     void utils.inventory.stock.byGodown.invalidate();
   };
-  // (the first count begins the godown: Counting on its card)
-  const setCount = trpc.inventory.stockCount.setCount.useMutation({ onSuccess: () => void utils.inventory.stockCount.take.invalidate(), onError });
+  // (the first count begins the godown, which locks it: its page then offers Cancel and no way back)
+  const setCount = trpc.inventory.stockCount.setCount.useMutation({
+    onSuccess: (_, { godownId }) => {
+      void utils.inventory.stockCount.take.invalidate();
+      void utils.inventory.stockCount.godown.invalidate({ godownId });
+    },
+    onError,
+  });
   const addProducts = trpc.inventory.stockCount.addProduct.useMutation({ onSuccess: refresh, onError });
   const remove = trpc.inventory.stockCount.removeProduct.useMutation({ onSuccess: refresh, onError });
   const submit = trpc.inventory.stockCount.submitGodown.useMutation({ onSuccess: refresh, onError });

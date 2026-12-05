@@ -619,7 +619,8 @@
         "network": "Couldn't reach the server. Check your connection and try again.",
         "precondition": "This can't be resolved now: it may already be resolved, or the product has no cost or GST % yet.",
         "failed": "Couldn't resolve this. Try again.",
-        "login": "Log in to the count again."
+        "login": "Log in to the count again.",
+        "counting": "This godown is being counted now. Resolve once its count is submitted or cancelled."
       },
       "quantity": "Quantity",
       "figure": "Figure",
@@ -3619,7 +3620,7 @@
       "stepsTitle": "How to count",
       "rulesTitle": "Rules",
       "steps": [
-        "Open Stock, then Stock count, then Count stock.",
+        "Open Stock, then Stock count, then tap Start count (Continue count once begun).",
         "Pick who is counting. A code goes to that person's phone; type it in.",
         "Open a godown or office. Pick each pack size and type how many you find. Each count saves by itself.",
         "Found something not on the list? Tap + Product and add it with its count. Added by mistake? Tap the bin.",

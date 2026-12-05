@@ -85,7 +85,7 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
       const code = (err as { data?: { code?: string } })?.data?.code;
       setError(
         t(
-          `errors.${code === undefined ? "network" : needsCountLogin(err) ? "login" : code === "PRECONDITION_FAILED" ? "precondition" : "failed"}`,
+          `errors.${code === undefined ? "network" : needsCountLogin(err) ? "login" : code === "CONFLICT" ? "counting" : code === "PRECONDITION_FAILED" ? "precondition" : "failed"}`,
         ),
       );
       refresh();
