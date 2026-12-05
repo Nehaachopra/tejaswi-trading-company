@@ -22,6 +22,7 @@ import StockEngine, { type Tx } from "../stock/engine";
 import TransactionService from "../transaction";
 import {
   type AddCountProductInputModel,
+  type RemoveCountProductInputModel,
   type CountGodownInputModel,
   type CountingGodownModel,
   type CountingLineModel,
@@ -525,7 +526,12 @@ export default class StockCountService {
     const rows =
       c && g
         ? await db
-            .select({ ...cols, countedQuantity: stockCountProductsTable.countedQuantity })
+            .select({
+              ...cols,
+              countedQuantity: stockCountProductsTable.countedQuantity,
+              // (the list taken at the start holds only what the app had there; none expected: added later)
+              added: sql<boolean>`${stockCountProductsTable.systemQuantity} = 0`,
+            })
             .from(stockCountProductsTable)
             .innerJoin(p, eq(p.id, stockCountProductsTable.productId))
             .leftJoin(categoriesTable, eq(categoriesTable.id, p.categoryId))
@@ -533,7 +539,7 @@ export default class StockCountService {
             .where(and(eq(stockCountProductsTable.stockCountId, c.id), eq(stockCountProductsTable.godownId, input.godownId)))
             .orderBy(...order)
         : await db
-            .select({ ...cols, countedQuantity: sql<number | null>`null` })
+            .select({ ...cols, countedQuantity: sql<number | null>`null`, added: sql<boolean>`false` })
             .from(productGodownsTable)
             .innerJoin(p, eq(p.id, productGodownsTable.productId))
             .leftJoin(categoriesTable, eq(categoriesTable.id, p.categoryId))
@@ -611,6 +617,25 @@ export default class StockCountService {
           countedQuantity: i.quantity,
         })),
       );
+    });
+  }
+
+  // a pack size added while counting, taken off the list again before Submit (one the app expected there stays)
+  async removeProduct(input: RemoveCountProductInputModel): Promise<void> {
+    await db.transaction(async (tx) => {
+      const { count: c } = await this.countingGodown(tx, input.godownId);
+      const gone = await tx
+        .delete(stockCountProductsTable)
+        .where(
+          and(
+            eq(stockCountProductsTable.stockCountId, c.id),
+            eq(stockCountProductsTable.godownId, input.godownId),
+            eq(stockCountProductsTable.productId, input.productId),
+            eq(stockCountProductsTable.systemQuantity, 0),
+          ),
+        )
+        .returning({ id: stockCountProductsTable.id });
+      if (!gone.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Only a pack size added while counting can be removed." });
     });
   }
 

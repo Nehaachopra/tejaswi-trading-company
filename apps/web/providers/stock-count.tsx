@@ -64,12 +64,15 @@ export function useCountActions() {
   // (the first count begins the godown: Counting on its card)
   const setCount = trpc.inventory.stockCount.setCount.useMutation({ onSuccess: () => void utils.inventory.stockCount.take.invalidate() });
   const addProducts = trpc.inventory.stockCount.addProduct.useMutation({ onSuccess: refresh });
+  const remove = trpc.inventory.stockCount.removeProduct.useMutation({ onSuccess: refresh });
   const submit = trpc.inventory.stockCount.submitGodown.useMutation({ onSuccess: refresh });
   const cancel = trpc.inventory.stockCount.cancel.useMutation({ onSuccess: refresh });
   return {
     saveCount: setCount.mutateAsync,
     addProducts: addProducts.mutateAsync,
     adding: addProducts.isPending,
+    removeProduct: remove.mutateAsync,
+    removing: remove.isPending,
     submit: submit.mutateAsync,
     submitting: submit.isPending,
     cancel: cancel.mutateAsync,

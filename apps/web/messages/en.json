@@ -657,7 +657,11 @@
         "submitBody": "Counted quantities can't be changed after submitting.",
         "editCount": "Change the count of {product}",
         "doneCount": "Done counting {product}",
-        "save": "Save"
+        "save": "Save",
+        "remove": "Remove {product}",
+        "removeTitle": "Remove {product} from {godown}?",
+        "removeConfirm": "Remove",
+        "removeKeep": "Keep"
       }
     }
   },

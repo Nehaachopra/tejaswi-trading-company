@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -21,8 +21,13 @@ export function CountPackCard({
   values,
   onChange,
   attempt,
+  added,
+  onRemove,
 }: {
   group: GodownProduct;
+  // pack sizes added while counting (they can be taken off the list), and taking one off
+  added: Set<string>;
+  onRemove: (productId: string, label: string) => void;
   // what's typed, by pack size
   values: Record<string, string>;
   onChange: (productId: string, value: string) => void;
@@ -59,12 +64,24 @@ export function CountPackCard({
         anyEmpty ? "border-danger" : "border-chestnut/15",
       )}
     >
-      {/* the pack sizes, as the day page's card has its one */}
+      {/* the pack sizes, as the day page's card has its one; a bin at the end when the picked one was added here */}
       <PackChips
         packs={group.packs.map((p) => ({ ...p, isActive: true }))}
         selected={pack.productId}
         onSelect={setSelected}
         label={tg("packSizes")}
+        end={
+          added.has(pack.productId) && (
+            <button
+              type="button"
+              aria-label={t("remove", { product: label })}
+              onClick={() => onRemove(pack.productId, label)}
+              className={`${ICON_BUTTON} size-9`}
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </button>
+          )
+        }
       />
 
       {/* the name, then category | sub-category */}

@@ -657,7 +657,11 @@
         "submitBody": "ಸಲ್ಲಿಸಿದ ನಂತರ ಎಣಿಸಿದ ಪ್ರಮಾಣ ಬದಲಾಯಿಸಲಾಗುವುದಿಲ್ಲ.",
         "editCount": "{product} ಎಣಿಕೆ ಬದಲಿಸಿ",
         "doneCount": "{product} ಎಣಿಕೆ ಮುಗಿದಿದೆ",
-        "save": "ಉಳಿಸಿ"
+        "save": "ಉಳಿಸಿ",
+        "remove": "{product} ತೆಗೆಯಿರಿ",
+        "removeTitle": "{godown} ನಿಂದ {product} ತೆಗೆಯಬೇಕೇ?",
+        "removeConfirm": "ತೆಗೆಯಿರಿ",
+        "removeKeep": "ಇರಲಿ"
       }
     }
   },

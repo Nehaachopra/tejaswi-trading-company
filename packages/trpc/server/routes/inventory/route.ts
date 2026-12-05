@@ -53,6 +53,7 @@ import {
   countGodownInputModel,
   countingGodownModel,
   setCountInputModel,
+  removeCountProductInputModel,
   takeCountModel,
   resolveCountLineInputModel,
   resolvedCountLineModel,
@@ -338,6 +339,13 @@ const stockCountRouter = router({
     .input(addCountProductInputModel)
     .output(z.void())
     .mutation(({ ctx, input }) => stockCountService.addProduct(input, ctx.session.user)),
+
+  // a pack size added while counting, taken off the list again
+  removeProduct: protectedProcedure
+    .meta({ openapi: { method: "POST", path: "/inventory/stock-count/remove-product", tags: ["inventory"] } })
+    .input(removeCountProductInputModel)
+    .output(z.void())
+    .mutation(({ input }) => stockCountService.removeProduct(input)),
 
   // submit a counted godown; the day is done once every active godown is
   submitGodown: protectedProcedure

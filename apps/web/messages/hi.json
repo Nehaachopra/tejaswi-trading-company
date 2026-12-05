@@ -657,7 +657,11 @@
         "submitBody": "जमा करने के बाद गिनी हुई मात्रा बदली नहीं जा सकती।",
         "editCount": "{product} की गिनती बदलें",
         "doneCount": "{product} की गिनती पूरी",
-        "save": "सेव करें"
+        "save": "सेव करें",
+        "remove": "{product} हटाएँ",
+        "removeTitle": "{product} को {godown} से हटाएँ?",
+        "removeConfirm": "हटाएँ",
+        "removeKeep": "रखें"
       }
     }
   },

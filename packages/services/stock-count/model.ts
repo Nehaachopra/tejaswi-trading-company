@@ -168,6 +168,8 @@ export const countingLineModel = z.object({
   packCount: z.number().int().nullable(),
   imageUrl: z.string().nullable(),
   countedQuantity: z.number().int().nullable(),
+  // found while counting, where the app expected none: it can be taken off the list again before Submit
+  added: z.boolean(),
 });
 
 export type CountingLineModel = z.infer<typeof countingLineModel>;
@@ -199,3 +201,8 @@ export const addCountProductInputModel = z.object({
 });
 
 export type AddCountProductInputModel = z.infer<typeof addCountProductInputModel>;
+
+// a pack size added while counting, taken off the godown's list again
+export const removeCountProductInputModel = z.object({ godownId: idModel, productId: idModel });
+
+export type RemoveCountProductInputModel = z.infer<typeof removeCountProductInputModel>;

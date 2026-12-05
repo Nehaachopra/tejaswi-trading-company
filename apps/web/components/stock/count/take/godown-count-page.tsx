@@ -39,7 +39,11 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   const submittedNow = godown?.status === "submitted";
   const { compared, loadFailed: comparedFailed } = useSubmittedGodown(godownId, submittedNow);
   const [resolving, setResolving] = useState<CountLine | null>(null);
-  const { saveCount, submit, submitting } = useCountActions();
+  const { saveCount, submit, submitting, removeProduct, removing } = useCountActions();
+  // a pack size added while counting, about to be taken off (asks first)
+  const [removingPack, setRemovingPack] = useState<{ productId: string; label: string } | null>(
+    null,
+  );
   const [values, setValues] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +97,28 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
 
   const lines = godown?.lines ?? [];
   const groups = groupLines(lines);
+  const added = new Set(lines.filter((l) => l.added).map((l) => l.productId));
+
+  // take an added pack size off the list: what's waiting to save for it is dropped, and so is its count here
+  async function removePack() {
+    if (!removingPack) return;
+    const { productId } = removingPack;
+    clearTimeout(pending.current.get(productId)?.timer);
+    pending.current.delete(productId);
+    try {
+      await chain.current;
+      await removeProduct({ godownId, productId });
+      setValues((all) => {
+        const next = { ...all };
+        delete next[productId];
+        return next;
+      });
+      setRemovingPack(null);
+    } catch (err) {
+      setRemovingPack(null);
+      setError(t(`errors.${countError(err)}`));
+    }
+  }
   const empty = lines.filter((l) => (values[l.productId] ?? "") === "").length;
   // Submit: every pack size counted, then asks first (counts can't change after)
   function askSubmit() {
@@ -177,6 +203,8 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                   values={values}
                   onChange={change}
                   attempt={attempt}
+                  added={added}
+                  onRemove={(productId, label) => setRemovingPack({ productId, label })}
                 />
               ))}
 
@@ -218,6 +246,20 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         )}
       </div>
       <ResolveSheet line={resolving} onClose={() => setResolving(null)} />
+      <ConfirmDialog
+        open={!!removingPack}
+        sideBySide
+        title={t("removeTitle", {
+          product: removingPack?.label ?? "",
+          godown: godown?.godownName ?? "",
+        })}
+        body={null}
+        confirmLabel={t("removeConfirm")}
+        cancelLabel={t("removeKeep")}
+        busy={removing}
+        onConfirm={() => void removePack()}
+        onCancel={() => setRemovingPack(null)}
+      />
       <ConfirmDialog
         open={confirming}
         tone="plain"
