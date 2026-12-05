@@ -532,7 +532,7 @@
       "total": "Total",
       "months": "months",
       "mainHint": "Returned goods mostly land in the main godown.",
-      "activeHint": "An inactive godown is hidden from lists and can't take stock.",
+      "activeHint": "An inactive godown is hidden from lists and can't take stock. It can be made inactive only once no stock is left in it.",
       "rentEveryHint": "From 1 to 12 months."
     },
     "move": {
@@ -541,13 +541,7 @@
       "from": "From",
       "to": "To",
       "pick": "Pick",
-      "category": "Category",
-      "subCategory": "Sub-category",
-      "brand": "Brand",
-      "pack": "Pack size",
-      "holds": "Holds {count}",
       "quantity": "Quantity",
-      "max": "Up to {count}",
       "vehicle": "Vehicle number (optional)",
       "remarks": "Remarks (optional)",
       "save": "Move stock",
@@ -559,9 +553,11 @@
         "failed": "Something went wrong. Try again.",
         "stock": "Someone else just moved some of it. Check the quantity and try again.",
         "counting": "One of these godowns is being counted. Try again once its count is submitted.",
-        "none": "{from} has none of this left."
+        "none": "{from} has none of this left.",
+        "pickTo": "Pick where it goes.",
+        "quantity": "Type how many, from 1."
       },
-      "inGodown": "In godown"
+      "available": "Available"
     },
     "moves": {
       "title": "Moves",
@@ -572,7 +568,9 @@
       "empty": "No moves yet.",
       "more": "Show older",
       "vehicle": "Vehicle {number}",
-      "loadError": "Couldn't load the moves."
+      "loadError": "Couldn't load the moves.",
+      "month": "Month",
+      "allMonths": "All months"
     }
   },
   "accounts": {

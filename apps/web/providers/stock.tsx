@@ -17,6 +17,12 @@ export function useGodown(id: string | null) {
   return { godown: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
+// the months holding a move, newest first, as "YYYY-MM": Moves history's Month filter
+export function useMoveMonths(enabled: boolean) {
+  const q = trpc.inventory.stock.moveMonths.useQuery(undefined, { enabled });
+  return { months: (q.data ?? []).map((m) => `${m.year}-${String(m.month).padStart(2, "0")}`) };
+}
+
 // our place of business (the settings' address): a godown's address starts as it
 export function usePlaceOfBusiness(enabled: boolean) {
   const q = trpc.transactions.sale.placeOfBusiness.useQuery(undefined, { enabled });

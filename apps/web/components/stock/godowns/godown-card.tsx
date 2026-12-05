@@ -4,19 +4,15 @@ import { ArrowRightLeft, ChevronDown, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { packLabel, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "@repo/trpc/client";
 
-import { PackChips } from "../../product/products/pack-chips";
-import { ProductImage, productTitle } from "../../product/products/product-tile";
+import { type GodownProduct, ProductFace } from "./product-face";
 
 type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
-type GodownProduct = GodownStock["products"][number];
 
-// one product inside a godown: its pack sizes on top (scrolling sideways when they overflow); then the image, the name
-// and category | sub-category, and the picked pack size's quantity with that pack size under it, in one row; Move for
-// the picked pack size last
+// one product inside a godown: its face (pack sizes, then the image, name and quantity) and Move for the picked pack
+// size last
 function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; canMove: boolean; onMove: (productId: string) => void }) {
   const t = useTranslations("stock.godowns");
   const [selected, setSelected] = useState(group.packs[0]!.productId);
@@ -24,25 +20,7 @@ function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; c
 
   return (
     <li className="flex min-w-0 flex-col gap-2.5 rounded-control border border-chestnut/20 p-2.5">
-      {/* pack sizes */}
-      <PackChips packs={group.packs.map((p) => ({ ...p, isActive: true }))} selected={pack.productId} onSelect={setSelected} label={t("packSizes")} />
-
-      {/* one row: the image, the name and category | sub-category, the quantity and its pack size on the right */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
-        <ProductImage group={group} imageUrl={pack.imageUrl} className="col-start-1 row-start-1 size-20 shrink-0 [&_span]:text-2xl" />
-        <div className="col-start-2 row-start-1 min-w-0">
-          <p className="truncate font-heading text-base font-bold leading-6" title={productTitle(group)}>
-            {productTitle(group)}
-          </p>
-          <p className="truncate text-xs text-chestnut/70" title={`${titleCase(group.categoryName)} | ${titleCase(group.subCategoryName)}`}>
-            {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
-          </p>
-        </div>
-        <p className="col-start-3 row-start-1 flex flex-col items-end">
-          <span className="tabular font-heading text-2xl font-bold leading-8">{pack.quantity.toLocaleString("en-IN")}</span>
-          <span className="tabular text-xs text-chestnut/70">{packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}</span>
-        </p>
-      </div>
+      <ProductFace group={group} packs={group.packs} pack={pack} onSelect={setSelected} />
 
       {/* Move for the picked pack size, across the card */}
       {canMove && (

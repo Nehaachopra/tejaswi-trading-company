@@ -1,8 +1,8 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
+import { ByWhen } from "~/components/ui/by-when";
 import { useBankName } from "~/lib/bank-names";
 import { rupees, titleCase } from "~/lib/format";
 import type { HistoryTransaction } from "~/providers/history";
@@ -17,7 +17,7 @@ type Row = { key: string; label: string; old: string; now: string } | { key: str
 type LoggedBank = { bankDetailsId: string; amount: number; mode: string | null; referenceNumber: string | null; name?: string; last4?: string };
 type LoggedPaidFrom = { cash: number; banks: LoggedBank[] };
 
-// under a document (not printed): its edits, newest first, as History's rows: when and by whom, then the date and the
+// under a document (not printed): its edits, newest first, as History's rows: by whom and when, then the date and the
 // total when they changed, the old one struck off and the new one beside it. `detailed` (a payment or a receipt): every
 // change it keeps, each bank account's mode and reference, the cash reference, remarks, payee and a loan's terms too;
 // `flow` names where the money went (Paid from) or came in (Received in)
@@ -152,14 +152,8 @@ export function EditLog({
       <ul className="on-ivory shrink-0 overflow-hidden rounded-control bg-ivory text-chestnut">
         {edits.map((e, i) => (
           <li key={i} className="flex flex-col gap-2 border-t border-chestnut/15 px-4 py-3 first:border-t-0">
-            {/* when and by whom */}
-            <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm font-semibold">
-              <span className="flex items-center gap-1.5">
-                <Pencil className="size-3.5" aria-hidden />
-                {when(e.at)}
-              </span>
-              <span className="text-xs font-normal text-chestnut/70">{e.byName}</span>
-            </p>
+            {/* by whom, then when */}
+            <ByWhen by={e.byName} at={when(e.at)} />
             {/* what changed: the old one struck off, then the new */}
             <dl className="tabular flex flex-col gap-1 text-sm">
               {rowsOf(e.changes, String(i)).map((row) =>

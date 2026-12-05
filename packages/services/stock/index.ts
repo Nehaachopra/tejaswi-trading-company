@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { aliasedTable, and, asc, db, desc, eq, gt, lt, or } from "@repo/database";
+import { aliasedTable, and, asc, db, desc, eq, gt, gte, lt, lte, or, sql } from "@repo/database";
 import {
   categoriesTable,
   godownsTable,
@@ -15,6 +15,7 @@ import {
   type ActorModel,
   type GodownStockModel,
   type ListMovesInputModel,
+  type MoveMonthModel,
   type MoveStockInputModel,
   moveStockInputModel,
   type ProductStockInputModel,
@@ -161,6 +162,13 @@ export default class StockService {
     return saved!;
   }
 
+  // the months holding a move (in India), newest first: what Moves history's Month filter offers
+  async moveMonths(): Promise<MoveMonthModel[]> {
+    const ym = sql<string>`to_char(${stockMovesTable.createdAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`;
+    const rows = await db.selectDistinct({ ym }).from(stockMovesTable).orderBy(desc(ym));
+    return rows.map((r) => ({ year: Number(r.ym.slice(0, 4)), month: Number(r.ym.slice(5, 7)) }));
+  }
+
   // the move history, newest first (or one move by its id)
   async moves(input: ListMovesInputModel, id?: string): Promise<StockMoveModel[]> {
     const from = aliasedTable(godownsTable, "from_godown");
@@ -176,6 +184,8 @@ export default class StockService {
           input.productId ? eq(stockMovesTable.productId, input.productId) : undefined,
           input.godownId ? or(eq(stockMovesTable.fromGodownId, input.godownId), eq(stockMovesTable.toGodownId, input.godownId)) : undefined,
           input.before ? lt(stockMovesTable.createdAt, input.before) : undefined,
+          input.from ? gte(stockMovesTable.createdAt, input.from) : undefined,
+          input.to ? lte(stockMovesTable.createdAt, input.to) : undefined,
         ),
       )
       .orderBy(desc(stockMovesTable.createdAt))

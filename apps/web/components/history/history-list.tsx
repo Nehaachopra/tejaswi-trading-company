@@ -6,36 +6,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { byMonth, monthName, monthSpan } from "~/lib/months";
 import { cn } from "~/lib/utils";
 import { useHistory } from "~/providers/history";
 
-import { AMOUNT_RANGES, type HistoryFilterValues, HistoryFilters, type MonthKey, monthName } from "./history-filters";
-import { HistoryRow, type HistoryRowData } from "./history-row";
-
-// India is 5½ hours ahead of UTC
-const IST_MS = 5.5 * 60 * 60 * 1000;
-
-// a month's first and last moment in India
-const monthSpan = (key: MonthKey) => {
-  const [y, m] = key.split("-").map(Number) as [number, number];
-  return { from: new Date(Date.UTC(y, m - 1, 1) - IST_MS), to: new Date(Date.UTC(y, m, 1) - IST_MS - 1) };
-};
-
-// the month (in India) a moment falls in, as "YYYY-MM"
-const monthOf = (at: Date) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).format(at).slice(0, 7);
-
-// the rows in their months, newest first as they came
-const byMonth = (rows: HistoryRowData[]) => {
-  const groups: { month: MonthKey; rows: HistoryRowData[] }[] = [];
-  for (const row of rows) {
-    const month = monthOf(new Date(row.dateTime));
-    const last = groups.at(-1);
-    if (last?.month === month) last.rows.push(row);
-    else groups.push({ month, rows: [row] });
-  }
-  return groups;
-};
+import { AMOUNT_RANGES, type HistoryFilterValues, HistoryFilters } from "./history-filters";
+import { HistoryRow } from "./history-row";
 
 // /history: the filters stuck under the header, then each month's heading (stuck under the filters while its rows
 // scroll) over one ivory card of its transactions; no wider than 2xl. More load on their own near the end
@@ -94,7 +70,7 @@ export function HistoryList() {
       ) : (
         // the list, narrower than the page, centred on it
         <div className={cn("mx-auto flex w-full max-w-2xl flex-col", list.stale && "opacity-60")}>
-          {byMonth(rows).map((g) => (
+          {byMonth(rows, (row) => new Date(row.dateTime)).map((g) => (
             <section key={g.month} aria-label={monthName(g.month, locale)}>
               {/* the month, stuck under the filters (the header's 4rem and the filters' 3.25rem) */}
               <h2 className="sticky top-[7.25rem] z-10 bg-chestnut pb-2 pt-3 font-heading text-lg font-bold">

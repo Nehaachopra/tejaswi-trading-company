@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { FilterSearch } from "~/components/ui/filter-search";
 import { FilterMenu } from "~/components/ui/filter-menu";
 import { FILTER_BAR } from "~/components/ui/page-styles";
+import { type MonthKey, monthName } from "~/lib/months";
 import { useHistoryMonths } from "~/providers/history";
 
 // the kinds of transaction History lists (opening balances stay on their own page; returns join once they're built).
@@ -33,7 +34,6 @@ export const AMOUNT_RANGES = {
 export type AmountRange = keyof typeof AMOUNT_RANGES;
 
 // a month as "YYYY-MM"
-export type MonthKey = string;
 
 // the filters picked, and what's typed in the search (an ID or remarks)
 export type HistoryFilterValues = {
@@ -43,13 +43,6 @@ export type HistoryFilterValues = {
   search: string;
 };
 
-// a month's name in the reader's language: "November 2026"
-export const monthName = (key: MonthKey, locale: string) =>
-  new Date(`${key}-15T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, {
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
 
 // the filters, under the header while the list scrolls: type, month (only months holding something), amount, then the
 // search (an ID or remarks); one row that scrolls sideways when it doesn't fit, the dropdown lists floating above it

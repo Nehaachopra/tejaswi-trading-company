@@ -8,27 +8,31 @@ import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
 import { Sheet } from "~/components/ui/sheet";
 import { toast } from "~/components/ui/toast";
-import { packLabel, titleCase } from "~/lib/format";
+import { packLabel } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useGodownActions } from "~/providers/stock";
 import type { RouterOutputs } from "@repo/trpc/client";
 
-import { ProductImage, productTitle } from "../../product/products/product-tile";
+import { productTitle } from "../../product/products/product-tile";
+import { fieldRow } from "../../transaction/shared/form-basics";
 import { PickMenu } from "../pick-menu";
+import { type GodownProduct, ProductFace } from "./product-face";
 
 type GodownCard = RouterOutputs["inventory"]["stock"]["byGodown"][number];
-type Group = GodownCard["products"][number];
-type Pack = Group["packs"][number];
+type Pack = GodownProduct["packs"][number];
 
-// what the sheet opens on: a pack size in a godown (its card's Move button)
+// what the popup opens on: a pack size in a godown (its card's Move button)
 export type MoveStart = { fromGodownId: string; productId: string };
 
 // lengths follow stock_moves: vehicle number 15, remarks 100
 const VEHICLE_MAX = 15;
 const REMARKS_MAX = 100;
 
-// move one pack size out of a godown: the pack size on top (image beside its details), then From (the godown it
-// was opened on), To, the quantity (up to what From holds), and an optional vehicle number and remarks
+const box = (bad: boolean) => cn("min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/50", fieldClass(bad));
+
+// move one pack size out of a godown, as a popup: the product as its card shows it (only this pack size), then From and
+// To side by side, then what's available and the quantity side by side (each a row, label left, value right) (the quantity never past what's available), then
+// the vehicle number and remarks as rows
 export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | null; cards: GodownCard[]; onClose: () => void }) {
   const t = useTranslations("stock.move");
   const tg = useTranslations("stock.godowns");
@@ -40,7 +44,7 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
   const [remarks, setRemarks] = useState("");
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [seen, setSeen] = useState<{ group: Group; pack: Pack } | null>(null);
+  const [seen, setSeen] = useState<{ group: GodownProduct; pack: Pack } | null>(null);
 
   // each time it opens, start empty
   useEffect(() => {
@@ -61,7 +65,7 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
   useEffect(() => {
     if (liveGroup && livePack) setSeen({ group: liveGroup, pack: livePack });
   }, [liveGroup, livePack]);
-  // if another device moves the last of it out, the sheet stays, showing none left
+  // if another device moves the last of it out, the popup stays, showing none left
   const group = liveGroup ?? seen?.group;
   const pack = livePack ?? (seen ? { ...seen.pack, quantity: 0 } : undefined);
   const locked = !!from?.beingCounted;
@@ -69,7 +73,8 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
   const receivers = cards.filter((c) => c.godownId !== from?.godownId && !c.beingCounted);
   const to = receivers.find((c) => c.godownId === toId);
 
-  // what's missing or wrong
+  // what's missing or wrong (the quantity is cut at what's available as it's typed; it can still be over when someone
+  // else moves some out meanwhile)
   const qty = /^\d+$/.test(quantity) ? Number(quantity) : 0;
   const over = !!pack && qty > pack.quantity;
   const bad = { to: !to, quantity: qty < 1 || over };
@@ -79,7 +84,11 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
     e.preventDefault();
     setTried(true);
     setError(null);
-    if (!from || !group || !pack || locked || pack.quantity === 0) return;
+    if (!from || !group || !pack) return;
+    // why it can't move at all, said under Save
+    if (receivers.length === 0) return setError(t("noOther"));
+    if (locked) return setError(t("errors.counting"));
+    if (pack.quantity === 0) return setError(t("errors.none", { from: from.godownName }));
     if (bad.to || bad.quantity) return;
     try {
       await move.mutateAsync({
@@ -97,118 +106,95 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
       onClose();
     } catch (err) {
       const code = (err as { data?: { code?: string } })?.data?.code;
-      setError(
-        t(`errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "stock" : code === "CONFLICT" ? "counting" : "failed"}`),
-      );
+      setError(t(`errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "stock" : code === "CONFLICT" ? "counting" : "failed"}`));
       refreshStock();
     }
   }
 
-  // the pack size's details, shown beside its image
-  const rows =
-    group && pack
-      ? [
-          { label: t("pack"), value: packLabel(pack.packSize, pack.packSizeCode, pack.packCount) },
-          { label: t("brand"), value: productTitle(group) },
-          { label: t("category"), value: titleCase(group.categoryName) },
-          { label: t("subCategory"), value: titleCase(group.subCategoryName) },
-          { label: t("inGodown"), value: pack.quantity.toLocaleString("en-IN"), number: true },
-        ]
-      : [];
-
   return (
-    <Sheet open={!!start} title={t("title")} closeLabel={t("close")} onClose={onClose}>
+    <Sheet popup open={!!start} title={t("title")} closeLabel={t("close")} onClose={onClose}>
       {from && group && pack && (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
-            {/* the pack size: image on the left, its details on the right */}
-            <div className="flex gap-4">
-              <ProductImage group={group} imageUrl={pack.imageUrl} className="w-2/5 max-w-36 shrink-0 self-start [&_span]:text-3xl" />
-              <dl className="flex min-w-0 flex-1 flex-col justify-center divide-y divide-chestnut/10 text-sm">
-                {rows.map((row) => (
-                  <div key={row.label} className="flex items-center justify-between gap-2 py-1.5">
-                    <dt className="shrink-0 text-chestnut/70">{row.label}</dt>
-                    <dd className={cn("min-w-0 truncate text-right font-medium", row.number && "tabular font-heading text-base font-bold")} title={row.value}>
-                      {row.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
+            {/* the product, as its card in the godown shows it, with only this pack size */}
+            <div className="flex min-w-0 flex-col gap-2.5 rounded-control border border-chestnut/20 p-2.5">
+              <ProductFace group={group} packs={[pack]} pack={pack} onSelect={() => undefined} />
             </div>
 
-            {/* from: the godown it was opened on, filled in */}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm">{t("from")}</span>
-              <p className="flex min-h-11 items-center truncate rounded-control border border-chestnut/25 px-3 text-base">{from.godownName}</p>
-            </div>
-
-            {/* to: each with how much of this pack size it holds */}
-            {receivers.length === 0 ? (
-              <FieldMessage>{t("noOther")}</FieldMessage>
-            ) : (
-              <label className="flex flex-col gap-2.5">
-                <span className="text-sm">{t("to")}</span>
+            {/* From (the godown it was opened on) and To, side by side */}
+            <div className="grid grid-cols-2 items-start gap-x-4">
+              <div className={fieldRow}>
+                <span>{t("from")}</span>
+                <span className="flex min-h-11 items-center truncate text-base font-medium">{from.godownName}</span>
+              </div>
+              <div className={fieldRow}>
+                <span>{t("to")}</span>
                 <PickMenu
                   label={t("to")}
                   current={to?.godownName ?? t("pick")}
-                  options={receivers.map((c) => {
-                    const there = c.products.flatMap((g) => g.packs).find((p) => p.productId === pack.productId)?.quantity ?? 0;
-                    return { id: c.godownId, name: c.godownName, hint: t("holds", { count: there.toLocaleString("en-IN") }) };
-                  })}
+                  options={receivers.map((c) => ({ id: c.godownId, name: c.godownName }))}
                   picked={toId}
-                  onPick={setToId}
+                  // (the list opens in place, pushing the rows below down, so the popup's edge never cuts it off)
+                  inFlow
+                  onPick={(id) => {
+                    setError(null);
+                    setToId(id);
+                  }}
                   invalid={show("to")}
                 />
+                {show("to") && <FieldMessage className="mt-0">{t("errors.pickTo")}</FieldMessage>}
+              </div>
+            </div>
+
+            {/* what's available in From, and how many to move (cut at what's available as it's typed) */}
+            <div className="grid grid-cols-2 items-start gap-x-4">
+              <div className={fieldRow}>
+                <span>{t("available")}</span>
+                <span className="tabular flex min-h-11 items-center font-heading text-2xl font-bold">{pack.quantity.toLocaleString("en-IN")}</span>
+              </div>
+              <label className={fieldRow}>
+                <span>{t("quantity")}</span>
+                <NumberInput
+                  value={quantity}
+                  maxDigits={7}
+                  onChange={(v) => {
+                    setError(null);
+                    setQuantity(v === "" ? "" : String(Math.min(Number(v), pack.quantity)));
+                  }}
+                  aria-invalid={show("quantity") || over || undefined}
+                  className={cn(box(show("quantity") || over), "tabular")}
+                />
+                {over ? (
+                  <FieldMessage className="mt-0">{t("errors.tooMany", { from: from.godownName, count: pack.quantity.toLocaleString("en-IN") })}</FieldMessage>
+                ) : (
+                  show("quantity") && <FieldMessage className="mt-0">{t("errors.quantity")}</FieldMessage>
+                )}
               </label>
-            )}
+            </div>
 
-            {/* how many, up to what From holds */}
-            <label className="flex flex-col gap-2.5">
-              <span className="flex items-baseline justify-between gap-2 text-sm">
-                {t("quantity")}
-                <span className="tabular text-xs text-chestnut/70">{t("max", { count: pack.quantity.toLocaleString("en-IN") })}</span>
-              </span>
-              <NumberInput
-                value={quantity}
-                maxDigits={7}
-                max={pack.quantity}
-                onChange={setQuantity}
-                aria-invalid={show("quantity") || over || undefined}
-                className={cn("tabular min-h-11 px-3 text-base", fieldClass(show("quantity") || over))}
-              />
-            </label>
-            {/* someone else moved some out while this was open */}
-            {pack.quantity === 0 ? (
-              <FieldMessage>{t("errors.none", { from: from.godownName })}</FieldMessage>
-            ) : (
-              over && <FieldMessage>{t("errors.tooMany", { from: from.godownName, count: pack.quantity.toLocaleString("en-IN") })}</FieldMessage>
-            )}
-            {locked && <FieldMessage>{t("errors.counting")}</FieldMessage>}
-
-            {/* vehicle number and remarks, both optional */}
-            <label className="flex flex-col gap-2.5">
-              <span className="text-sm">{t("vehicle")}</span>
+            {/* vehicle number and remarks, both optional, as rows */}
+            <label className={fieldRow}>
+              <span>{t("vehicle")}</span>
               <input
                 value={vehicle}
                 maxLength={VEHICLE_MAX}
                 autoCapitalize="characters"
                 onChange={(e) => setVehicle(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                 placeholder="KA01AB1234"
-                className={cn("min-h-11 px-3 text-base uppercase placeholder:text-chestnut/50", fieldClass(false))}
+                className={cn(box(false), "uppercase")}
               />
             </label>
-            <label className="flex flex-col gap-2.5">
-              <span className="text-sm">{t("remarks")}</span>
-              <input value={remarks} maxLength={REMARKS_MAX} onChange={(e) => setRemarks(e.target.value)} className={cn("min-h-11 px-3 text-base", fieldClass(false))} />
+            <label className={fieldRow}>
+              <span>{t("remarks")}</span>
+              <input value={remarks} maxLength={REMARKS_MAX} onChange={(e) => setRemarks(e.target.value)} className={box(false)} />
             </label>
-
           </div>
+
+          {/* Move stock, and the one line saying what's wrong under it */}
           <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
-            {tried && (bad.to || bad.quantity) && !over && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
+            <SubmitButton busy={move.isPending}>{t("save")}</SubmitButton>
+            {tried && (bad.to || bad.quantity) && !over && !error && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-            <SubmitButton busy={move.isPending} disabled={receivers.length === 0 || locked || pack.quantity === 0}>
-              {t("save")}
-            </SubmitButton>
           </footer>
         </form>
       )}

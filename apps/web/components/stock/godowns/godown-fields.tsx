@@ -185,7 +185,6 @@ export function PropertyFields({
   const show = (field: keyof typeof bad) => tried && bad[field];
   // the landlords to pick from
   const landlords = useLandlordChoices(draft.ownership === "rented");
-  const rentedLabel = useId();
 
   return (
     <div className="flex flex-col gap-3">
@@ -210,7 +209,7 @@ export function PropertyFields({
         )}
       </label>
 
-      {/* a godown or an office, from a dropdown */}
+      {/* a godown or an office, from a dropdown (opening in place, as Move's To) */}
       <div className={fieldRow}>
         <span>{t("type")}</span>
         <PickMenu
@@ -218,16 +217,22 @@ export function PropertyFields({
           current={t(draft.type)}
           options={(["godown", "office"] as const).map((k) => ({ id: k, name: t(k) }))}
           picked={draft.type}
+          inFlow
           onPick={(type) => onChange({ type })}
         />
       </div>
 
-      {/* rented or owned */}
+      {/* owned or rented, from a dropdown (opening in place, as Move's To) */}
       <div className={fieldRow}>
-        <span id={rentedLabel}>{t("rented")}</span>
-        <span className="flex min-h-11 items-center">
-          <Switch on={draft.ownership === "rented"} onFlip={(on) => onChange({ ownership: on ? "rented" : "owned" })} labelledBy={rentedLabel} />
-        </span>
+        <span>{t("ownership")}</span>
+        <PickMenu
+          label={t("ownership")}
+          current={t(draft.ownership)}
+          options={(["owned", "rented"] as const).map((k) => ({ id: k, name: t(k) }))}
+          picked={draft.ownership}
+          inFlow
+          onPick={(ownership) => onChange({ ownership })}
+        />
       </div>
 
       {/* rented: the rent, how often it's paid, the landlord */}
@@ -316,9 +321,11 @@ export function StatusFields({ draft, onChange, saved }: { draft: GodownDraft; o
   const tg = useTranslations("stock.godowns");
   const activeLabel = useId();
   const mainLabel = useId();
-  // why Active can't be switched off, and which switch was just refused (its reason shows until another flip)
+  // why Active can't be switched off, and which switch was just refused: each refused tap shows its reason afresh (a new
+  // key), so it comes back every time, not only the first
   const activeBlock = saved.isMain ? tg("isMainNow") : saved.beingCounted ? tg("countingNow") : saved.productCount > 0 ? tg("holdsStock") : null;
-  const [refusedSwitch, setRefusedSwitch] = useState<"active" | "main" | null>(null);
+  const [refused, setRefused] = useState<{ which: "active" | "main"; tap: number } | null>(null);
+  const refuse = (which: "active" | "main") => setRefused((r) => ({ which, tap: (r?.tap ?? 0) + 1 }));
 
   return (
     <div className="flex flex-col gap-3">
@@ -329,15 +336,19 @@ export function StatusFields({ draft, onChange, saved }: { draft: GodownDraft; o
           <Switch
             on={draft.isActive}
             onFlip={(on) => {
-              if (!on && saved.isActive && activeBlock) return setRefusedSwitch("active");
-              setRefusedSwitch(null);
+              if (!on && saved.isActive && activeBlock) return refuse("active");
+              setRefused(null);
               // (made inactive, the main godown can't move here)
               onChange(on ? { isActive: true } : { isActive: false, makeMain: false });
             }}
             labelledBy={activeLabel}
           />
         </span>
-        {refusedSwitch === "active" && activeBlock && <FieldMessage className="mt-0">{activeBlock}</FieldMessage>}
+        {refused?.which === "active" && activeBlock && (
+          <FieldMessage key={refused.tap} className="mt-0">
+            {activeBlock}
+          </FieldMessage>
+        )}
         {/* what being active means */}
         <Hint className="text-xs">{t("activeHint")}</Hint>
       </div>
@@ -348,14 +359,18 @@ export function StatusFields({ draft, onChange, saved }: { draft: GodownDraft; o
             <Switch
               on={saved.isMain || draft.makeMain}
               onFlip={(on) => {
-                if (!on && saved.isMain) return setRefusedSwitch("main");
-                setRefusedSwitch(null);
+                if (!on && saved.isMain) return refuse("main");
+                setRefused(null);
                 onChange({ makeMain: on });
               }}
               labelledBy={mainLabel}
             />
           </span>
-          {refusedSwitch === "main" && <FieldMessage className="mt-0">{tg("isMainNow")}</FieldMessage>}
+          {refused?.which === "main" && (
+            <FieldMessage key={refused.tap} className="mt-0">
+              {tg("isMainNow")}
+            </FieldMessage>
+          )}
           {/* what the main godown is */}
           <Hint className="text-xs">{t("mainHint")}</Hint>
         </div>

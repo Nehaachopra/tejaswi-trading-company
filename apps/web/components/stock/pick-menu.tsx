@@ -96,9 +96,9 @@ export function PickMenu<T extends string | null>({
       align={align}
       boxed
       matchWidth={matchWidth}
-      inFlow={inFlow}
-      // a list that narrows as you search keeps one width, whatever names are showing
-      panelClassName={searchable && !matchWidth ? "w-72 max-w-[calc(100vw-2rem)]" : undefined}
+      // a list with a search box always opens in place, as wide as its box, pushing what's below down (so no edge of a
+      // popup or card ever cuts it off)
+      inFlow={inFlow || searchable}
       disabled={disabled}
       openSignal={openSignal}
       onOpenChange={onOpenChange}

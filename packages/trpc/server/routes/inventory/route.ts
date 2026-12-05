@@ -33,6 +33,7 @@ import {
 import {
   godownStockModel,
   listMovesInputModel,
+  moveMonthModel,
   moveStockInputModel,
   productStockInputModel,
   productStockModel,
@@ -244,6 +245,13 @@ const stockRouter = router({
     .input(listMovesInputModel)
     .output(z.array(stockMoveModel))
     .query(({ input }) => stockService.moves(input)),
+
+  // the months holding a move, newest first: Moves history's Month filter
+  moveMonths: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/inventory/stock/move-months", tags: ["inventory"] } })
+    .input(z.void())
+    .output(z.array(moveMonthModel))
+    .query(() => stockService.moveMonths()),
 });
 
 export const inventoryRouter = router({

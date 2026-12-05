@@ -106,11 +106,19 @@ export const listMovesInputModel = z
     godownId: idModel.optional(),
     productId: idModel.optional(),
     before: z.coerce.date().optional(),
+    // a month's first and last moment in India (Moves history's Month filter)
+    from: z.coerce.date().optional(),
+    to: z.coerce.date().optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })
   .default({ limit: 50 });
 
 export type ListMovesInputModel = z.infer<typeof listMovesInputModel>;
+
+// the months Moves history can be narrowed to: each month (in India) holding a move, newest first
+export const moveMonthModel = z.object({ year: z.number().int(), month: z.number().int().min(1).max(12) });
+
+export type MoveMonthModel = z.infer<typeof moveMonthModel>;
 
 // one change for the stock engine: a pack size in a godown goes up (+) or down (−) by whole packs.
 // `reserved` says which part of the product's total it touches: an order's dispatch takes reserved
