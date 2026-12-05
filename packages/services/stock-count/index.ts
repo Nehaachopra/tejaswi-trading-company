@@ -41,6 +41,9 @@ import {
   type TodayCountModel,
 } from "./model";
 
+// a finished day: every godown counted, or closed the next day with some
+const FINISHED = ["completed", "partly_completed"] as const;
+
 // today in India, "YYYY-MM-DD"
 const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -61,24 +64,64 @@ export default class StockCountService {
     private readonly stock = new StockEngine(),
   ) {}
 
-  // a month's finished counts, each day matched or mismatched
+  // a day's count left unfinished is closed the first time counts are looked at on a later day: the godowns
+  // submitted that day are kept (partly completed), the rest of its counting is wiped; with none submitted, the day
+  // is cancelled
+  private async closeEarlierDays(): Promise<void> {
+    const today = indiaToday();
+    const [stale] = await db
+      .select({ id: stockCountsTable.id })
+      .from(stockCountsTable)
+      .where(and(eq(stockCountsTable.status, "in_progress"), sql`${stockCountsTable.countDate} < ${today}`))
+      .limit(1);
+    if (!stale) return;
+    await db.transaction(async (tx) => {
+      const left = await tx
+        .select({ id: stockCountsTable.id })
+        .from(stockCountsTable)
+        .where(and(eq(stockCountsTable.status, "in_progress"), sql`${stockCountsTable.countDate} < ${today}`))
+        .for("update");
+      for (const c of left) {
+        // the godowns never submitted: their counts and their place in the day go
+        const unfinished = await tx
+          .select({ godownId: stockCountGodownsTable.godownId })
+          .from(stockCountGodownsTable)
+          .where(and(eq(stockCountGodownsTable.stockCountId, c.id), eq(stockCountGodownsTable.status, "counting")));
+        const ids = unfinished.map((u) => u.godownId);
+        if (ids.length) {
+          await tx.delete(stockCountProductsTable).where(and(eq(stockCountProductsTable.stockCountId, c.id), inArray(stockCountProductsTable.godownId, ids)));
+          await tx.delete(stockCountGodownsTable).where(and(eq(stockCountGodownsTable.stockCountId, c.id), inArray(stockCountGodownsTable.godownId, ids)));
+        }
+        const [kept] = await tx.select({ n: count() }).from(stockCountGodownsTable).where(eq(stockCountGodownsTable.stockCountId, c.id));
+        await tx
+          .update(stockCountsTable)
+          .set({ status: Number(kept?.n ?? 0) > 0 ? "partly_completed" : "cancelled" })
+          .where(eq(stockCountsTable.id, c.id));
+      }
+    });
+  }
+
+  // a month's finished counts, each day matched or mismatched, and whether only some godowns were counted
   async month(input: CountMonthInputModel): Promise<CountDayStatusModel[]> {
+    await this.closeEarlierDays();
     const day = sql<string>`to_char(${stockCountsTable.countDate}, 'YYYY-MM-DD')`;
     const rows = await db
       .select({
         date: day,
         open: sql<number>`count(${stockCountProductsTable.id}) filter (where ${waiting})`,
+        status: stockCountsTable.status,
       })
       .from(stockCountsTable)
       .leftJoin(stockCountProductsTable, eq(stockCountProductsTable.stockCountId, stockCountsTable.id))
-      .where(and(eq(stockCountsTable.status, "completed"), sql`to_char(${stockCountsTable.countDate}, 'YYYY-MM') = ${input.month}`))
+      .where(and(inArray(stockCountsTable.status, FINISHED), sql`to_char(${stockCountsTable.countDate}, 'YYYY-MM') = ${input.month}`))
       .groupBy(stockCountsTable.id)
       .orderBy(asc(stockCountsTable.countDate));
-    return rows.map((r) => ({ date: r.date, status: Number(r.open) > 0 ? "mismatched" : "matched" }));
+    return rows.map((r) => ({ date: r.date, status: Number(r.open) > 0 ? "mismatched" : "matched", partial: r.status === "partly_completed" }));
   }
 
   // today's count: whether it's begun or done, and how many godowns are submitted of the active ones
   async today(): Promise<TodayCountModel> {
+    await this.closeEarlierDays();
     const [[active], [count_]] = await Promise.all([
       db.select({ n: count() }).from(godownsTable).where(eq(godownsTable.isActive, true)),
       db
@@ -98,10 +141,11 @@ export default class StockCountService {
 
   // a finished count's day: each godown it covered (as named then), matched or not, with every pack size counted
   async day(input: CountDayInputModel): Promise<CountDayModel> {
+    await this.closeEarlierDays();
     const [c] = await db
       .select({ id: stockCountsTable.id })
       .from(stockCountsTable)
-      .where(and(eq(stockCountsTable.countDate, input.date), eq(stockCountsTable.status, "completed")));
+      .where(and(eq(stockCountsTable.countDate, input.date), inArray(stockCountsTable.status, FINISHED)));
     if (!c) throw new TRPCError({ code: "NOT_FOUND", message: "No count on this day." });
     return { date: input.date, godowns: await this.compared(c.id) };
   }
@@ -395,6 +439,7 @@ export default class StockCountService {
   // the godowns to count today, by name: not begun, being counted or submitted, with their tags and how many pack
   // sizes each has to count; and the day's count as a whole
   async take(): Promise<TakeCountModel> {
+    await this.closeEarlierDays();
     const [godowns, c, held] = await Promise.all([
       db
         .select({ id: godownsTable.id, name: godownsTable.godownName, isMain: godownsTable.isMain, type: godownsTable.type })
@@ -450,8 +495,8 @@ export default class StockCountService {
   }
 
   // begin counting a godown, as its first count is typed (already begun: nothing to do); today's count begins with the
-  // first godown. The godown is locked from now till it's submitted, and every pack size the app holds there is listed
-  // with the app's quantity as it is now (kept from the counter), counted empty
+  // first godown. Nothing is locked: every pack size the app holds there is listed, counted empty, and the app's
+  // quantity is noted at Submit
   private async begin(tx: Tx, godownId: string, actor: ActorModel): Promise<void> {
       const [godown] = await tx.select().from(godownsTable).where(eq(godownsTable.id, godownId));
       if (!godown) throw new TRPCError({ code: "NOT_FOUND", message: "Godown not found." });
@@ -474,14 +519,14 @@ export default class StockCountService {
         .where(and(eq(stockCountGodownsTable.stockCountId, c.id), eq(stockCountGodownsTable.godownId, godown.id)));
       if (begun) return;
 
-      // lock the godown, then take what the app holds there (rows locked, so a save already under way finishes first)
+      // note the godown as being counted, then list what the app holds there (the app's quantity is noted again at
+      // Submit, which is what the count is compared with)
       await tx.insert(stockCountGodownsTable).values({ stockCountId: c.id, godownId: godown.id, godownName: godown.godownName });
       const held = await tx
         .select({ productId: productGodownsTable.productId, quantity: productGodownsTable.quantity })
         .from(productGodownsTable)
         .innerJoin(productsTable, eq(productsTable.id, productGodownsTable.productId))
-        .where(and(eq(productGodownsTable.godownId, godown.id), gt(productGodownsTable.quantity, 0), isNull(productsTable.deletedAt)))
-        .for("update", { of: productGodownsTable });
+        .where(and(eq(productGodownsTable.godownId, godown.id), gt(productGodownsTable.quantity, 0), isNull(productsTable.deletedAt)));
       if (held.length) {
         await tx.insert(stockCountProductsTable).values(
           held.map((h) => ({
@@ -499,6 +544,7 @@ export default class StockCountService {
   // a godown to count today: once begun, its pack sizes with what's typed so far; not begun yet, the pack sizes the app
   // holds there, all empty (begun by the first count typed). Never the app's quantity
   async godown(input: CountGodownInputModel): Promise<CountingGodownModel> {
+    await this.closeEarlierDays();
     const [godown] = await db.select({ name: godownsTable.godownName }).from(godownsTable).where(eq(godownsTable.id, input.godownId));
     if (!godown) throw new TRPCError({ code: "NOT_FOUND", message: "Godown not found." });
     const c = await this.todayRow(db);
@@ -660,6 +706,14 @@ export default class StockCountService {
         );
       const n = Number(empty?.n ?? 0);
       if (n > 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${n} not counted yet.` });
+      // the app's quantity of each pack size now, in this godown (0 where it holds none): what the count is compared
+      // with, since sales, purchases and moves carried on while it was counted
+      await tx
+        .update(stockCountProductsTable)
+        .set({
+          systemQuantity: sql`coalesce((select ${productGodownsTable.quantity} from ${productGodownsTable} where ${productGodownsTable.godownId} = ${g.godownId} and ${productGodownsTable.productId} = ${stockCountProductsTable.productId}), 0)`,
+        })
+        .where(and(eq(stockCountProductsTable.stockCountId, c.id), eq(stockCountProductsTable.godownId, g.godownId)));
       await tx.update(stockCountGodownsTable).set({ status: "submitted", submittedAt: new Date() }).where(eq(stockCountGodownsTable.id, g.id));
 
       // every active godown submitted: the day's count is done

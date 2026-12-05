@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, db, eq, inArray } from "@repo/database";
-import { godownsTable, productGodownsTable, productsTable, stockCountGodownsTable } from "@repo/database/schema";
+import { godownsTable, productGodownsTable, productsTable } from "@repo/database/schema";
 
 import type { StockChange } from "./model";
 
@@ -9,8 +9,8 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 // the one path every stock change takes: purchases, sales, returns, drawings, moves and approved counts
 // all call it inside their own database transaction, so stock and the record that changed it are saved
 // together or not at all. It keeps each godown's quantity and the product's total, reserved and
-// unreserved quantities in step, and refuses anything that would go below zero or touch a godown
-// that is being counted
+// unreserved quantities in step, and refuses anything that would go below zero or bring stock into an
+// inactive godown
 export default class StockEngine {
   async apply(tx: Tx, changes: StockChange[]) {
     const moving = changes.filter((c) => c.delta !== 0);
@@ -22,18 +22,11 @@ export default class StockEngine {
     const productIds = [...new Set(moving.map((c) => c.productId))].sort();
     const godownIds = [...new Set(moving.map((c) => c.godownId))].sort();
 
-    // hold the godowns (shared, in a fixed order) so a count starting or a godown being switched off at the
-    // same moment waits for this save, then check them: a godown being counted is locked, and stock only
-    // comes into an active godown
+    // hold the godowns (shared, in a fixed order) so a godown being switched off at the same moment waits for this
+    // save, then check them: stock only comes into an active godown (a godown being counted takes sales, purchases
+    // and moves as usual: its count is compared with the app's quantity at Submit)
     const godowns = await tx.select().from(godownsTable).where(inArray(godownsTable.id, godownIds)).orderBy(asc(godownsTable.id)).for("share");
     if (godowns.length !== godownIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Godown not found." });
-    const counting = await tx
-      .select({ godownName: stockCountGodownsTable.godownName })
-      .from(stockCountGodownsTable)
-      .where(and(inArray(stockCountGodownsTable.godownId, godownIds), eq(stockCountGodownsTable.status, "counting")));
-    if (counting.length > 0) {
-      throw new TRPCError({ code: "CONFLICT", message: `${counting[0]!.godownName} is being counted. Try again once its count is submitted.` });
-    }
     const inactive = godowns.find((g) => !g.isActive && moving.some((c) => c.godownId === g.id && c.delta > 0));
     if (inactive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${inactive.godownName} is inactive.` });
     const godownName = new Map(godowns.map((g) => [g.id, g.godownName]));

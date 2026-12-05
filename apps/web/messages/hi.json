@@ -662,7 +662,8 @@
         "removeTitle": "{product} को {godown} से हटाएँ?",
         "removeConfirm": "हटाएँ",
         "removeKeep": "रखें"
-      }
+      },
+      "partial": "कुछ गोदाम नहीं गिने गए"
     }
   },
   "accounts": {

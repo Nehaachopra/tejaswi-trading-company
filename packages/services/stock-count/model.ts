@@ -24,7 +24,8 @@ export type CountMonthInputModel = z.infer<typeof countMonthInputModel>;
 
 // one finished count's day on the calendar: matched (no mismatch, or every one resolved) or mismatched (one still
 // waiting)
-export const countDayStatusModel = z.object({ date: dayModel, status: z.enum(["matched", "mismatched"]) });
+// a finished day: matched or not, and whether only some godowns were counted (closed unfinished the next day)
+export const countDayStatusModel = z.object({ date: dayModel, status: z.enum(["matched", "mismatched"]), partial: z.boolean() });
 
 export type CountDayStatusModel = z.infer<typeof countDayStatusModel>;
 

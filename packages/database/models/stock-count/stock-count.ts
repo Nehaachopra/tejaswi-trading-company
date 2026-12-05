@@ -6,11 +6,13 @@ import { timestamps } from "../../utils/common/column-type";
 
 import { usersTable } from "../auth/user";
 
-// completed once every godown in it is submitted; leaving midway cancels it and the
-// day's count restarts from zero
+// completed once every godown in it is submitted; Cancel count cancels it and the day's count restarts from zero.
+// A day left unfinished is closed the next day: partly completed when some godowns were submitted (only theirs kept),
+// cancelled when none were
 export const stockCountStatusEnum = pgEnum("stock_count_status", [
   "in_progress",
   "completed",
+  "partly_completed",
   "cancelled",
 ]);
 

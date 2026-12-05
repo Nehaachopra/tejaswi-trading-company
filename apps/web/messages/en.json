@@ -662,7 +662,8 @@
         "removeTitle": "Remove {product} from {godown}?",
         "removeConfirm": "Remove",
         "removeKeep": "Keep"
-      }
+      },
+      "partial": "some godowns not counted"
     }
   },
   "accounts": {

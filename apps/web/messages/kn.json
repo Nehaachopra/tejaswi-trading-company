@@ -662,7 +662,8 @@
         "removeTitle": "{godown} ನಿಂದ {product} ತೆಗೆಯಬೇಕೇ?",
         "removeConfirm": "ತೆಗೆಯಿರಿ",
         "removeKeep": "ಇರಲಿ"
-      }
+      },
+      "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ"
     }
   },
   "accounts": {

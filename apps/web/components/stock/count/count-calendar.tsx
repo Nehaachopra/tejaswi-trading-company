@@ -32,14 +32,15 @@ const weeksOf = (month: string) => {
 
 // the stock count calendar: one month at a time with arrows to the months before and after, only within the current
 // financial year (April to March); a day with a finished
-// count is green (matched, or every mismatch resolved) or red (a mismatch still waiting) and opens that count's page
-// when tapped; any other day is clear. Days still to come are faded. Under it, what green and red mean. It sits in a
+// count is green (matched, or every mismatch resolved) or red (a mismatch still waiting), only its bottom half when
+// some godowns weren't counted, and opens that count's page when tapped; any other day is clear. Today has a chestnut
+// ring. Days still to come are faded. Under it, what green and red mean. It sits in a
 // card of its own
 export function CountCalendar({ month, today, onMonth }: { month: string; today: string; onMonth: (m: string) => void }) {
   const t = useTranslations("stock.count");
   const locale = useLocale();
   const { days } = useCountMonth(month);
-  const status = new Map(days.map((d) => [d.date, d.status]));
+  const status = new Map(days.map((d) => [d.date, d]));
   // only the current financial year's months: the arrows stop at April and March
   const fy = fyMonths(today);
   // Monday to Sunday, short, in the reader's language (5 Jan 2026 was a Monday)
@@ -81,21 +82,34 @@ export function CountCalendar({ month, today, onMonth }: { month: string; today:
         ))}
         {weeksOf(month).map((date, i) => {
           if (!date) return <span key={`blank-${i}`} />;
-          const s = status.get(date);
+          const d = status.get(date);
           const day = Number(date.slice(8));
-          return s ? (
+          // today always has a chestnut ring, counted or not
+          const ring = date === today && "ring-2 ring-chestnut ring-offset-1 ring-offset-ivory";
+          if (!d) {
+            return (
+              <span key={date} className={cn("tabular grid aspect-square place-items-center rounded-control text-[15px]", date > today && "opacity-35", ring)}>
+                {day}
+              </span>
+            );
+          }
+          const ok = d.status === "matched";
+          return (
             <Link
               key={date}
               href={`/stock/count/${date}`}
-              aria-label={`${day}: ${t(s)}`}
-              className={cn("tabular grid aspect-square place-items-center rounded-control text-[15px] font-semibold text-white", s === "matched" ? "bg-success" : "bg-danger")}
+              aria-label={`${day}: ${t(d.status)}${d.partial ? `, ${t("partial")}` : ""}`}
+              className={cn(
+                "tabular grid aspect-square place-items-center rounded-control text-[15px] font-semibold",
+                // every godown counted: filled; only some: the bottom half filled under a frame of the colour
+                d.partial
+                  ? cn("border-2 text-chestnut", ok ? "border-success bg-[linear-gradient(to_top,var(--color-success)_50%,transparent_50%)]" : "border-danger bg-[linear-gradient(to_top,var(--color-danger)_50%,transparent_50%)]")
+                  : cn("text-white", ok ? "bg-success" : "bg-danger"),
+                ring,
+              )}
             >
               {day}
             </Link>
-          ) : (
-            <span key={date} className={cn("tabular grid aspect-square place-items-center text-[15px]", date > today && "opacity-35")}>
-              {day}
-            </span>
           );
         })}
       </div>

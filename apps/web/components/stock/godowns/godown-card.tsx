@@ -92,7 +92,7 @@ export function GodownCard({
       empty={shown.length === 0 ? t("emptyGodown") : undefined}
     >
       {shown.map((group) => (
-        <GodownProductCard key={group.key} group={group} canMove={!godown.beingCounted} onMove={onMove} />
+        <GodownProductCard key={group.key} group={group} canMove onMove={onMove} />
       ))}
     </GodownShell>
   );
