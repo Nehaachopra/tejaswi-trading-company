@@ -357,7 +357,8 @@ const stockCountRouter = router({
   // cancel today's count: everything counted is wiped, every godown unlocks
   cancel: protectedProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/cancel", tags: ["inventory"] } })
-    .input(z.void())
+    // (a POST with nothing to say still arrives as an empty object)
+    .input(z.object({}).optional())
     .output(z.void())
     .mutation(() => stockCountService.cancel()),
 });
