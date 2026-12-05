@@ -62,7 +62,7 @@ import { editSalaryInputModel, salaryForEditModel } from "@repo/services/salary/
 import { noteKey, opensNote, opensSale, opensVoucher, saleKey, voucherKey } from "@repo/services/transaction/share-link";
 
 import { accountsService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherEditService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
-import { adminProcedure, protectedProcedure, publicProcedure, router } from "../../trpc";
+import { adminProcedure, countAdmin, protectedProcedure, publicProcedure, router } from "../../trpc";
 import { checkDate, limitSaves, onceFor } from "../../guards";
 
 // History: every past transaction of every type (staff: only their own), one in full, and cancelling one (the admin
@@ -112,9 +112,11 @@ const saleRouter = router({
     .meta({ openapi: { method: "POST", path: "/transactions/sales", tags: ["transactions"] } })
     .input(createSaleInputModel)
     .output(savedSaleModel)
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       // only the admin adds a customer while recording one
       if (input.newCustomer && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds customers." });
+      // one from a stock count's Resolve: by the admin signed in to the stock count
+      if (input.stockCountLineId) await countAdmin(ctx.session.sessionId);
       // dated today or before (staff a few days back at most), within the user's saves a minute, and once per form
       checkDate(input.dateTime, ctx.session.user.role);
       const save = () => {
@@ -212,9 +214,11 @@ const purchaseRouter = router({
     .meta({ openapi: { method: "POST", path: "/transactions/purchases", tags: ["transactions"] } })
     .input(createPurchaseInputModel)
     .output(savedPurchaseModel)
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       // only the admin adds a supplier or a product while recording one
       if (input.newSupplier && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds suppliers." });
+      // one from a stock count's Resolve: by the admin signed in to the stock count
+      if (input.stockCountLineId) await countAdmin(ctx.session.sessionId);
       if (input.newProducts.length > 0 && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds products." });
       // dated today or before (staff a few days back at most), within the user's saves a minute, and once per form
       checkDate(input.dateTime, ctx.session.user.role);

@@ -15,6 +15,8 @@ import {
   subCategoriesTable,
   transactionsTable,
   deletedProductsTable,
+  stockCountGodownsTable,
+  stockCountProductsTable,
 } from "@repo/database/schema";
 
 import {
@@ -462,6 +464,15 @@ export default class ProductService {
           createdAt: p.createdAt,
           updatedAt: p.updatedAt,
         })),
+      );
+      // a godown still being counted drops these pack sizes if not counted yet (sold out meanwhile, nothing to count);
+      // one already counted stays and is compared at Submit
+      await tx.delete(stockCountProductsTable).where(
+        and(
+          inArray(stockCountProductsTable.productId, input.productIds),
+          isNull(stockCountProductsTable.countedQuantity),
+          sql`exists (select 1 from ${stockCountGodownsTable} where ${stockCountGodownsTable.stockCountId} = ${stockCountProductsTable.stockCountId} and ${stockCountGodownsTable.godownId} = ${stockCountProductsTable.godownId} and ${stockCountGodownsTable.status} = 'counting')`,
+        ),
       );
       await tx.delete(productPricesTable).where(inArray(productPricesTable.productId, input.productIds));
       await tx.delete(productsTable).where(inArray(productsTable.id, input.productIds));

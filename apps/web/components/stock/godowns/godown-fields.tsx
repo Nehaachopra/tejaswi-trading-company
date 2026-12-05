@@ -323,7 +323,7 @@ export function StatusFields({ draft, onChange, saved }: { draft: GodownDraft; o
   const mainLabel = useId();
   // why Active can't be switched off, and which switch was just refused: each refused tap shows its reason afresh (a new
   // key), so it comes back every time, not only the first
-  const activeBlock = saved.isMain ? tg("isMainNow") : saved.beingCounted ? tg("countingNow") : saved.productCount > 0 ? tg("holdsStock") : null;
+  const activeBlock = saved.isMain ? tg("isMainNow") : saved.productCount > 0 ? tg("holdsStock") : null;
   const [refused, setRefused] = useState<{ which: "active" | "main"; tap: number } | null>(null);
   const refuse = (which: "active" | "main") => setRefused((r) => ({ which, tap: (r?.tap ?? 0) + 1 }));
 

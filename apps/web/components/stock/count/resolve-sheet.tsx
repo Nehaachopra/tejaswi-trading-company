@@ -11,6 +11,7 @@ import { Sheet } from "~/components/ui/sheet";
 import { toast } from "~/components/ui/toast";
 import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { needsCountLogin, useCountLogin } from "~/providers/count-login";
 import { useResolveCount } from "~/providers/stock-count";
 
 import { ProductImage, productTitle } from "../../product/products/product-tile";
@@ -18,6 +19,7 @@ import { fieldRow, REMARKS_MAX } from "../../transaction/shared/form-basics";
 import { QuantityBox } from "../../transaction/shared/pack-parts";
 import { PickMenu } from "../pick-menu";
 import { type CountLine, linePack } from "./count-product";
+import { CountLoginSheet } from "./login/count-login-sheet";
 
 type Reason = "physical_damage" | "theft" | "sale_not_recorded" | "purchase_not_recorded" | "other";
 
@@ -34,6 +36,8 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
   const t = useTranslations("stock.count");
   const router = useRouter();
   const { resolve, resolving, refresh } = useResolveCount();
+  // resolving needs the stock count login: asked first when nobody is signed in to it on this device
+  const { counter, loading: checking } = useCountLogin();
   const [reason, setReason] = useState<Reason | null>(null);
   const [remarks, setRemarks] = useState("");
   // damage, theft or other: how many of what's left (all of it until lowered)
@@ -81,7 +85,7 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
       const code = (err as { data?: { code?: string } })?.data?.code;
       setError(
         t(
-          `errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "precondition" : "failed"}`,
+          `errors.${code === undefined ? "network" : needsCountLogin(err) ? "login" : code === "PRECONDITION_FAILED" ? "precondition" : "failed"}`,
         ),
       );
       refresh();
@@ -98,131 +102,143 @@ export function ResolveSheet({ line, onClose }: { line: CountLine | null; onClos
     : "";
 
   return (
-    <Sheet popup open={!!line} title={t("resolveTitle")} closeLabel={t("close")} onClose={onClose}>
-      {line && (
-        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
-            {/* the product as a sale's product details card shows it: the pack chip,
+    <>
+      <CountLoginSheet open={!!line && !checking && !counter} onClose={onClose} />
+      <Sheet
+        popup
+        open={!!line && !!counter}
+        title={t("resolveTitle")}
+        closeLabel={t("close")}
+        onClose={onClose}
+      >
+        {line && (
+          <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
+              {/* the product as a sale's product details card shows it: the pack chip,
                 then the photo on the left with the name and category | sub-category beside it, level with its top */}
-            <div className="flex min-w-0 flex-col gap-2">
-              {pack && (
-                <span className="tabular inline-flex min-h-8 w-fit items-center rounded-control border border-chestnut bg-chestnut px-2.5 text-xs font-semibold text-ivory">
-                  {pack}
-                </span>
-              )}
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
-                <ProductImage
-                  group={{ brand: line.brand ?? "" }}
-                  imageUrl={line.imageUrl}
-                  className="size-24 shrink-0 [&_span]:text-2xl"
-                />
-                <div className="min-w-0">
-                  <p className="break-words font-heading text-base font-bold leading-6">{title}</p>
-                  <p className="truncate text-xs opacity-70">{kind}</p>
+              <div className="flex min-w-0 flex-col gap-2">
+                {pack && (
+                  <span className="tabular inline-flex min-h-8 w-fit items-center rounded-control border border-chestnut bg-chestnut px-2.5 text-xs font-semibold text-ivory">
+                    {pack}
+                  </span>
+                )}
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
+                  <ProductImage
+                    group={{ brand: line.brand ?? "" }}
+                    imageUrl={line.imageUrl}
+                    className="size-24 shrink-0 [&_span]:text-2xl"
+                  />
+                  <div className="min-w-0">
+                    <p className="break-words font-heading text-base font-bold leading-6">
+                      {title}
+                    </p>
+                    <p className="truncate text-xs opacity-70">{kind}</p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* the figures as a table, Basis | Quantity, headed as the product details card's: App, Counted, then under a
+              {/* the figures as a table, Basis | Quantity, headed as the product details card's: App, Counted, then under a
                 line the Difference (green at 0, red otherwise) */}
-            <div className="tabular grid grid-cols-[minmax(4.5rem,1fr)_8rem] items-center gap-x-3 gap-y-3 text-sm">
-              <span className="text-xs font-semibold opacity-60">{t("basis")}</span>
-              <span className="text-right text-xs font-semibold opacity-60">{t("quantity")}</span>
-              <div className="col-span-full -my-1 border-t border-chestnut/15" />
-              <span>{t("app")}</span>
-              <span className="text-right font-heading text-lg font-bold">
-                {line.systemQuantity.toLocaleString("en-IN")}
-              </span>
-              <span>{t("counted")}</span>
-              <span className="text-right font-heading text-lg font-bold">
-                {line.countedQuantity.toLocaleString("en-IN")}
-              </span>
-              <div className="col-span-full -my-1 border-t border-chestnut/15" />
-              <span>{t("difference")}</span>
-              <span
-                className={cn(
-                  "text-right font-heading text-lg font-bold",
-                  diff === 0 ? "text-success" : "text-danger",
-                )}
-              >
-                {diff > 0 ? "+" : diff < 0 ? "−" : ""}
-                {Math.abs(diff).toLocaleString("en-IN")}
-              </span>
-              {/* some cleared already (a sale or purchase): what's left to resolve */}
-              {line.left !== Math.abs(diff) && (
-                <>
-                  <span>{t("left")}</span>
-                  <span className="text-right font-heading text-lg font-bold">
-                    {line.left.toLocaleString("en-IN")}
-                  </span>
-                </>
-              )}
-            </div>
-
-            {/* why it differs: only the reasons that fit (the list opens in place) */}
-            <div className={fieldRow}>
-              <span>{t("reason")}</span>
-              <PickMenu
-                label={t("reason")}
-                current={reason ? t(`reasons.${reason}`) : t("pickReason")}
-                options={reasons.map((r) => ({ id: r, name: t(`reasons.${r}`) }))}
-                picked={reason}
-                inFlow
-                onPick={(r) => {
-                  setError(null);
-                  setReason(r);
-                }}
-                invalid={bad.reason}
-              />
-              {bad.reason && <FieldMessage className="mt-0">{t("errors.reason")}</FieldMessage>}
-            </div>
-
-            {/* damage, theft or other: how many of what's left it explains (the rest stays to resolve another way);
-                not asked when only 1 is left (it's that 1) */}
-            {asksQty && line.left > 1 && (
-              <div className={fieldRow}>
-                <span>
-                  {t("quantity")}
-                  <RequiredMark />
+              <div className="tabular grid grid-cols-[minmax(4.5rem,1fr)_8rem] items-center gap-x-3 gap-y-3 text-sm">
+                <span className="text-xs font-semibold opacity-60">{t("basis")}</span>
+                <span className="text-right text-xs font-semibold opacity-60">{t("quantity")}</span>
+                <div className="col-span-full -my-1 border-t border-chestnut/15" />
+                <span>{t("app")}</span>
+                <span className="text-right font-heading text-lg font-bold">
+                  {line.systemQuantity.toLocaleString("en-IN")}
                 </span>
-                <QuantityBox
-                  value={qty}
-                  max={line.left}
-                  label={t("quantity")}
-                  invalid={bad.quantity}
-                  onChange={setQty}
-                />
+                <span>{t("counted")}</span>
+                <span className="text-right font-heading text-lg font-bold">
+                  {line.countedQuantity.toLocaleString("en-IN")}
+                </span>
+                <div className="col-span-full -my-1 border-t border-chestnut/15" />
+                <span>{t("difference")}</span>
+                <span
+                  className={cn(
+                    "text-right font-heading text-lg font-bold",
+                    diff === 0 ? "text-success" : "text-danger",
+                  )}
+                >
+                  {diff > 0 ? "+" : diff < 0 ? "−" : ""}
+                  {Math.abs(diff).toLocaleString("en-IN")}
+                </span>
+                {/* some cleared already (a sale or purchase): what's left to resolve */}
+                {line.left !== Math.abs(diff) && (
+                  <>
+                    <span>{t("left")}</span>
+                    <span className="text-right font-heading text-lg font-bold">
+                      {line.left.toLocaleString("en-IN")}
+                    </span>
+                  </>
+                )}
               </div>
-            )}
 
-            {/* a remark, optional */}
-            <label className={fieldRow}>
-              <span>{t("remark")}</span>
-              <input
-                value={remarks}
-                maxLength={REMARKS_MAX}
-                onChange={(e) => setRemarks(e.target.value)}
-                className={cn("min-h-11 w-full min-w-0 px-3 text-base", fieldClass(false))}
-              />
-            </label>
-          </div>
+              {/* why it differs: only the reasons that fit (the list opens in place) */}
+              <div className={fieldRow}>
+                <span>{t("reason")}</span>
+                <PickMenu
+                  label={t("reason")}
+                  current={reason ? t(`reasons.${reason}`) : t("pickReason")}
+                  options={reasons.map((r) => ({ id: r, name: t(`reasons.${r}`) }))}
+                  picked={reason}
+                  inFlow
+                  onPick={(r) => {
+                    setError(null);
+                    setReason(r);
+                  }}
+                  invalid={bad.reason}
+                />
+                {bad.reason && <FieldMessage className="mt-0">{t("errors.reason")}</FieldMessage>}
+              </div>
 
-          {/* Resolve, and the one line saying what's wrong under it */}
-          <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
-            <SubmitButton busy={resolving}>
-              {reason === "sale_not_recorded"
-                ? t("toSale")
-                : reason === "purchase_not_recorded"
-                  ? t("toPurchase")
-                  : t("resolve")}
-            </SubmitButton>
-            {(bad.reason || bad.quantity) && !error && (
-              <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>
-            )}
-            {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-          </footer>
-        </form>
-      )}
-    </Sheet>
+              {/* damage, theft or other: how many of what's left it explains (the rest stays to resolve another way);
+                not asked when only 1 is left (it's that 1) */}
+              {asksQty && line.left > 1 && (
+                <div className={fieldRow}>
+                  <span>
+                    {t("quantity")}
+                    <RequiredMark />
+                  </span>
+                  <QuantityBox
+                    value={qty}
+                    max={line.left}
+                    maxDigits={7}
+                    label={t("quantity")}
+                    invalid={bad.quantity}
+                    onChange={setQty}
+                  />
+                </div>
+              )}
+
+              {/* a remark, optional */}
+              <label className={fieldRow}>
+                <span>{t("remark")}</span>
+                <input
+                  value={remarks}
+                  maxLength={REMARKS_MAX}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  className={cn("min-h-11 w-full min-w-0 px-3 text-base", fieldClass(false))}
+                />
+              </label>
+            </div>
+
+            {/* Resolve, and the one line saying what's wrong under it */}
+            <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
+              <SubmitButton busy={resolving}>
+                {reason === "sale_not_recorded"
+                  ? t("toSale")
+                  : reason === "purchase_not_recorded"
+                    ? t("toPurchase")
+                    : t("resolve")}
+              </SubmitButton>
+              {(bad.reason || bad.quantity) && !error && (
+                <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>
+              )}
+              {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+            </footer>
+          </form>
+        )}
+      </Sheet>
+    </>
   );
 }

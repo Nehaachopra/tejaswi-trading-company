@@ -2,7 +2,9 @@ import { EventEmitter } from "node:events";
 
 // a "something changed" signal: which part of the app (the router's first segment, e.g. "inventory"),
 // the procedure that changed it, and the browser tab that made the change (that tab refreshes itself)
-export type LiveChange = { scope: string; path: string; tabId: string | null };
+// and, for a count typed, who typed it where (the other screens say so)
+export type LiveNote = { person: string; product: string; godown: string; godownId: string };
+export type LiveChange = { scope: string; path: string; tabId: string | null; note?: LiveNote };
 
 // the parts of the app whose changes aren't broadcast: signing in and out is nobody else's business
 const QUIET = new Set(["auth", "health"]);

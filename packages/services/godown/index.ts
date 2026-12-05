@@ -1,6 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, db, eq, gt, inArray, ne, sql } from "@repo/database";
-import { godownsTable, partiesTable, productGodownsTable, productsTable, stockCountGodownsTable } from "@repo/database/schema";
+import {
+  godownsTable,
+  partiesTable,
+  productGodownsTable,
+  productsTable,
+  stockCountGodownsTable,
+  stockCountProductsTable,
+  stockCountsTable,
+} from "@repo/database/schema";
 
 import StockEngine, { type Tx } from "../stock/engine";
 
@@ -30,11 +38,11 @@ const nameTaken = () => new TRPCError({ code: "CONFLICT", message: "Another godo
 const isUniqueViolation = (error: unknown) =>
   ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code === "23505";
 
-// godowns hold the stock; one is made inactive only once it is empty, and never while it is being counted
+// godowns hold the stock; one is made inactive only once it is empty
 export default class GodownService {
   constructor(private readonly engine = new StockEngine()) {}
 
-  // every godown with how many pack sizes it holds and whether a count has it locked
+  // every godown with how many pack sizes it holds and whether it is being counted today
   private async summaries(where?: ReturnType<typeof eq>) {
     const [godowns, held, counting] = await Promise.all([
       db.select().from(godownsTable).where(where).orderBy(asc(godownsTable.godownName)),
@@ -49,7 +57,7 @@ export default class GodownService {
         .where(eq(stockCountGodownsTable.status, "counting")),
     ]);
     const heldBy = new Map(held.map((h) => [h.godownId, h.products]));
-    const locked = new Set(counting.map((c) => c.godownId));
+    const counted = new Set(counting.map((c) => c.godownId));
 
     return godowns.map((g) => ({
       row: g,
@@ -59,7 +67,7 @@ export default class GodownService {
         isActive: g.isActive,
         isMain: g.isMain,
         productCount: heldBy.get(g.id) ?? 0,
-        beingCounted: locked.has(g.id),
+        beingCounted: counted.has(g.id),
         ownership: g.ownership,
         type: g.type,
       } satisfies GodownSummaryModel,
@@ -262,7 +270,7 @@ export default class GodownService {
     return this.get({ id });
   }
 
-  // inactive only once it holds nothing and no count is under way; reactivating is always allowed.
+  // inactive only once it holds nothing (a count still open on it is dropped); reactivating is always allowed.
   // The godown row is locked first, so a move into it at the same moment either lands before the
   // check (and blocks this) or waits and then finds it inactive
   private async activeIn(tx: Tx, id: string, makeActive: boolean) {
@@ -277,13 +285,42 @@ export default class GodownService {
       if ((held?.products ?? 0) > 0) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This godown still holds stock. Move it out first." });
       }
-      const [counting] = await tx
-        .select({ id: stockCountGodownsTable.id })
-        .from(stockCountGodownsTable)
-        .where(and(eq(stockCountGodownsTable.godownId, id), eq(stockCountGodownsTable.status, "counting")));
-      if (counting) throw new TRPCError({ code: "CONFLICT", message: "This godown is being counted. Try again once its count is submitted." });
     }
     await tx.update(godownsTable).set({ isActive: makeActive }).where(eq(godownsTable.id, id));
+    if (!makeActive) await this.dropOpenCount(tx, id);
+  }
+
+  // a godown made inactive while being counted: its count so far goes, and a day left with only submitted godowns
+  // is done
+  private async dropOpenCount(tx: Tx, id: string) {
+    const [open] = await tx
+      .select({ id: stockCountGodownsTable.id, stockCountId: stockCountGodownsTable.stockCountId })
+      .from(stockCountGodownsTable)
+      .where(and(eq(stockCountGodownsTable.godownId, id), eq(stockCountGodownsTable.status, "counting")));
+    if (!open) return;
+    await tx
+      .delete(stockCountProductsTable)
+      .where(and(eq(stockCountProductsTable.stockCountId, open.stockCountId), eq(stockCountProductsTable.godownId, id)));
+    await tx.delete(stockCountGodownsTable).where(eq(stockCountGodownsTable.id, open.id));
+    const [left] = await tx
+      .select({ n: count() })
+      .from(godownsTable)
+      .where(
+        and(
+          eq(godownsTable.isActive, true),
+          sql`not exists (select 1 from ${stockCountGodownsTable} where ${stockCountGodownsTable.godownId} = ${godownsTable.id} and ${stockCountGodownsTable.stockCountId} = ${open.stockCountId} and ${stockCountGodownsTable.status} = 'submitted')`,
+        ),
+      );
+    const [submitted] = await tx
+      .select({ n: count() })
+      .from(stockCountGodownsTable)
+      .where(eq(stockCountGodownsTable.stockCountId, open.stockCountId));
+    if (Number(left?.n ?? 0) === 0 && Number(submitted?.n ?? 0) > 0) {
+      await tx
+        .update(stockCountsTable)
+        .set({ status: "completed" })
+        .where(and(eq(stockCountsTable.id, open.stockCountId), eq(stockCountsTable.status, "in_progress")));
+    }
   }
 
   // the main godown moves here (an active one): returned items go into it from now on

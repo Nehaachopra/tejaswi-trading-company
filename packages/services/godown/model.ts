@@ -135,7 +135,7 @@ export const godownSummaryModel = z.object({
   isActive: z.boolean(),
   // the main godown: returned items go into it
   isMain: z.boolean(),
-  // pack sizes with stock in it, and whether its stock count is under way (then it is locked)
+  // pack sizes with stock in it, and whether its stock count is under way (shown as a tag; nothing is blocked)
   productCount: z.number().int(),
   beingCounted: z.boolean(),
   // owned or rented: a tag on its card

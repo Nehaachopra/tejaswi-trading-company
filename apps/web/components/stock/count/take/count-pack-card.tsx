@@ -8,6 +8,7 @@ import { packLabel, titleCase } from "~/lib/format";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
+import { GODOWN_TAG } from "../../godowns/godown-shell";
 import type { GodownProduct } from "../../godowns/product-face";
 import { PackChips } from "../../../product/products/pack-chips";
 import { ProductImage, productTitle } from "../../../product/products/product-tile";
@@ -64,24 +65,27 @@ export function CountPackCard({
         anyEmpty ? "border-danger" : "border-chestnut/15",
       )}
     >
-      {/* the pack sizes, as the day page's card has its one; a bin at the end when the picked one was added here */}
+      {/* added here by + Product: says so, with the bin to take it off the list again */}
+      {added.has(pack.productId) && (
+        <div className="flex items-center justify-between gap-2">
+          <span className={GODOWN_TAG}>{t("added")}</span>
+          <button
+            type="button"
+            aria-label={t("remove", { product: label })}
+            onClick={() => onRemove(pack.productId, label)}
+            className={`${ICON_BUTTON} size-9`}
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {/* the pack sizes, as the day page's card has its one */}
       <PackChips
         packs={group.packs.map((p) => ({ ...p, isActive: true }))}
         selected={pack.productId}
         onSelect={setSelected}
         label={tg("packSizes")}
-        end={
-          added.has(pack.productId) && (
-            <button
-              type="button"
-              aria-label={t("remove", { product: label })}
-              onClick={() => onRemove(pack.productId, label)}
-              className={`${ICON_BUTTON} size-9`}
-            >
-              <Trash2 className="size-4" aria-hidden />
-            </button>
-          )
-        }
       />
 
       {/* the name, then category | sub-category */}

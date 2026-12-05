@@ -1,5 +1,9 @@
 import {
   authSessionModel,
+  countLoginModel,
+  countPersonModel,
+  requestCountOtpInputModel,
+  verifyCountOtpInputModel,
   requestOtpInputModel,
   requestOtpOutputModel,
   verifyOtpInputModel,
@@ -41,6 +45,31 @@ export const authRouter = router({
     .input(zodUndefinedModel)
     .output(authSessionModel)
     .query(({ ctx }) => ctx.session),
+
+  // stock count login: pick who is counting, a code goes to their phone, and this device counts as them for an hour
+  countPeople: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/auth/count/people", tags: ["auth"] } })
+    .input(zodUndefinedModel)
+    .output(z.array(countPersonModel))
+    .query(() => authService.countPeople()),
+
+  countLogin: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/auth/count", tags: ["auth"] } })
+    .input(zodUndefinedModel)
+    .output(countLoginModel)
+    .query(({ ctx }) => authService.countLogin(ctx.session.sessionId)),
+
+  requestCountOtp: protectedProcedure
+    .meta({ openapi: { method: "POST", path: "/auth/count/otp", tags: ["auth"] } })
+    .input(requestCountOtpInputModel)
+    .output(requestOtpOutputModel)
+    .mutation(({ input }) => authService.requestCountOtp(input.userId)),
+
+  verifyCountOtp: protectedProcedure
+    .meta({ openapi: { method: "POST", path: "/auth/count/otp/verify", tags: ["auth"] } })
+    .input(verifyCountOtpInputModel)
+    .output(countLoginModel)
+    .mutation(({ ctx, input }) => authService.verifyCountOtp(input, ctx.session.sessionId)),
 
   logout: protectedProcedure
     .meta({ openapi: { method: "POST", path: "/auth/logout", tags: ["auth"] } })

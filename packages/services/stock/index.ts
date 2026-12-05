@@ -74,10 +74,10 @@ export default class StockService {
         ),
       db.select({ godownId: stockCountGodownsTable.godownId }).from(stockCountGodownsTable).where(eq(stockCountGodownsTable.status, "counting")),
     ]);
-    const locked = new Set(counting.map((c) => c.godownId));
+    const counted = new Set(counting.map((c) => c.godownId));
 
     const cards = new Map<string, GodownStockModel>(
-      godowns.map((g) => [g.id, { godownId: g.id, godownName: g.godownName, isMain: g.isMain, beingCounted: locked.has(g.id), ownership: g.ownership, type: g.type, productCount: 0, products: [] }]),
+      godowns.map((g) => [g.id, { godownId: g.id, godownName: g.godownName, isMain: g.isMain, beingCounted: counted.has(g.id), ownership: g.ownership, type: g.type, productCount: 0, products: [] }]),
     );
     for (const { godownId, quantity, product: p, categoryName, subCategoryName } of rows) {
       const card = cards.get(godownId);

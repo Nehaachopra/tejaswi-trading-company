@@ -41,7 +41,7 @@ import {
 } from "@repo/services/stock/model";
 
 import { z } from "../../schema";
-import { adminProcedure, protectedProcedure, router } from "../../trpc";
+import { adminProcedure, countAdminProcedure, countProcedure, protectedProcedure, router } from "../../trpc";
 import {
   countDayInputModel,
   countLineInputModel,
@@ -299,11 +299,12 @@ const stockCountRouter = router({
     .output(countLineToSettleModel)
     .query(({ input }) => stockCountService.line(input)),
 
-  resolve: adminProcedure
+  // (by the admin signed in to the stock count)
+  resolve: countAdminProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/resolve", tags: ["inventory"] } })
     .input(resolveCountLineInputModel)
     .output(resolvedCountLineModel)
-    .mutation(({ ctx, input }) => stockCountService.resolve(input, ctx.session.user)),
+    .mutation(({ ctx, input }) => stockCountService.resolve(input, ctx.counter)),
 
   // counting today (any staff): the godowns to count and where each stands
   take: protectedProcedure
@@ -326,36 +327,41 @@ const stockCountRouter = router({
     .output(countDayModel.shape.godowns.element)
     .query(({ input }) => stockCountService.submittedGodown(input)),
 
-  // one pack size's count, saved as typed; the first one begins (locks) the godown
-  setCount: protectedProcedure
+  // counting below is by the person signed in to the stock count on this device
+
+  // one pack size's count, saved as typed; the first one begins the godown
+  setCount: countProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/set-count", tags: ["inventory"] } })
     .input(setCountInputModel)
     .output(z.void())
-    .mutation(({ ctx, input }) => stockCountService.setCount(input, ctx.session.user)),
+    .mutation(async ({ ctx, input }) => {
+      // the other screens say who counted what, where
+      ctx.live.note = await stockCountService.setCount(input, ctx.counter);
+    }),
 
   // a pack size found that the app doesn't list in the godown
-  addProduct: protectedProcedure
+  addProduct: countProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/add-product", tags: ["inventory"] } })
     .input(addCountProductInputModel)
     .output(z.void())
-    .mutation(({ ctx, input }) => stockCountService.addProduct(input, ctx.session.user)),
+    .mutation(({ ctx, input }) => stockCountService.addProduct(input, ctx.counter)),
 
   // a pack size added while counting, taken off the list again
-  removeProduct: protectedProcedure
+  removeProduct: countProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/remove-product", tags: ["inventory"] } })
     .input(removeCountProductInputModel)
     .output(z.void())
     .mutation(({ input }) => stockCountService.removeProduct(input)),
 
   // submit a counted godown; the day is done once every active godown is
-  submitGodown: protectedProcedure
+  submitGodown: countProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/submit-godown", tags: ["inventory"] } })
     .input(countGodownInputModel)
     .output(z.object({ done: z.boolean() }))
-    .mutation(({ ctx, input }) => stockCountService.submitGodown(input, ctx.session.user)),
+    .mutation(({ ctx, input }) => stockCountService.submitGodown(input, ctx.counter)),
 
-  // cancel today's count: everything counted is wiped, every godown unlocks
-  cancel: protectedProcedure
+  // cancel today's count (until a godown is submitted): everything counted is wiped
+  cancel: countProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/cancel", tags: ["inventory"] } })
     // (a POST with nothing to say still arrives as an empty object)
     .input(z.object({}).optional())

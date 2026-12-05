@@ -27,6 +27,14 @@ export const sessionsTable = pgTable(
     // set for 15 minutes after an admin verifies a passkey; /admin/* needs it in the future
     elevatedUntil: timestamp("elevated_until", { withTimezone: true }),
 
+    // the stock count login on this device: who verified as the counter (by OTP to their phone), and till when; each
+    // count action pushes countUntil an hour ahead, and logging out ends it with the session
+    countUserId: uuid("count_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+
+    countUntil: timestamp("count_until", { withTimezone: true }),
+
     // pending WebAuthn challenge for passkey registration or verification
     challenge: text("challenge"),
 

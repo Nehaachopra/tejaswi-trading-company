@@ -1,6 +1,6 @@
 // stock_count_product.ts
 
-import { pgEnum, pgTable, timestamp, varchar, uuid, unique } from "drizzle-orm/pg-core";
+import { boolean, pgEnum, pgTable, timestamp, varchar, uuid, unique } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../utils/common/column-type";
 
@@ -46,9 +46,17 @@ export const stockCountProductsTable = pgTable(
 
     systemQuantity: integer("system_quantity").notNull(),
 
-    // the app's quantity is taken when the godown's count begins (the godown is locked till it's submitted); counted is
-    // empty until typed (saved as typed, so a count can be picked up again), and never empty once submitted
+    // the app's quantity, noted again when the godown is submitted (transactions carry on while it is counted); counted
+    // is empty until typed (saved as typed, so a count can be picked up again), and never empty once submitted
     countedQuantity: integer("counted_quantity"),
+
+    // who last typed or changed the count (the person signed in to the stock count)
+    countedById: uuid("counted_by_id").references(() => usersTable.id, {
+      onDelete: "no action",
+    }),
+
+    // listed by + Product while counting (only these can be removed before Submit)
+    added: boolean("added").notNull().default(false),
 
     // why the count differs: a shortage (damage, theft, sale not recorded, other) or an excess (purchase not recorded, other)
     discrepancyReason: discrepancyReasonEnum("discrepancy_reason"),

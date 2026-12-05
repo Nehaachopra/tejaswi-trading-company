@@ -91,7 +91,8 @@ export function ComparedGodown({
       grid="fixed"
       collapsible={collapsible}
       items={g.lines.length}
-      quantity={g.lines.reduce((sum, l) => sum + l.countedQuantity, 0)}
+      // the app's quantity, as the Stock page's card shows
+      quantity={g.lines.reduce((sum, l) => sum + l.systemQuantity, 0)}
       corner={
         <span
           className={cn(

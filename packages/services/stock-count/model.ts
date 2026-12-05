@@ -95,12 +95,15 @@ export const countDayModel = z.object({
 
 export type CountDayModel = z.infer<typeof countDayModel>;
 
+// the most a count (and so a difference to resolve) can be
+export const COUNT_MAX = 1_000_000;
+
 // resolving one mismatch: why it differs, and a remark
 export const resolveCountLineInputModel = z.object({
   id: idModel,
   reason: discrepancyReasonModel,
   // damage, theft or other: how many of what's left it explains (a sale or purchase asks its own)
-  quantity: z.number().int().min(1).max(99_999).nullable().default(null),
+  quantity: z.number().int().min(1).max(COUNT_MAX).nullable().default(null),
   remarks: z.string().trim().max(100).nullable().default(null),
 });
 
@@ -186,7 +189,6 @@ export const countingGodownModel = z.object({
 export type CountingGodownModel = z.infer<typeof countingGodownModel>;
 
 // what was counted of one pack size (empty: cleared again)
-export const COUNT_MAX = 1_000_000;
 export const setCountInputModel = z.object({ godownId: idModel, productId: idModel, quantity: z.number().int().min(0).max(COUNT_MAX).nullable() });
 
 export type SetCountInputModel = z.infer<typeof setCountInputModel>;
@@ -207,3 +209,13 @@ export type AddCountProductInputModel = z.infer<typeof addCountProductInputModel
 export const removeCountProductInputModel = z.object({ godownId: idModel, productId: idModel });
 
 export type RemoveCountProductInputModel = z.infer<typeof removeCountProductInputModel>;
+
+// a count typed, as other screens hear of it: "{person} updated count of {product} in {godown}"
+export const countNoteModel = z.object({
+  person: z.string(),
+  product: z.string(),
+  godown: z.string(),
+  godownId: z.string().uuid(),
+});
+
+export type CountNote = z.infer<typeof countNoteModel>;

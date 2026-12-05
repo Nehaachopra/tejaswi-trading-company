@@ -18,7 +18,12 @@ export function useLogout(after: { onSuccess: () => void; onError: () => void })
 }
 
 // what other people (and this tab's jobs) change, as it happens: `onStarted` on every connect, `onData` with the
-// scope of each change. The tab's id keeps its own changes from coming back to it
-export function useLiveChanges(handlers: { onStarted: () => void; onData: (change: { scope: string }) => void }) {
+// scope of each change (and, for a count typed, who typed it where). The tab's id keeps its own changes from coming
+// back to it
+export type LiveNote = { person: string; product: string; godown: string; godownId: string };
+export function useLiveChanges(handlers: {
+  onStarted: () => void;
+  onData: (change: { scope: string; note: LiveNote | null }) => void;
+}) {
   trpc.live.changes.useSubscription({ tabId }, handlers);
 }

@@ -54,14 +54,21 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
     new Map<string, { timer: ReturnType<typeof setTimeout>; value: string }>(),
   );
   const chain = useRef<Promise<unknown>>(Promise.resolve());
-  // each pack size's count as saved, taken once; what's typed here stays
+  // each pack size's count as last read from the server
+  const fromServer = useRef(new Map<string, string>());
+  // each pack size's count as saved, taken once; later, a count changed on another phone comes in, unless this one is
+  // still typing that pack size
   useEffect(() => {
     if (!godown) return;
     setValues((v) => {
       const next = { ...v };
-      for (const l of godown.lines)
-        if (!(l.productId in next))
-          next[l.productId] = l.countedQuantity === null ? "" : String(l.countedQuantity);
+      for (const l of godown.lines) {
+        const saved = l.countedQuantity === null ? "" : String(l.countedQuantity);
+        const before = fromServer.current.get(l.productId);
+        if (!(l.productId in next)) next[l.productId] = saved;
+        else if (before !== undefined && before !== saved && !pending.current.has(l.productId)) next[l.productId] = saved;
+        fromServer.current.set(l.productId, saved);
+      }
       return next;
     });
   }, [godown]);

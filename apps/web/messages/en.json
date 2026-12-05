@@ -616,7 +616,8 @@
         "fill": "Fill in what's marked.",
         "network": "Couldn't reach the server. Check your connection and try again.",
         "precondition": "This can't be resolved now: it may already be resolved, or the product has no cost or GST % yet.",
-        "failed": "Couldn't resolve this. Try again."
+        "failed": "Couldn't resolve this. Try again.",
+        "login": "Log in to the count again."
       },
       "quantity": "Quantity",
       "figure": "Figure",
@@ -651,7 +652,8 @@
           "network": "Couldn't reach the server. Check your connection and try again.",
           "changed": "This count has changed: it may be submitted or cancelled. Refresh the page.",
           "listed": "A pack size is on the list already. Refresh the page.",
-          "failed": "Something went wrong. Try again."
+          "failed": "Something went wrong. Try again.",
+          "login": "Log in to the count again."
         },
         "submitTitle": "Want to submit count for {godown}?",
         "submitBody": "Counted quantities can't be changed after submitting.",
@@ -661,11 +663,21 @@
         "remove": "Remove {product}",
         "removeTitle": "Remove {product} from {godown}?",
         "removeConfirm": "Remove",
-        "removeKeep": "Keep"
+        "removeKeep": "Keep",
+        "added": "Added",
+        "updatedBy": "{person} updated count of {product} in {godown}"
       },
       "partial": "some godowns not counted",
       "partialMatched": "Partially counted and matched",
-      "partialMismatched": "Partially counted and mismatched"
+      "partialMismatched": "Partially counted and mismatched",
+      "login": {
+        "title": "Who's counting?",
+        "close": "Close",
+        "pick": "Pick who is counting.",
+        "change": "Change person",
+        "sentTo": "Sent to {name}, the number ending {end}",
+        "loadError": "Couldn't load the people. Check your connection."
+      }
     }
   },
   "accounts": {

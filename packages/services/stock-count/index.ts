@@ -26,6 +26,7 @@ import {
   type CountGodownInputModel,
   type CountingGodownModel,
   type CountingLineModel,
+  type CountNote,
   type SetCountInputModel,
   type TakeCountModel,
   type CountDayInputModel,
@@ -522,23 +523,31 @@ export default class StockCountService {
       // note the godown as being counted, then list what the app holds there (the app's quantity is noted again at
       // Submit, which is what the count is compared with)
       await tx.insert(stockCountGodownsTable).values({ stockCountId: c.id, godownId: godown.id, godownName: godown.godownName });
-      const held = await tx
-        .select({ productId: productGodownsTable.productId, quantity: productGodownsTable.quantity })
-        .from(productGodownsTable)
-        .innerJoin(productsTable, eq(productsTable.id, productGodownsTable.productId))
-        .where(and(eq(productGodownsTable.godownId, godown.id), gt(productGodownsTable.quantity, 0), isNull(productsTable.deletedAt)));
-      if (held.length) {
-        await tx.insert(stockCountProductsTable).values(
-          held.map((h) => ({
-            stockCountId: c.id,
-            godownId: godown.id,
-            godownName: godown.godownName,
-            productId: h.productId,
-            systemQuantity: h.quantity,
-            countedQuantity: null,
-          })),
-        );
-      }
+      await this.listHeld(tx, c.id, godown.id, godown.godownName);
+  }
+
+  // pack sizes the app holds in a godown being counted that aren't on its list yet (all of them when it begins; later,
+  // what a purchase, return or move brought in meanwhile): listed, counted empty
+  private async listHeld(tx: Tx, countId: string, godownId: string, godownName: string): Promise<void> {
+    const held = await tx
+      .select({ productId: productGodownsTable.productId, quantity: productGodownsTable.quantity })
+      .from(productGodownsTable)
+      .innerJoin(productsTable, eq(productsTable.id, productGodownsTable.productId))
+      .where(
+        and(
+          eq(productGodownsTable.godownId, godownId),
+          gt(productGodownsTable.quantity, 0),
+          isNull(productsTable.deletedAt),
+          sql`not exists (select 1 from ${stockCountProductsTable} where ${stockCountProductsTable.stockCountId} = ${countId} and ${stockCountProductsTable.godownId} = ${godownId} and ${stockCountProductsTable.productId} = ${productGodownsTable.productId})`,
+        ),
+      );
+    if (!held.length) return;
+    await tx
+      .insert(stockCountProductsTable)
+      .values(
+        held.map((h) => ({ stockCountId: countId, godownId, godownName, productId: h.productId, systemQuantity: h.quantity, countedQuantity: null })),
+      )
+      .onConflictDoNothing();
   }
 
   // a godown to count today: once begun, its pack sizes with what's typed so far; not begun yet, the pack sizes the app
@@ -575,8 +584,7 @@ export default class StockCountService {
             .select({
               ...cols,
               countedQuantity: stockCountProductsTable.countedQuantity,
-              // (the list taken at the start holds only what the app had there; none expected: added later)
-              added: sql<boolean>`${stockCountProductsTable.systemQuantity} = 0`,
+              added: stockCountProductsTable.added,
             })
             .from(stockCountProductsTable)
             .innerJoin(p, eq(p.id, stockCountProductsTable.productId))
@@ -592,6 +600,19 @@ export default class StockCountService {
             .leftJoin(subCategoriesTable, eq(subCategoriesTable.id, p.subCategoryId))
             .where(and(eq(productGodownsTable.godownId, input.godownId), gt(productGodownsTable.quantity, 0), isNull(p.deletedAt)))
             .orderBy(...order);
+    // begun: what was brought in since shows too, empty (listed by the next count typed or at Submit)
+    if (c && g?.status === "counting") {
+      const listed = new Set(rows.map((r) => r.productId));
+      const arrived = await db
+        .select({ ...cols, countedQuantity: sql<number | null>`null`, added: sql<boolean>`false` })
+        .from(productGodownsTable)
+        .innerJoin(p, eq(p.id, productGodownsTable.productId))
+        .leftJoin(categoriesTable, eq(categoriesTable.id, p.categoryId))
+        .leftJoin(subCategoriesTable, eq(subCategoriesTable.id, p.subCategoryId))
+        .where(and(eq(productGodownsTable.godownId, input.godownId), gt(productGodownsTable.quantity, 0), isNull(p.deletedAt)))
+        .orderBy(...order);
+      rows.push(...arrived.filter((a) => !listed.has(a.productId)));
+    }
     return {
       godownId: input.godownId,
       godownName: g?.godownName ?? godown.name,
@@ -606,13 +627,14 @@ export default class StockCountService {
   }
 
   // what was counted of one pack size, saved as typed (empty again: not counted); the first count begins the godown
-  async setCount(input: SetCountInputModel, actor: ActorModel): Promise<void> {
-    await db.transaction(async (tx) => {
+  async setCount(input: SetCountInputModel, actor: ActorModel): Promise<CountNote> {
+    return db.transaction(async (tx) => {
       await this.begin(tx, input.godownId, actor);
-      const { count: c } = await this.countingGodown(tx, input.godownId);
+      const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
+      await this.listHeld(tx, c.id, g.godownId, g.godownName);
       const [l] = await tx
         .update(stockCountProductsTable)
-        .set({ countedQuantity: input.quantity })
+        .set({ countedQuantity: input.quantity, countedById: actor.id })
         .where(
           and(
             eq(stockCountProductsTable.stockCountId, c.id),
@@ -622,7 +644,19 @@ export default class StockCountService {
         )
         .returning({ id: stockCountProductsTable.id });
       if (!l) throw new TRPCError({ code: "NOT_FOUND", message: "This pack size isn't on the godown's list." });
+      return this.note(tx, actor, g, input.productId);
     });
+  }
+
+  // what the other screens say about a count typed: who, which product (brand, name and pack size), where
+  private async note(tx: Pick<Tx, "select">, actor: ActorModel, g: { godownId: string; godownName: string }, productId: string): Promise<CountNote> {
+    const [prod] = await tx
+      .select({ brand: productsTable.brand, name: productsTable.name, packSize: productsTable.packSize, code: productsTable.packSizeCode, packCount: productsTable.packCount })
+      .from(productsTable)
+      .where(eq(productsTable.id, productId));
+    const pack = prod?.packSize == null ? "" : ` ${Number(prod.packSize)} ${prod.code === "LTR" ? "ltr" : prod.code === "KGS" ? "kg" : (prod.code ?? "").toLowerCase()}`;
+    const product = prod ? `${[prod.brand, prod.name].filter(Boolean).join(" ")}${pack}` : "";
+    return { person: actor.name, product, godown: g.godownName, godownId: g.godownId };
   }
 
   // pack sizes found in the godown that the app doesn't list there, each with what was counted; the app's quantity
@@ -661,12 +695,14 @@ export default class StockCountService {
           productId: i.productId,
           systemQuantity: heldOf.get(i.productId) ?? 0,
           countedQuantity: i.quantity,
+          countedById: actor.id,
+          added: true,
         })),
       );
     });
   }
 
-  // a pack size added while counting, taken off the list again before Submit (one the app expected there stays)
+  // a pack size added by + Product while counting, taken off the list again before Submit (one the app listed stays)
   async removeProduct(input: RemoveCountProductInputModel): Promise<void> {
     await db.transaction(async (tx) => {
       const { count: c } = await this.countingGodown(tx, input.godownId);
@@ -677,7 +713,7 @@ export default class StockCountService {
             eq(stockCountProductsTable.stockCountId, c.id),
             eq(stockCountProductsTable.godownId, input.godownId),
             eq(stockCountProductsTable.productId, input.productId),
-            eq(stockCountProductsTable.systemQuantity, 0),
+            eq(stockCountProductsTable.added, true),
           ),
         )
         .returning({ id: stockCountProductsTable.id });
@@ -685,8 +721,8 @@ export default class StockCountService {
     });
   }
 
-  // submit a godown once every pack size in it is counted: it unlocks, and once every active godown is submitted the
-  // day's count is done (on the calendar, mismatches to resolve)
+  // submit a godown once every pack size in it is counted (compared with the app's quantity now); once every active
+  // godown is submitted the day's count is done (on the calendar, mismatches to resolve)
   async submitGodown(input: CountGodownInputModel, actor: ActorModel): Promise<{ done: boolean }> {
     return db.transaction(async (tx) => {
       // (a godown that holds nothing is submitted without a count typed: begun here)
@@ -694,6 +730,8 @@ export default class StockCountService {
       const c = await this.todayRow(tx, true);
       const { godown: g } = await this.countingGodown(tx, input.godownId);
       if (!c) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Today's count isn't going on." });
+      // anything brought in since its last count is listed too, and must be counted first
+      await this.listHeld(tx, c.id, g.godownId, g.godownName);
       const [empty] = await tx
         .select({ n: count() })
         .from(stockCountProductsTable)

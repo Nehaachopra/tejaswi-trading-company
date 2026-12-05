@@ -7,6 +7,8 @@ import { logger } from "@repo/logger";
 
 import type {
   AuthSessionModel,
+  CountLoginModel,
+  CountPersonModel,
   ClientInfo,
   PhoneModel,
   RequestOtpInputModel,
@@ -22,6 +24,10 @@ const OTP_SEND_WINDOW_MS = 15 * 60 * 1000;
 const OTP_MAX_SENDS_PER_WINDOW = 5;
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// the stock count login lasts an hour after the last count action
+const COUNT_LOGIN_MS = 60 * 60 * 1000;
+// the refusal's message when nobody is counting on the device: the app then asks who is counting
+export const COUNT_LOGIN_NEEDED = "COUNT_LOGIN_NEEDED";
 const SESSION_CACHE_MS = 30 * 1000;
 export const SESSION_TTL_SECONDS = SESSION_TTL_MS / 1000;
 
@@ -102,7 +108,32 @@ export default class AuthService {
   // a correct code is single-use and opens a session; wrong guesses count against the code
   async verifyOtp(input: VerifyOtpInputModel, client: ClientInfo): Promise<{ token: string; session: AuthSessionModel }> {
     const user = await this.findActiveUser(input);
+    const otp = await this.checkCode(input);
 
+    const token = sessionToken();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+    const sessionId = await db.transaction(async (tx) => {
+      await this.consume(tx, otp.id);
+      const [created] = await tx
+        .insert(sessionsTable)
+        .values({
+          userId: user.id,
+          tokenHash: sha256(token),
+          expiresAt,
+          ipAddress: client.ipAddress?.slice(0, 45),
+          userAgent: client.userAgent,
+        })
+        .returning({ id: sessionsTable.id });
+      return created!.id;
+    });
+
+    const session = await this.getSessionById(sessionId);
+    return { token, session: session! };
+  }
+
+  // the latest unused code sent to this phone, if the one typed matches; wrong guesses count against the code
+  private async checkCode(input: VerifyOtpInputModel) {
     const [otp] = await db
       .select()
       .from(otpCodesTable)
@@ -129,36 +160,86 @@ export default class AuthService {
         message: left > 0 ? `Wrong code. ${left} ${left === 1 ? "try" : "tries"} left.` : "Wrong code. Ask for a new one.",
       });
     }
+    return otp;
+  }
 
-    const token = sessionToken();
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  // consuming only an unconsumed row stops the same code being used twice in parallel
+  private async consume(tx: Pick<typeof db, "update">, otpId: string) {
+    const consumed = await tx
+      .update(otpCodesTable)
+      .set({ consumedAt: new Date() })
+      .where(and(eq(otpCodesTable.id, otpId), isNull(otpCodesTable.consumedAt)))
+      .returning({ id: otpCodesTable.id });
+    if (consumed.length === 0) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "The code was already used. Ask for a new one." });
+    }
+  }
 
-    const sessionId = await db.transaction(async (tx) => {
-      // consuming only an unconsumed row stops the same code being used twice in parallel
-      const consumed = await tx
-        .update(otpCodesTable)
-        .set({ consumedAt: new Date() })
-        .where(and(eq(otpCodesTable.id, otp.id), isNull(otpCodesTable.consumedAt)))
-        .returning({ id: otpCodesTable.id });
-      if (consumed.length === 0) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "The code was already used. Ask for a new one." });
-      }
+  // ---- stock count login: whoever counts verifies by a code to their own phone, on the device signed in ----
 
-      const [created] = await tx
-        .insert(sessionsTable)
-        .values({
-          userId: user.id,
-          tokenHash: sha256(token),
-          expiresAt,
-          ipAddress: client.ipAddress?.slice(0, 45),
-          userAgent: client.userAgent,
-        })
-        .returning({ id: sessionsTable.id });
-      return created!.id;
+  // everyone who can log in, to pick who is counting
+  async countPeople(): Promise<CountPersonModel[]> {
+    const rows = await db
+      .select({ id: usersTable.id, name: usersTable.name, role: usersTable.role, phone: usersTable.phone })
+      .from(usersTable)
+      .where(eq(usersTable.isActive, true))
+      .orderBy(usersTable.name);
+    return rows.map((r) => ({ id: r.id, name: r.name, role: r.role, phoneEnd: r.phone.slice(-2) }));
+  }
+
+  private async activeUserById(userId: string) {
+    const [user] = await db
+      .select({ id: usersTable.id, countryCode: usersTable.countryCode, phone: usersTable.phone, isActive: usersTable.isActive })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    if (!user || !user.isActive) throw new TRPCError({ code: "NOT_FOUND", message: "This person can't log in." });
+    return { id: user.id, phone: { countryCode: user.countryCode as "+91", phone: user.phone } };
+  }
+
+  // send the code to the person picked
+  async requestCountOtp(userId: string): Promise<RequestOtpOutputModel> {
+    const { phone } = await this.activeUserById(userId);
+    return this.requestOtp(phone);
+  }
+
+  // their code right: this device's session counts as them for the next hour
+  async verifyCountOtp(input: { userId: string; code: string }, sessionId: string): Promise<CountLoginModel> {
+    const { id, phone } = await this.activeUserById(input.userId);
+    const otp = await this.checkCode({ ...phone, code: input.code });
+    const until = new Date(Date.now() + COUNT_LOGIN_MS);
+    await db.transaction(async (tx) => {
+      await this.consume(tx, otp.id);
+      await tx.update(sessionsTable).set({ countUserId: id, countUntil: until }).where(eq(sessionsTable.id, sessionId));
     });
+    return this.countLogin(sessionId);
+  }
 
-    const session = await this.getSessionById(sessionId);
-    return { token, session: session! };
+  // who is counting on this device, while the hour lasts (nobody once it ran out)
+  async countLogin(sessionId: string): Promise<CountLoginModel> {
+    const [row] = await db
+      .select({ id: usersTable.id, name: usersTable.name })
+      .from(sessionsTable)
+      .innerJoin(usersTable, eq(usersTable.id, sessionsTable.countUserId))
+      .where(and(eq(sessionsTable.id, sessionId), gt(sessionsTable.countUntil, new Date()), eq(usersTable.isActive, true)));
+    return { counter: row ?? null };
+  }
+
+  // a count action: the person counting on this device (refused once the hour ran out), and the hour starts again
+  async touchCount(sessionId: string): Promise<{ id: string; name: string; role: "admin" | "staff" }> {
+    const now = new Date();
+    const [row] = await db
+      .update(sessionsTable)
+      .set({ countUntil: new Date(now.getTime() + COUNT_LOGIN_MS) })
+      .where(and(eq(sessionsTable.id, sessionId), gt(sessionsTable.countUntil, now)))
+      .returning({ userId: sessionsTable.countUserId });
+    const [user] = row?.userId
+      ? await db
+          .select({ id: usersTable.id, name: usersTable.name, role: usersTable.role })
+          .from(usersTable)
+          .where(and(eq(usersTable.id, row.userId), eq(usersTable.isActive, true)))
+      : [];
+    if (!user) throw new TRPCError({ code: "FORBIDDEN", message: COUNT_LOGIN_NEEDED });
+    return user;
   }
 
   // valid only while unexpired, unrevoked and the user is active

@@ -52,3 +52,27 @@ export type ClientInfo = {
   ipAddress?: string;
   userAgent?: string;
 };
+
+// the stock count login: who can be picked as counting, and who is counting on this device
+export const countPersonModel = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  role: roleModel,
+  // the phone's last two digits, to show where the code went
+  phoneEnd: z.string(),
+});
+
+export type CountPersonModel = z.infer<typeof countPersonModel>;
+
+export const countLoginModel = z.object({
+  counter: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+});
+
+export type CountLoginModel = z.infer<typeof countLoginModel>;
+
+export const requestCountOtpInputModel = z.object({ userId: z.string().uuid() });
+
+export const verifyCountOtpInputModel = z.object({
+  userId: z.string().uuid(),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code."),
+});

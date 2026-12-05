@@ -12,8 +12,8 @@ export const stockCountGodownStatusEnum = pgEnum("stock_count_godown_status", [
   "submitted",
 ]);
 
-// one godown within a day's count; while it is "counting" the godown is locked:
-// no sale, purchase, return, drawing or stock move may use it
+// one godown within a day's count: "counting" from its first count typed, "submitted" once compared with the app's
+// quantity at Submit. Nothing is locked: sales, purchases, returns, drawings and stock moves carry on meanwhile
 export const stockCountGodownsTable = pgTable(
   "stock_count_godowns",
   {
