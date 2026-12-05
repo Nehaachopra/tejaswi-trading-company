@@ -38,13 +38,17 @@ export function CountLoginSheet({ open, onClose }: { open: boolean; onClose: () 
   const [resendIn, setResendIn] = useResendTimer();
   const person = people.find((p) => p.id === picked) ?? null;
 
-  // closing starts it afresh next time
-  const close = () => {
+  // afresh for next time
+  const reset = () => {
     setPicked(null);
     setStep("people");
     setCode(emptyCode());
     setTried(false);
     setError(null);
+  };
+  // closed without logging in (✕): the page it guards decides where to go
+  const close = () => {
+    reset();
     onClose();
   };
 
@@ -69,8 +73,9 @@ export function CountLoginSheet({ open, onClose }: { open: boolean; onClose: () 
     if (value.length !== CODE_LENGTH || verifying || !picked) return true;
     setError(null);
     try {
+      // logged in: the popup goes by itself (someone is counting now), and the page stays
       await verifyCode({ userId: picked, code: value });
-      close();
+      reset();
       return true;
     } catch (e) {
       setError(errorKey(e, "code"));
