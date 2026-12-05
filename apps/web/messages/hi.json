@@ -663,7 +663,9 @@
         "removeConfirm": "हटाएँ",
         "removeKeep": "रखें"
       },
-      "partial": "कुछ गोदाम नहीं गिने गए"
+      "partial": "कुछ गोदाम नहीं गिने गए",
+      "partialMatched": "आंशिक गिनती, मिलान हुआ",
+      "partialMismatched": "आंशिक गिनती, मिलान नहीं हुआ"
     }
   },
   "accounts": {

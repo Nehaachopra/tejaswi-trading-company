@@ -663,7 +663,9 @@
         "removeConfirm": "Remove",
         "removeKeep": "Keep"
       },
-      "partial": "some godowns not counted"
+      "partial": "some godowns not counted",
+      "partialMatched": "Partially counted and matched",
+      "partialMismatched": "Partially counted and mismatched"
     }
   },
   "accounts": {

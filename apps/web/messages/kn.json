@@ -663,7 +663,9 @@
         "removeConfirm": "ತೆಗೆಯಿರಿ",
         "removeKeep": "ಇರಲಿ"
       },
-      "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ"
+      "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ",
+      "partialMatched": "ಭಾಗಶಃ ಎಣಿಕೆ, ಹೊಂದಿಕೆಯಾಗಿದೆ",
+      "partialMismatched": "ಭಾಗಶಃ ಎಣಿಕೆ, ಹೊಂದಿಕೆಯಾಗಿಲ್ಲ"
     }
   },
   "accounts": {

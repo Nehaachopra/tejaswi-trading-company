@@ -34,7 +34,7 @@ const weeksOf = (month: string) => {
 // financial year (April to March); a day with a finished
 // count is green (matched, or every mismatch resolved) or red (a mismatch still waiting), only its bottom half when
 // some godowns weren't counted, and opens that count's page when tapped; any other day is clear. Today has a chestnut
-// ring. Days still to come are faded. Under it, what green and red mean. It sits in a
+// ring. Days still to come are faded. Under it, what each colour and half means. It sits in a
 // card of its own
 export function CountCalendar({ month, today, onMonth }: { month: string; today: string; onMonth: (m: string) => void }) {
   const t = useTranslations("stock.count");
@@ -121,6 +121,13 @@ export function CountCalendar({ month, today, onMonth }: { month: string; today:
         </span>
         <span className="flex items-center gap-1.5">
           <i className="size-3.5 rounded bg-danger" aria-hidden /> {t("mismatched")}
+        </span>
+        {/* only some godowns counted: the bottom half */}
+        <span className="flex items-center gap-1.5">
+          <i className="size-3.5 rounded border-2 border-success bg-[linear-gradient(to_top,var(--color-success)_50%,transparent_50%)]" aria-hidden /> {t("partialMatched")}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <i className="size-3.5 rounded border-2 border-danger bg-[linear-gradient(to_top,var(--color-danger)_50%,transparent_50%)]" aria-hidden /> {t("partialMismatched")}
         </span>
       </div>
     </section>
