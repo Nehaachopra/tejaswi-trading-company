@@ -19,8 +19,11 @@ export function ProductFace({
   packs,
   pack,
   onSelect,
+  showQuantity = true,
 }: {
   group: GodownProduct;
+  // off while counting (a blind count): no quantity on the right
+  showQuantity?: boolean;
   // the chips shown (all of the product's, or only the one being moved)
   packs: Pack[];
   pack: Pack;
@@ -43,10 +46,12 @@ export function ProductFace({
             {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
           </p>
         </div>
-        <p className="col-start-3 row-start-1 flex flex-col items-end">
-          <span className="tabular font-heading text-2xl font-bold leading-8">{pack.quantity.toLocaleString("en-IN")}</span>
-          <span className="tabular text-xs text-chestnut/70">{packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}</span>
-        </p>
+        {showQuantity && (
+          <p className="col-start-3 row-start-1 flex flex-col items-end">
+            <span className="tabular font-heading text-2xl font-bold leading-8">{pack.quantity.toLocaleString("en-IN")}</span>
+            <span className="tabular text-xs text-chestnut/70">{packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}</span>
+          </p>
+        )}
       </div>
     </>
   );

@@ -109,6 +109,7 @@ export default class StockCountService {
     const rows = await db
       .select({
         line: stockCountProductsTable,
+        subCategoryId: p.subCategoryId,
         brand: sql<string | null>`coalesce(${p.brand}, ${d.brand})`,
         name: sql<string | null>`case when ${p.id} is not null then ${p.name} else ${d.name} end`,
         categoryName: sql<string | null>`coalesce(${categoriesTable.name}, ${d.categoryName})`,
@@ -166,6 +167,7 @@ export default class StockCountService {
       g.lines.push({
         id: l.id,
         productId: l.productId,
+        subCategoryId: r.subCategoryId,
         brand: r.brand,
         name: r.name,
         categoryName: r.categoryName,
@@ -367,27 +369,54 @@ export default class StockCountService {
     return { count: c, godown: g };
   }
 
-  // the godowns to count today, by name: not begun, being counted or submitted; and the day's count as a whole
+  // the godowns to count today, by name: not begun, being counted or submitted, with their tags and how many pack
+  // sizes each has to count; and the day's count as a whole
   async take(): Promise<TakeCountModel> {
-    const [godowns, c] = await Promise.all([
+    const [godowns, c, held] = await Promise.all([
       db
-        .select({ id: godownsTable.id, name: godownsTable.godownName })
+        .select({ id: godownsTable.id, name: godownsTable.godownName, isMain: godownsTable.isMain, type: godownsTable.type })
         .from(godownsTable)
         .where(eq(godownsTable.isActive, true))
         .orderBy(asc(godownsTable.godownName)),
       this.todayRow(db),
+      // pack sizes the app holds in each godown (what a godown not begun will list)
+      db
+        .select({ godownId: productGodownsTable.godownId, n: count() })
+        .from(productGodownsTable)
+        .innerJoin(productsTable, eq(productsTable.id, productGodownsTable.productId))
+        .where(and(gt(productGodownsTable.quantity, 0), isNull(productsTable.deletedAt)))
+        .groupBy(productGodownsTable.godownId),
     ]);
     const live = c && c.status !== "cancelled" ? c : null;
-    const begun = live
-      ? await db
-          .select({ godownId: stockCountGodownsTable.godownId, status: stockCountGodownsTable.status })
-          .from(stockCountGodownsTable)
-          .where(eq(stockCountGodownsTable.stockCountId, live.id))
-      : [];
+    const [begun, listed] = live
+      ? await Promise.all([
+          db
+            .select({ godownId: stockCountGodownsTable.godownId, status: stockCountGodownsTable.status })
+            .from(stockCountGodownsTable)
+            .where(eq(stockCountGodownsTable.stockCountId, live.id)),
+          db
+            .select({ godownId: stockCountProductsTable.godownId, n: count() })
+            .from(stockCountProductsTable)
+            .where(eq(stockCountProductsTable.stockCountId, live.id))
+            .groupBy(stockCountProductsTable.godownId),
+        ])
+      : [[], []];
     const statusOf = new Map(begun.map((b) => [b.godownId, b.status]));
+    const heldIn = new Map(held.map((h) => [h.godownId, Number(h.n)]));
+    const listedIn = new Map(listed.map((l) => [l.godownId, Number(l.n)]));
     return {
       status: !live ? "none" : live.status === "completed" ? "done" : "counting",
-      godowns: godowns.map((g) => ({ godownId: g.id, godownName: g.name, status: statusOf.get(g.id) ?? "not_started" })),
+      godowns: godowns.map((g) => {
+        const status = statusOf.get(g.id) ?? "not_started";
+        return {
+          godownId: g.id,
+          godownName: g.name,
+          isMain: g.isMain,
+          type: g.type,
+          items: status === "not_started" ? (heldIn.get(g.id) ?? 0) : (listedIn.get(g.id) ?? 0),
+          status,
+        };
+      }),
     };
   }
 
@@ -456,6 +485,7 @@ export default class StockCountService {
       .select({
         id: stockCountProductsTable.id,
         productId: stockCountProductsTable.productId,
+        subCategoryId: p.subCategoryId,
         brand: p.brand,
         name: p.name,
         categoryName: categoriesTable.name,
@@ -496,35 +526,43 @@ export default class StockCountService {
     });
   }
 
-  // a pack size found in the godown that the app doesn't list there: the app's quantity there (0 if it holds none), counted empty
+  // pack sizes found in the godown that the app doesn't list there, each with what was counted; the app's quantity
+  // there is noted (0 if it holds none)
   async addProduct(input: AddCountProductInputModel): Promise<void> {
     await db.transaction(async (tx) => {
       const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
-      const [prod] = await tx.select({ id: productsTable.id, deletedAt: productsTable.deletedAt }).from(productsTable).where(eq(productsTable.id, input.productId));
-      if (!prod || prod.deletedAt) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
-      const [listed] = await tx
+      const ids = input.items.map((i) => i.productId);
+      const found = await tx
+        .select({ id: productsTable.id })
+        .from(productsTable)
+        .where(and(inArray(productsTable.id, ids), isNull(productsTable.deletedAt)));
+      if (found.length !== ids.length) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
+      const listed = await tx
         .select({ id: stockCountProductsTable.id })
         .from(stockCountProductsTable)
         .where(
           and(
             eq(stockCountProductsTable.stockCountId, c.id),
             eq(stockCountProductsTable.godownId, g.godownId),
-            eq(stockCountProductsTable.productId, prod.id),
+            inArray(stockCountProductsTable.productId, ids),
           ),
         );
-      if (listed) throw new TRPCError({ code: "CONFLICT", message: "This product is in the list already." });
-      const [held] = await tx
-        .select({ quantity: productGodownsTable.quantity })
+      if (listed.length) throw new TRPCError({ code: "CONFLICT", message: "A pack size is in the list already." });
+      const held = await tx
+        .select({ productId: productGodownsTable.productId, quantity: productGodownsTable.quantity })
         .from(productGodownsTable)
-        .where(and(eq(productGodownsTable.godownId, g.godownId), eq(productGodownsTable.productId, prod.id)));
-      await tx.insert(stockCountProductsTable).values({
-        stockCountId: c.id,
-        godownId: g.godownId,
-        godownName: g.godownName,
-        productId: prod.id,
-        systemQuantity: held?.quantity ?? 0,
-        countedQuantity: null,
-      });
+        .where(and(eq(productGodownsTable.godownId, g.godownId), inArray(productGodownsTable.productId, ids)));
+      const heldOf = new Map(held.map((h) => [h.productId, h.quantity]));
+      await tx.insert(stockCountProductsTable).values(
+        input.items.map((i) => ({
+          stockCountId: c.id,
+          godownId: g.godownId,
+          godownName: g.godownName,
+          productId: i.productId,
+          systemQuantity: heldOf.get(i.productId) ?? 0,
+          countedQuantity: i.quantity,
+        })),
+      );
     });
   }
 

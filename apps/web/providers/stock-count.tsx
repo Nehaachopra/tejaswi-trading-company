@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { trpc } from "~/trpc/client";
 
 // a month's finished counts, each day matched or mismatched ("YYYY-MM")
@@ -39,4 +41,50 @@ export function useResolveCount() {
 export function useCountLine(id: string | null) {
   const q = trpc.inventory.stockCount.line.useQuery({ id: id ?? "" }, { enabled: !!id, retry: false });
   return { countLine: q.data ?? null, loadFailed: q.isError };
+}
+
+// counting today (any staff): every godown to count, its tags, how many pack sizes and where it stands
+export function useTakeCount() {
+  const q = trpc.inventory.stockCount.take.useQuery();
+  return { take: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
+// a godown opened to count: begun (locked) first if it isn't, then its pack sizes with what's typed so far
+export function useCountingGodown(godownId: string, begin: boolean) {
+  const utils = trpc.useUtils();
+  const start = trpc.inventory.stockCount.startGodown.useMutation({
+    onSuccess: () => void utils.inventory.stockCount.invalidate(),
+  });
+  const [started, setStarted] = useState(!begin);
+  useEffect(() => {
+    if (!begin) return;
+    start.mutate({ godownId }, { onSuccess: () => setStarted(true) });
+    // (once per godown opened)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [godownId, begin]);
+  const q = trpc.inventory.stockCount.godown.useQuery({ godownId }, { enabled: started });
+  return { godown: q.data, loading: !q.data && !q.isError && !start.isError, loadFailed: q.isError || start.isError };
+}
+
+// counting's actions: a count saved as typed, pack sizes added, a godown submitted, the day cancelled; each reads the
+// count (and the Stock page's locks) again after
+export function useCountActions() {
+  const utils = trpc.useUtils();
+  const refresh = () => {
+    void utils.inventory.stockCount.invalidate();
+    void utils.inventory.stock.byGodown.invalidate();
+  };
+  const setCount = trpc.inventory.stockCount.setCount.useMutation();
+  const addProducts = trpc.inventory.stockCount.addProduct.useMutation({ onSuccess: refresh });
+  const submit = trpc.inventory.stockCount.submitGodown.useMutation({ onSuccess: refresh });
+  const cancel = trpc.inventory.stockCount.cancel.useMutation({ onSuccess: refresh });
+  return {
+    saveCount: setCount.mutateAsync,
+    addProducts: addProducts.mutateAsync,
+    adding: addProducts.isPending,
+    submit: submit.mutateAsync,
+    submitting: submit.isPending,
+    cancel: cancel.mutateAsync,
+    cancelling: cancel.isPending,
+  };
 }

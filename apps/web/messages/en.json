@@ -624,7 +624,41 @@
       "basis": "Basis",
       "viaSale": "Sale",
       "viaPurchase": "Purchase",
-      "left": "Left"
+      "left": "Left",
+      "take": {
+        "title": "Count stock",
+        "counted": "Counted",
+        "countedOf": "Counted of {product}",
+        "less": "One less: {product}",
+        "more": "One more: {product}",
+        "statusCounted": "Counted",
+        "statusCounting": "Counting",
+        "statusNotCounted": "Not counted",
+        "product": "Product",
+        "submit": "Submit",
+        "submitted": "{godown} counted",
+        "dayDone": "Today's count is done",
+        "nothingListed": "Nothing listed here. Add what you find with + Product.",
+        "loadError": "Couldn't load this godown. Check your connection and try again.",
+        "addTitle": "Add product",
+        "close": "Close",
+        "add": "Add",
+        "cancel": "Cancel count",
+        "cancelTitle": "Do you want to cancel?",
+        "cancelBody": "All of today's count will get wiped.",
+        "wipe": "Wipe out",
+        "keep": "Keep counting",
+        "cancelled": "Today's count is wiped",
+        "errors": {
+          "countAll": "{n, plural, one {Count # more pack size before submitting.} other {Count # more pack sizes before submitting.}}",
+          "addNone": "Type a count for at least one pack size.",
+          "addQuantity": "Counts are whole numbers above 0.",
+          "network": "Couldn't reach the server. Check your connection and try again.",
+          "changed": "This count has changed: it may be submitted or cancelled. Refresh the page.",
+          "listed": "A pack size is on the list already. Refresh the page.",
+          "failed": "Something went wrong. Try again."
+        }
+      }
     }
   },
   "accounts": {

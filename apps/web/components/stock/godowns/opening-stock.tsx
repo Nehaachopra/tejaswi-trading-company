@@ -25,8 +25,11 @@ export function OpeningStock({
   quantities,
   onChange,
   wrong,
+  hide,
 }: {
   quantities: Record<string, string>;
+  // pack sizes left out (a count's Add product: those already on the godown's list)
+  hide?: Set<string>;
   onChange: (productId: string, quantity: string) => void;
   // pack sizes whose quantity isn't a whole number from 1 to a million
   wrong: Set<string>;
@@ -39,7 +42,10 @@ export function OpeningStock({
 
   // the products for the picked category and sub-category
   const subs = categories.categories?.find((c) => c.id === categoryId)?.subCategories ?? [];
-  const shown = (read.products ?? []).filter((g) => (!categoryId || g.categoryId === categoryId) && (!subCategoryId || g.subCategoryId === subCategoryId));
+  const offered = (read.products ?? [])
+    .map((g) => (hide ? { ...g, packs: g.packs.filter((p) => !hide.has(p.productId)) } : g))
+    .filter((g) => g.packs.length > 0);
+  const shown = offered.filter((g) => (!categoryId || g.categoryId === categoryId) && (!subCategoryId || g.subCategoryId === subCategoryId));
   const category = categories.categories?.find((c) => c.id === categoryId);
   const sub = subs.find((s) => s.id === subCategoryId);
 
@@ -76,7 +82,7 @@ export function OpeningStock({
         <p className="flex items-center justify-center gap-2 py-10 text-chestnut/70">
           <Spinner />
         </p>
-      ) : (read.products ?? []).length === 0 ? (
+      ) : offered.length === 0 ? (
         <p className="py-10 text-center text-chestnut/70">{t("noProducts")}</p>
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-chestnut/70">{t("noMatch")}</p>

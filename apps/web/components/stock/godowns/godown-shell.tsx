@@ -32,7 +32,8 @@ export function GodownShell({
   name: string;
   tags?: ReactNode;
   items: number;
-  quantity: number;
+  // left out while a godown is being counted (a blind count)
+  quantity?: number;
   corner?: ReactNode;
   isActive?: boolean;
   startOpen?: boolean;
@@ -80,9 +81,11 @@ export function GodownShell({
             <span>
               <b className="tabular">{items.toLocaleString("en-IN")}</b> {t("items", { count: items })}
             </span>
-            <span>
-              <b className="tabular">{quantity.toLocaleString("en-IN")}</b> {t("quantity")}
-            </span>
+            {quantity !== undefined && (
+              <span>
+                <b className="tabular">{quantity.toLocaleString("en-IN")}</b> {t("quantity")}
+              </span>
+            )}
           </span>
         </button>
 

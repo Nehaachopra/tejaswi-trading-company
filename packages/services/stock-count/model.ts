@@ -46,6 +46,8 @@ export type CountDayInputModel = z.infer<typeof countDayInputModel>;
 export const countLineModel = z.object({
   id: idModel,
   productId: idModel,
+  // with brand, name and unit: which product card the pack size sits on
+  subCategoryId: z.string().nullable(),
   brand: z.string().nullable(),
   name: z.string().nullable(),
   categoryName: z.string().nullable(),
@@ -134,6 +136,11 @@ export const takeCountModel = z.object({
     z.object({
       godownId: idModel,
       godownName: z.string(),
+      // tags on its card, as on the Stock page
+      isMain: z.boolean(),
+      type: z.enum(["godown", "office"]),
+      // pack sizes to count: listed once begun, else those the app holds there
+      items: z.number().int(),
       status: z.enum(["not_started", "counting", "submitted"]),
     }),
   ),
@@ -149,6 +156,8 @@ export type CountGodownInputModel = z.infer<typeof countGodownInputModel>;
 export const countingLineModel = z.object({
   id: idModel,
   productId: idModel,
+  // with brand, name and unit: which product card the pack size sits on
+  subCategoryId: z.string().nullable(),
   brand: z.string().nullable(),
   name: z.string().nullable(),
   categoryName: z.string().nullable(),
@@ -173,11 +182,19 @@ export const countingGodownModel = z.object({
 export type CountingGodownModel = z.infer<typeof countingGodownModel>;
 
 // what was counted of one pack size (empty: cleared again)
-export const setCountInputModel = z.object({ id: idModel, quantity: z.number().int().min(0).max(99_999).nullable() });
+export const COUNT_MAX = 1_000_000;
+export const setCountInputModel = z.object({ id: idModel, quantity: z.number().int().min(0).max(COUNT_MAX).nullable() });
 
 export type SetCountInputModel = z.infer<typeof setCountInputModel>;
 
-// a pack size found in a godown the app didn't expect there
-export const addCountProductInputModel = z.object({ godownId: idModel, productId: idModel });
+// pack sizes found in a godown the app didn't expect there, each with what was counted
+export const addCountProductInputModel = z.object({
+  godownId: idModel,
+  items: z
+    .array(z.object({ productId: idModel, quantity: z.number().int().min(1).max(COUNT_MAX) }))
+    .min(1)
+    .max(500)
+    .refine((items) => new Set(items.map((i) => i.productId)).size === items.length, "A pack size is listed twice."),
+});
 
 export type AddCountProductInputModel = z.infer<typeof addCountProductInputModel>;

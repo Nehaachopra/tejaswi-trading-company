@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 
-import { PAGE } from "~/components/ui/page-styles";
+import { TakeCountBoard } from "~/components/stock/count/take/take-board";
 
 export const metadata: Metadata = { title: "Count stock · Tejaswi trading company" };
 
-// counting a day's stock, godown by godown: designed next, so only the page's name for now
+// counting today's stock, godown by godown (any staff)
 export default function TakeCountPage() {
-  return (
-    <main className={`${PAGE} pb-16`}>
-      <h1 className="sr-only">Count stock</h1>
-    </main>
-  );
+  return <TakeCountBoard />;
 }
