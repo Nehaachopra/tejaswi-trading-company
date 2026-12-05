@@ -126,3 +126,58 @@ export const countLineToSettleModel = z.object({
   quantity: z.number().int(),
 });
 export type CountLineToSettleModel = z.infer<typeof countLineToSettleModel>;
+
+// counting today (any staff): the day's count, if begun, and every godown to count with where it stands
+export const takeCountModel = z.object({
+  status: z.enum(["none", "counting", "done"]),
+  godowns: z.array(
+    z.object({
+      godownId: idModel,
+      godownName: z.string(),
+      status: z.enum(["not_started", "counting", "submitted"]),
+    }),
+  ),
+});
+
+export type TakeCountModel = z.infer<typeof takeCountModel>;
+
+export const countGodownInputModel = z.object({ godownId: idModel });
+
+export type CountGodownInputModel = z.infer<typeof countGodownInputModel>;
+
+// one pack size being counted: never the app's quantity (a blind count), only what's typed so far (empty: not yet)
+export const countingLineModel = z.object({
+  id: idModel,
+  productId: idModel,
+  brand: z.string().nullable(),
+  name: z.string().nullable(),
+  categoryName: z.string().nullable(),
+  subCategoryName: z.string().nullable(),
+  packSize: z.number().int().nullable(),
+  packSizeCode: packSizeCodeModel.nullable(),
+  packCount: z.number().int().nullable(),
+  imageUrl: z.string().nullable(),
+  countedQuantity: z.number().int().nullable(),
+});
+
+export type CountingLineModel = z.infer<typeof countingLineModel>;
+
+// a godown being counted: its name, whether it's submitted, and its pack sizes
+export const countingGodownModel = z.object({
+  godownId: idModel,
+  godownName: z.string(),
+  status: z.enum(["counting", "submitted"]),
+  lines: z.array(countingLineModel),
+});
+
+export type CountingGodownModel = z.infer<typeof countingGodownModel>;
+
+// what was counted of one pack size (empty: cleared again)
+export const setCountInputModel = z.object({ id: idModel, quantity: z.number().int().min(0).max(99_999).nullable() });
+
+export type SetCountInputModel = z.infer<typeof setCountInputModel>;
+
+// a pack size found in a godown the app didn't expect there
+export const addCountProductInputModel = z.object({ godownId: idModel, productId: idModel });
+
+export type AddCountProductInputModel = z.infer<typeof addCountProductInputModel>;

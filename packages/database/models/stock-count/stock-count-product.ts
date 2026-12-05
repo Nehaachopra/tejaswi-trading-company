@@ -46,7 +46,9 @@ export const stockCountProductsTable = pgTable(
 
     systemQuantity: integer("system_quantity").notNull(),
 
-    countedQuantity: integer("counted_quantity").notNull(),
+    // the app's quantity is taken when the godown's count begins (the godown is locked till it's submitted); counted is
+    // empty until typed (saved as typed, so a count can be picked up again), and never empty once submitted
+    countedQuantity: integer("counted_quantity"),
 
     // why the count differs: a shortage (damage, theft, sale not recorded, other) or an excess (purchase not recorded, other)
     discrepancyReason: discrepancyReasonEnum("discrepancy_reason"),
