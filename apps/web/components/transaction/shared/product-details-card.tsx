@@ -303,16 +303,19 @@ export function GodownRows({ spots, quantity, parts, onPart, leftLabel, capAtHel
           const rest = quantity - (placedNow - mine);
           const most = Math.max(0, capAtHeld ? Math.min(g.held, rest) : rest);
           return (
-            <div key={g.godownId} className={cn("tabular grid min-h-12 items-center gap-3 px-0.5 py-1", cols, g.counting && "opacity-40")}>
+            <div key={g.godownId} className={cn("tabular grid min-h-12 items-center gap-3 px-0.5 py-1", cols)}>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold" title={g.name}>
+                <span className={cn("block truncate text-sm font-semibold", g.counting && "opacity-40")} title={g.name}>
                   {g.name}
                 </span>
-                {g.counting && <span className="block truncate text-xs">{g.countingBy ? t("beingCountedBy", { person: g.countingBy }) : t("beingCounted")}</span>}
+                {/* the whole sentence in red, unfaded, wrapping onto a second line if it must */}
+                {g.counting && <span className="block text-xs font-semibold leading-snug text-danger [overflow-wrap:anywhere]">{g.countingBy ? t("beingCountedBy", { person: g.countingBy }) : t("beingCounted")}</span>}
               </span>
-              {!hideHeld && <span className="text-center text-sm font-semibold">{g.held.toLocaleString("en-IN")}</span>}
+              {!hideHeld && <span className={cn("text-center text-sm font-semibold", g.counting && "opacity-40")}>{g.held.toLocaleString("en-IN")}</span>}
               {placing && (
-                <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={g.counting} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
+                <div className={cn(g.counting && "opacity-40")}>
+                  <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={g.counting} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
+                </div>
               )}
             </div>
           );
