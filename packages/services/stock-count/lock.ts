@@ -2,7 +2,7 @@ import { and, db, eq, gt, inArray, sql } from "@repo/database";
 import { stockCountGodownsTable } from "@repo/database/schema";
 
 // a godown is locked while its count is going on: from the first count typed till it is submitted or cancelled, or
-// until an hour passes with no count typed in it (then its count is wiped the next time stock count is opened)
+// until an hour passes with no count typed in it (then it is paused: unlocked, its counts kept till someone keeps or resets them)
 export const COUNT_IDLE_MS = 60 * 60 * 1000;
 
 type Reader = Pick<typeof db, "select">;

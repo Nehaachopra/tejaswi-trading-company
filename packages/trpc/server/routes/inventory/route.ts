@@ -357,6 +357,13 @@ const stockCountRouter = router({
     .output(z.object({ done: z.boolean() }))
     .mutation(({ ctx, input }) => stockCountService.submitGodown(input, ctx.counter)),
 
+  // a paused godown's counts kept: it locks again and counting carries on
+  resumeGodown: countProcedure
+    .meta({ openapi: { method: "POST", path: "/inventory/stock-count/resume-godown", tags: ["inventory"] } })
+    .input(countGodownInputModel)
+    .output(z.void())
+    .mutation(({ input }) => stockCountService.resumeGodown(input)),
+
   // stop counting one godown: its counts are wiped and it unlocks
   cancelGodown: countProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/stock-count/cancel-godown", tags: ["inventory"] } })

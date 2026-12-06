@@ -632,6 +632,10 @@
       "take": {
         "title": "Count stock",
         "countedOf": "Counted of {product}",
+        "statusPaused": "Paused",
+        "pausedTitle": "Counting paused for over an hour",
+        "pausedBody": "{godown} was unlocked as no count was typed for an hour, so stock may have moved in or out since. Keep the counts typed so far, or reset and count again?",
+        "pausedKeep": "Keep counts",
         "statusCounting": "Counting",
         "statusCounted": "Counted",
         "product": "Product",

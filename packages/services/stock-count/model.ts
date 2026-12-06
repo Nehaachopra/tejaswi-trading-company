@@ -146,6 +146,8 @@ export const takeCountModel = z.object({
       // pack sizes to count: listed once begun, else those the app holds there
       items: z.number().int(),
       status: z.enum(["not_started", "counting", "submitted"]),
+      // being counted: when it unlocks (an hour after its last count); past it, Paused till kept or reset
+      lockedUntil: z.date().nullable(),
       // submitted with a mismatch nobody has resolved yet: its Counted shows red
       mismatched: z.boolean(),
     }),
@@ -183,6 +185,8 @@ export const countingGodownModel = z.object({
   godownId: idModel,
   godownName: z.string(),
   status: z.enum(["not_started", "counting", "submitted"]),
+  // being counted: when it unlocks (an hour after its last count); past it, Paused till kept or reset
+  lockedUntil: z.date().nullable(),
   lines: z.array(countingLineModel),
 });
 

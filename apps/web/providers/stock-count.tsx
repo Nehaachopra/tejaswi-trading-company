@@ -86,6 +86,8 @@ export function useCountActions() {
   const submit = trpc.inventory.stockCount.submitGodown.useMutation({ onSuccess: refresh, onError });
   const cancel = trpc.inventory.stockCount.cancel.useMutation({ onSuccess: refresh, onError });
   const cancelGodown = trpc.inventory.stockCount.cancelGodown.useMutation({ onSuccess: refresh, onError });
+  // a paused godown's counts kept: it locks again
+  const resumeGodown = trpc.inventory.stockCount.resumeGodown.useMutation({ onSuccess: refresh, onError });
   return {
     saveCount: setCount.mutateAsync,
     addProducts: addProducts.mutateAsync,
@@ -98,6 +100,8 @@ export function useCountActions() {
     cancelling: cancel.isPending,
     cancelGodown: cancelGodown.mutateAsync,
     cancellingGodown: cancelGodown.isPending,
+    resumeGodown: resumeGodown.mutateAsync,
+    resuming: resumeGodown.isPending,
   };
 }
 

@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, db, eq, gt, inArray, isNull, lt, sql } from "@repo/database";
+import { and, asc, count, db, eq, gt, inArray, isNull, sql } from "@repo/database";
 import {
   categoriesTable,
   deletedProductsTable,
@@ -20,6 +20,10 @@ import type { ActorModel, PostingLine } from "../accounts/model";
 import { toPaise } from "../accounts/money";
 import StockEngine, { type Tx } from "../stock/engine";
 import { COUNT_IDLE_MS } from "./lock";
+
+// when a godown being counted unlocks: an hour after its last count; past it, the count is paused
+const lockEnd = (touched: Date) => new Date(touched.getTime() + COUNT_IDLE_MS);
+const isPaused = (touched: Date) => lockEnd(touched).getTime() <= Date.now();
 import TransactionService from "../transaction";
 import {
   type AddCountProductInputModel,
@@ -69,7 +73,6 @@ export default class StockCountService {
   // submitted that day are kept (partly completed), the rest of its counting is wiped; with none submitted, the day
   // is cancelled
   private async closeEarlierDays(): Promise<void> {
-    await this.wipeIdle();
     const today = indiaToday();
     const [stale] = await db
       .select({ id: stockCountsTable.id })
@@ -99,24 +102,6 @@ export default class StockCountService {
           .update(stockCountsTable)
           .set({ status: Number(kept?.n ?? 0) > 0 ? "partly_completed" : "cancelled" })
           .where(eq(stockCountsTable.id, c.id));
-      }
-    });
-  }
-
-  // a godown left counting with no count typed for an hour (the phone died, nobody carried on): its count is wiped and
-  // it unlocks (the lock itself already lapsed with the hour)
-  private async wipeIdle(): Promise<void> {
-    const g = stockCountGodownsTable;
-    const idle = and(eq(g.status, "counting"), lt(g.updatedAt, new Date(Date.now() - COUNT_IDLE_MS)));
-    const [any] = await db.select({ id: g.id }).from(g).where(idle).limit(1);
-    if (!any) return;
-    await db.transaction(async (tx) => {
-      const rows = await tx.select({ id: g.id, stockCountId: g.stockCountId, godownId: g.godownId }).from(g).where(idle).for("update");
-      for (const row of rows) {
-        await tx
-          .delete(stockCountProductsTable)
-          .where(and(eq(stockCountProductsTable.stockCountId, row.stockCountId), eq(stockCountProductsTable.godownId, row.godownId)));
-        await tx.delete(g).where(eq(g.id, row.id));
       }
     });
   }
@@ -448,8 +433,9 @@ export default class StockCountService {
     return row ?? null;
   }
 
-  // a godown in today's count that is still being counted (refused otherwise)
-  private async countingGodown(tx: Pick<Tx, "select">, godownId: string) {
+  // a godown in today's count that is still being counted (refused otherwise). Paused (an hour with no count typed, so
+  // it unlocked and stock may have moved) it's refused too, till someone keeps its counts or resets it (`paused`)
+  private async countingGodown(tx: Pick<Tx, "select">, godownId: string, paused: "refuse" | "allow" = "refuse") {
     const c = await this.todayRow(tx);
     if (!c || c.status !== "in_progress") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Today's count isn't going on." });
     const [g] = await tx
@@ -458,6 +444,9 @@ export default class StockCountService {
       .where(and(eq(stockCountGodownsTable.stockCountId, c.id), eq(stockCountGodownsTable.godownId, godownId)));
     if (!g) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This godown's count hasn't begun." });
     if (g.status !== "counting") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This godown is submitted already." });
+    if (paused === "refuse" && isPaused(g.updatedAt)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Counting here paused after an hour with no count. Keep the counts or reset first." });
+    }
     return { count: c, godown: g };
   }
 
@@ -484,7 +473,7 @@ export default class StockCountService {
     const [begun, listed] = live
       ? await Promise.all([
           db
-            .select({ godownId: stockCountGodownsTable.godownId, status: stockCountGodownsTable.status })
+            .select({ godownId: stockCountGodownsTable.godownId, status: stockCountGodownsTable.status, updatedAt: stockCountGodownsTable.updatedAt })
             .from(stockCountGodownsTable)
             .where(eq(stockCountGodownsTable.stockCountId, live.id)),
           db
@@ -499,6 +488,7 @@ export default class StockCountService {
         ])
       : [[], []];
     const statusOf = new Map(begun.map((b) => [b.godownId, b.status]));
+    const touchedAt = new Map(begun.map((b) => [b.godownId, b.updatedAt]));
     const heldIn = new Map(held.map((h) => [h.godownId, Number(h.n)]));
     const listedIn = new Map(listed.map((l) => [l.godownId, Number(l.n)]));
     const waitingIn = new Map(listed.map((l) => [l.godownId, Number(l.waiting)]));
@@ -513,6 +503,7 @@ export default class StockCountService {
           type: g.type,
           items: status === "not_started" ? (heldIn.get(g.id) ?? 0) : (listedIn.get(g.id) ?? 0),
           status,
+          lockedUntil: status === "counting" ? lockEnd(touchedAt.get(g.id)!) : null,
           mismatched: status === "submitted" && (waitingIn.get(g.id) ?? 0) > 0,
         };
       }),
@@ -642,6 +633,7 @@ export default class StockCountService {
       godownId: input.godownId,
       godownName: g?.godownName ?? godown.name,
       status: g?.status ?? "not_started",
+      lockedUntil: g?.status === "counting" ? lockEnd(g.updatedAt) : null,
       lines: rows.map((r) => ({
         ...r,
         packSize: r.packSize === null ? null : Number(r.packSize),
@@ -653,7 +645,6 @@ export default class StockCountService {
 
   // what was counted of one pack size, saved as typed (empty again: not counted); the first count begins the godown
   async setCount(input: SetCountInputModel, actor: ActorModel): Promise<void> {
-    await this.wipeIdle();
     await db.transaction(async (tx) => {
       await this.begin(tx, input.godownId, actor);
       const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
@@ -677,7 +668,6 @@ export default class StockCountService {
   // pack sizes found in the godown that the app doesn't list there, each with what was counted; the app's quantity
   // there is noted (0 if it holds none)
   async addProduct(input: AddCountProductInputModel, actor: ActorModel): Promise<void> {
-    await this.wipeIdle();
     await db.transaction(async (tx) => {
       await this.begin(tx, input.godownId, actor);
       const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
@@ -721,7 +711,6 @@ export default class StockCountService {
 
   // a pack size added by + Product while counting, taken off the list again before Submit (one the app listed stays)
   async removeProduct(input: RemoveCountProductInputModel): Promise<void> {
-    await this.wipeIdle();
     await db.transaction(async (tx) => {
       const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
       await this.touch(tx, g.id);
@@ -743,7 +732,6 @@ export default class StockCountService {
   // submit a godown once every pack size in it is counted (compared with the app's quantity now); once every active
   // godown is submitted the day's count is done (on the calendar, mismatches to resolve)
   async submitGodown(input: CountGodownInputModel, actor: ActorModel): Promise<{ done: boolean }> {
-    await this.wipeIdle();
     return db.transaction(async (tx) => {
       // (a godown that holds nothing is submitted without a count typed: begun here)
       await this.begin(tx, input.godownId, actor);
@@ -790,11 +778,19 @@ export default class StockCountService {
     });
   }
 
-  // stop counting one godown (its page's Cancel): what was counted there is wiped and it unlocks; the rest of the day
-  // carries on
+  // a paused godown's counts kept (Keep counts): it locks again for another hour and counting carries on
+  async resumeGodown(input: CountGodownInputModel): Promise<void> {
+    await db.transaction(async (tx) => {
+      const { godown: g } = await this.countingGodown(tx, input.godownId, "allow");
+      await this.touch(tx, g.id);
+    });
+  }
+
+  // stop counting one godown (its page's Reset count, or Reset when it paused): what was counted there is wiped and it
+  // unlocks; the rest of the day carries on
   async cancelGodown(input: CountGodownInputModel): Promise<void> {
     await db.transaction(async (tx) => {
-      const { count: c, godown: g } = await this.countingGodown(tx, input.godownId);
+      const { count: c, godown: g } = await this.countingGodown(tx, input.godownId, "allow");
       await tx
         .delete(stockCountProductsTable)
         .where(and(eq(stockCountProductsTable.stockCountId, c.id), eq(stockCountProductsTable.godownId, g.godownId)));

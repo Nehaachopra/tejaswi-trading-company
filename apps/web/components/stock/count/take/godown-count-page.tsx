@@ -26,7 +26,7 @@ import { ResolveSheet } from "../resolve-sheet";
 import { AddCountProducts } from "./add-count-products";
 import { countError } from "./count-error";
 import { CountPackCard, groupLines } from "./count-pack-card";
-import { CountStatus, GodownIcon, GodownTags } from "./take-godown";
+import { CountStatus, GodownIcon, GodownTags, useIsPaused } from "./take-godown";
 
 // /stock/count/take/[godownId]: one godown or office counted on its own page, in History's centred column: back to
 // today's godowns, the godown's name and tags with its status, then its products with Counted, the dashed + Product
@@ -41,13 +41,16 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   const submittedNow = godown?.status === "submitted";
   const { compared, loadFailed: comparedFailed } = useSubmittedGodown(godownId, submittedNow);
   const [resolving, setResolving] = useState<CountLine | null>(null);
-  const { saveCount, submit, submitting, removeProduct, removing, cancelGodown, cancellingGodown } =
+  const { saveCount, submit, submitting, removeProduct, removing, cancelGodown, cancellingGodown, resumeGodown, resuming } =
     useCountActions();
   const router = useRouter();
   // (Resolve shows for an admin, logged in to the app or to the count)
   const { counter } = useCountLogin();
   // begun: the godown is locked till it's submitted or reset (closing the tab asks first)
   const begun = godown?.status === "counting";
+  // an hour with no count typed: paused (unlocked; stock may have moved meanwhile). Asked, and answered, before anything
+  // else here: keep the counts (it locks again) or reset them
+  const paused = useIsPaused(begun ? (godown?.lockedUntil ?? null) : null);
   const [cancelling, setCancelling] = useState(false);
   useEffect(() => {
     if (!begun) return;
@@ -165,6 +168,15 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
     }
   }
 
+  // paused, Keep counts: it locks again and counting carries on
+  async function keepCounts() {
+    try {
+      await resumeGodown({ godownId });
+    } catch (err) {
+      setError(t(`errors.${countError(err)}`));
+    }
+  }
+
   async function submitGodown() {
     // the counts still waiting go first
     flush();
@@ -228,7 +240,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
               </span>
               {/* Counting once its first count is typed */}
               <span className="col-start-2 row-start-2 justify-self-end">
-                <CountStatus status={godown.status} mismatched={false} />
+                <CountStatus status={godown.status} mismatched={false} lockedUntil={godown.lockedUntil} />
               </span>
             </header>
 
@@ -314,6 +326,20 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         busy={removing}
         onConfirm={() => void removePack()}
         onCancel={() => setRemovingPack(null)}
+      />
+      {/* paused: keep the counts typed so far, or reset; answered, never dismissed */}
+      <ConfirmDialog
+        open={paused && !cancelling}
+        tone="plain"
+        sideBySide
+        mustAnswer
+        title={t("pausedTitle")}
+        body={<p>{t("pausedBody", { godown: godown?.godownName ?? "" })}</p>}
+        confirmLabel={t("pausedKeep")}
+        cancelLabel={t("wipe")}
+        busy={resuming || cancellingGodown}
+        onConfirm={() => void keepCounts()}
+        onCancel={() => void stopCounting()}
       />
       <ConfirmDialog
         open={cancelling}
