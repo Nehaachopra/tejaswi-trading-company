@@ -3647,12 +3647,12 @@
         "An admin resolves each mismatch: damage, theft, other, or a sale or purchase not recorded (which opens that form)."
       ],
       "rules": [
-        "Once the first count is typed in a godown, it is locked: no sale, purchase, return, drawing or move in or out of it until it is submitted or cancelled. Other godowns work as normal.",
-        "A godown's page can be left only by Submit or Cancel. Cancel wipes that godown's counts and unlocks it.",
+        "Once the first count is typed in a godown, it is locked: no sale, purchase, return, drawing or move in or out of it until it is submitted or its count is reset. Other godowns work as normal. A sale or purchase already open asks whether those packs left (or came in) before counting began.",
+        "Back leaves a godown's page at any time: its counts stay, it stays locked, and its card shows Counting. Reset count wipes that godown's counts and unlocks it.",
         "Counted quantities can't be changed after Submit.",
         "Counts are saved as they are typed. If a phone dies, another person can log in and carry on.",
         "The count login lasts 1 hour from the code typed, whatever is counted; then the code is asked again.",
-        "A godown with no count typed for 1 hour unlocks, and its counts are wiped. Each count typed starts that hour again.",
+        "A godown with no count typed for 1 hour is paused: it unlocks, but its counts stay. Opening its page then asks whether to keep the counts (it locks again) or reset them. Each count typed starts that hour again.",
         "The whole day's count can be cancelled only until the first godown is submitted.",
         "A day left unfinished closes the next day: submitted godowns are kept (partly counted), the rest are wiped.",
         "Only an admin resolves mismatches."
