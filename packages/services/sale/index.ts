@@ -23,6 +23,7 @@ import {
   deletedProductsTable,
 } from "@repo/database/schema";
 import { anyProduct } from "../product/any-product";
+import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
@@ -302,8 +303,8 @@ export default class SaleService {
           const fromHeld = Math.min(p.quantity, held.get(p.line.productId) ?? 0);
           held.set(p.line.productId, (held.get(p.line.productId) ?? 0) - fromHeld);
           return [
-            { productId: p.line.productId, godownId: p.godownId, delta: -fromHeld, reserved: true },
-            { productId: p.line.productId, godownId: p.godownId, delta: -(p.quantity - fromHeld) },
+            { productId: p.line.productId, godownId: p.godownId, delta: -fromHeld, reserved: true, beforeCount: p.beforeCount },
+            { productId: p.line.productId, godownId: p.godownId, delta: -(p.quantity - fromHeld), beforeCount: p.beforeCount },
           ];
         }),
       );
@@ -374,6 +375,15 @@ export default class SaleService {
           gstRate: Math.round(p.product.gstRate),
           gstAmount: fromPaise(priced.priced[i]!.gst),
         })),
+      );
+
+      // packs said to have left a godown before its count began: noted in the sale's Edits log
+      await noteBeforeCount(
+        tx,
+        t.id,
+        actor,
+        "out",
+        parts.filter((p) => p.beforeCount).map((p) => ({ godownName: godowns.find((g) => g.id === p.godownId)?.name ?? "", productName: p.product.name, quantity: p.quantity })),
       );
 
       // each bank account's part, how it came in and the account as it is now

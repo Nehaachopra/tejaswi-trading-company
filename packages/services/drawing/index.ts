@@ -13,6 +13,7 @@ import {
   subCategoriesTable,
   transactionsTable,
 } from "@repo/database/schema";
+import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
@@ -130,7 +131,7 @@ export default class DrawingService {
       l.godowns.map((g) => {
         const p = products[i]!;
         const cost = p.unitCost * g.quantity;
-        return { productId: l.productId, product: p, godownId: g.godownId, quantity: g.quantity, cost, itc: Math.round((cost * p.gstRate) / 100) };
+        return { productId: l.productId, product: p, godownId: g.godownId, quantity: g.quantity, beforeCount: g.beforeCount, cost, itc: Math.round((cost * p.gstRate) / 100) };
       }),
     );
     const cost = parts.reduce((a, p) => a + p.cost, 0);
@@ -151,7 +152,7 @@ export default class DrawingService {
     // the packs leave each godown's free stock
     await this.stock.apply(
       tx,
-      parts.map((p) => ({ productId: p.productId, godownId: p.godownId, delta: -p.quantity })),
+      parts.map((p) => ({ productId: p.productId, godownId: p.godownId, delta: -p.quantity, beforeCount: p.beforeCount })),
     );
 
     // the drawing, then each part with its godown as it was named
@@ -183,6 +184,14 @@ export default class DrawingService {
           itcReversalAmount: fromPaise(p.itc),
         };
       }),
+    );
+    // packs said to have left a godown before its count began: noted in the drawing's Edits log
+    await noteBeforeCount(
+      tx,
+      t.id,
+      actor,
+      "out",
+      parts.filter((p) => p.beforeCount).map((p) => ({ godownName: godowns.find((g) => g.id === p.godownId)?.name ?? "", productName: p.product.name, quantity: p.quantity })),
     );
     return t.id;
   }

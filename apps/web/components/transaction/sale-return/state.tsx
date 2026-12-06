@@ -21,6 +21,7 @@ import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
 import type { GodownSpot } from "../shared/product-details-card";
 import type { GridPlace } from "../shared/split-grid";
+import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 
 // the stages, in order, as a sale's: the cart (how many of each come back, each replaced or refunded), then with any
 // refunded: the refund in cash or on credit, the customer (the sale's, only editable; a walk-in's on credit: picked or
@@ -44,10 +45,11 @@ export const emptyLine = (): ReturnLine => ({ quantity: "", godowns: {}, settle:
 // replaced now: its new packs go out with the return
 export const replacedNow = (l: ReturnLine) => l.settle === "replace" && l.when === "now";
 // a godowns' map as the server takes it: only the ones with some in them
-const partsOf = (m: Record<string, string>) =>
+// (early: the godowns said to have had these packs move before their count began)
+const partsOf = (m: Record<string, string>, early: (godownId: string) => boolean = () => false) =>
   Object.entries(m)
     .filter(([, v]) => (Number(v) || 0) > 0)
-    .map(([godownId, v]) => ({ godownId, quantity: Number(v) }));
+    .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: early(godownId) }));
 export const placedOf = (l: ReturnLine) => Object.values(l.godowns).reduce((a, v) => a + (Number(v) || 0), 0);
 
 // what Buy something else hands the sale form: the return as it will be saved, its total, who it's for (the customer,
@@ -180,6 +182,13 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
   const [tried, setTried] = useState(false);
   // the product details card over the page: the item being changed
   const [cardFor, setCardFor] = useState<string | null>(null);
+  // packs said to have come into a godown (in), or a replacement's left one (out), before its count began (pack size |
+  // godown | way), and the card that opens asking it
+  const [early, setEarly] = useState<Set<string>>(() => new Set());
+  const markEarly = (productId: string, godownId: string, way: "out" | "in") =>
+    setEarly((was) => new Set(was).add(earlyKey(productId, godownId, way)));
+  const isEarly = (productId: string, godownId: string, way: "out" | "in") => early.has(earlyKey(productId, godownId, way));
+  const [askFor, setAskFor] = useState<string | null>(null);
 
   // each pack size with its product (a name, photo and pack chip)
   const packs = new Map<string, { group: ProductGroup; pack: Pack }>();
@@ -200,7 +209,8 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
         name: g.godownName,
         held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
         counting: g.beingCounted,
-      countingBy: g.countingBy,
+        countingBy: g.countingBy,
+        office: g.type === "office",
       }))
       .filter((g) => g.held > 0);
   // the godowns a pack can go back into: every godown, with what it holds of that pack now (the ones it left first)
@@ -212,6 +222,7 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
       held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
       counting: g.beingCounted,
       countingBy: g.countingBy,
+      office: g.type === "office",
     }));
     return [...all.filter((g) => left.includes(g.godownId)), ...all.filter((g) => !left.includes(g.godownId))];
   };
@@ -297,8 +308,19 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
     setBankModes({});
   }
 
+  // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
+  const locked = firstLocked(
+    Object.entries(lines).map(([id, l]) => ({
+      id,
+      name: nameOf(id),
+      spot:
+        lockedPart(l.godowns, godownsOf(id), (g) => isEarly(id, g, "in")) ??
+        (l.settle === "replace" && l.when === "now" ? lockedPart(l.out, outOf(id), (g) => isEarly(id, g, "out")) : null),
+    })),
+  );
   // when each stage is filled in
   const linesOk =
+    !locked &&
     chosen > 0 &&
     Object.entries(lines).every(([id, l]) => {
       const q = Number(l.quantity) || 0;
@@ -354,8 +376,21 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
+  // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
+  // it and says why. True when it did
+  function openLocked() {
+    if (!locked) return false;
+    if (!(current === "cart")) setAt("cart");
+    setCardFor(locked.id);
+    setAskFor(locked.id);
+    return true;
+  }
   function next() {
-    if (!complete[current]) return guide();
+    if (!complete[current]) {
+      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
+      if ((current === "cart") && openLocked()) return;
+      return guide();
+    }
     show(STEPS[index + 1]!);
   }
   // a refund in cash or on credit: moves straight on (a walk-in's on credit: to who it goes to)
@@ -369,7 +404,9 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
     s === "cart"
       ? chosen === 0
         ? t("missing.items")
-        : t("missing.godowns")
+        : locked
+          ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          : t("missing.godowns")
       : s === "money"
           ? t("missing.refundIn")
           : s === "customer"
@@ -396,8 +433,8 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
       .map(([productId, l]) => ({
         productId,
         quantity: Number(l.quantity),
-        godowns: partsOf(l.godowns),
-        replaceFrom: replacedNow(l) ? partsOf(l.out) : null,
+        godowns: partsOf(l.godowns, (g) => isEarly(productId, g, "in")),
+        replaceFrom: replacedNow(l) ? partsOf(l.out, (g) => isEarly(productId, g, "out")) : null,
         replaceLater: l.settle === "replace" && l.when === "later",
       })),
     reasonKind: reasonKind!,
@@ -420,6 +457,7 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
   const [saving, setSaving] = useState(false);
   async function save() {
     if (!ready) {
+      if (openLocked()) return;
       setAt(STEPS[firstOpen]!);
       return guide();
     }
@@ -474,6 +512,10 @@ export function useReturnEntryState({ sale, ledger }: { sale: SaleForReturn; led
     putLine,
     cardFor,
     setCardFor,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
     figures: f,
     total,
     chosen,

@@ -15,7 +15,7 @@ import { type FigureRow, FiguresTable } from "./figures-table";
 import { GodownStepper, SackMeter } from "./pack-parts";
 
 // a godown as the card lists it: its name, how many of this pack size it holds now, and whether it's being counted
-export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null };
+export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
 
 // where the packs go (a purchase) or leave from (a sale): the godowns, the quantity to share out among them, each
 // one's share, and the meter's words ("Left to place" / "Left to dispatch")
@@ -35,6 +35,9 @@ export type GodownsPart = {
   calm?: boolean;
   // no Available column (a replacement's: what each holds isn't asked)
   hideHeld?: boolean;
+  // said under the godowns by the card: a share cleared because its godown is being counted (No to "had they moved
+  // before counting began?", asked on Add, Next or Save)
+  note?: string | null;
 };
 
 // a card's second step (a return's Replace or Refund): ‹ back on top, then its own body in place of the figures and
@@ -269,7 +272,7 @@ export function ProductDetailsCard({
 // the godowns' part: what's left to place, then a row each: name left, what it holds now in the middle, how many go
 // (into it or out of it) right; none for one being counted. With no quantity typed yet, only the godowns and what each
 // holds: no meter, no Quantity column
-export function GodownRows({ spots, quantity, parts, onPart, leftLabel, capAtHeld = false, hideHeld = false, name }: GodownsPart & { name: string }) {
+export function GodownRows({ spots, quantity, parts, onPart, note = null, leftLabel, capAtHeld = false, hideHeld = false, name }: GodownsPart & { name: string }) {
   const t = useTranslations("transactions.sale");
   // the godowns holding most of it first, ones being counted last
   const sorted = [...spots].sort((a, b) => Number(a.counting) - Number(b.counting) || b.held - a.held);
@@ -314,13 +317,25 @@ export function GodownRows({ spots, quantity, parts, onPart, leftLabel, capAtHel
               {!hideHeld && <span className={cn("text-center text-sm font-semibold", g.counting && "opacity-40")}>{g.held.toLocaleString("en-IN")}</span>}
               {placing && (
                 <div className={cn(g.counting && "opacity-40")}>
-                  <GodownStepper value={parts[g.godownId] ?? ""} max={most} disabled={g.counting} label={`${g.name}: ${name}`} onChange={(v) => onPart(g.godownId, v)} />
+                  <GodownStepper
+                    value={parts[g.godownId] ?? ""}
+                    max={most}
+                    disabled={g.counting}
+                    label={`${g.name}: ${name}`}
+                    onChange={(v) => onPart(g.godownId, v)}
+                  />
                 </div>
               )}
             </div>
           );
         })}
       </div>
+      {/* a share cleared because its godown is being counted now */}
+      {note && (
+        <FieldMessage tone="warning" className="mt-1">
+          {note}
+        </FieldMessage>
+      )}
     </div>
   );
 }

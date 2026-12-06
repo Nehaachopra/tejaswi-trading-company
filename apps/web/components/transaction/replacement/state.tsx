@@ -16,6 +16,7 @@ import { billNumberOk } from "../purchase/state";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
 import type { GodownSpot } from "../shared/product-details-card";
+import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 
 type Pending = RouterOutputs["transactions"]["purchaseReturn"]["pending"];
 
@@ -63,6 +64,7 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
       held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
       counting: g.beingCounted,
       countingBy: g.countingBy,
+      office: g.type === "office",
     }));
 
   // the answers: each item that came (nothing filled in), the bill, the vehicle, remarks
@@ -74,6 +76,12 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
       return (Number(line.quantity) || 0) > 0 ? { ...rest, [id]: line } : rest;
     });
   const [cardFor, setCardFor] = useState<string | null>(null);
+  // packs said to have come into a godown before its count began (pack size | godown), and the card that
+  // opens asking it
+  const [early, setEarly] = useState<Set<string>>(() => new Set());
+  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
+  const [askFor, setAskFor] = useState<string | null>(null);
   const [billNumber, setBillNumber] = useState("");
   const [billDay, setBillDay] = useState(() => indiaDay(new Date()));
   const [billUrl, setBillUrl] = useState<string | null>(null);
@@ -98,7 +106,9 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
 
   // when each stage is filled in; Next or Save tapped with something missing shows it in red
   const [tried, setTried] = useState(false);
-  const linesOk = chosen > 0 && Object.entries(lines).every(([, l]) => placedOf(l.into) === (Number(l.quantity) || 0));
+  // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
+  const locked = firstLocked(Object.entries(lines).map(([id, l]) => ({ id, name: nameOf(id), spot: lockedPart(l.into, spotsOf(id), (g) => isEarly(id, g)) })));
+  const linesOk = !locked && chosen > 0 && Object.entries(lines).every(([, l]) => placedOf(l.into) === (Number(l.quantity) || 0));
   const complete: Record<ReplacementStep, boolean> = {
     items: linesOk,
     bill: billNumberOk(billNumber) && billDay !== "" && !billBusy,
@@ -108,7 +118,9 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
     s === "items"
       ? chosen === 0
         ? t("missingQuantity")
-        : t("missing")
+        : locked
+          ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          : t("missing")
       : s === "bill"
         ? !billNumberOk(billNumber)
           ? t("missingBill")
@@ -148,8 +160,21 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
+  // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
+  // it and says why. True when it did
+  function openLocked() {
+    if (!locked) return false;
+    if (!(current === "items")) setAt("items");
+    setCardFor(locked.id);
+    setAskFor(locked.id);
+    return true;
+  }
   function next() {
-    if (!complete[current]) return guide();
+    if (!complete[current]) {
+      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
+      if ((current === "items") && openLocked()) return;
+      return guide();
+    }
     show(STEPS[index + 1]!);
   }
 
@@ -174,6 +199,7 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
   }
   async function save() {
     if (!ready) {
+      if (openLocked()) return;
       setAt(STEPS[firstOpen]!);
       return guide();
     }
@@ -193,7 +219,7 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
           quantity: Number(l.quantity),
           into: Object.entries(l.into)
             .filter(([, v]) => (Number(v) || 0) > 0)
-            .map(([godownId, v]) => ({ godownId, quantity: Number(v) })),
+            .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(productId, godownId) })),
         })),
       });
       setSaved(true);
@@ -220,6 +246,10 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
     lineOf,
     putLine,
     cardFor,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
     setCardFor,
     figureOf,
     itemsTotal,

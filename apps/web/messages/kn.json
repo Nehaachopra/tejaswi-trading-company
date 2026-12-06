@@ -632,6 +632,7 @@
       "take": {
         "title": "ಸ್ಟಾಕ್ ಎಣಿಸಿ",
         "countedOf": "{product} ಎಣಿಕೆ",
+        "statusCounting": "ಎಣಿಕೆ ನಡೆಯುತ್ತಿದೆ",
         "statusCounted": "ಎಣಿಸಲಾಗಿದೆ",
         "product": "ಉತ್ಪನ್ನ",
         "submit": "ಸಲ್ಲಿಸಿ",
@@ -668,8 +669,8 @@
         "removeConfirm": "ತೆಗೆಯಿರಿ",
         "removeKeep": "ಇರಲಿ",
         "added": "ಸೇರಿಸಲಾಗಿದೆ",
-        "cancelGodown": "ರದ್ದುಮಾಡಿ",
-        "cancelGodownTitle": "{godown} ಎಣಿಕೆ ರದ್ದುಮಾಡಬೇಕೆ?",
+        "cancelGodown": "ಎಣಿಕೆ ಮರುಹೊಂದಿಸಿ",
+        "cancelGodownTitle": "{godown} ಎಣಿಕೆ ಮರುಹೊಂದಿಸಬೇಕೆ?",
         "cancelGodownBody": "ಇದರ ಎಣಿಕೆ ಅಳಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಮಾರಾಟಕ್ಕೆ ಮತ್ತೆ ತೆರೆಯುತ್ತದೆ."
       },
       "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ",
@@ -2588,6 +2589,18 @@
       },
       "amount": "ಮೊತ್ತ",
       "cartEmpty": "ಕಾರ್ಟ್‌ನಲ್ಲಿ ಇನ್ನೂ ಏನೂ ಇಲ್ಲ.",
+      "countingReset": "ಪ್ರಮಾಣ ತೆಗೆಯಲಾಗಿದೆ: {kind, select, office {ಕಚೇರಿ} other {ಗೋದಾಮು}} {godown} ಎಣಿಕೆ ನಡೆಯುತ್ತಿದೆ.",
+      "beforeCount": {
+        "titleOut": "ಎಣಿಕೆ ಶುರುವಾಗುವ ಮುನ್ನ ಕಳುಹಿಸಲಾಗಿತ್ತೇ?",
+        "titleIn": "ಎಣಿಕೆ ಶುರುವಾಗುವ ಮುನ್ನ ಇಳಿಸಲಾಗಿತ್ತೇ?",
+        "askOut": "ಈ {packs} ಪ್ಯಾಕ್‌ಗಳನ್ನು ಎಣಿಕೆ ಶುರುವಾಗುವ ಮುನ್ನವೇ {kind, select, office {ಕಚೇರಿ} other {ಗೋದಾಮು}} {godown} ನಿಂದ ಕಳುಹಿಸಲಾಗಿತ್ತೇ?",
+        "askIn": "ಈ {packs} ಪ್ಯಾಕ್‌ಗಳನ್ನು ಎಣಿಕೆ ಶುರುವಾಗುವ ಮುನ್ನವೇ {kind, select, office {ಕಚೇರಿ} other {ಗೋದಾಮು}} {godown} ಗೆ ಇಳಿಸಲಾಗಿತ್ತೇ?",
+        "yesOut": "ಹೌದು, ಕಳುಹಿಸಲಾಗಿದೆ",
+        "yesIn": "ಹೌದು, ಇಳಿಸಲಾಗಿದೆ",
+        "no": "ಇಲ್ಲ"
+      },
+      "countingInCart": "{product}: {kind, select, office {ಕಚೇರಿ} other {ಗೋದಾಮು}} {godown} ಎಣಿಕೆ ನಡೆಯುತ್ತಿದೆ. ಪ್ಯಾಕ್‌ಗಳನ್ನು ಮತ್ತೆ ಇರಿಸಲು ಇದನ್ನು ತೆರೆಯಿರಿ.",
+      "countingCleared": "{kind, select, office {ಕಚೇರಿ} other {ಗೋದಾಮು}} {godown} ಎಣಿಕೆ ನಡೆಯುತ್ತಿದೆ, ಆದ್ದರಿಂದ ಅದರ ಪ್ಯಾಕ್‌ಗಳನ್ನು ತೆಗೆಯಲಾಗಿದೆ. ಬೇರೆ ಕಡೆ ಇರಿಸಿ.",
       "beingCountedBy": "{person} ಎಣಿಸುತ್ತಿದ್ದಾರೆ"
     },
     "drawing": {
@@ -3432,6 +3445,8 @@
     "editLog": {
       "title": "ಬದಲಾವಣೆಗಳು",
       "fields": {
+        "dispatchedBeforeCount": "ಎಣಿಕೆಗೆ ಮುನ್ನ ಕಳುಹಿಸಲಾಗಿದೆ",
+        "receivedBeforeCount": "ಎಣಿಕೆಗೆ ಮುನ್ನ ಬಂದಿದೆ",
         "drawnFrom": "ಯಾವುದರಿಂದ ತೆಗೆದದ್ದು",
         "goods": "ಸರಕು",
         "depositedInto": "ಯಾವುದಕ್ಕೆ ಜಮೆ",

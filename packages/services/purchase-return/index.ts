@@ -21,6 +21,7 @@ import {
   transactionBankDetailsTable,
   transactionsTable,
 } from "@repo/database/schema";
+import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
@@ -368,7 +369,7 @@ export default class PurchaseReturnService {
     // the packs leave the godowns picked
     await this.stock.apply(
       tx,
-      input.lines.flatMap((l) => l.godowns.map((g) => ({ productId: l.productId, godownId: g.godownId, delta: -g.quantity }))),
+      input.lines.flatMap((l) => l.godowns.map((g) => ({ productId: l.productId, godownId: g.godownId, delta: -g.quantity, beforeCount: g.beforeCount }))),
     );
     for (const b of before) {
       const item = loaded.items.get(b.id)!;
@@ -436,6 +437,18 @@ export default class PurchaseReturnService {
       });
     });
     await tx.insert(purchaseReturnProductsTable).values(rows);
+    // packs said to have left a godown before its count began: noted in the return's Edits log
+    await noteBeforeCount(
+      tx,
+      created.id,
+      actor,
+      "out",
+      f.items.flatMap((it) =>
+        it.line.godowns
+          .filter((g) => g.beforeCount)
+          .map((g) => ({ godownName: godowns.find((x) => x.id === g.godownId)?.name ?? "", productName: it.item.name, quantity: g.quantity })),
+      ),
+    );
 
     // each bank account paid back into, how and the account as it is now
     if (refund.banks.length > 0) {

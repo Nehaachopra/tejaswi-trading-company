@@ -16,7 +16,12 @@ const drawingFields = {
 };
 
 // a pack size's part from one godown
-export const drawingGodownPartModel = z.object({ godownId: idModel, quantity: z.number().int().min(1).max(99_999) });
+export const drawingGodownPartModel = z.object({
+  godownId: idModel,
+  quantity: z.number().int().min(1).max(99_999),
+  // the packs left before the godown's count began (asked when it's being counted)
+  beforeCount: z.boolean().default(false),
+});
 
 // one pack size the owner takes: where its packs leave from (one or more godowns, each once). Its value is never sent:
 // the server takes the weighted average cost and the GST % from the product

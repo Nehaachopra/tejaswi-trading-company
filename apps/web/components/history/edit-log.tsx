@@ -70,14 +70,32 @@ export function EditLog({
     return rows.length > 0 ? [{ key: `${key}-group`, group: flow === "payment" ? tp("receivedIn") : tv("receivedIn") }, ...rows] : [];
   };
 
+  // packs that left (or came into) a godown before its count began, noted when it was saved: a heading, then each
+  // godown left and its item with how many right (kept as "godown: item × packs")
+  const beforeCountRows = (changes: HistoryTransaction["edits"][number]["changes"], key: string): Row[] =>
+    (["dispatchedBeforeCount", "receivedBeforeCount"] as const).flatMap((field) => {
+      const x = changes.find((y) => y.field === field);
+      if (!x || !Array.isArray(x.new)) return [];
+      return [
+        { key: `${key}-${field}`, group: t(`fields.${field}`) },
+        ...(x.new as string[]).map((said, j) => {
+          const cut = said.indexOf(": ");
+          return { key: `${key}-${field}-${j}`, label: cut < 0 ? said : said.slice(0, cut), old: "", now: cut < 0 ? "" : said.slice(cut + 2) };
+        }),
+      ];
+    });
+
   // each change of an edit as its rows, in the order the payment form asks them
   const rowsOf = (changes: HistoryTransaction["edits"][number]["changes"], key: string): Row[] => {
     const c = (field: string) => changes.find((x) => x.field === field);
     if (!detailed)
-      return SHOWN.flatMap((field) => {
-        const x = c(field);
-        return x ? [{ key: `${key}-${field}`, label: t(`fields.${field}`), old: field === "date" ? day(x.old) : money(x.old), now: field === "date" ? day(x.new) : money(x.new) }] : [];
-      });
+      return [
+        ...SHOWN.flatMap((field) => {
+          const x = c(field);
+          return x ? [{ key: `${key}-${field}`, label: t(`fields.${field}`), old: field === "date" ? day(x.old) : money(x.old), now: field === "date" ? day(x.new) : money(x.new) }] : [];
+        }),
+        ...beforeCountRows(changes, key),
+      ];
     const rows: Row[] = [];
     const add = (field: string, show: (v: unknown) => string) => {
       const x = c(field);
@@ -140,6 +158,7 @@ export function EditLog({
     add("goods", plain);
     add("reference", plain);
     add("remarks", plain);
+    rows.push(...beforeCountRows(changes, key));
     return rows;
   };
 

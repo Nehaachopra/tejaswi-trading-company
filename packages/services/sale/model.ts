@@ -10,8 +10,13 @@ const idModel = z.string().uuid();
 // rupees with at most 2 decimals, within the money columns
 const rupeesModel = z.number().min(0).max(9_999_999_999_999).multipleOf(0.01);
 
-// one godown's part of an item: how many packs leave it
-export const saleGodownPartModel = z.object({ godownId: idModel, quantity: z.number().int().min(1).max(99_999) });
+// one godown's part of an item: how many packs leave it, and whether they left before the godown's count began (asked
+// when it's being counted)
+export const saleGodownPartModel = z.object({
+  godownId: idModel,
+  quantity: z.number().int().min(1).max(99_999),
+  beforeCount: z.boolean().default(false),
+});
 
 // one item sold: a pack size, its rate per pack before GST (the GST % comes from the product, never sent), whether
 // selling it below cost was agreed to, and where its

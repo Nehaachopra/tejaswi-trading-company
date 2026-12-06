@@ -23,7 +23,12 @@ export const PURCHASE_RETURN_REASONS = ["damaged", "shortage", "wrong_item", "ot
 export const purchaseReturnReasonModel = z.enum(PURCHASE_RETURN_REASONS);
 
 // one godown's part of an item: how many packs leave it (or, for a replacement, come into it)
-const godownPartModel = z.object({ godownId: idModel, quantity: z.number().int().min(1).max(99_999) });
+// (beforeCount: the packs left it, or came into it, before its count began; asked when it's being counted)
+const godownPartModel = z.object({
+  godownId: idModel,
+  quantity: z.number().int().min(1).max(99_999),
+  beforeCount: z.boolean().default(false),
+});
 
 // godowns' parts adding up to a quantity, each godown once
 const partsFit = (parts: { godownId: string; quantity: number }[], quantity: number) =>

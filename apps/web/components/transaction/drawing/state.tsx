@@ -16,6 +16,7 @@ import { productTitle } from "../../product/products/product-tile";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import { earliestDay, momentOf } from "../shared/form-basics";
+import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 import type { GodownHold } from "../sale/state";
 
 // the cards, in order: money or goods; then the amount with where it's taken from (money) or the products (goods);
@@ -140,12 +141,12 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
         const quantity = p.quantity + (own.get(p.productId)?.get(g.godownId) ?? 0);
         seen.add(p.productId);
         if (quantity > 0)
-          holds.set(p.productId, [...(holds.get(p.productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted, countingBy: g.countingBy }]);
+          holds.set(p.productId, [...(holds.get(p.productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted, countingBy: g.countingBy, office: g.type === "office" }]);
       }
     for (const [productId, godowns] of own) {
       const quantity = godowns.get(g.godownId) ?? 0;
       if (!seen.has(productId) && quantity > 0)
-        holds.set(productId, [...(holds.get(productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted, countingBy: g.countingBy }]);
+        holds.set(productId, [...(holds.get(productId) ?? []), { godownId: g.godownId, name: g.godownName, held: quantity, counting: g.beingCounted, countingBy: g.countingBy, office: g.type === "office" }]);
     }
   }
   const godownsOf = (productId: string) => holds.get(productId) ?? [];
@@ -160,6 +161,11 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
   const goodsTotal = figures.reduce((a, f) => a + f.total, 0) / 100;
   // the line card open over the page: the pack size being added or changed
   const [cardFor, setCardFor] = useState<string | null>(null);
+  // packs said to have left a godown before its count began (pack size | godown), and the card that opens asking it
+  const [early, setEarly] = useState<Set<string>>(() => new Set());
+  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
+  const [askFor, setAskFor] = useState<string | null>(null);
   const putLine = (line: DrawingLine) =>
     setLines((all) => (all.some((l) => l.productId === line.productId) ? all.map((l) => (l.productId === line.productId ? line : l)) : [...all, line]));
   const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId));
@@ -175,7 +181,9 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
     ...(kind === "goods" ? (["products", "cart"] as DrawingStep[]) : (["amount"] as DrawingStep[])),
     "details",
   ];
-  const linesOk = lines.length > 0 && lines.every((l) => (Number(l.quantity) || 0) >= 1 && placedOf(l) === Number(l.quantity));
+  // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
+  const locked = firstLocked(lines.map((l) => ({ id: l.productId, name: nameOf(l.productId), spot: lockedPart(l.godowns, godownsOf(l.productId), (g) => isEarly(l.productId, g)) })));
+  const linesOk = !locked && lines.length > 0 && lines.every((l) => (Number(l.quantity) || 0) >= 1 && placedOf(l) === Number(l.quantity));
   const complete: Record<DrawingStep, boolean> = {
     kind: kind !== null,
     amount: value > 0 && from !== null && (most === null || value <= most),
@@ -236,8 +244,21 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
+  // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
+  // it and says why. True when it did
+  function openLocked() {
+    if (!locked) return false;
+    if (!(current === "products" || current === "cart")) setAt("cart");
+    setCardFor(locked.id);
+    setAskFor(locked.id);
+    return true;
+  }
   async function next() {
-    if (!complete[current]) return guide();
+    if (!complete[current]) {
+      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
+      if ((current === "products" || current === "cart") && openLocked()) return;
+      return guide();
+    }
     // an edit changing the money: asked before going on to Details
     if (editing && current === "amount" && !(await confirmMoney())) return;
     show(steps[index + 1]!);
@@ -250,7 +271,9 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
       : current === "amount"
         ? t(value === 0 ? "missing.amount" : "missing.from")
         : current === "products" || current === "cart"
-          ? t("missing.products")
+          ? locked && lines.length > 0
+            ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+            : t("missing.products")
           : tc("q.date");
 
   // what's answered so far, a line each, for the summary
@@ -326,6 +349,7 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
   const [saving, setSaving] = useState(false);
   async function save() {
     if (!ready) {
+      if (openLocked()) return;
       setAt(steps[firstOpen]!);
       return guide();
     }
@@ -343,7 +367,7 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
                 productId: l.productId,
                 godowns: Object.entries(l.godowns)
                   .filter(([, v]) => (Number(v) || 0) > 0)
-                  .map(([godownId, v]) => ({ godownId, quantity: Number(v) })),
+                  .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(l.productId, godownId) })),
               })),
             }
           : {
@@ -416,6 +440,10 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
     putLine,
     removeLine,
     cardFor,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
     setCardFor,
     packOf,
     godownsOf,

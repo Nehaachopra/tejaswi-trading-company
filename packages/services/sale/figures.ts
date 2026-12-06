@@ -15,7 +15,7 @@ export function figureSale<P extends Priced>(
   input: { lines: SaleLineInputModel[]; discount: number; transportCharges: number; packingCharges: number; loadingCharges: number },
   products: P[],
 ) {
-  const parts = input.lines.flatMap((l, i) => l.godowns.map((g) => ({ line: l, product: products[i]!, godownId: g.godownId, quantity: g.quantity })));
+  const parts = input.lines.flatMap((l, i) => l.godowns.map((g) => ({ line: l, product: products[i]!, godownId: g.godownId, quantity: g.quantity, beforeCount: g.beforeCount })));
   const priced = priceLines(
     parts.map((p) => ({ quantity: p.quantity, rate: p.line.rateBeforeGst, discount: 0, gstRate: p.product.gstRate })),
     0,

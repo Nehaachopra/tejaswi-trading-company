@@ -18,7 +18,10 @@ export function ConfirmDialog({
   tone = "danger",
   extra,
   sideBySide = false,
+  mustAnswer = false,
 }: {
+  // closed only by one of its answers: a tap outside and Escape do nothing (packs moved before a count began?)
+  mustAnswer?: boolean;
   // a plain one's two short answers side by side, as a danger one's (a godown's count: Keep counting | Submit)
   sideBySide?: boolean;
   // a plain one's second answer, under the first and as strong (New product / Change all, then Undo below)
@@ -40,21 +43,21 @@ export function ConfirmDialog({
   // Escape cancels, unless the action is already running
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && !extra?.busy && onCancel();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !mustAnswer && !busy && !extra?.busy && onCancel();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, busy, extra?.busy, onCancel]);
+  }, [open, busy, extra?.busy, onCancel, mustAnswer]);
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      {/* the scrim: a tap on it cancels */}
+      {/* the scrim: a tap on it cancels (not one that must be answered) */}
       <button
         type="button"
         aria-label={cancelLabel}
         tabIndex={-1}
-        onClick={() => !busy && !extra?.busy && onCancel()}
+        onClick={() => !mustAnswer && !busy && !extra?.busy && onCancel()}
         className="absolute inset-0 bg-black/50"
       />
 

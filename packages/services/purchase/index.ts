@@ -22,6 +22,7 @@ import {
   transactionBankDetailsTable,
   transactionsTable,
 } from "@repo/database/schema";
+import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
@@ -169,7 +170,7 @@ export default class PurchaseService {
         const share = j === l.godowns.length - 1 ? left : Math.round((off * g.quantity) / l.quantity);
         left -= share;
         const value = g.quantity * toPaise(l.rateBeforeGst) - share;
-        return { product: products[i]!, godownId: g.godownId, quantity: g.quantity, gross: g.quantity * toPaise(l.rateBeforeGst), off: share, value };
+        return { product: products[i]!, godownId: g.godownId, quantity: g.quantity, beforeCount: g.beforeCount, gross: g.quantity * toPaise(l.rateBeforeGst), off: share, value };
       });
     });
     const itemsValue = parts.reduce((a, p) => a + p.value, 0);
@@ -282,7 +283,7 @@ export default class PurchaseService {
       .select({ id: productsTable.id, quantity: productsTable.quantity, cost: productsTable.weightedAverageCost })
       .from(productsTable)
       .where(inArray(productsTable.id, ids));
-    await this.stock.apply(tx, priced.map((p) => ({ productId: p.product.id, godownId: p.godownId, delta: p.quantity })));
+    await this.stock.apply(tx, priced.map((p) => ({ productId: p.product.id, godownId: p.godownId, delta: p.quantity, beforeCount: p.beforeCount })));
     for (const b of before) {
       const mine = priced.filter((p) => p.product.id === b.id);
       const moved = { quantity: mine.reduce((a, p) => a + p.quantity, 0), value: mine.reduce((a, p) => a + p.value + p.charge, 0) };
@@ -313,6 +314,14 @@ export default class PurchaseService {
         gstRate: Math.round(p.product.gstRate),
         gstAmount: fromPaise(p.gst),
       })),
+    );
+    // packs said to have been unloaded into a godown before its count began: noted in the purchase's Edits log
+    await noteBeforeCount(
+      tx,
+      t.id,
+      actor,
+      "in",
+      priced.filter((p) => p.beforeCount).map((p) => ({ godownName: godowns.find((g) => g.id === p.godownId)?.name ?? "", productName: p.product.name, quantity: p.quantity })),
     );
 
     // each bank account's part, how it was paid and the account as it is now

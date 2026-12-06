@@ -2,7 +2,7 @@
 
 import { IndianRupee, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { packLabel, rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -10,6 +10,8 @@ import { cn } from "~/lib/utils";
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { chip } from "../shared/form-basics";
 import { QuantityBox } from "../shared/pack-parts";
+import { BeforeCountAsk } from "../shared/before-count-ask";
+import { lockedPart } from "../shared/locked-godowns";
 import { ProductDetailsCard as CardFrame, GodownRows } from "../shared/product-details-card";
 import { emptyLine, placedOf, type ReturnLine, type Settle, useReturnEntry, type When } from "./state";
 
@@ -32,7 +34,8 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, lines, lineOf, putLine, setCardFor, saleLine, godownsOf, outOf, mainId, walkIn } = useReturnEntry();
+  const { t, lines, lineOf, putLine, setCardFor, saleLine, godownsOf, outOf, mainId, walkIn, isEarly, markEarly, askFor, setAskFor } =
+    useReturnEntry();
   const ts = useTranslations("transactions.sale");
   const line = saleLine(pack.productId);
   const [draft, setDraft] = useState<ReturnLine>(() => lineOf(pack.productId));
@@ -75,14 +78,36 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
             ? t("missing.replaceFrom")
             : null;
 
+  // packs placed in a godown being counted now, not yet said to have moved before its count began: the ones coming back
+  // (in) and a replacement's leaving (out). Asked over the card on Next or Save (at once when the form's Next or Save
+  // opened it for this); No clears that godown's share, saying why under those godowns
+  const inSpots = godownsOf(pack.productId);
+  const outSpots = outOf(pack.productId);
+  const lockedIn = lockedPart(draft.godowns, inSpots, (g) => isEarly(pack.productId, g, "in"));
+  const lockedOut =
+    draft.settle === "replace" && draft.when === "now" ? lockedPart(draft.out, outSpots, (g) => isEarly(pack.productId, g, "out")) : null;
+  const [asking, setAsking] = useState<"out" | "in" | null>(() =>
+    askFor === pack.productId ? (lockedIn ? "in" : lockedOut ? "out" : null) : null,
+  );
+  useEffect(() => {
+    if (askFor === pack.productId) setAskFor(null);
+  }, [askFor, pack.productId, setAskFor]);
+  const [cleared, setCleared] = useState<{ way: "out" | "in"; godownId: string; text: string } | null>(null);
+  // (each gone once that godown's count ends)
+  const noteFor = (way: "out" | "in") =>
+    cleared?.way === way && (way === "in" ? inSpots : outSpots).some((g) => g.godownId === cleared.godownId && g.counting) ? cleared.text : null;
+  const asked = asking === "in" ? lockedIn : asking === "out" ? lockedOut : null;
+
   // Next: on to Replace or Refund once the quantity and its godowns are in
   function next() {
+    if (lockedIn) return setAsking("in");
     if (bad.quantity || bad.godowns) return setTried(true);
     setTried(false);
     setStep("second");
   }
   // Save: only the godowns something goes into or leaves from
   function done() {
+    if (lockedIn || lockedOut) return setAsking(lockedIn ? "in" : "out");
     if (bad.settle || bad.when || bad.out) return setTried(true);
     const kept = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).filter(([, v]) => (Number(v) || 0) > 0));
     putLine(pack.productId, { ...draft, godowns: kept(draft.godowns), out: draft.settle === "replace" && draft.when === "now" ? kept(draft.out) : {} });
@@ -140,10 +165,14 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       ]}
       // where they come in: the main godown already filled in, so the arrow never pulses
       godowns={{
-        spots: godownsOf(pack.productId),
+        spots: inSpots,
         quantity,
         parts: draft.godowns,
-        onPart: (godownId, v) => setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } })),
+        onPart: (godownId, v) => {
+          setCleared(null);
+          setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } }));
+        },
+        note: noteFor("in"),
         leftLabel: ts("leftToPlace"),
         invalid: tried && step === "first" && bad.godowns,
         label: t("receivedIn"),
@@ -201,13 +230,17 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
             {draft.settle === "replace" && draft.when === "now" && (
               <div className={cn("rounded-control", tried && bad.out && "ring-2 ring-danger")}>
                 <GodownRows
-                  spots={outOf(pack.productId)}
+                  spots={outSpots}
                   quantity={quantity}
                   parts={draft.out}
-                  onPart={(godownId, v) => setDraft((d) => ({ ...d, out: { ...d.out, [godownId]: v } }))}
+                  onPart={(godownId, v) => {
+                    setCleared(null);
+                    setDraft((d) => ({ ...d, out: { ...d.out, [godownId]: v } }));
+                  }}
                   leftLabel={ts("leftToPlace")}
                   capAtHeld
                   name={name}
+                  note={noteFor("out")}
                 />
               </div>
             )}
@@ -218,6 +251,32 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       error={error}
       actionLabel={step === "first" && !undo ? t("next") : ts("saveLine")}
       onDone={step === "first" ? (undo ? () => (putLine(pack.productId, emptyLine()), close()) : next) : done}
-    />
+      // (not while the question is open over it: Escape answers that)
+      escapeOff={asking !== null}
+    >
+      {/* packs in a godown being counted now: had they come back into it (or, a replacement, left it) before counting
+          began? Yes keeps them (the return, or the replacement's sale, says so); No clears that godown's share */}
+      {asked && asking && (
+        <BeforeCountAsk
+          open
+          godown={asked.name}
+          office={asked.office}
+          group={group}
+          pack={pack}
+          packs={Number((asking === "in" ? draft.godowns : draft.out)[asked.godownId]) || 0}
+          way={asking}
+          onYes={() => {
+            markEarly(pack.productId, asked.godownId, asking);
+            setAsking(null);
+          }}
+          onNo={() => {
+            const key = asking === "in" ? "godowns" : "out";
+            setDraft((d) => ({ ...d, [key]: { ...d[key], [asked.godownId]: "" } }));
+            setCleared({ way: asking, godownId: asked.godownId, text: ts("countingCleared", { godown: asked.name, kind: asked.office ? "office" : "godown" }) });
+            setAsking(null);
+          }}
+        />
+      )}
+    </CardFrame>
   );
 }

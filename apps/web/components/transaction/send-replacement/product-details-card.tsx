@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { packLabel, rupees } from "~/lib/format";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { QuantityBox } from "../shared/pack-parts";
+import { BeforeCountAsk } from "../shared/before-count-ask";
+import { lockedPart } from "../shared/locked-godowns";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { type GoLine, placedOf, useSendEntry } from "./state";
 
@@ -24,7 +26,8 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, ts, lines, lineOf, putLine, setCardFor, pendingLine, spotsOf, figureOf } = useSendEntry();
+  const { t, ts, lines, lineOf, putLine, setCardFor, pendingLine, spotsOf, figureOf, isEarly, markEarly, askFor, setAskFor } =
+    useSendEntry();
   const owed = pendingLine(pack.productId);
   const [draft, setDraft] = useState<GoLine>(() => lineOf(pack.productId));
   const close = () => setCardFor(null);
@@ -37,7 +40,21 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const bad = { quantity: quantity < 1 && !already, godowns: quantity >= 1 && placed !== quantity };
   const error = !tried ? null : bad.quantity ? ts("hintQuantity") : bad.godowns ? t("missing") : null;
 
+  // packs placed in a godown being counted now, not yet said to have left it before its count began: asked
+  // over the card on Save (at once when the form's Next or Save opened it for this); No clears that godown's share,
+  // saying why under the godowns
+  const spots = spotsOf(pack.productId);
+  const lockedHere = lockedPart(draft.from, spots, (g) => isEarly(pack.productId, g));
+  const [asking, setAsking] = useState(askFor === pack.productId);
+  useEffect(() => {
+    if (askFor === pack.productId) setAskFor(null);
+  }, [askFor, pack.productId, setAskFor]);
+  const [cleared, setCleared] = useState<{ godownId: string; text: string } | null>(null);
+  // (gone once that godown's count ends)
+  const clearedNote = cleared && spots.some((g) => g.godownId === cleared.godownId && g.counting) ? cleared.text : null;
+
   function done() {
+    if (lockedHere) return setAsking(true);
     if (bad.quantity || bad.godowns) return setTried(true);
     // only the godowns something leaves from
     putLine(pack.productId, { ...draft, from: Object.fromEntries(Object.entries(draft.from).filter(([, v]) => (Number(v) || 0) > 0)) });
@@ -78,10 +95,14 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       ]}
       // where they leave from: never more than a godown holds
       godowns={{
-        spots: spotsOf(pack.productId),
+        spots,
         quantity,
         parts: draft.from,
-        onPart: (godownId, v) => setDraft((d) => ({ ...d, from: { ...d.from, [godownId]: v } })),
+        onPart: (godownId, v) => {
+          setCleared(null);
+          setDraft((d) => ({ ...d, from: { ...d.from, [godownId]: v } }));
+        },
+        note: clearedNote,
         leftLabel: ts("leftToPlace"),
         invalid: tried && bad.godowns,
         capAtHeld: true,
@@ -90,6 +111,31 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       error={error}
       actionLabel={ts("saveLine")}
       onDone={done}
-    />
+      // (not while the question is open over it: Escape answers that)
+      escapeOff={asking}
+    >
+      {/* packs in a godown being counted now: had they left it before counting began? Yes keeps them
+          (the sale it makes says so); No clears that godown's share */}
+      {lockedHere && (
+        <BeforeCountAsk
+          open={asking}
+          godown={lockedHere.name}
+          office={lockedHere.office}
+          group={group}
+          pack={pack}
+          packs={Number(draft.from[lockedHere.godownId]) || 0}
+          way="out"
+          onYes={() => {
+            markEarly(pack.productId, lockedHere.godownId);
+            setAsking(false);
+          }}
+          onNo={() => {
+            setDraft((d) => ({ ...d, from: { ...d.from, [lockedHere.godownId]: "" } }));
+            setCleared({ godownId: lockedHere.godownId, text: ts("countingCleared", { godown: lockedHere.name, kind: lockedHere.office ? "office" : "godown" }) });
+            setAsking(false);
+          }}
+        />
+      )}
+    </CardFrame>
   );
 }

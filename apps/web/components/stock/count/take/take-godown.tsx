@@ -12,8 +12,8 @@ import { GODOWN_TAG } from "../../godowns/godown-shell";
 
 type TakeGodown = RouterOutputs["inventory"]["stockCount"]["take"]["godowns"][number];
 
-// a submitted godown's Counted, where the Stock page's card has Edit: filled green, or red while a mismatch waits to be
-// resolved; nothing before that
+// a godown's count status, where the Stock page's card has Edit: Counting (outlined) once its first count is typed;
+// once submitted, Counted filled green, or red while a mismatch waits to be resolved; nothing before any count
 export function CountStatus({
   status,
   mismatched,
@@ -22,6 +22,12 @@ export function CountStatus({
   mismatched: boolean;
 }) {
   const t = useTranslations("stock.count.take");
+  if (status === "counting")
+    return (
+      <span className="inline-flex min-h-9 items-center rounded-control border border-chestnut px-3 text-sm font-semibold text-chestnut">
+        {t("statusCounting")}
+      </span>
+    );
   if (status !== "submitted") return null;
   return (
     <span
@@ -54,7 +60,7 @@ export function GodownTags({ godown }: { godown: Pick<TakeGodown, "isMain" | "ty
 }
 
 // one godown to count, a row in today's card laid out as the Stock page card's header: its name and tags, how many
-// items (no quantity: the count is blind) with Counted where Edit sits there once submitted; the icon before the name, the arrow on the right;
+// items (no quantity: the count is blind) with its count status where Edit sits there; the icon before the name, the arrow on the right;
 // tapping it opens the godown's own counting page
 export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
   const tg = useTranslations("stock.godowns");

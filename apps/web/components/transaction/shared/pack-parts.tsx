@@ -21,6 +21,7 @@ export function QuantityBox({
   invalid = false,
   keepZero = false,
   maxDigits = 5,
+  note,
 }: {
   // a typed 0 stays 0 (a stock count: none found), instead of clearing the box
   keepZero?: boolean;
@@ -35,6 +36,8 @@ export function QuantityBox({
   // the fewest it can be (an edit: what the sale had), and the warning when it's pushed under that
   min?: number;
   belowNote?: React.ReactNode;
+  // a warning the caller keeps under the box till it takes it away (the quantity reset by a count starting)
+  note?: React.ReactNode;
 }) {
   const t = useTranslations("transactions.sale");
   const quantity = Number(value) || 0;
@@ -110,6 +113,11 @@ export function QuantityBox({
       {below.shown > 0 && (
         <FieldMessage key={`below${below.shown}`} tone="warning" className="mt-0">
           {belowNote}
+        </FieldMessage>
+      )}
+      {note && (
+        <FieldMessage tone="warning" className="mt-0">
+          {note}
         </FieldMessage>
       )}
     </span>

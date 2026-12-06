@@ -125,7 +125,9 @@ export type MoveMonthModel = z.infer<typeof moveMonthModel>;
 // one change for the stock engine: a pack size in a godown goes up (+) or down (−) by whole packs.
 // `reserved` says which part of the product's total it touches: an order's dispatch takes reserved
 // stock, everything else (purchases, walk-in sales, returns, counts) the unreserved part
-export type StockChange = { productId: string; godownId: string; delta: number; reserved?: boolean };
+// beforeCount: packs that left (or came into) a godown before its count began, said so on the form: they may change
+// it while it's being counted (the count's app quantity is taken at Submit, so it matches what the counter found)
+export type StockChange = { productId: string; godownId: string; delta: number; reserved?: boolean; beforeCount?: boolean };
 
 // who is acting, for the move log
 export type ActorModel = { id: string; name: string };

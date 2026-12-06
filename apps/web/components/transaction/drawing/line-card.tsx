@@ -10,6 +10,8 @@ import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../product/products/product-tile";
 import { FiguresTable } from "../shared/figures-table";
+import { BeforeCountAsk } from "../shared/before-count-ask";
+import { lockedPart } from "../shared/locked-godowns";
 import { GodownStepper, QuantityBox, SackMeter } from "../shared/pack-parts";
 import { type DrawingLine, lineFigures, placedOf, useDrawingEntry } from "./state";
 
@@ -28,7 +30,7 @@ export function LineCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, ts, lines, putLine, removeLine, setCardFor, freeOf } = useDrawingEntry();
+  const { t, ts, lines, putLine, removeLine, setCardFor, freeOf, godownsOf, isEarly, markEarly, askFor, setAskFor } = useDrawingEntry();
   const saved = lines.find((l) => l.productId === pack.productId);
   const [draft, setDraft] = useState<DrawingLine>(() => saved ?? { productId: pack.productId, quantity: "", godowns: {} });
   const [pane, setPane] = useState<"main" | "godowns">("main");
@@ -37,7 +39,25 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
 
   // the figures: how many, what's placed in godowns, a pack's cost and the GST reversed on one, the line's total
   const quantity = Number(draft.quantity) || 0;
-  const available = freeOf(pack);
+  // what's free to take, never more than the godowns not being counted hold (or said to have left one before its
+  // count began)
+  const spots = godownsOf(pack.productId);
+  const early = (godownId: string) => isEarly(pack.productId, godownId);
+  const unlocked = spots.reduce((a, g) => a + (g.counting && !early(g.godownId) ? 0 : g.held), 0);
+  const available = Math.min(freeOf(pack), unlocked);
+  // packs placed in a godown being counted now, not yet said to have left before its count began: asked over the card
+  // on Add (at once when Next or Save opened it for this). No resets the quantity and every godown's share, and this
+  // says why under Quantity till a new quantity is typed or that godown's count ends
+  const [resetFor, setResetFor] = useState<{ godownId: string; text: string } | null>(null);
+  const lockedHere = lockedPart(draft.godowns, spots, early);
+  const [asking, setAsking] = useState(askFor === pack.productId);
+  const askingNow = useRef(asking);
+  askingNow.current = asking;
+  useEffect(() => {
+    if (askFor === pack.productId) setAskFor(null);
+  }, [askFor, pack.productId, setAskFor]);
+  const resetNote =
+    resetFor && spots.some((g) => g.godownId === resetFor.godownId && g.counting) ? resetFor.text : null;
   const placed = placedOf(draft);
   const one = lineFigures(pack, 1);
   const { total } = lineFigures(pack, quantity);
@@ -49,7 +69,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   useEffect(() => {
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setCardFor(null);
+    // (not while the question is open over it: Escape answers that)
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !askingNow.current && setCardFor(null);
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = overflow;
@@ -58,6 +79,10 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   }, [setCardFor]);
 
   function done() {
+    if (lockedHere) {
+      setAsking(true);
+      return;
+    }
     if (!ok) return;
     // only the godowns with something leaving them
     putLine({ ...draft, godowns: Object.fromEntries(Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0)) });
@@ -158,7 +183,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
                           value={draft.quantity}
                           max={available}
                           label={`${ts("quantity")}: ${name}`}
-                          onChange={(v) => setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: {} }))}
+                          note={resetNote}
+                          onChange={(v) => {
+                            setResetFor(null);
+                            setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: {} }));
+                          }}
                         />
                       ),
                     },
@@ -208,13 +237,37 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
             </div>
           </div>
 
+          {/* packs in a godown being counted now: had they left it before counting began? Yes keeps them (the drawing
+              says so); No starts the quantity and godowns again */}
+          {lockedHere && (
+            <BeforeCountAsk
+              open={asking}
+              godown={lockedHere.name}
+              office={lockedHere.office}
+              group={group}
+              pack={pack}
+              packs={Number(draft.godowns[lockedHere.godownId]) || 0}
+              way="out"
+              onYes={() => {
+                markEarly(pack.productId, lockedHere.godownId);
+                setAsking(false);
+              }}
+              onNo={() => {
+                setDraft((d) => ({ ...d, quantity: "", godowns: {} }));
+                setResetFor({ godownId: lockedHere.godownId, text: ts("countingReset", { godown: lockedHere.name, kind: lockedHere.office ? "office" : "godown" }) });
+                setAsking(false);
+              }}
+            />
+          )}
+
           {/* Add to cart, or Save for one already in it */}
           <div className="mt-1 flex flex-col gap-2">
             {hint && <p className="text-center text-xs text-chestnut/70">{hint}</p>}
             <button
               type="button"
               onClick={done}
-              disabled={!ok}
+              // (packs in a godown being counted: tapped, it asks first)
+              disabled={!ok && !lockedHere}
               className="flex min-h-12 w-full items-center justify-center rounded-control bg-chestnut font-heading text-lg font-bold text-ivory transition-opacity disabled:opacity-40"
             >
               {saved ? ts("saveLine") : ts("addToCart")}

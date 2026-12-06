@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { packLabel, rupees } from "~/lib/format";
 import { asField, parseAmount, unitsIn } from "~/lib/price";
@@ -12,6 +12,8 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { MoneyBox } from "../shared/figures-table";
 import { QuantityBox } from "../shared/pack-parts";
+import { BeforeCountAsk } from "../shared/before-count-ask";
+import { lockedPart } from "../shared/locked-godowns";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { type CartLine, lineFigures, placedOf, priceOf, useSaleEntry } from "./state";
 
@@ -29,7 +31,7 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf, countCap } =
+  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf, countCap, isEarly, markEarly, askFor, setAskFor } =
     useSaleEntry();
   // a count's sale: this is the counted item, never more than the shortage left, all from the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
@@ -64,7 +66,17 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   // the figures: the price it sells at, its rate before GST, the quantity and what's placed in godowns
   const price = priceOf(draft, pack);
   const quantity = Number(draft.quantity) || 0;
-  const available = counted ? Math.min(freeOf(pack), counted.quantity) : freeOf(pack);
+  // what's free to sell, never more than the godowns not being counted hold (or said to have left one before its
+  // count began) (a count's: its shortage left)
+  const spots = godownsOf(pack.productId);
+  const early = (godownId: string) => isEarly(pack.productId, godownId);
+  const unlocked = spots.reduce((a, g) => a + (g.counting && !early(g.godownId) ? 0 : g.held), 0);
+  const available = counted ? Math.min(freeOf(pack), counted.quantity) : Math.min(freeOf(pack), unlocked);
+  // a godown with packs placed in it starts being counted: the quantity and every godown's share are reset, and this
+  // says why under Quantity till a new quantity is typed or that godown's count ends (after No to the question below)
+  const [resetFor, setResetFor] = useState<{ godownId: string; text: string } | null>(null);
+  const resetNote =
+    resetFor && godownsOf(pack.productId).some((g) => g.godownId === resetFor.godownId && g.counting) ? resetFor.text : null;
   const placed = placedOf(draft);
   const { rate, total } = lineFigures(price, quantity, gst);
   // a new price below what a pack costs us can't be saved
@@ -92,7 +104,19 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           ? t("hintGodowns")
           : null;
 
+  // packs placed in a godown being counted now, not yet said to have left before its count began: asked over the card
+  // (at once when Next or Save opened it for this)
+  const lockedHere = lockedPart(draft.godowns, spots, early);
+  const [asking, setAsking] = useState(askFor === pack.productId);
+  useEffect(() => {
+    if (askFor === pack.productId) setAskFor(null);
+  }, [askFor, pack.productId, setAskFor]);
+
   function done(sellBelow = false) {
+    if (lockedHere) {
+      setAsking(true);
+      return;
+    }
     if (!ok) {
       setTried(true);
       return;
@@ -125,10 +149,12 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       min={1}
       label={`${t("quantity")}: ${name}`}
       invalid={tried && bad.quantity}
+      note={resetNote}
       // a new quantity clears the godowns, to be placed again (a count's: all of it from the counted godown)
-      onChange={(v) =>
-        setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} }))
-      }
+      onChange={(v) => {
+        setResetFor(null);
+        setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} }));
+      }}
     />
   );
   return (
@@ -211,7 +237,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       ]}
       // the godowns the packs leave from (none gives more than it holds); a count's: the counted godown, not asked
       godowns={counted ? undefined : {
-        spots: godownsOf(pack.productId),
+        spots,
         quantity,
         parts: draft.godowns,
         onPart: (godownId, v) => setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } })),
@@ -223,9 +249,31 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       error={error}
       actionLabel={saved ? t("saveLine") : t("addToCart")}
       onDone={() => done()}
-      // (not while the below-cost question is open: Escape answers that one)
-      escapeOff={askBelow}
+      // (not while a question is open over it: Escape answers that one)
+      escapeOff={askBelow || asking}
     >
+      {/* packs in a godown being counted now: had they left it before counting began? Yes keeps them (the sale says
+          so); No starts the quantity and godowns again */}
+      {lockedHere && (
+        <BeforeCountAsk
+          open={asking}
+          godown={lockedHere.name}
+          office={lockedHere.office}
+          group={group}
+          pack={pack}
+          packs={Number(draft.godowns[lockedHere.godownId]) || 0}
+          way="out"
+          onYes={() => {
+            markEarly(pack.productId, lockedHere.godownId);
+            setAsking(false);
+          }}
+          onNo={() => {
+            setDraft((d) => ({ ...d, quantity: "", godowns: {} }));
+            setResetFor({ godownId: lockedHere.godownId, text: t("countingReset", { godown: lockedHere.name, kind: lockedHere.office ? "office" : "godown" }) });
+            setAsking(false);
+          }}
+        />
+      )}
       {/* Add to cart below cost: asked whether to sell it that low */}
       <ConfirmDialog
         open={askBelow}

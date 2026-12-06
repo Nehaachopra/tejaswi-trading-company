@@ -36,6 +36,7 @@ import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
 import type { QrItem } from "../shared/qr-spot";
 import type { GridPlace } from "../shared/split-grid";
+import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 import type { ExchangeHandoff } from "../sale-return/state";
 
 // what every sale sends: the day, remarks, vehicle, items, charges, discount and cash or credit
@@ -71,7 +72,7 @@ export type CartLine = {
 };
 
 // a godown holding a pack size: its name, how many it has, and whether it's being counted (locked)
-export type GodownHold = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null };
+export type GodownHold = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
 
 // a line's figures in paise, as the server works them out: the rate before GST from the price with GST, its value, the
 // GST on it and its total
@@ -265,7 +266,8 @@ export function useSaleEntryState({
               name: g.godownName,
               held: p.quantity,
               counting: g.beingCounted,
-      countingBy: g.countingBy,
+              countingBy: g.countingBy,
+              office: g.type === "office",
             },
           ]);
   // the godowns that hold a pack size now
@@ -279,7 +281,7 @@ export function useSaleEntryState({
         ...now.map((h) => ({ ...h, held: h.held + backPart(productId, h.godownId) })),
         ...back
           .filter((b) => !now.some((h) => h.godownId === b.godownId))
-          .map((b) => ({ godownId: b.godownId, name: named.get(b.godownId)?.godownName ?? "", held: b.quantity, counting: named.get(b.godownId)?.beingCounted ?? false, countingBy: named.get(b.godownId)?.countingBy ?? null })),
+          .map((b) => ({ godownId: b.godownId, name: named.get(b.godownId)?.godownName ?? "", held: b.quantity, counting: named.get(b.godownId)?.beingCounted ?? false, countingBy: named.get(b.godownId)?.countingBy ?? null, office: named.get(b.godownId)?.type === "office" })),
       ];
     }
     return now;
@@ -369,6 +371,11 @@ export function useSaleEntryState({
   const setCardFor = (productId: string | null) => {
     if (productId === null || !fixed(productId)) setCardOpen(productId);
   };
+  // packs said to have left a godown before its count began (pack size | godown), and the card that opens asking it
+  const [early, setEarly] = useState<Set<string>>(() => new Set());
+  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
+  const [askFor, setAskFor] = useState<string | null>(null);
 
   // cash: what's received. A walk-in pays the bill. A saved customer pays any part of what's due (this bill and what
   // they owe from before): the old due first, then this bill, the rest staying owed; anything past it all is an
@@ -516,8 +523,11 @@ export function useSaleEntryState({
     !sameAddress && addresses.every((a) => !Object.values(addressProblems(a)).some(Boolean));
   const buyerOk = !buyerNeeded || (phoneOk && buyerName.trim() !== "" && buyerPhone !== "");
 
+  // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
+  const locked = firstLocked(lines.map((l) => ({ id: l.productId, name: nameOf(l.productId), spot: lockedPart(l.godowns, godownsOf(l.productId), (g) => isEarly(l.productId, g)) })));
   // when each card is filled in
   const linesOk =
+    !locked &&
     lines.length > 0 &&
     lines.every((l) => {
       const p = packOf(l.productId)?.pack;
@@ -592,8 +602,21 @@ export function useSaleEntryState({
       50,
     );
   }
+  // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
+  // it and says why. True when it did
+  function openLocked() {
+    if (!locked) return false;
+    if (!(current === "products" || current === "amount")) setAt("amount");
+    setCardFor(locked.id);
+    setAskFor(locked.id);
+    return true;
+  }
   async function next() {
-    if (!complete[current]) return guide();
+    if (!complete[current]) {
+      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
+      if ((current === "products" || current === "amount") && openLocked()) return;
+      return guide();
+    }
     // the amount leaves an advance: they say it's one before going on
     if (current === "received" && !(await confirmAdvance())) return;
     show(STEPS[index + 1]!);
@@ -669,7 +692,9 @@ export function useSaleEntryState({
     s === "products"
       ? lines.length === 0
         ? t("missing.products")
-        : t("missing.lines")
+        : locked
+          ? t("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          : t("missing.lines")
       : s === "amount"
         ? t("missing.amount")
         : s === "money"
@@ -731,6 +756,7 @@ export function useSaleEntryState({
   }
   async function save() {
     if (!ready) {
+      if (openLocked()) return;
       setAt(STEPS[firstOpen]!);
       return guide();
     }
@@ -753,7 +779,7 @@ export function useSaleEntryState({
       belowCostOk: l.belowCostOk ?? false,
       godowns: Object.entries(l.godowns)
         .filter(([, v]) => (Number(v) || 0) > 0)
-        .map(([godownId, v]) => ({ godownId, quantity: Number(v) })),
+        .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(l.productId, godownId) })),
     }));
     // a cash buyer's addresses: billed at the first, and sent to the second when there is one
     const billAt = addresses[0]!;
@@ -846,6 +872,10 @@ export function useSaleEntryState({
     packOf,
     nameOf,
     godownsOf,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
     sellable,
     order,
     orderLocked,

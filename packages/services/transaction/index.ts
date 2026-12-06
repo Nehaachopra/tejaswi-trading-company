@@ -766,7 +766,13 @@ export default class TransactionService {
         by: transactionEditLogsTable.editedByName,
       })
       .from(transactionEditLogsTable)
-      .where(inArray(transactionEditLogsTable.transactionId, ids))
+      .where(
+        and(
+          inArray(transactionEditLogsTable.transactionId, ids),
+          // (a note made at saving, packs moved before a count began, is no edit)
+          sql`${transactionEditLogsTable.changes}->0->>'field' not in ('dispatchedBeforeCount', 'receivedBeforeCount')`,
+        ),
+      )
       .orderBy(transactionEditLogsTable.transactionId, desc(transactionEditLogsTable.createdAt));
     return new Map(rows.map((r) => [r.transactionId, { at: r.at, by: r.by }]));
   }

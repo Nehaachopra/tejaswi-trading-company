@@ -28,7 +28,10 @@ export default class StockEngine {
     // submitted or cancelled; other godowns carry on), and stock only comes into an active godown
     const godowns = await tx.select().from(godownsTable).where(inArray(godownsTable.id, godownIds)).orderBy(asc(godownsTable.id)).for("share");
     if (godowns.length !== godownIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Godown not found." });
-    const [counting] = await lockedGodowns(tx, godownIds);
+    // (packs said to have moved before its count began may still go through)
+    const counting = (await lockedGodowns(tx, godownIds)).find((g) =>
+      moving.some((c) => c.godownId === g.godownId && !c.beforeCount),
+    );
     if (counting) {
       throw new TRPCError({
         code: "CONFLICT",

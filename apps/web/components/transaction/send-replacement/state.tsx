@@ -15,6 +15,7 @@ import type { Pickable } from "../pickers/ledger-picker";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
 import type { GodownSpot } from "../shared/product-details-card";
+import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 
 type Pending = RouterOutputs["transactions"]["saleReturn"]["pending"];
 
@@ -63,6 +64,7 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
         name: g.godownName,
         held: g.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0,
         counting: g.beingCounted,
+        office: g.type === "office",
       }))
       .filter((g) => g.held > 0);
 
@@ -79,6 +81,12 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
       return (Number(line.quantity) || 0) > 0 ? { ...rest, [id]: line } : rest;
     });
   const [cardFor, setCardFor] = useState<string | null>(null);
+  // packs said to have left a godown before its count began (pack size | godown), and the card that
+  // opens asking it
+  const [early, setEarly] = useState<Set<string>>(() => new Set());
+  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
+  const [askFor, setAskFor] = useState<string | null>(null);
   const [vehicle, setVehicle] = useState("");
   const today = indiaDay(new Date());
   const [day, setDay] = useState(today);
@@ -100,9 +108,12 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
 
   // when each stage is filled in; Next or Save tapped with something missing shows it in red
   const [tried, setTried] = useState(false);
-  const linesOk = chosen > 0 && Object.values(lines).every((l) => placedOf(l.from) === (Number(l.quantity) || 0));
+  // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
+  const locked = firstLocked(Object.entries(lines).map(([id, l]) => ({ id, name: nameOf(id), spot: lockedPart(l.from, spotsOf(id), (g) => isEarly(id, g)) })));
+  const linesOk = !locked && chosen > 0 && Object.values(lines).every((l) => placedOf(l.from) === (Number(l.quantity) || 0));
   const complete: Record<SendStep, boolean> = { customer: true, cart: linesOk, details: day !== "" };
-  const missingOf = (s: SendStep) => (s === "cart" ? (chosen === 0 ? t("missingQuantity") : t("missing")) : t("missingDate"));
+  const missingOf = (s: SendStep) =>
+    s === "cart" ? (chosen === 0 ? t("missingQuantity") : locked ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" }) : t("missing")) : t("missingDate");
 
   // moving between stages: the phone's Back goes to the stage before
   const STEPS: SendStep[] = ["customer", "cart", "details"];
@@ -135,8 +146,21 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
+  // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
+  // it and says why. True when it did
+  function openLocked() {
+    if (!locked) return false;
+    if (!(current === "cart")) setAt("cart");
+    setCardFor(locked.id);
+    setAskFor(locked.id);
+    return true;
+  }
   function next() {
-    if (!complete[current]) return guide();
+    if (!complete[current]) {
+      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
+      if ((current === "cart") && openLocked()) return;
+      return guide();
+    }
     show(STEPS[index + 1]!);
   }
 
@@ -161,6 +185,7 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
   }
   async function save() {
     if (!ready) {
+      if (openLocked()) return;
       setAt(STEPS[firstOpen]!);
       return guide();
     }
@@ -178,7 +203,7 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
           quantity: Number(l.quantity),
           from: Object.entries(l.from)
             .filter(([, v]) => (Number(v) || 0) > 0)
-            .map(([godownId, v]) => ({ godownId, quantity: Number(v) })),
+            .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(productId, godownId) })),
         })),
       });
       setSaved(true);
@@ -208,6 +233,10 @@ export function useSendState({ pending, ledger, products, stock, onDiscard }: Se
     lineOf,
     putLine,
     cardFor,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
     setCardFor,
     figureOf,
     itemsTotal,

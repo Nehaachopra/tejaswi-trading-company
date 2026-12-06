@@ -632,6 +632,7 @@
       "take": {
         "title": "Count stock",
         "countedOf": "Counted of {product}",
+        "statusCounting": "Counting",
         "statusCounted": "Counted",
         "product": "Product",
         "submit": "Submit",
@@ -668,8 +669,8 @@
         "removeConfirm": "Remove",
         "removeKeep": "Keep",
         "added": "Added",
-        "cancelGodown": "Cancel",
-        "cancelGodownTitle": "Cancel counting {godown}?",
+        "cancelGodown": "Reset count",
+        "cancelGodownTitle": "Reset the count of {godown}?",
         "cancelGodownBody": "Its counts get wiped and it opens for sales again."
       },
       "partial": "some godowns not counted",
@@ -2589,6 +2590,18 @@
       },
       "amount": "Amount",
       "cartEmpty": "Nothing in the cart yet.",
+      "countingReset": "Quantity reset: {kind, select, office {office} other {godown}} {godown} is being counted.",
+      "beforeCount": {
+        "titleOut": "Dispatched before counting began?",
+        "titleIn": "Unloaded before counting began?",
+        "askOut": "Had the {packs} packs been dispatched from {kind, select, office {office} other {godown}} {godown} before counting began?",
+        "askIn": "Had the {packs} packs been unloaded into {kind, select, office {office} other {godown}} {godown} before counting began?",
+        "yesOut": "Yes, dispatched",
+        "yesIn": "Yes, unloaded",
+        "no": "No"
+      },
+      "countingInCart": "{product}: {kind, select, office {office} other {godown}} {godown} is being counted. Open it to place its packs again.",
+      "countingCleared": "{kind, select, office {Office} other {Godown}} {godown} is being counted, so its packs were taken off. Place them elsewhere.",
       "beingCountedBy": "Being counted by {person}"
     },
     "drawing": {
@@ -3433,6 +3446,8 @@
     "editLog": {
       "title": "Edits",
       "fields": {
+        "dispatchedBeforeCount": "Dispatched before counting",
+        "receivedBeforeCount": "Received before counting",
         "drawnFrom": "Drawn from",
         "goods": "Goods",
         "depositedInto": "Deposited into",

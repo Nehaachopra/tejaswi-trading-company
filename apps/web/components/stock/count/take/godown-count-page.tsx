@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, Plus, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -26,7 +26,7 @@ import { ResolveSheet } from "../resolve-sheet";
 import { AddCountProducts } from "./add-count-products";
 import { countError } from "./count-error";
 import { CountPackCard, groupLines } from "./count-pack-card";
-import { GodownIcon, GodownTags } from "./take-godown";
+import { CountStatus, GodownIcon, GodownTags } from "./take-godown";
 
 // /stock/count/take/[godownId]: one godown or office counted on its own page, in History's centred column: back to
 // today's godowns, the godown's name and tags with its status, then its products with Counted, the dashed + Product
@@ -227,6 +227,10 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                 <b className="tabular">{lines.length.toLocaleString("en-IN")}</b>{" "}
                 {tg("items", { count: lines.length })}
               </span>
+              {/* Counting once its first count is typed */}
+              <span className="col-start-2 row-start-2 justify-self-end">
+                <CountStatus status={godown.status} mismatched={false} />
+              </span>
             </header>
 
             {/* its products, the dashed + Product card, then Submit */}
@@ -260,15 +264,17 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                 </button>
               </li>
 
-              {/* Cancel (once begun) and Submit, small, then the one line saying what's wrong */}
+              {/* Reset count (once begun) and Submit, across the card (side by side from tablet up), then the one line saying
+                  what's wrong */}
               <li className="col-span-full flex flex-col items-end gap-2 pt-1">
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <div className="flex w-full flex-col gap-2 sm:flex-row">
                   {begun && (
                     <button
                       type="button"
                       onClick={() => setCancelling(true)}
-                      className="flex min-h-11 w-full items-center justify-center rounded-control border border-chestnut px-5 text-sm font-semibold sm:w-auto"
+                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut px-5 text-sm font-semibold sm:flex-1"
                     >
+                      <RotateCcw className="size-4" aria-hidden />
                       {t("cancelGodown")}
                     </button>
                   )}
@@ -276,7 +282,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                     type="button"
                     onClick={askSubmit}
                     disabled={submitting}
-                    className="flex min-h-11 w-full items-center justify-center rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
+                    className="flex min-h-11 w-full items-center justify-center rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:flex-1"
                   >
                     {submitting ? <Spinner /> : t("submit")}
                   </button>

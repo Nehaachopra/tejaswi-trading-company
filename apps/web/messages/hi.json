@@ -632,6 +632,7 @@
       "take": {
         "title": "स्टॉक गिनें",
         "countedOf": "{product} की गिनती",
+        "statusCounting": "गिनती चल रही है",
         "statusCounted": "गिना गया",
         "product": "प्रोडक्ट",
         "submit": "जमा करें",
@@ -668,8 +669,8 @@
         "removeConfirm": "हटाएँ",
         "removeKeep": "रखें",
         "added": "जोड़ा गया",
-        "cancelGodown": "रद्द करें",
-        "cancelGodownTitle": "{godown} की गिनती रद्द करें?",
+        "cancelGodown": "गिनती रीसेट करें",
+        "cancelGodownTitle": "{godown} की गिनती रीसेट करें?",
         "cancelGodownBody": "इसकी गिनती मिट जाएगी और यह फिर से बिक्री के लिए खुल जाएगा।"
       },
       "partial": "कुछ गोदाम नहीं गिने गए",
@@ -2588,6 +2589,18 @@
       },
       "amount": "राशि",
       "cartEmpty": "कार्ट में अभी कुछ नहीं है।",
+      "countingReset": "मात्रा हटा दी गई: {kind, select, office {ऑफ़िस} other {गोदाम}} {godown} की गिनती चल रही है।",
+      "beforeCount": {
+        "titleOut": "गिनती शुरू होने से पहले भेजे गए?",
+        "titleIn": "गिनती शुरू होने से पहले उतारे गए?",
+        "askOut": "क्या ये {packs} पैक गिनती शुरू होने से पहले {kind, select, office {ऑफ़िस} other {गोदाम}} {godown} से भेजे जा चुके थे?",
+        "askIn": "क्या ये {packs} पैक गिनती शुरू होने से पहले {kind, select, office {ऑफ़िस} other {गोदाम}} {godown} में उतारे जा चुके थे?",
+        "yesOut": "हाँ, भेज दिए",
+        "yesIn": "हाँ, उतार दिए",
+        "no": "नहीं"
+      },
+      "countingInCart": "{product}: {kind, select, office {ऑफ़िस} other {गोदाम}} {godown} की गिनती चल रही है। पैक फिर से रखने के लिए इसे खोलें।",
+      "countingCleared": "{kind, select, office {ऑफ़िस} other {गोदाम}} {godown} की गिनती चल रही है, इसलिए उसके पैक हटा दिए गए। उन्हें कहीं और रखें।",
       "beingCountedBy": "{person} गिन रहे हैं"
     },
     "drawing": {
@@ -3432,6 +3445,8 @@
     "editLog": {
       "title": "बदलाव",
       "fields": {
+        "dispatchedBeforeCount": "गिनती से पहले भेजा गया",
+        "receivedBeforeCount": "गिनती से पहले आया",
         "drawnFrom": "किससे निकाला",
         "goods": "माल",
         "depositedInto": "किसमें जमा",

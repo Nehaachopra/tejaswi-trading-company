@@ -24,6 +24,7 @@ import { refOkFor } from "../shared/bank-mode";
 import { type QrItem } from "../shared/qr-spot";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
+import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 
 // the cards, in order: the cart, the amount (charges, a cash discount), cash or credit, who it's from, what's paid now
 // (cash) or the credit period (credit), the supplier's bill, then the vehicle, remarks and Save
@@ -41,7 +42,7 @@ export const billNumberOk = (v: string) => /^[A-Z0-9/-]{1,16}$/.test(v);
 export type CartLine = OrderLine & { godowns: Record<string, string> };
 
 // a godown and how many of a pack size it holds now, and whether it's being counted (locked)
-export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null };
+export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
 
 // the godowns' parts of a line, as numbers
 export const placedOf = (line: Pick<CartLine, "godowns">) => Object.values(line.godowns).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -132,7 +133,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const spotsOf = (productId: string): GodownSpot[] =>
     (godowns ?? []).map((g) => {
       const held = stock?.find((s) => s.godownId === g.id)?.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0;
-      return { godownId: g.id, name: g.godownName, held, counting: g.beingCounted, countingBy: g.countingBy };
+      return { godownId: g.id, name: g.godownName, held, counting: g.beingCounted, countingBy: g.countingBy, office: g.type === "office" };
     });
 
   // the cart, worked out
@@ -194,6 +195,12 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId || kept(productId)));
   // the product card over the page: the pack size being added or changed
   const [cardFor, setCardFor] = useState<string | null>(null);
+  // packs said to have been unloaded into a godown before its count began (pack size | godown), and the card that
+  // opens asking it
+  const [early, setEarly] = useState<Set<string>>(() => new Set());
+  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
+  const [askFor, setAskFor] = useState<string | null>(null);
 
   // the supplier picked: their ledger, what we owe them from before (their account in credit) and an advance already
   // with them (in debit: we paid before the goods came). Staff see no balances, so neither is worked out for them
@@ -321,8 +328,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     setTypedSplit((was) => (was === null ? null : {}));
   }
 
+  // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
+  const locked = firstLocked(lines.map((l) => ({ id: l.productId, name: nameOf(l.productId), spot: lockedPart(l.godowns, spotsOf(l.productId), (g) => isEarly(l.productId, g)) })));
   // when each card is filled in
   const linesOk =
+    !locked &&
     lines.length > 0 &&
     lines.every((l) => {
       const q = Number(l.quantity) || 0;
@@ -388,8 +398,21 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     setTried(true);
     setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
   }
+  // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
+  // it and says why. True when it did
+  function openLocked() {
+    if (!locked) return false;
+    if (!(current === "products" || current === "amount")) setAt("amount");
+    setCardFor(locked.id);
+    setAskFor(locked.id);
+    return true;
+  }
   async function next() {
-    if (!complete[current]) return guide();
+    if (!complete[current]) {
+      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
+      if ((current === "products" || current === "amount") && openLocked()) return;
+      return guide();
+    }
     // what's paid leaves an advance: they say it's one before going on
     if (current === "paid" && !(await confirmAdvance())) return;
     show(STEPS[index + 1]!);
@@ -426,7 +449,9 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     s === "products"
       ? lines.length === 0
         ? ts("missing.products")
-        : ts("missing.lines")
+        : locked
+          ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          : ts("missing.lines")
       : s === "amount"
         ? ts("missing.amount")
         : s === "money"
@@ -460,6 +485,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const [saving, setSaving] = useState(false);
   async function save() {
     if (!ready) {
+      if (openLocked()) return;
       setAt(STEPS[firstOpen]!);
       return guide();
     }
@@ -488,7 +514,7 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
           rateBeforeGst: figures[i]!.rate / 100,
           godowns: Object.entries(l.godowns)
             .filter(([, v]) => (Number(v) || 0) > 0)
-            .map(([godownId, v]) => ({ godownId, quantity: Number(v) })),
+            .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(l.productId, godownId) })),
         })),
         freightCharges: paise(freight) / 100,
         packingCharges: paise(packing) / 100,
@@ -562,6 +588,10 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     kept,
     countCap,
     cardFor,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
     setCardFor,
     itemsTotal,
     discount,

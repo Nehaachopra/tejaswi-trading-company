@@ -15,7 +15,12 @@ const newSupplierInputModel = createPartyInputModel.refine((p) => p.addresses.le
 const rupeesModel = z.number().min(0).max(9_999_999_999_999).multipleOf(0.01);
 
 // one godown's part of an item: how many packs go into it
-export const purchaseGodownPartModel = z.object({ godownId: idModel, quantity: z.number().int().min(1).max(99_999) });
+export const purchaseGodownPartModel = z.object({
+  godownId: idModel,
+  quantity: z.number().int().min(1).max(99_999),
+  // the packs were unloaded into it before its count began (asked when it's being counted)
+  beforeCount: z.boolean().default(false),
+});
 
 // one item bought: a pack size already on the list, or one of the new products added with this purchase (which of
 // them, and which of its pack sizes); how many, the supplier's rate per pack before GST (the GST % comes from the
