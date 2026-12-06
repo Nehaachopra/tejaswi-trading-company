@@ -643,10 +643,10 @@
         "addTitle": "Add product",
         "close": "Close",
         "add": "Add",
-        "cancel": "Cancel count",
-        "cancelTitle": "Do you want to cancel?",
+        "cancel": "Reset count",
+        "cancelTitle": "Reset today's count?",
         "cancelBody": "All of today's count will get wiped.",
-        "wipe": "Wipe out",
+        "wipe": "Reset",
         "keep": "Keep counting",
         "cancelled": "Today's count is wiped",
         "errors": {

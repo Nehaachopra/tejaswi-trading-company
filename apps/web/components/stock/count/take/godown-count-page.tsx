@@ -46,7 +46,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   const router = useRouter();
   // (Resolve shows for an admin, logged in to the app or to the count)
   const { counter } = useCountLogin();
-  // begun: the godown is locked till it's submitted or cancelled, so the page is left only through one of them
+  // begun: the godown is locked till it's submitted or reset (closing the tab asks first)
   const begun = godown?.status === "counting";
   const [cancelling, setCancelling] = useState(false);
   useEffect(() => {
@@ -183,15 +183,14 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   return (
     <main className={`${PAGE} pb-16`}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-        {/* back to today's godowns (not while it's being counted: Submit or Cancel then) */}
-        {!begun && (
-          <Link
-            href="/stock/count/take"
-            className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
-          >
-            <ArrowLeft className="size-4" aria-hidden /> {t("title")}
-          </Link>
-        )}
+        {/* back to today's godowns, always: counts save as typed (any still waiting go on leaving), and a godown being
+            counted stays locked, showing Counting on its card, till it's submitted or reset (or an hour passes idle) */}
+        <Link
+          href="/stock/count/take"
+          className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
+        >
+          <ArrowLeft className="size-4" aria-hidden /> {t("title")}
+        </Link>
 
         {!godown ? (
           <p className="flex justify-center py-12 text-ivory/70">
@@ -264,20 +263,19 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                 </button>
               </li>
 
-              {/* Reset count (once begun) and Submit, across the card (side by side from tablet up), then the one line saying
-                  what's wrong */}
+              {/* Reset count (always there; dimmed till a first count is typed) and Submit, across the card (side by side
+                  from tablet up), then the one line saying what's wrong */}
               <li className="col-span-full flex flex-col items-end gap-2 pt-1">
                 <div className="flex w-full flex-col gap-2 sm:flex-row">
-                  {begun && (
-                    <button
-                      type="button"
-                      onClick={() => setCancelling(true)}
-                      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut px-5 text-sm font-semibold sm:flex-1"
-                    >
-                      <RotateCcw className="size-4" aria-hidden />
-                      {t("cancelGodown")}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCancelling(true)}
+                    disabled={!begun}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut px-5 text-sm font-semibold disabled:opacity-40 sm:flex-1"
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t("cancelGodown")}
+                  </button>
                   <button
                     type="button"
                     onClick={askSubmit}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -75,15 +75,16 @@ export function TakeCountBoard() {
                 <TakeGodownCard key={g.godownId} godown={g} />
               ))}
 
-              {/* Cancel count, the card's last row once begun and until a godown is submitted: asks first, then
+              {/* Reset count, the card's last row once begun and until a godown is submitted: asks first, then
                   wipes today's count */}
               {take.status === "counting" && counted === 0 && (
                 <div className="border-t border-chestnut/15 p-3.5">
                   <button
                     type="button"
                     onClick={() => setAsking(true)}
-                    className="flex min-h-11 w-full items-center justify-center rounded-control border border-chestnut/50 px-4 text-sm font-medium hover:border-chestnut sm:w-auto"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-4 text-sm font-medium hover:border-chestnut sm:w-auto"
                   >
+                    <RotateCcw className="size-4" aria-hidden />
                     {t("cancel")}
                   </button>
                 </div>

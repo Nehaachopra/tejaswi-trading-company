@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronRight, Warehouse } from "lucide-react";
+import { Building2, Check, ChevronRight, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -12,8 +12,8 @@ import { GODOWN_TAG } from "../../godowns/godown-shell";
 
 type TakeGodown = RouterOutputs["inventory"]["stockCount"]["take"]["godowns"][number];
 
-// a godown's count status, where the Stock page's card has Edit: Counting (outlined) once its first count is typed;
-// once submitted, Counted filled green, or red while a mismatch waits to be resolved; nothing before any count
+// a godown's count status, where the Stock page's card has Edit, as plain words: a glowing dot and Counting once its
+// first count is typed; once submitted, ✓ Counted in green, or red while a mismatch waits to be resolved; nothing before any count
 export function CountStatus({
   status,
   mismatched,
@@ -22,20 +22,21 @@ export function CountStatus({
   mismatched: boolean;
 }) {
   const t = useTranslations("stock.count.take");
+  // counting: a softly glowing dot before the words (still for anyone who turns motion off)
   if (status === "counting")
     return (
-      <span className="inline-flex min-h-9 items-center rounded-control border border-chestnut px-3 text-sm font-semibold text-chestnut">
+      <span className="inline-flex items-center gap-2 text-sm font-semibold">
+        <span className="relative flex size-2.5" aria-hidden>
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-success" />
+        </span>
         {t("statusCounting")}
       </span>
     );
   if (status !== "submitted") return null;
   return (
-    <span
-      className={cn(
-        "inline-flex min-h-9 items-center rounded-control border px-3 text-sm font-semibold text-ivory",
-        mismatched ? "border-danger bg-danger" : "border-success bg-success",
-      )}
-    >
+    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", mismatched ? "text-danger" : "text-success")}>
+      <Check className="size-4" aria-hidden />
       {t("statusCounted")}
     </span>
   );
