@@ -1,5 +1,5 @@
 import { and, db, eq, gt, inArray, sql } from "@repo/database";
-import { stockCountGodownsTable, stockCountProductsTable, stockCountsTable, usersTable } from "@repo/database/schema";
+import { stockCountGodownsTable } from "@repo/database/schema";
 
 // a godown is locked while its count is going on: from the first count typed till it is submitted or cancelled, or
 // until an hour passes with no count typed in it (then its count is wiped the next time stock count is opened)
@@ -11,14 +11,15 @@ type Reader = Pick<typeof db, "select">;
 export async function lockedGodowns(tx: Reader = db, godownIds?: string[]) {
   const g = stockCountGodownsTable;
   // who counted last there: the last count line touched, else whoever began the day
+  // (columns written with their table names: drizzle drops them in a one-table select, which made them ambiguous)
   const person = sql<string | null>`coalesce(
-    (select ${usersTable.name} from ${stockCountProductsTable}
-       join ${usersTable} on ${usersTable.id} = ${stockCountProductsTable.countedById}
-       where ${stockCountProductsTable.stockCountId} = ${g.stockCountId} and ${stockCountProductsTable.godownId} = ${g.godownId}
-       order by ${stockCountProductsTable.updatedAt} desc limit 1),
-    (select ${usersTable.name} from ${stockCountsTable}
-       join ${usersTable} on ${usersTable.id} = ${stockCountsTable.countedBy}
-       where ${stockCountsTable.id} = ${g.stockCountId}))`;
+    (select u.name from stock_count_products p
+       join users u on u.id = p.counted_by_id
+       where p.stock_count_id = stock_count_godowns.stock_count_id and p.godown_id = stock_count_godowns.godown_id
+       order by p.updated_at desc limit 1),
+    (select u.name from stock_counts c
+       join users u on u.id = c.counted_by
+       where c.id = stock_count_godowns.stock_count_id))`;
   return tx
     .select({ godownId: g.godownId, godownName: g.godownName, person })
     .from(g)
