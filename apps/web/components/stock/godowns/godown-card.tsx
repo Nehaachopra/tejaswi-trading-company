@@ -11,8 +11,8 @@ import { type GodownProduct, ProductFace } from "./product-face";
 
 type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
 
-// one product inside a godown: its face (pack sizes, then the image, name and quantity) and Move for the picked pack
-// size last
+// one product inside a godown: its face (pack sizes, then the image, name and quantity) with Move for the picked pack
+// size right of the pack sizes
 function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; canMove: boolean; onMove: (productId: string) => void }) {
   const t = useTranslations("stock.godowns");
   const [selected, setSelected] = useState(group.packs[0]!.productId);
@@ -20,18 +20,24 @@ function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; c
 
   return (
     <li className="flex min-w-0 flex-col gap-2.5 rounded-control border border-chestnut/20 p-2.5">
-      <ProductFace group={group} packs={group.packs} pack={pack} onSelect={setSelected} />
-
-      {/* Move for the picked pack size, across the card */}
-      {canMove && (
-        <button
-          type="button"
-          onClick={() => onMove(pack.productId)}
-          className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-control border border-chestnut/50 px-2.5 text-sm font-medium hover:border-chestnut"
-        >
-          <ArrowRightLeft className="size-4" aria-hidden /> {t("moveThis")}
-        </button>
-      )}
+      <ProductFace
+        group={group}
+        packs={group.packs}
+        pack={pack}
+        onSelect={setSelected}
+        action={
+          // Move for the picked pack size, right of the pack sizes
+          canMove && (
+            <button
+              type="button"
+              onClick={() => onMove(pack.productId)}
+              className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-control border border-chestnut/50 px-2.5 text-sm font-medium hover:border-chestnut"
+            >
+              <ArrowRightLeft className="size-4" aria-hidden /> {t("moveThis")}
+            </button>
+          )
+        }
+      />
     </li>
   );
 }
