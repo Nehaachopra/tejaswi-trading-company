@@ -153,28 +153,15 @@
       "noProducts": "अभी कोई उत्पाद नहीं।",
       "subCategoriesLabel": "उप-श्रेणियाँ",
       "productsLabel": "उत्पाद",
-      "add": "श्रेणी जोड़ें",
-      "addTitle": "श्रेणी जोड़ें",
       "close": "बंद करें",
       "nameLabel": "नाम",
-      "namePlaceholder": "Rice",
-      "save": "नाम सहेजें",
-      "cancel": "रद्द करें",
-      "rename": "नाम बदलें",
-      "deactivate": "निष्क्रिय करें",
-      "reactivate": "फिर से सक्रिय करें",
       "inactive": "निष्क्रिय",
       "showInactive": "निष्क्रिय भी दिखाएँ",
       "loading": "श्रेणियाँ लोड हो रही हैं",
       "loadError": "श्रेणियाँ लोड नहीं हो सकीं। कनेक्शन जाँचें और फिर कोशिश करें।",
       "empty": "अभी कोई श्रेणी नहीं है। पहली श्रेणी जोड़ें।",
       "toast": {
-        "saved": "{name} सेव हुआ",
-        "added": "{name} जोड़ी गई",
-        "renamed": "नाम बदलकर {name} किया गया",
-        "deactivated": "{name} निष्क्रिय की गई",
-        "reactivated": "{name} फिर से सक्रिय की गई",
-        "deleted": "{name} हटाई गई"
+        "saved": "{name} सेव हुआ"
       },
       "errors": {
         "taken": "इस नाम की श्रेणी पहले से मौजूद है।",
@@ -186,37 +173,17 @@
         "notEmpty": "केवल बिना उत्पादों वाली श्रेणी हटाई जा सकती है। इसके बजाय इसे निष्क्रिय करें।",
         "takenInactive": "{name} पहले से मौजूद है, पर निष्क्रिय है।"
       },
-      "delete": "हटाएँ",
-      "deleteTitle": "{name} हटाएँ?",
-      "deleteBody": "इसे वापस नहीं लाया जा सकता।",
-      "reactivateName": "{name} फिर से सक्रिय करें"
+      "countLabel": "{count, plural, one {श्रेणी} other {श्रेणियाँ}}",
+      "showCount": "{count} {count, plural, one {श्रेणी} other {श्रेणियाँ}} दिखाएँ"
     },
     "subCategories": {
       "active": "सक्रिय",
       "activeHint": "निष्क्रिय उप-श्रेणी सूचियों में नहीं दिखती और उसमें नए उत्पाद नहीं जोड़े जा सकते। इसे तभी निष्क्रिय किया जा सकता है जब इसके सभी उत्पाद निष्क्रिय हों।",
       "saveDetails": "सेव करें",
       "edit": "बदलें",
-      "add": "उप-श्रेणी जोड़ें",
       "close": "बंद करें",
-      "namePlaceholder": "Sona Masoori",
-      "save": "नाम सहेजें",
-      "cancel": "रद्द करें",
-      "rename": "नाम बदलें",
-      "deactivate": "निष्क्रिय करें",
-      "reactivate": "फिर से सक्रिय करें",
-      "delete": "हटाएँ",
-      "deleteTitle": "{name} हटाएँ?",
-      "deleteBody": "इसे वापस नहीं लाया जा सकता।",
-      "reactivateName": "{name} फिर से सक्रिय करें",
-      "inactive": "निष्क्रिय",
-      "empty": "अभी कोई उप-श्रेणी नहीं है। पहली उप-श्रेणी जोड़ें।",
       "toast": {
-        "saved": "{name} सेव हुआ",
-        "added": "{name} जोड़ी गई",
-        "renamed": "नाम बदलकर {name} किया गया",
-        "deactivated": "{name} निष्क्रिय की गई",
-        "reactivated": "{name} फिर से सक्रिय की गई",
-        "deleted": "{name} हटाई गई"
+        "saved": "{name} सेव हुआ"
       },
       "errors": {
         "taken": "इस श्रेणी में इस नाम की उप-श्रेणी पहले से है।",
@@ -229,7 +196,6 @@
         "network": "सर्वर से कनेक्ट नहीं हो पा रहा। अपना कनेक्शन जाँचें।",
         "failed": "कुछ गड़बड़ हो गई। फिर कोशिश करें।"
       },
-      "productCount": "{products, plural, other {# उत्पाद}}",
       "nameLabel": "नाम"
     },
     "items": {
@@ -260,30 +226,17 @@
       "close": "बंद करें",
       "cancel": "रद्द करें",
       "delete": "हटाएँ",
-      "priceLabel": "कीमत (GST सहित)",
       "gstLabel": "GST %",
       "savePrice": "कीमत सहेजें",
       "editPrice": "कीमत बदलें",
       "cost": "लागत",
-      "margin": "मार्जिन",
-      "quantitySold": "बिकी मात्रा",
-      "inStock": "स्टॉक में",
       "reserved": "आरक्षित",
-      "editDetails": "विवरण बदलें",
       "addPack": "पैक साइज़ जोड़ें",
-      "deactivatePack": "{pack} निष्क्रिय करें",
-      "reactivatePack": "{pack} फिर से सक्रिय करें",
-      "hide": "छिपाएँ",
-      "show": "दिखाएँ",
-      "hidePack": "{pack} छिपाएँ",
-      "showPack": "{pack} दिखाएँ",
       "deletePack": "{pack} हटाएँ",
       "deleteTitle": "{name} {pack} हटाएँ?",
       "deleteBody": "इसे वापस नहीं लाया जा सकता।",
       "toast": {
         "priceSaved": "{pack} अब {price}",
-        "deactivated": "{pack} निष्क्रिय किया गया",
-        "reactivated": "{pack} फिर से सक्रिय किया गया",
         "deleted": "{pack} हटाया गया"
       },
       "errors": {
@@ -299,37 +252,21 @@
         "duplicate": "{packs} पहले से सूची में है।"
       },
       "chart": {
-        "title": "कीमत का इतिहास",
-        "range": "अवधि",
-        "ranges": {
-          "3m": "3 महीने",
-          "fy": "यह वित्त वर्ष",
-          "all": "सभी"
-        },
-        "price": "कीमत",
         "summary": "अभी कीमत {price}",
         "empty": "कीमत का कोई इतिहास उपलब्ध नहीं"
       },
       "form": {
         "addTitle": "उत्पाद जोड़ें",
         "next": "आगे",
-        "otherDetails": "अन्य विवरण",
         "active": "सक्रिय",
-        "activeHint": "निष्क्रिय पैक साइज़ उत्पाद कार्ड पर नहीं दिखता और बेचा नहीं जा सकता। उसका स्टॉक और इतिहास बना रहता है।",
+        "activeHint": "निष्क्रिय पैक साइज़ उत्पाद कार्ड पर नहीं दिखता और उसे बेचा, खरीदा या ऑर्डर नहीं किया जा सकता। उसका स्टॉक और इतिहास बना रहता है।",
         "addPackTitle": "{name} में पैक साइज़ जोड़ें",
-        "detailsTitle": "विवरण बदलें",
         "close": "बंद करें",
         "photo": "फ़ोटो",
         "addPhoto": "फ़ोटो जोड़ें",
         "changePhoto": "फ़ोटो बदलें",
         "removePhoto": "फ़ोटो हटाएँ",
-        "category": "श्रेणी",
-        "subCategory": "उप-श्रेणी",
-        "noSubCategories": "इस श्रेणी में अभी कोई उप-श्रेणी नहीं है। श्रेणियों में एक जोड़ें।",
-        "brand": "ब्रांड",
         "brandPlaceholder": "India Gate",
-        "name": "नाम (वैकल्पिक)",
-        "hsn": "HSN (वैकल्पिक)",
         "packs": "पैक साइज़",
         "packSize": "पैक साइज़",
         "unit": "इकाई",
@@ -372,21 +309,16 @@
           "duplicate": "{packs} पहले से सूची में है।"
         },
         "rate": "दर / {unit}",
-        "newPack": "नया",
         "optional": "(वैकल्पिक)",
-        "pick": "चुनें",
         "newCategory": "नई श्रेणी",
         "newSubCategory": "नई उप-श्रेणी",
-        "newSubCategoryName": "नई उप-श्रेणी",
         "add": "जोड़ें",
         "packUnit": "पैक इकाई",
         "replacePhoto": "फ़ोटो बदलें",
         "similar": "मिलते-जुलते उत्पाद पहले से हैं। देख लें कि यह उनमें से कोई तो नहीं:",
         "packCount": "एक पैक में कितने"
       },
-      "rateLabel": "दर / {unit}",
       "ratePer": "दर / {unit}",
-      "profitEarnable": "संभावित लाभ",
       "loss": "घाटा",
       "available": "उपलब्ध",
       "quantity": "मात्रा",
@@ -395,7 +327,9 @@
       "profit": "मुनाफ़ा",
       "belowCostTitle": "लागत से कम पर बेचें?",
       "belowCostBody": "{price} एक पैक की लागत ({cost}) से कम है। फिर भी यह दाम सेव करें?",
-      "saveAnyway": "फिर भी सेव करें"
+      "saveAnyway": "फिर भी सेव करें",
+      "countLabel": "उत्पाद",
+      "showCount": "{count} उत्पाद दिखाएँ"
     }
   },
   "settings": {
@@ -493,7 +427,9 @@
       "quantity": "मात्रा",
       "noMatch": "आपकी खोज से कोई आइटम नहीं मिला।",
       "stockCount": "स्टॉक गिनती",
-      "beingCountedBy": "{person} गिन रहे हैं"
+      "beingCountedBy": "{person} गिन रहे हैं",
+      "countLabel": "गोदाम",
+      "showCount": "{count} गोदाम दिखाएँ"
     },
     "form": {
       "addTitle": "गोदाम जोड़ें",
@@ -1276,7 +1212,10 @@
       "body": "आपने जो भरा है वह मिट जाएगा।",
       "stay": "लेन-देन पूरा करें",
       "discard": "छोड़ें"
-    }
+    },
+    "filter": "फ़िल्टर",
+    "clearFilters": "हटाएँ",
+    "filtersSet": "{count} फ़िल्टर लगे हैं"
   },
   "transactions": {
     "hub": {
@@ -3328,7 +3267,10 @@
       "town": "शहर",
       "allTowns": "सभी शहर",
       "saleOrders": "बिक्री पट्टियाँ",
-      "purchaseOrders": "खरीद पट्टियाँ"
+      "purchaseOrders": "खरीद पट्टियाँ",
+      "countLabel": "ऑर्डर",
+      "showCount": "{count} ऑर्डर दिखाएँ",
+      "search": "ऑर्डर खोजें"
     },
     "page": {
       "items": "आइटम",

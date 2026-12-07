@@ -153,28 +153,15 @@
       "noProducts": "No products yet.",
       "subCategoriesLabel": "Sub-categories",
       "productsLabel": "Products",
-      "add": "Add category",
-      "addTitle": "Add category",
       "close": "Close",
       "nameLabel": "Name",
-      "namePlaceholder": "Rice",
-      "save": "Save name",
-      "cancel": "Cancel",
-      "rename": "Rename",
-      "deactivate": "Deactivate",
-      "reactivate": "Reactivate",
       "inactive": "Inactive",
       "showInactive": "Show inactive",
       "loading": "Loading categories",
       "loadError": "Couldn't load the categories. Check your connection and try again.",
       "empty": "No categories yet. Add the first one.",
       "toast": {
-        "saved": "{name} saved",
-        "added": "{name} added",
-        "renamed": "Renamed to {name}",
-        "deactivated": "{name} deactivated",
-        "reactivated": "{name} reactivated",
-        "deleted": "{name} deleted"
+        "saved": "{name} saved"
       },
       "errors": {
         "taken": "A category with this name already exists.",
@@ -186,37 +173,17 @@
         "notEmpty": "Only a category without products can be deleted. Deactivate it instead.",
         "takenInactive": "{name} already exists but is inactive."
       },
-      "delete": "Delete",
-      "deleteTitle": "Delete {name}?",
-      "deleteBody": "This can't be undone.",
-      "reactivateName": "Reactivate {name}"
+      "countLabel": "{count, plural, one {Category} other {Categories}}",
+      "showCount": "Show {count, plural, one {# category} other {# categories}}"
     },
     "subCategories": {
       "active": "Active",
       "activeHint": "An inactive sub-category is hidden from lists and can't take new products. It can be made inactive only once all its products are inactive.",
       "saveDetails": "Save",
       "edit": "Edit",
-      "add": "Add sub-category",
       "close": "Close",
-      "namePlaceholder": "Sona Masoori",
-      "save": "Save name",
-      "cancel": "Cancel",
-      "rename": "Rename",
-      "deactivate": "Deactivate",
-      "reactivate": "Reactivate",
-      "delete": "Delete",
-      "deleteTitle": "Delete {name}?",
-      "deleteBody": "This can't be undone.",
-      "reactivateName": "Reactivate {name}",
-      "inactive": "Inactive",
-      "empty": "No sub-categories yet. Add the first one.",
       "toast": {
-        "saved": "{name} saved",
-        "added": "{name} added",
-        "renamed": "Renamed to {name}",
-        "deactivated": "{name} deactivated",
-        "reactivated": "{name} reactivated",
-        "deleted": "{name} deleted"
+        "saved": "{name} saved"
       },
       "errors": {
         "taken": "This category already has a sub-category with this name.",
@@ -229,7 +196,6 @@
         "network": "Can't reach the server. Check your connection.",
         "failed": "Something went wrong. Try again."
       },
-      "productCount": "{products, plural, one {# product} other {# products}}",
       "nameLabel": "Name"
     },
     "items": {
@@ -260,30 +226,17 @@
       "close": "Close",
       "cancel": "Cancel",
       "delete": "Delete",
-      "priceLabel": "Price (GST included)",
       "gstLabel": "GST %",
       "savePrice": "Save price",
       "editPrice": "Edit price",
       "cost": "Cost",
-      "margin": "Margin",
-      "quantitySold": "Quantity sold",
-      "inStock": "In stock",
       "reserved": "Reserved",
-      "editDetails": "Edit details",
       "addPack": "Add pack size",
-      "deactivatePack": "Deactivate {pack}",
-      "reactivatePack": "Reactivate {pack}",
-      "hide": "Hide",
-      "show": "Show",
-      "hidePack": "Hide {pack}",
-      "showPack": "Show {pack}",
       "deletePack": "Delete {pack}",
       "deleteTitle": "Delete {name} {pack}?",
       "deleteBody": "This can't be undone.",
       "toast": {
         "priceSaved": "{pack} now {price}",
-        "deactivated": "{pack} deactivated",
-        "reactivated": "{pack} reactivated",
         "deleted": "{pack} deleted"
       },
       "errors": {
@@ -299,37 +252,21 @@
         "duplicate": "{packs} already listed."
       },
       "chart": {
-        "title": "Price history",
-        "range": "Range",
-        "ranges": {
-          "3m": "3 months",
-          "fy": "This FY",
-          "all": "All"
-        },
-        "price": "Price",
         "summary": "Price now {price}",
         "empty": "No price history available"
       },
       "form": {
         "addTitle": "Add product",
         "next": "Next",
-        "otherDetails": "Other details",
         "active": "Active",
-        "activeHint": "An inactive pack size is hidden from the product cards and can't be sold. Its stock and history stay.",
+        "activeHint": "An inactive pack size is hidden from the product cards and can't be sold, bought or ordered. Its stock and history stay.",
         "addPackTitle": "Add pack size to {name}",
-        "detailsTitle": "Edit details",
         "close": "Close",
         "photo": "Photo",
         "addPhoto": "Add photo",
         "changePhoto": "Change photo",
         "removePhoto": "Remove photo",
-        "category": "Category",
-        "subCategory": "Sub-category",
-        "noSubCategories": "This category has no sub-categories yet. Add one on Categories.",
-        "brand": "Brand",
         "brandPlaceholder": "India Gate",
-        "name": "Name (optional)",
-        "hsn": "HSN (optional)",
         "packs": "Pack sizes",
         "packSize": "Pack size",
         "unit": "Unit",
@@ -372,21 +309,16 @@
           "duplicate": "{packs} already listed."
         },
         "rate": "Rate / {unit}",
-        "newPack": "New",
         "optional": "(optional)",
-        "pick": "Pick one",
         "newCategory": "New category",
         "newSubCategory": "New sub-category",
-        "newSubCategoryName": "New sub-category",
         "add": "Add",
         "packUnit": "Pack unit",
         "replacePhoto": "Replace photo",
         "similar": "Similar products are already listed. Check this isn't one of them:",
         "packCount": "How many in a pack"
       },
-      "rateLabel": "Rate / {unit}",
       "ratePer": "Rate / {unit}",
-      "profitEarnable": "Profit earnable",
       "loss": "Loss",
       "available": "Available",
       "quantity": "Quantity",
@@ -395,7 +327,9 @@
       "profit": "Profit",
       "belowCostTitle": "Sell below cost?",
       "belowCostBody": "{price} is below what a pack costs ({cost}). Save this price anyway?",
-      "saveAnyway": "Save anyway"
+      "saveAnyway": "Save anyway",
+      "countLabel": "{count, plural, one {Product} other {Products}}",
+      "showCount": "Show {count, plural, one {# product} other {# products}}"
     }
   },
   "settings": {
@@ -493,7 +427,9 @@
       "quantity": "quantity",
       "noMatch": "No items match your search.",
       "stockCount": "Stock count",
-      "beingCountedBy": "Being counted by {person}"
+      "beingCountedBy": "Being counted by {person}",
+      "countLabel": "{count, plural, one {Godown} other {Godowns}}",
+      "showCount": "Show {count, plural, one {# godown} other {# godowns}}"
     },
     "form": {
       "addTitle": "Add godown",
@@ -1276,7 +1212,10 @@
       "body": "What you have entered will be lost.",
       "stay": "Complete transaction",
       "discard": "Leave"
-    }
+    },
+    "filter": "Filter",
+    "clearFilters": "Clear",
+    "filtersSet": "{count, plural, one {# filter set} other {# filters set}}"
   },
   "transactions": {
     "hub": {
@@ -3329,7 +3268,10 @@
       "town": "Town",
       "allTowns": "All towns",
       "saleOrders": "Sale orders",
-      "purchaseOrders": "Purchase orders"
+      "purchaseOrders": "Purchase orders",
+      "countLabel": "{count, plural, one {Order} other {Orders}}",
+      "showCount": "Show {count, plural, one {# order} other {# orders}}",
+      "search": "Search orders"
     },
     "page": {
       "items": "Items",

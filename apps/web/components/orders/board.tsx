@@ -5,7 +5,6 @@ import {
   Ban,
   Calendar,
   Check,
-  ChevronDown,
   ChevronRight,
   CircleAlert,
   Hash,
@@ -18,8 +17,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DateInput } from "~/components/ui/date-input";
-import { Menu, MenuItem } from "~/components/ui/menu";
-import { FILTER_BAR, FILTER_TRIGGER, PAGE } from "~/components/ui/page-styles";
+import { fieldClass } from "~/components/ui/card-form";
+import { FilterPickRow, ListBar } from "~/components/ui/list-bar";
+import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { titleCase } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
@@ -28,6 +28,7 @@ import { cn } from "~/lib/utils";
 import { usePurchaseOrders, useSaleOrders } from "~/providers/orders";
 
 import { indiaDay } from "../account/balance";
+import { fieldRow } from "../transaction/shared/form-basics";
 
 type Kind = "purchase" | "sale";
 type Status = "pending" | "completed" | "cancelled";
@@ -90,9 +91,6 @@ const dateThenDay = (day: string, locale: string) => {
   return `${date}, ${weekday}`;
 };
 
-// a set filter: ivory, as everywhere
-const trigger = (set: boolean) => cn(FILTER_TRIGGER, set && "border-ivory bg-ivory text-chestnut");
-
 // /order/sale and /order/purchase (the admin's), each its own page from the sidebar: the orders taken, as cards,
 // newest first; the filters stay under the header: status, the days ordered, then the supplier or customer. A card shows
 // its number with its status (the pending dot softly glowing), who it's with, the day it was ordered and how many
@@ -136,8 +134,18 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
       orders.filter((o) => o.city).map((o) => [o.city!.trim().toLowerCase(), o.city!.trim()]),
     ).entries(),
   ].sort((a, b) => a[0].localeCompare(b[0]));
-  const shown = town ? orders.filter((o) => o.city?.trim().toLowerCase() === town) : orders;
-  const townName = towns.find(([key]) => key === town)?.[1];
+  // the search: the order's number, who it's with, their phone or town
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const shown = orders
+    .filter((o) => !town || o.city?.trim().toLowerCase() === town)
+    .filter(
+      (o) =>
+        query === "" ||
+        [o.orderId, o.who, o.phone ?? "", o.city ?? ""].some((v) =>
+          v.toLowerCase().includes(query),
+        ),
+    );
 
   return (
     <main className={`${PAGE} pb-16`}>
@@ -152,139 +160,77 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
         </Link>
       </div>
 
-      {/* the filters, under the header while the list scrolls: status, the days ordered, the supplier or customer; in
-          the list's own column, as on History (on a phone they scroll sideways) */}
-      <div className={FILTER_BAR}>
-        <div className="mx-auto flex w-full max-w-2xl flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
-          <Menu
-            label={tl("status")}
-            surface="chestnut"
-            align="left"
-            boxed
-            triggerClassName={trigger(status !== null)}
-            trigger={
+      {/* how many orders are listed, then Filter (status, the days ordered with From and To for picked days, the town,
+          in a popup) and the search */}
+      <ListBar
+        count={list.loading ? null : shown.length}
+        countLabel={tl("countLabel", { count: shown.length })}
+        setCount={(status ? 1 : 0) + (range ? 1 : 0) + (town ? 1 : 0)}
+        onClear={() => {
+          setStatus(null);
+          setRange(null);
+          setPicked({ from: "", to: "" });
+          setTown(null);
+        }}
+        showLabel={tl("showCount", { count: shown.length })}
+        filters={
+          <>
+            <FilterPickRow
+              label={tl("status")}
+              allLabel={tl("allStatus")}
+              value={status}
+              options={STATUSES.map((s) => ({ key: s, label: tl(`statuses.${s}`) }))}
+              onPick={setStatus}
+            />
+            <FilterPickRow
+              label={tl("date")}
+              allLabel={tl("allDates")}
+              value={range}
+              options={RANGES.map((r) => ({ key: r, label: tl(`ranges.${r}`) }))}
+              onPick={setRange}
+            />
+            {/* two days picked: From and To, each its own row */}
+            {range === "custom" && (
               <>
-                <span className="truncate">
-                  {status ? tl(`statuses.${status}`) : tl("allStatus")}
-                </span>
-                <ChevronDown className="size-4 shrink-0" aria-hidden />
+                <div className={fieldRow}>
+                  <span>{tl("from")}</span>
+                  <DateInput
+                    value={picked.from}
+                    max={picked.to || undefined}
+                    onChange={(from) => setPicked((p) => ({ ...p, from }))}
+                    calendarLabel={tl("from")}
+                    className={cn("min-h-11 w-full px-3 text-base", fieldClass(false))}
+                  />
+                </div>
+                <div className={fieldRow}>
+                  <span>{tl("to")}</span>
+                  <DateInput
+                    value={picked.to}
+                    min={picked.from || undefined}
+                    onChange={(to) => setPicked((p) => ({ ...p, to }))}
+                    calendarLabel={tl("to")}
+                    className={cn("min-h-11 w-full px-3 text-base", fieldClass(false))}
+                  />
+                </div>
               </>
-            }
-          >
-            {(close) =>
-              [null, ...STATUSES].map((s) => (
-                <MenuItem
-                  key={s ?? "all"}
-                  selected={status === s}
-                  onClick={() => {
-                    setStatus(s);
-                    close();
-                  }}
-                >
-                  <span className="flex-1">{s ? tl(`statuses.${s}`) : tl("allStatus")}</span>
-                  {status === s && <Check className="size-4" aria-hidden />}
-                </MenuItem>
-              ))
-            }
-          </Menu>
+            )}
+            {/* the town of who it's with, once there's more than one */}
+            {towns.length > 1 && (
+              <FilterPickRow
+                label={tl("town")}
+                allLabel={tl("allTowns")}
+                value={town}
+                options={towns.map(([key, name]) => ({ key, label: local(name) }))}
+                onPick={setTown}
+              />
+            )}
+          </>
+        }
+        search={{ label: tl("search"), value: search, onChange: setSearch }}
+      />
 
-          <Menu
-            label={tl("date")}
-            surface="chestnut"
-            align="left"
-            boxed
-            triggerClassName={trigger(range !== null)}
-            trigger={
-              <>
-                <span className="truncate">{range ? tl(`ranges.${range}`) : tl("allDates")}</span>
-                <ChevronDown className="size-4 shrink-0" aria-hidden />
-              </>
-            }
-          >
-            {(close) =>
-              [null, ...RANGES].map((r) => (
-                <MenuItem
-                  key={r ?? "all"}
-                  selected={range === r}
-                  onClick={() => {
-                    setRange(r);
-                    close();
-                  }}
-                >
-                  <span className="flex-1">{r ? tl(`ranges.${r}`) : tl("allDates")}</span>
-                  {range === r && <Check className="size-4" aria-hidden />}
-                </MenuItem>
-              ))
-            }
-          </Menu>
-
-          {/* the town of who it's with, once there's more than one */}
-          {towns.length > 1 && (
-            <Menu
-              label={tl("town")}
-              surface="chestnut"
-              align="left"
-              boxed
-              triggerClassName={trigger(town !== null)}
-              trigger={
-                <>
-                  <MapPin className="size-3.5 shrink-0" aria-hidden />
-                  <span className="truncate">{townName ? local(townName) : tl("allTowns")}</span>
-                  <ChevronDown className="size-4 shrink-0" aria-hidden />
-                </>
-              }
-            >
-              {(close) =>
-                [
-                  [null, tl("allTowns")] as const,
-                  ...towns.map(([key, name]) => [key, local(name)] as const),
-                ].map(([key, name]) => (
-                  <MenuItem
-                    key={key ?? "all"}
-                    selected={town === key}
-                    onClick={() => {
-                      setTown(key);
-                      close();
-                    }}
-                  >
-                    <span className="flex-1 truncate">{name}</span>
-                    {town === key && <Check className="size-4" aria-hidden />}
-                  </MenuItem>
-                ))
-              }
-            </Menu>
-          )}
-        </div>
-      </div>
-
-      {/* the days picked and the list: as wide as History's */}
+      {/* the list: as wide as History's */}
       <div className="mx-auto w-full max-w-2xl">
-        {/* two days picked: from and to */}
-        {range === "custom" && (
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-md">
-            <label className="flex flex-col gap-1.5 text-xs font-semibold">
-              {tl("from")}
-              <DateInput
-                value={picked.from}
-                max={picked.to || undefined}
-                onChange={(from) => setPicked((p) => ({ ...p, from }))}
-                calendarLabel={tl("from")}
-                className="min-h-11 rounded-control border border-ivory/40 bg-transparent px-3 text-base font-normal text-ivory"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-xs font-semibold">
-              {tl("to")}
-              <DateInput
-                value={picked.to}
-                min={picked.from || undefined}
-                onChange={(to) => setPicked((p) => ({ ...p, to }))}
-                calendarLabel={tl("to")}
-                className="min-h-11 rounded-control border border-ivory/40 bg-transparent px-3 text-base font-normal text-ivory"
-              />
-            </label>
-          </div>
-        )}
-
         {list.loading ? (
           <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
             <Spinner /> {tl("loading")}

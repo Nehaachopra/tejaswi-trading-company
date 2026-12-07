@@ -5,14 +5,12 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FilterMenu } from "~/components/ui/filter-menu";
-import { FilterSearch } from "~/components/ui/filter-search";
-import { ADD_BUTTON, FILTER_BAR, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
+import { FilterPickRow, FilterSwitchRow, ListBar } from "~/components/ui/list-bar";
+import { ADD_BUTTON, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { cn } from "~/lib/utils";
 import { useGodowns, useStockByGodown } from "~/providers/stock";
 
-import { chip } from "../../product/row-styles";
 import { productTitle } from "../../product/products/product-tile";
 import { GodownPopup } from "./godown-popup";
 import { GodownTile } from "./godown-tile";
@@ -115,29 +113,37 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </div>
 
-      {/* the filters, under the header while the list scrolls; on a phone they scroll sideways */}
-      <div className={`mt-3 ${FILTER_BAR}`}>
-        <div className="mx-auto flex w-full max-w-2xl flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
-          <FilterMenu
-            label={t("godown")}
-            allLabel={t("allGodowns")}
-            value={godownPick}
-            options={godownOptions}
-            onPick={setGodownPick}
-          />
-          {isAdmin && (
-            <button
-              type="button"
-              aria-pressed={showInactive}
-              onClick={toggleInactive}
-              className={`shrink-0 ${chip(showInactive)}`}
-            >
-              {t("showInactive")}
-            </button>
-          )}
-          <FilterSearch label={t("search")} value={search} onChange={setSearch} />
-        </div>
-      </div>
+      {/* how many godowns are listed, then Filter (a godown, and Show inactive for the admin, in a popup) and the search
+          of the items */}
+      <ListBar
+        count={held.loading ? null : shown.length}
+        countLabel={t("countLabel", { count: shown.length })}
+        setCount={(godownPick ? 1 : 0) + (showInactive ? 1 : 0)}
+        onClear={() => {
+          setGodownPick(null);
+          setShowInactive(false);
+        }}
+        showLabel={t("showCount", { count: shown.length })}
+        filters={
+          <>
+            <FilterPickRow
+              label={t("godown")}
+              allLabel={t("allGodowns")}
+              value={godownPick}
+              options={godownOptions}
+              onPick={setGodownPick}
+            />
+            {isAdmin && (
+              <FilterSwitchRow
+                label={t("showInactive")}
+                on={showInactive}
+                onFlip={() => toggleInactive()}
+              />
+            )}
+          </>
+        }
+        search={{ label: t("search"), value: search, onChange: setSearch }}
+      />
 
       {/* the godown tiles */}
       {held.loading ? (

@@ -4,16 +4,14 @@ import { CircleAlert, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { FilterMenu } from "~/components/ui/filter-menu";
-import { FilterSearch } from "~/components/ui/filter-search";
-import { ADD_BUTTON, FILTER_BAR, PAGE } from "~/components/ui/page-styles";
+import { FilterPickRow, FilterSwitchRow, ListBar } from "~/components/ui/list-bar";
+import { ADD_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { packLabel, titleCase } from "~/lib/format";
 import { useCategories } from "~/providers/categories";
 import { useProducts } from "~/providers/products";
 
 import { CategoryPie } from "../categories/category-pie";
-import { chip } from "../row-styles";
 import { NewProductSheet } from "./new-product-sheet";
 import { PriceCard } from "./price-card";
 import { ProductSheet } from "./product-sheet";
@@ -87,7 +85,10 @@ export function ProductsBoard() {
     <main className={`${PAGE} pb-16`}>
       {/* everything behind an open sheet or the price card is inert: no taps, focus or scrolling of tiles and filters; in
           History's narrower column, centred */}
-      <div inert={!!opened || adding || !!addingTo || !!priced} className="mx-auto w-full max-w-2xl">
+      <div
+        inert={!!opened || adding || !!addingTo || !!priced}
+        className="mx-auto w-full max-w-2xl"
+      >
         {/* the page's name, for screen readers only: the heading below says it visually */}
         <h1 className="sr-only">{t("title")}</h1>
 
@@ -98,45 +99,61 @@ export function ProductsBoard() {
             <CategoryPie />
           </div>
           <div className="flex flex-col gap-2 sm:flex-1">
-            <button type="button" onClick={() => setAdding(true)} className={cn(ADD_BUTTON, "sm:w-full")}>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={cn(ADD_BUTTON, "sm:w-full")}
+            >
               <Plus className="size-5" aria-hidden /> {t("add")}
             </button>
           </div>
         </div>
 
-        {/* the filters, under the header while the cards scroll: the category, then its sub-category (once one with some
-            is picked), Show inactive, then the search after them; on a phone they scroll sideways */}
-        <div className={`mt-3 ${FILTER_BAR}`}>
-          <div className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
-            <FilterMenu
-              label={t("category")}
-              allLabel={t("allCategories")}
-              value={categoryId}
-              options={(categories.categories ?? []).map((c) => ({ key: c.id, label: titleCase(c.name) }))}
-              onPick={(id) => {
-                setCategoryId(id);
-                setSubCategoryId(null);
-              }}
-            />
-            <FilterMenu
-              label={t("subCategory")}
-              allLabel={t("allSubCategories")}
-              value={subCategoryId}
-              options={subs.map((s) => ({ key: s.id, label: titleCase(s.name) }))}
-              onPick={setSubCategoryId}
-              disabled={subs.length === 0}
-            />
-            <button
-              type="button"
-              aria-pressed={showInactive}
-              onClick={() => setShowInactive((v) => !v)}
-              className={`shrink-0 ${chip(showInactive)}`}
-            >
-              {t("showInactive")}
-            </button>
-            <FilterSearch label={t("search")} value={typed} onChange={setTyped} maxLength={100} />
-          </div>
-        </div>
+        {/* how many are listed, then Filter (category, its sub-category, Show inactive in a popup) and the search */}
+        <ListBar
+          count={shown ? shown.length : null}
+          countLabel={t("countLabel", { count: shown?.length ?? 0 })}
+          setCount={(categoryId ? 1 : 0) + (subCategoryId ? 1 : 0) + (showInactive ? 1 : 0)}
+          onClear={() => {
+            setCategoryId(null);
+            setSubCategoryId(null);
+            setShowInactive(false);
+          }}
+          showLabel={t("showCount", { count: shown?.length ?? 0 })}
+          filters={
+            <>
+              <FilterPickRow
+                label={t("category")}
+                allLabel={t("allCategories")}
+                value={categoryId}
+                options={(categories.categories ?? []).map((c) => ({
+                  key: c.id,
+                  label: titleCase(c.name),
+                }))}
+                onPick={(id) => {
+                  setCategoryId(id);
+                  setSubCategoryId(null);
+                }}
+              />
+              {/* its sub-categories, once a category with some is picked */}
+              {subs.length > 0 && (
+                <FilterPickRow
+                  label={t("subCategory")}
+                  allLabel={t("allSubCategories")}
+                  value={subCategoryId}
+                  options={subs.map((s) => ({ key: s.id, label: titleCase(s.name) }))}
+                  onPick={setSubCategoryId}
+                />
+              )}
+              <FilterSwitchRow
+                label={t("showInactive")}
+                on={showInactive}
+                onFlip={setShowInactive}
+              />
+            </>
+          }
+          search={{ label: t("search"), value: typed, onChange: setTyped, maxLength: 100 }}
+        />
 
         {/* the tiles: as many of one size as fit (two on a phone), as a count's godown card lays its products, on an ivory
             card */}

@@ -4,12 +4,11 @@ import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FilterSearch } from "~/components/ui/filter-search";
-import { FILTER_BAR, PAGE } from "~/components/ui/page-styles";
+import { FilterSwitchRow, ListBar } from "~/components/ui/list-bar";
+import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { useCategories } from "~/providers/categories";
 
-import { chip } from "../row-styles";
 import { CategoryPie } from "./category-pie";
 import { CategoryPopup } from "./category-popup";
 import { CategoryRow } from "./category-row";
@@ -48,20 +47,18 @@ export function CategoriesBoard() {
         </div>
       </div>
 
-      {/* the filters: Show inactive, and the search beside it */}
-      <div className={`mt-3 ${FILTER_BAR}`}>
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={showInactive}
-            onClick={() => setShowInactive((v) => !v)}
-            className={`shrink-0 ${chip(showInactive)}`}
-          >
-            {t("showInactive")}
-          </button>
-          <FilterSearch label={t("search")} value={search} onChange={setSearch} />
-        </div>
-      </div>
+      {/* how many are listed, then Filter (Show inactive in a popup) and the search */}
+      <ListBar
+        count={shown ? shown.length : null}
+        countLabel={t("countLabel", { count: shown?.length ?? 0 })}
+        setCount={showInactive ? 1 : 0}
+        onClear={() => setShowInactive(false)}
+        showLabel={t("showCount", { count: shown?.length ?? 0 })}
+        filters={
+          <FilterSwitchRow label={t("showInactive")} on={showInactive} onFlip={setShowInactive} />
+        }
+        search={{ label: t("search"), value: search, onChange: setSearch }}
+      />
 
       {/* the list: loading, error, empty, or the categories (rows on phones, two tiles across from sm) */}
       {list.loading ? (

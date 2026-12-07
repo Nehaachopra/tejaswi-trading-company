@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { RouterOutputs } from "@repo/trpc/client";
 
-import { addSquare, ICON_BUTTON } from "~/components/ui/page-styles";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { initials, packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -151,7 +151,6 @@ export function TileTopForPrice({
   // a button floating on the photo's top-right corner
   photoButton?: React.ReactNode;
 }) {
-  const t = useTranslations("products.items");
   return (
     <>
       {/* the name, and the sub-category so two brands' packs are told apart */}

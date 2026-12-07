@@ -15,15 +15,18 @@ export function FilterSearch({
   value,
   onChange,
   maxLength = 50,
+  className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   maxLength?: number;
+  // a page's own fit (the list bar's: as tall as Filter, narrower on a phone)
+  className?: string;
 }) {
   const tc = useTranslations("common");
   return (
-    <label className={cn(SEARCH_BOX, "relative min-h-9 min-w-48 flex-1")}>
+    <label className={cn(SEARCH_BOX, "relative min-h-9 min-w-48 flex-1", className)}>
       <Search className="size-4 shrink-0 text-ivory/70" aria-hidden />
       {/* the name for screen readers; the box is relative so this hidden name stays inside the scrolling row */}
       <span className="sr-only">{label}</span>
