@@ -28,6 +28,7 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
     >
       {/* the name (the link stretched over the tile) with its tags */}
       <span className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="font-heading text-md font-bold">{godown.type === "office" ? t("office") : t("godown")}</span>
         <Link
           href={`/stock/${godown.godownId}`}
           className="min-w-0 truncate font-heading text-lg font-bold after:absolute after:inset-0 after:rounded-control"
@@ -35,7 +36,6 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
           {godown.godownName}
         </Link>
         {godown.isMain && <span className={GODOWN_TAG}>{t("main")}</span>}
-        {godown.type === "office" && <span className={GODOWN_TAG}>{t("office")}</span>}
         {godown.beingCounted && <span className={GODOWN_TAG}>{t("beingCounted")}</span>}
         {!isActive && <span className={GODOWN_TAG}>{t("inactive")}</span>}
       </span>

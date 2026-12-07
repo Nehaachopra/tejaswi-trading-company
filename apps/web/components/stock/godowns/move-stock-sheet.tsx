@@ -15,8 +15,9 @@ import type { RouterOutputs } from "@repo/trpc/client";
 
 import { productTitle } from "../../product/products/product-tile";
 import { fieldRow } from "../../transaction/shared/form-basics";
+import { PACK_TAG, ProductHead } from "../../transaction/shared/product-details-card";
 import { PickMenu } from "../pick-menu";
-import { type GodownProduct, ProductFace } from "./product-face";
+import type { GodownProduct } from "./product-face";
 
 type GodownCard = RouterOutputs["inventory"]["stock"]["byGodown"][number];
 type Pack = GodownProduct["packs"][number];
@@ -31,9 +32,10 @@ const REMARKS_MAX = 100;
 const box = (bad: boolean) =>
   cn("min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/50", fieldClass(bad));
 
-// move one pack size out of a godown, as a popup: the product as its card shows it (only this pack size), then From and
-// To side by side, then what's available and the quantity side by side (each a row, label left, value right) (the quantity never past what's available), then
-// the vehicle number and remarks as rows
+// move one pack size out of a godown, as a popup: the product as sale's product details card shows it (its pack chip,
+// then the photo with the name and category | sub-category), then rows, label left and value right: From, To (each
+// place named Godown or Office first), what's available, the quantity (never past what's available), the vehicle
+// number and remarks
 export function MoveStockSheet({
   start,
   cards,
@@ -83,6 +85,8 @@ export function MoveStockSheet({
   // where it can go: any other godown not being counted
   const receivers = cards.filter((c) => c.godownId !== from?.godownId && !c.beingCounted);
   const to = receivers.find((c) => c.godownId === toId);
+  // a place's name with what it is first ("Godown Peenya", "Office Hebbal")
+  const placeName = (c: GodownCard) => `${c.type === "office" ? tg("office") : tg("godown")} ${c.godownName}`;
 
   // what's missing or wrong (the quantity is cut at what's available as it's typed; it can still be over when someone
   // else moves some out meanwhile)
@@ -135,72 +139,73 @@ export function MoveStockSheet({
       {from && group && pack && (
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
-            {/* the product, as its card in the godown shows it, with only this pack size */}
-            <div className="flex min-w-0 flex-col gap-2.5 rounded-control border border-chestnut/20 p-2.5">
-              <ProductFace group={group} packs={[pack]} pack={pack} onSelect={() => undefined} />
+            {/* the product, as sale's product details card shows it: the pack chip, then the photo, name and category */}
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className={PACK_TAG}>{packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}</span>
+              <ProductHead group={group} pack={pack} />
             </div>
 
-            {/* From (the godown it was opened on) and To, side by side */}
-            <div className="grid grid-cols-2 items-start gap-x-4">
-              <div className={fieldRow}>
-                <span>{t("from")}</span>
-                <span className="flex min-h-11 items-center truncate text-base font-medium">
-                  {from.godownName}
-                </span>
-              </div>
-              <div className={fieldRow}>
-                <span>{t("to")}</span>
-                <PickMenu
-                  label={t("to")}
-                  current={to?.godownName ?? t("pick")}
-                  options={receivers.map((c) => ({ id: c.godownId, name: c.godownName }))}
-                  picked={toId}
-                  // (the list opens in place, pushing the rows below down, so the popup's edge never cuts it off)
-                  inFlow
-                  onPick={(id) => {
-                    setError(null);
-                    setToId(id);
-                  }}
-                  invalid={show("to")}
-                />
-                {show("to") && <FieldMessage className="mt-0">{t("errors.pickTo")}</FieldMessage>}
-              </div>
+            {/* From: the godown it was opened on */}
+            <div className={fieldRow}>
+              <span>{t("from")}</span>
+              <span className="flex min-h-11 min-w-0 items-center text-base font-medium">
+                <span className="truncate">{placeName(from)}</span>
+              </span>
             </div>
 
-            {/* what's available in From, and how many to move (cut at what's available as it's typed) */}
-            <div className="grid grid-cols-2 items-start gap-x-4">
-              <div className={fieldRow}>
-                <span>{t("available")}</span>
-                <span className="tabular flex min-h-11 items-center font-heading text-2xl font-bold">
-                  {pack.quantity.toLocaleString("en-IN")}
-                </span>
-              </div>
-              <label className={fieldRow}>
-                <span>{t("quantity")}</span>
-                <NumberInput
-                  value={quantity}
-                  maxDigits={7}
-                  onChange={(v) => {
-                    setError(null);
-                    setQuantity(v === "" ? "" : String(Math.min(Number(v), pack.quantity)));
-                  }}
-                  aria-invalid={show("quantity") || over || undefined}
-                  className={cn(box(show("quantity") || over), "tabular")}
-                />
-                {over ? (
-                  <FieldMessage className="mt-0">
-                    {t("errors.tooMany", {
-                      from: from.godownName,
-                      count: pack.quantity.toLocaleString("en-IN"),
-                    })}
-                  </FieldMessage>
-                ) : (
-                  show("quantity") && (
-                    <FieldMessage className="mt-0">{t("errors.quantity")}</FieldMessage>
-                  )
-                )}
-              </label>
+            {/* To: any other godown or office not being counted */}
+            <div className={fieldRow}>
+              <span>{t("to")}</span>
+              <PickMenu
+                label={t("to")}
+                current={to ? placeName(to) : t("pick")}
+                options={receivers.map((c) => ({ id: c.godownId, name: placeName(c) }))}
+                picked={toId}
+                // (the list opens in place, pushing the rows below down, so the popup's edge never cuts it off)
+                inFlow
+                onPick={(id) => {
+                  setError(null);
+                  setToId(id);
+                }}
+                invalid={show("to")}
+              />
+              {show("to") && <FieldMessage className="mt-0">{t("errors.pickTo")}</FieldMessage>}
             </div>
+
+            {/* what's available in From */}
+            <div className={fieldRow}>
+              <span>{t("available")}</span>
+              <span className="tabular flex min-h-11 items-center text-base font-medium">
+                {pack.quantity.toLocaleString("en-IN")}
+              </span>
+            </div>
+
+            {/* how many to move (cut at what's available as it's typed) */}
+            <label className={fieldRow}>
+              <span>{t("quantity")}</span>
+              <NumberInput
+                value={quantity}
+                maxDigits={7}
+                onChange={(v) => {
+                  setError(null);
+                  setQuantity(v === "" ? "" : String(Math.min(Number(v), pack.quantity)));
+                }}
+                aria-invalid={show("quantity") || over || undefined}
+                className={cn(box(show("quantity") || over), "tabular")}
+              />
+              {over ? (
+                <FieldMessage className="mt-0">
+                  {t("errors.tooMany", {
+                    from: from.godownName,
+                    count: pack.quantity.toLocaleString("en-IN"),
+                  })}
+                </FieldMessage>
+              ) : (
+                show("quantity") && (
+                  <FieldMessage className="mt-0">{t("errors.quantity")}</FieldMessage>
+                )
+              )}
+            </label>
 
             {/* vehicle number and remarks, both optional, as rows */}
             <label className={fieldRow}>

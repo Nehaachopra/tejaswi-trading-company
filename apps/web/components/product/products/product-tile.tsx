@@ -9,7 +9,7 @@ import { addSquare, ICON_BUTTON } from "~/components/ui/page-styles";
 import { initials, packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { PackChips } from "./pack-chips";
+import { type PackChip, PackChips } from "./pack-chips";
 
 export type ProductGroup = RouterOutputs["inventory"]["product"]["list"][number];
 export type Pack = ProductGroup["packs"][number];
@@ -19,8 +19,11 @@ export const productTitle = (group: Pick<ProductGroup, "brand" | "name">) =>
   titleCase([group.brand, group.name].filter(Boolean).join(" "));
 
 // the photo for one pack size: only its own, never another pack size's; none until the admin adds one
-export const packImage = (group: ProductGroup, pack: ProductGroup["packs"][number]) =>
-  pack.imageUrl;
+export const packImage = (_group: unknown, pack: { imageUrl: string | null }) => pack.imageUrl;
+
+// what the card's top half needs: a product's or a godown's product (their pack sizes with a photo each)
+type TilePack = PackChip & { imageUrl: string | null };
+type TileGroup = Pick<ProductGroup, "brand" | "name" | "categoryName" | "subCategoryName"> & { packs: TilePack[] };
 
 // a product photo, whole: a wide or tall one keeps its shape inside the tinted square (never cropped); until one is
 // uploaded, its brand's initials
@@ -68,8 +71,8 @@ export function TileTop({
 }: {
   // the + after the pack sizes (the product's card): opens Add product for this product
   onAdd?: () => void;
-  group: ProductGroup;
-  pack: Pack;
+  group: TileGroup;
+  pack: TilePack;
   onPack: (productId: string) => void;
   onChestnut?: boolean;
   short?: boolean;

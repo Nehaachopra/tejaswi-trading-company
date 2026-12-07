@@ -15,8 +15,7 @@ type Pack = GodownProduct["packs"][number];
 
 // a product in a godown, as its card shows it: the pack sizes on top (scrolling sideways when they overflow), then one
 // row: the image, the name and category | sub-category, and the picked pack size's quantity with the word Quantity
-// under it. A godown's product card puts Move right of the pack sizes; the Move popup shows it with just the pack size
-// being moved
+// under it. The Move popup shows it with just the pack size being moved
 export function ProductFace({
   group,
   packs,
@@ -29,10 +28,29 @@ export function ProductFace({
   packs: Pack[];
   pack: Pack;
   onSelect: (productId: string) => void;
-  // shown right of the pack sizes (the card's Move)
+  // shown right of the pack sizes
   action?: ReactNode;
 }) {
   const t = useTranslations("stock.godowns");
+
+  // the name (brand first), and category | sub-category under it
+  const details = (
+    <div className="min-w-0">
+      <p
+        className="truncate font-heading text-base font-bold leading-6"
+        title={productTitle(group)}
+      >
+        {productTitle(group)}
+      </p>
+      <p
+        className="truncate text-xs text-chestnut/70"
+        title={`${titleCase(group.categoryName)} | ${titleCase(group.subCategoryName)}`}
+      >
+        {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
+      </p>
+    </div>
+  );
+
   return (
     <>
       {/* pack sizes, the action on their right */}
@@ -51,20 +69,7 @@ export function ProductFace({
           imageUrl={pack.imageUrl}
           className="col-start-1 row-start-1 size-20 shrink-0 [&_span]:text-2xl"
         />
-        <div className="col-start-2 row-start-1 min-w-0">
-          <p
-            className="truncate font-heading text-base font-bold leading-6"
-            title={productTitle(group)}
-          >
-            {productTitle(group)}
-          </p>
-          <p
-            className="truncate text-xs text-chestnut/70"
-            title={`${titleCase(group.categoryName)} | ${titleCase(group.subCategoryName)}`}
-          >
-            {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
-          </p>
-        </div>
+        <div className="col-start-2 row-start-1 min-w-0">{details}</div>
         <p className="col-start-3 row-start-1 flex flex-col items-end">
           <span className="tabular font-heading text-2xl font-bold leading-8">
             {pack.quantity.toLocaleString("en-IN")}

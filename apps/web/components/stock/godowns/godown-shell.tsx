@@ -45,7 +45,7 @@ export function GodownShell({
   stickTop: "top-16" | "top-[7.25rem]";
   // shown in the body when it holds nothing
   empty?: string;
-  // the products' grid: one to a row on a phone and two from sm (the Stock page), or as many cards of one size as fit
+  // the products' grid: two to a row on a phone, four on a desktop (a godown's page), or as many cards of one size as fit
   // (a count's day: the same card at every width)
   grid?: "stock" | "fixed";
   children: ReactNode;
@@ -84,13 +84,15 @@ export function GodownShell({
             {tags}
           </span>
           <span className="flex gap-4 text-sm">
-            <span>
-              <b className="tabular">{items.toLocaleString("en-IN")}</b>{" "}
-              {t("items", { count: items })}
+            <span className="flex items-baseline gap-2">
+              <span className="opacity-70">{t("items", { count: items })}</span>
+              <span className="tabular font-semibold">{items.toLocaleString("en-IN")}</span>
             </span>
+            
             {quantity !== undefined && (
-              <span>
-                <b className="tabular">{quantity.toLocaleString("en-IN")}</b> {t("quantity")}
+              <span className="flex items-baseline gap-2">
+                <span className="opacity-70">{t("quantity")}</span>
+                <span className="tabular font-semibold">{quantity.toLocaleString("en-IN")}</span>
               </span>
             )}
           </span>
@@ -123,7 +125,7 @@ export function GodownShell({
               className={
                 grid === "fixed"
                   ? "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
-                  : "grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  : "grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
               }
             >
               {children}

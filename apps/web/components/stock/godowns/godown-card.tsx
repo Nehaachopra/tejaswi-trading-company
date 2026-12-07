@@ -1,18 +1,23 @@
 "use client";
 
-import { ArrowRightLeft, Pencil } from "lucide-react";
+import { ArrowRightLeft, Pencil, Wheat } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import { SackIcon } from "~/components/ui/icons/sack-icon";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
+import { packLabel } from "~/lib/format";
 import type { RouterOutputs } from "@repo/trpc/client";
 
+import { productTitle, TileTop } from "../../product/products/product-tile";
+
 import { GODOWN_TAG, GodownShell } from "./godown-shell";
-import { type GodownProduct, ProductFace } from "./product-face";
+import type { GodownProduct } from "./product-face";
 
 type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
 
-// one product inside a godown: its face (pack sizes, then the image, name and quantity) with Move for the picked pack
-// size right of the pack sizes
+// one product inside a godown, a copy of its card on Products: pack sizes on top, the name and category |
+// sub-category, the photo, then the picked pack size's quantity with Move beside it (where Products has price + pencil)
 function GodownProductCard({
   group,
   canMove,
@@ -24,28 +29,35 @@ function GodownProductCard({
 }) {
   const t = useTranslations("stock.godowns");
   const [selected, setSelected] = useState(group.packs[0]!.productId);
-  const pack = group.packs.find((p) => p.productId === selected) ?? group.packs[0]!;
+  // every pack size in a godown is in use, so no chip is dashed
+  const shown = useMemo(() => ({ ...group, packs: group.packs.map((p) => ({ ...p, isActive: true })) }), [group]);
+  const pack = shown.packs.find((p) => p.productId === selected) ?? shown.packs[0]!;
+  const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
   return (
-    <li className="flex min-w-0 flex-col gap-2.5 rounded-control border border-chestnut/20 p-2.5">
-      <ProductFace
-        group={group}
-        packs={group.packs}
-        pack={pack}
-        onSelect={setSelected}
-        action={
-          // Move for the picked pack size, right of the pack sizes
-          canMove && (
-            <button
-              type="button"
-              onClick={() => onMove(pack.productId)}
-              className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-control border border-chestnut/50 px-2.5 text-sm font-medium hover:border-chestnut"
-            >
-              <ArrowRightLeft className="size-4" aria-hidden /> {t("moveThis")}
-            </button>
-          )
-        }
-      />
+    <li className="on-ivory flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/20 p-2.5">
+      <TileTop group={shown} pack={pack} onPack={setSelected} />
+
+      {/* the picked pack size's quantity behind a sack, and Move for it */}
+      <div className="flex items-center justify-center gap-2">
+        <div className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-lg bg-chestnut py-1 tabular font-heading text-xl font-semibold text-ivory">
+          {/* a sack before the count, as ₹ comes before a price */}
+          <Wheat className="size-1 shrink-0" />
+          {pack.quantity.toLocaleString("en-IN")}
+        </div>
+        {canMove && (
+          <button
+            type="button"
+            onClick={() => onMove(pack.productId)}
+            aria-haspopup="dialog"
+            aria-label={`${t("moveThis")}: ${name}`}
+            title={t("moveThis")}
+            className={`${ICON_BUTTON} p-2`}
+          >
+            <ArrowRightLeft className="size-4" aria-hidden />
+          </button>
+        )}
+      </div>
     </li>
   );
 }

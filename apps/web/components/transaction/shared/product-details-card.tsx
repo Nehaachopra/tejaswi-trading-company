@@ -14,6 +14,31 @@ import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../
 import { type FigureRow, FiguresTable } from "./figures-table";
 import { GodownStepper, SackMeter } from "./pack-parts";
 
+// the picked pack size's chip, as the card's top shows it
+export const PACK_TAG =
+  "tabular inline-flex min-h-8 w-fit items-center rounded-control border border-chestnut bg-chestnut px-2.5 text-xs font-semibold text-ivory";
+
+// the photo on the left, the name and category | sub-category beside it (the card's, and the Move stock popup's)
+export function ProductHead({
+  group,
+  pack,
+}: {
+  group: Pick<ProductGroup, "brand" | "name" | "categoryName" | "subCategoryName">;
+  pack: { imageUrl: string | null };
+}) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+      <ProductImage group={group} imageUrl={pack.imageUrl} className="size-24 shrink-0 [&_span]:text-2xl" />
+      <div className="min-w-0">
+        <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>
+        <p className="truncate text-xs opacity-70">
+          {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // a godown as the card lists it: its name, how many of this pack size it holds now, and whether it's being counted
 export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
 
@@ -146,7 +171,7 @@ export function ProductDetailsCard({
         >
           {/* pack chip on top; on the right, for one that can come out a bin, then ✕ */}
           <div className="flex justify-between">
-            <span className="tabular inline-flex min-h-8 w-fit items-center rounded-control border border-chestnut bg-chestnut px-2.5 text-xs font-semibold text-ivory">
+            <span className={PACK_TAG}>
               {packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}
             </span>
             <span className="flex items-center">
@@ -170,16 +195,7 @@ export function ProductDetailsCard({
             </span>
           </div>
 
-          {/* the photo on the left, the name and category | sub-category beside it */}
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <ProductImage group={group} imageUrl={pack.imageUrl} className="size-24 shrink-0 [&_span]:text-2xl" />
-            <div className="min-w-0">
-              <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>
-              <p className="truncate text-xs opacity-70">
-                {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
-              </p>
-            </div>
-          </div>
+          <ProductHead group={group} pack={pack} />
 
           {/* the second step: ‹ back, then its body */}
           {second && onSecond && (
