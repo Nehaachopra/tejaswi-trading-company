@@ -99,7 +99,8 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
   const t = useTranslations("orders");
   const tl = useTranslations("orders.list");
   const locale = useLocale();
-  const [status, setStatus] = useState<Status | null>(null);
+  // pending orders first shown; Clear shows them all
+  const [status, setStatus] = useState<Status | null>("pending");
   const [range, setRange] = useState<Range | null>(null);
   const [picked, setPicked] = useState({ from: "", to: "" });
   // the town of who it's with (their default address, or the one kept on a sale order)
@@ -250,6 +251,8 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                 className={cn(
                   "on-ivory relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut",
                   o.status === "cancelled" && "opacity-65",
+                  // a pending order: the summary ticket's zigzag along its bottom
+                  o.status === "pending" && "ticket-bottom",
                 )}
               >
                 {/* the day it was ordered then its number (smaller than who it's with, muted), and its status with its sign:

@@ -442,8 +442,16 @@ input.font-heading {
   background: linear-gradient(rgb(46 22 13 / 0.35), rgb(46 22 13 / 0));
   pointer-events: none;
 }
+/* a card with only the ticket's bottom edge (a pending order): square bottom corners, the same teeth under it */
+.ticket-bottom {
+  position: relative;
+  margin-bottom: 10px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
 /* each tooth 28px wide, hanging 10px */
-.ticket-paper::after {
+.ticket-paper::after,
+.ticket-bottom::after {
   content: "";
   position: absolute;
   left: 0;

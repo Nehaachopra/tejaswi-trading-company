@@ -632,7 +632,20 @@
         "added": "ಸೇರಿಸಲಾಗಿದೆ",
         "cancelGodown": "ಎಣಿಕೆ ಮರುಹೊಂದಿಸಿ",
         "cancelGodownTitle": "{godown} ಎಣಿಕೆ ಮರುಹೊಂದಿಸಬೇಕೆ?",
-        "cancelGodownBody": "ಇದರ ಎಣಿಕೆ ಅಳಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಮಾರಾಟಕ್ಕೆ ಮತ್ತೆ ತೆರೆಯುತ್ತದೆ."
+        "cancelGodownBody": "ಇದರ ಎಣಿಕೆ ಅಳಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಮಾರಾಟಕ್ಕೆ ಮತ್ತೆ ತೆರೆಯುತ್ತದೆ.",
+        "bar": {
+          "status": "ಸ್ಥಿತಿ",
+          "allStatus": "ಎಲ್ಲಾ",
+          "notStarted": "ಇನ್ನೂ ಎಣಿಸಿಲ್ಲ",
+          "place": "ಗೋದಾಮು ಅಥವಾ ಕಚೇರಿ",
+          "allPlaces": "ಎಲ್ಲಾ",
+          "godown": "ಗೋದಾಮು",
+          "office": "ಕಚೇರಿ",
+          "search": "ಗೋದಾಮು ಹುಡುಕಿ",
+          "noMatch": "ಯಾವ ಗೋದಾಮೂ ಸಿಗಲಿಲ್ಲ.",
+          "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}",
+          "showCount": "{count} {count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳನ್ನು}} ತೋರಿಸಿ"
+        }
       },
       "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ",
       "partialMatched": "ಭಾಗಶಃ ಎಣಿಕೆ, ಹೊಂದಿಕೆಯಾಗಿದೆ",

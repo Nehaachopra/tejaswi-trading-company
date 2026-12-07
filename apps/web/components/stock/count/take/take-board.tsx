@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { FilterPickRow, ListBar } from "~/components/ui/list-bar";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { PAGE } from "~/components/ui/page-styles";
 import { toast } from "~/components/ui/toast";
@@ -15,8 +16,10 @@ import { useCountActions, useTakeCount } from "~/providers/stock-count";
 import { countError } from "./count-error";
 import { TakeGodownCard } from "./take-godown";
 
+type Status = "not_started" | "counting" | "submitted";
+
 // /stock/count/take: counting today, in History's centred column: back to the calendar, today's progress (godowns
-// counted of all) with Reset count under it once begun, then a tile per godown as on the Stock page, each opening its
+// counted of all) with Reset count under it once begun, then the count, Filter and search bar, then a tile per godown as on the Stock page, each opening its
 // own counting page
 export function TakeCountBoard() {
   const t = useTranslations("stock.count.take");
@@ -29,6 +32,19 @@ export function TakeCountBoard() {
   const total = take?.godowns.length ?? 0;
   const counted = take?.godowns.filter((g) => g.status === "submitted").length ?? 0;
   const share = total > 0 ? Math.round((counted / total) * 100) : 0;
+
+  // the filters (its count status, godown or office) and the search of the godowns' names
+  const tb = useTranslations("stock.count.take.bar");
+  const [status, setStatus] = useState<Status | null>(null);
+  const [place, setPlace] = useState<"godown" | "office" | null>(null);
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const shown = (take?.godowns ?? []).filter(
+    (g) =>
+      (status === null || g.status === status) &&
+      (place === null || g.type === place) &&
+      (query === "" || g.godownName.toLowerCase().includes(query)),
+  );
 
   return (
     <main className={`${PAGE} pb-16`}>
@@ -86,12 +102,54 @@ export function TakeCountBoard() {
               )}
             </section>
 
+            {/* how many godowns are listed, then Filter (count status, godown or office, in a popup) and the search */}
+            <ListBar
+              count={shown.length}
+              countLabel={tb("countLabel", { count: shown.length })}
+              setCount={(status ? 1 : 0) + (place ? 1 : 0)}
+              onClear={() => {
+                setStatus(null);
+                setPlace(null);
+              }}
+              showLabel={tb("showCount", { count: shown.length })}
+              filters={
+                <>
+                  <FilterPickRow
+                    label={tb("status")}
+                    allLabel={tb("allStatus")}
+                    value={status}
+                    options={[
+                      { key: "not_started" as const, label: tb("notStarted") },
+                      { key: "counting" as const, label: t("statusCounting") },
+                      { key: "submitted" as const, label: t("statusCounted") },
+                    ]}
+                    onPick={setStatus}
+                  />
+                  <FilterPickRow
+                    label={tb("place")}
+                    allLabel={tb("allPlaces")}
+                    value={place}
+                    options={[
+                      { key: "godown" as const, label: tb("godown") },
+                      { key: "office" as const, label: tb("office") },
+                    ]}
+                    onPick={setPlace}
+                  />
+                </>
+              }
+              search={{ label: tb("search"), value: search, onChange: setSearch }}
+            />
+
             {/* a tile per godown, as the Stock page's godown tiles */}
-            <ul className="mt-1 grid w-full gap-3 sm:grid-cols-2">
-              {take.godowns.map((g) => (
-                <TakeGodownCard key={g.godownId} godown={g} />
-              ))}
-            </ul>
+            {shown.length === 0 ? (
+              <p className="mt-12 text-center text-ivory/70">{tb("noMatch")}</p>
+            ) : (
+              <ul className="mt-1 grid w-full gap-3 sm:grid-cols-2">
+                {shown.map((g) => (
+                  <TakeGodownCard key={g.godownId} godown={g} />
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>

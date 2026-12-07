@@ -632,7 +632,20 @@
         "added": "Added",
         "cancelGodown": "Reset count",
         "cancelGodownTitle": "Reset the count of {godown}?",
-        "cancelGodownBody": "Its counts get wiped and it opens for sales again."
+        "cancelGodownBody": "Its counts get wiped and it opens for sales again.",
+        "bar": {
+          "status": "Status",
+          "allStatus": "All",
+          "notStarted": "Not counted yet",
+          "place": "Godown or office",
+          "allPlaces": "All",
+          "godown": "Godown",
+          "office": "Office",
+          "search": "Search godowns",
+          "noMatch": "No godown matches.",
+          "countLabel": "{count, plural, one {Godown} other {Godowns}}",
+          "showCount": "Show {count, plural, one {# godown} other {# godowns}}"
+        }
       },
       "partial": "some godowns not counted",
       "partialMatched": "Partially counted and matched",

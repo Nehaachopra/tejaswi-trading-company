@@ -8,14 +8,13 @@ import { FilterSearch } from "~/components/ui/filter-search";
 import { FILTER_BAR } from "~/components/ui/page-styles";
 import { Sheet } from "~/components/ui/sheet";
 import { Switch } from "~/components/ui/switch";
-import { cn } from "~/lib/utils";
 
 import { PickMenu } from "../stock/pick-menu";
 import { fieldRow } from "../transaction/shared/form-basics";
 
 // a list page's bar, under the header while the list scrolls (Stock, Orders, Categories, Products): how many are listed
 // on the left, a big number with its word; Filter and the search on the right. Filter opens every filter in one popup
-// (a row each, label left, box right) with Clear and Show N; once any is set the button turns ivory with how many
+// (a row each, label left, box right) with Clear and Show N; once any is set, how many shows on it in an ivory badge (the button itself stays as it is)
 export function ListBar({
   count,
   countLabel,
@@ -52,24 +51,19 @@ export function ListBar({
           <span className="text-sm font-semibold text-ivory/80">{countLabel}</span>
         </p>
 
-        {/* Filter (ivory with how many once any is set), then the search filling the rest */}
+        {/* Filter (an ivory badge with how many once any is set), then the search filling the rest */}
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           {filters && (
             <button
               type="button"
               onClick={() => setOpen(true)}
               aria-haspopup="dialog"
-              className={cn(
-                "flex min-h-10 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors",
-                setCount > 0
-                  ? "border-ivory bg-ivory font-semibold text-chestnut"
-                  : "border-ivory/40 hover:border-ivory/70",
-              )}
+              className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-control border border-ivory/40 px-3 text-sm font-medium transition-colors hover:border-ivory/70"
             >
               <SlidersHorizontal className="size-4" aria-hidden />
               {t("filter")}
               {setCount > 0 && (
-                <span className="tabular grid min-w-5 place-items-center rounded-[6px] bg-chestnut px-1 text-xs text-ivory">
+                <span className="tabular grid min-w-5 place-items-center rounded-[6px] bg-ivory px-1 text-xs font-semibold text-chestnut">
                   <span className="sr-only">{t("filtersSet", { count: setCount })}</span>
                   <span aria-hidden>{setCount}</span>
                 </span>

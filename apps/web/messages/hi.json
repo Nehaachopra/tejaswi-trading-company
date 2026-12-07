@@ -632,7 +632,20 @@
         "added": "जोड़ा गया",
         "cancelGodown": "गिनती रीसेट करें",
         "cancelGodownTitle": "{godown} की गिनती रीसेट करें?",
-        "cancelGodownBody": "इसकी गिनती मिट जाएगी और यह फिर से बिक्री के लिए खुल जाएगा।"
+        "cancelGodownBody": "इसकी गिनती मिट जाएगी और यह फिर से बिक्री के लिए खुल जाएगा।",
+        "bar": {
+          "status": "स्थिति",
+          "allStatus": "सभी",
+          "notStarted": "अभी गिना नहीं",
+          "place": "गोदाम या ऑफ़िस",
+          "allPlaces": "सभी",
+          "godown": "गोदाम",
+          "office": "ऑफ़िस",
+          "search": "गोदाम खोजें",
+          "noMatch": "कोई गोदाम नहीं मिला।",
+          "countLabel": "गोदाम",
+          "showCount": "{count} गोदाम दिखाएँ"
+        }
       },
       "partial": "कुछ गोदाम नहीं गिने गए",
       "partialMatched": "आंशिक गिनती, मिलान हुआ",
