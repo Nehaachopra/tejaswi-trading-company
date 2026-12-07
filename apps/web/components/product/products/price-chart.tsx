@@ -11,6 +11,12 @@ import { usePriceHistory } from "~/providers/products";
 const W = 160;
 const H = 80;
 const PAD = { top: 8, right: 8, bottom: 16, left: 8 };
+// with a ₹ scale, the room on the left for its figures
+const AXIS = 30;
+
+// a figure on the ₹ scale: whole rupees, or with paise when the range is too narrow to tell them apart
+const axisFigure = (v: number, range: number) =>
+  `₹${v.toLocaleString("en-IN", { maximumFractionDigits: range < 3 ? 2 : 0 })}`;
 
 // a smooth line through the points that never overshoots them (monotone cubic, Fritsch–Carlson),
 // so a price that only went up never dips on the way
@@ -51,6 +57,7 @@ export function PriceChart({ productId }: { productId: string }) {
       least={2}
       empty={t("empty")}
       summary={(price) => t("summary", { price })}
+      yAxis
     />
   );
 }
@@ -63,7 +70,10 @@ export function HistoryChart({
   least = 1,
   empty,
   summary,
+  yAxis = false,
 }: {
+  // a ₹ scale on the left (three figures with faint lines across), to gauge the prices against
+  yAxis?: boolean;
   pending: boolean;
   points: { at: string; value: number }[];
   least?: number;
@@ -102,10 +112,12 @@ export function HistoryChart({
   const pad = (Math.max(...values) - Math.min(...values)) * 0.15 || Math.max(...values) * 0.1 || 1;
   const lo = Math.max(0, Math.min(...values) - pad);
   const hi = Math.max(...values) + pad;
+  // with the ₹ scale, the line starts after its figures
+  const left = yAxis ? AXIS : PAD.left;
   const x = (i: number) =>
     pts.length === 1
-      ? (PAD.left + W - PAD.right) / 2
-      : PAD.left + (i * (W - PAD.left - PAD.right)) / (pts.length - 1);
+      ? (left + W - PAD.right) / 2
+      : left + (i * (W - left - PAD.right)) / (pts.length - 1);
   const y = (v: number) => PAD.top + (1 - (v - lo) / (hi - lo)) * (H - PAD.top - PAD.bottom);
 
   // the line through the prices, and the same line closed down to the base for the fade
@@ -146,7 +158,32 @@ export function HistoryChart({
             </mask>
           )}
         </defs>
-        <line x1={PAD.left} x2={W - PAD.right} y1={base} y2={base} className="stroke-chestnut/15" />
+        <line x1={left} x2={W - PAD.right} y1={base} y2={base} className="stroke-chestnut/15" />
+        {/* the ₹ scale: the lowest, middle and highest of the range, each with a faint dashed line across */}
+        {yAxis &&
+          [lo, (lo + hi) / 2, hi].map((v, i) => (
+            <g key={i}>
+              {i > 0 && (
+                <line
+                  x1={left}
+                  x2={W - PAD.right}
+                  y1={y(v)}
+                  y2={y(v)}
+                  strokeDasharray="2 2"
+                  className="stroke-chestnut/15"
+                />
+              )}
+              <text
+                x={left - 3}
+                y={y(v)}
+                textAnchor="end"
+                dominantBaseline="middle"
+                className="tabular fill-chestnut/60 text-[6.5px] font-medium"
+              >
+                {axisFigure(v, hi - lo)}
+              </text>
+            </g>
+          ))}
         {/* the first and last dates only */}
         {last === 0 ? (
           <text

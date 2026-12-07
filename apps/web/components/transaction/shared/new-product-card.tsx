@@ -13,6 +13,7 @@ import { RequiredMark } from "~/components/ui/required-mark";
 import { toast } from "~/components/ui/toast";
 import { packLabel, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { useNewCategories } from "~/providers/categories";
 import { useProductActions, useProducts } from "~/providers/products";
 
 import { categoryError } from "../../product/categories/category-errors";
@@ -69,6 +70,7 @@ export function NewProductCard({
   const t = useTranslations("products.items");
   const to = useTranslations("orders");
   const { create, refreshProducts } = useProductActions();
+  const resolveCategories = useNewCategories();
   // every product, inactive too: for the usual GST % and the look-alike warning
   const all = useProducts({ includeInactive: true }, open);
 
@@ -142,11 +144,14 @@ export function NewProductCard({
     setTried(true);
     setServerError(null);
     if (!ok) return;
+    // a new category or sub-category typed is made first; removed again if the product's save fails
+    let newOnes: Awaited<ReturnType<typeof resolveCategories>> | null = null;
     try {
+      newOnes = await resolveCategories(categoryId!, subCategoryId!);
       const created = await create.mutateAsync({
         fromPurchase: true,
-        categoryId: categoryId!,
-        subCategoryId: subCategoryId!,
+        categoryId: newOnes.categoryId,
+        subCategoryId: newOnes.subCategoryId,
         brand,
         packs: [{ packSizeCode: unit, packSize: Number(packSize), packCount: Number(packCount), gstPercent: Number(gst) }],
       });
@@ -158,6 +163,7 @@ export function NewProductCard({
       onClose();
       if (made) onCreated(made.productId);
     } catch (err) {
+      await newOnes?.undo();
       const key = categoryError(err);
       setServerError(
         t(

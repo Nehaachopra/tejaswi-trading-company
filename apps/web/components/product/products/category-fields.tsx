@@ -3,27 +3,25 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { fieldClass } from "~/components/ui/card-form";
+import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
 import { RequiredMark } from "~/components/ui/required-mark";
-import { Spinner } from "~/components/ui/icons/spinner";
+import { Sheet } from "~/components/ui/sheet";
 import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import {
-  useCategories,
-  useCategoryActions,
-  useCategoryCache,
-  useSubCategoryActions,
-} from "~/providers/categories";
+import { isNewName, newName, newNameId, useCategories } from "~/providers/categories";
 
+import { fieldRow } from "../../transaction/shared/form-basics";
 import { PlacePicker } from "../../transaction/shared/place-picker";
-import { categoryError } from "../categories/category-errors";
 
 // a category's or sub-category's name, as the categories tables take it
 const NAME_MAX = 50;
 
 // Category, then its sub-categories (shown once a category is picked), each an accordion as Paid from: every choice
-// open as a row until one is picked, then collapsed to it with ▾; the last row, + New, opens a name box with Add
+// open as a row until one is picked, then collapsed to it with ▾; the last row, + Category / + Sub-category, opens a
+// popup card with the name. A new one isn't saved here: it's picked as `new:<name>` and made only when the product
+// is saved (useNewCategories), so a form left unsaved leaves no empty category behind. A new category opens the
+// sub-category's popup next, as it has none yet
 export function CategoryFields({
   categoryId,
   subCategoryId,
@@ -43,172 +41,180 @@ export function CategoryFields({
   pickEnd?: boolean;
 }) {
   const t = useTranslations("products.items");
-  const cache = useCategoryCache();
-  const categories = useCategories(false);
-  const { create: createCategory } = useCategoryActions();
-  const { create: createSub } = useSubCategoryActions();
+  const categories = useCategories(true);
   const [adding, setAdding] = useState<"category" | "sub" | null>(null);
 
-  // none at all yet (once the list has loaded): the first is typed straight in
-  const noCategories = categories.categories?.length === 0;
+  // the active categories, and the new one typed (not saved yet) as a choice too
+  const active = (categories.categories ?? []).filter((c) => c.isActive);
+  const categoryPlaces = active.map((c) => ({ id: c.id, name: titleCase(c.name), disabled: false }));
+  if (categoryId && isNewName(categoryId))
+    categoryPlaces.push({ id: categoryId, name: titleCase(newName(categoryId)), disabled: false });
 
-  // the picked category's sub-categories
-  const category = categories.categories?.find((c) => c.id === categoryId);
-  const subs = category?.subCategories ?? [];
+  // the picked category's active sub-categories (a new category has none yet), and a new one typed
+  const category = active.find((c) => c.id === categoryId);
+  const subPlaces = (category?.subCategories ?? [])
+    .filter((s) => s.isActive)
+    .map((s) => ({ id: s.id, name: titleCase(s.name), disabled: false }));
+  if (subCategoryId && isNewName(subCategoryId))
+    subPlaces.push({ id: subCategoryId, name: titleCase(newName(subCategoryId)), disabled: false });
 
-  // a new category is picked once added, with no sub-category yet, so the sub-category's name box and Add open at
-  // once; a new sub-category is picked once added
-  async function addCategory(name: string) {
-    const created = await createCategory.mutateAsync({ name });
-    await cache.refresh();
-    onChange({ categoryId: created.id, subCategoryId: null });
-    setAdding("sub");
-  }
-  async function addSub(name: string) {
-    const created = await createSub.mutateAsync({ categoryId: categoryId!, name });
-    await cache.refresh();
-    onChange({ subCategoryId: created.id });
-    setAdding(null);
-  }
+  // a name an active one already has can't be added again (a sub-category's within its category); an inactive one's
+  // can: saving switches that one back on
+  const takenCategory = (name: string) => active.some((c) => c.name === name);
+  const takenSub = (name: string) =>
+    !!category?.subCategories.some((s) => s.isActive && s.name === name);
 
   return (
     <>
-      {/* category; with none yet (the very first), only the name box and Add, no list and no + Category */}
+      {/* category: the list, then + Category */}
       <div className={labelClass}>
         <span>
           {t("category")}
           <RequiredMark />
         </span>
-        {!noCategories && (
-          <PlacePicker
-            label={t("category")}
-            places={(categories.categories ?? []).map((c) => ({
-              id: c.id,
-              name: titleCase(c.name),
-              disabled: false,
-            }))}
-            value={categoryId}
-            onPick={(id) => {
-              if (id !== categoryId) onChange({ categoryId: id, subCategoryId: null });
-              setAdding(null);
-            }}
-            invalid={categoryInvalid}
-            pickEnd={pickEnd}
-            // the + row's words: just what it adds
-            addLabel={t("category")}
-            onAdd={() => setAdding("category")}
-          />
-        )}
-        {(adding === "category" || noCategories) && (
-          <NameAdder
-            label={t("form.newCategory")}
-            errors="categories"
-            busy={createCategory.isPending}
-            onAdd={addCategory}
-          />
-        )}
+        <PlacePicker
+          label={t("category")}
+          places={categoryPlaces}
+          value={categoryId}
+          onPick={(id) => {
+            if (id !== categoryId) onChange({ categoryId: id, subCategoryId: null });
+          }}
+          invalid={categoryInvalid}
+          pickEnd={pickEnd}
+          // the + row's words: just what it adds
+          addLabel={t("category")}
+          onAdd={() => setAdding("category")}
+        />
       </div>
 
-      {/* its sub-categories, once a category is picked; a category with none yet (a new one) shows only the name box
-          and Add for its first, no list and no + Sub-category */}
+      {/* its sub-categories, once a category is picked: the list, then + Sub-category */}
       {categoryId && (
         <div className={labelClass}>
           <span>
             {t("subCategory")}
             <RequiredMark />
           </span>
-          {subs.length > 0 && (
-            <PlacePicker
-              label={t("subCategory")}
-              places={subs.map((s) => ({ id: s.id, name: titleCase(s.name), disabled: false }))}
-              value={subCategoryId}
-              onPick={(id) => {
-                onChange({ subCategoryId: id });
-                setAdding(null);
-              }}
-              invalid={subInvalid}
-              pickEnd={pickEnd}
-              addLabel={t("subCategory")}
-              onAdd={() => setAdding("sub")}
-            />
-          )}
-          {(adding === "sub" || subs.length === 0) && (
-            <NameAdder
-              label={t("form.newSubCategoryName")}
-              errors="subCategories"
-              busy={createSub.isPending}
-              onAdd={addSub}
-            />
-          )}
+          <PlacePicker
+            label={t("subCategory")}
+            places={subPlaces}
+            value={subCategoryId}
+            onPick={(id) => onChange({ subCategoryId: id })}
+            invalid={subInvalid}
+            pickEnd={pickEnd}
+            addLabel={t("subCategory")}
+            onAdd={() => setAdding("sub")}
+          />
         </div>
       )}
+
+      {/* the popups: a new category (then its first sub-category), or a new sub-category */}
+      <NamePopup
+        open={adding === "category"}
+        title={t("form.newCategory")}
+        errors="categories"
+        taken={takenCategory}
+        onClose={() => setAdding(null)}
+        onAdd={(name) => {
+          onChange({ categoryId: newNameId(name), subCategoryId: null });
+          setAdding("sub");
+        }}
+      />
+      <NamePopup
+        open={adding === "sub"}
+        title={t("form.newSubCategory")}
+        errors="subCategories"
+        taken={takenSub}
+        onClose={() => setAdding(null)}
+        onAdd={(name) => {
+          onChange({ subCategoryId: newNameId(name) });
+          setAdding(null);
+        }}
+      />
     </>
   );
 }
 
-// a name box with Add beside it; Enter adds too. What the server refuses shows under it, in the words of what's being
-// added (a category's or a sub-category's: a name already used says so, not a product's message)
-function NameAdder({
-  label,
+// a new category's or sub-category's name as a popup card: Name as a row (label left, box right), then Add. An empty
+// or already used name is said under the box, in the words of what's being added
+function NamePopup({
+  open,
+  title,
   errors,
-  busy,
+  taken,
+  onClose,
   onAdd,
 }: {
-  label: string;
+  open: boolean;
+  title: string;
   errors: "categories" | "subCategories";
-  busy: boolean;
-  onAdd: (name: string) => Promise<void>;
+  taken: (name: string) => boolean;
+  onClose: () => void;
+  onAdd: (name: string) => void;
 }) {
   const t = useTranslations("products.items");
-  const te = useTranslations(`products.${errors}.errors`);
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const te = useTranslations(`products.${errors}`);
+  return (
+    <Sheet popup open={open} title={title} closeLabel={t("close")} onClose={onClose}>
+      {/* (a fresh form each time it opens) */}
+      {open && <NameForm te={te} taken={taken} onAdd={onAdd} addLabel={t("form.add")} />}
+    </Sheet>
+  );
+}
 
-  async function add() {
-    const trimmed = name.trim();
-    if (trimmed === "" || busy) return;
-    setError(null);
-    try {
-      await onAdd(trimmed);
-    } catch (err) {
-      const key = categoryError(err);
-      setError(te(key === "takenInactive" ? "taken" : key));
-    }
+function NameForm({
+  te,
+  taken,
+  onAdd,
+  addLabel,
+}: {
+  te: ReturnType<typeof useTranslations>;
+  taken: (name: string) => boolean;
+  onAdd: (name: string) => void;
+  addLabel: string;
+}) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<"invalidName" | "taken" | null>(null);
+
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    // (this popup sits inside the product form in React's tree: without this, its submit would submit that one too)
+    e.stopPropagation();
+    const trimmed = name.trim().replace(/\s+/g, " ");
+    if (trimmed === "" || trimmed.length > NAME_MAX) return setError("invalidName");
+    if (taken(trimmed.toLowerCase())) return setError("taken");
+    onAdd(trimmed.toLowerCase());
   }
 
   return (
-    <>
-      <div className="flex gap-2">
-        <input
-          autoFocus
-          value={name}
-          maxLength={NAME_MAX}
-          onChange={(e) => setName(e.target.value.replace(/[^\p{L}\d &.'-]/gu, ""))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void add();
-            }
-          }}
-          placeholder={label}
-          aria-label={label}
-          className={cn(
-            "min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/50",
-            fieldClass(false),
-          )}
-        />
-        <button
-          type="button"
-          onClick={() => void add()}
-          disabled={name.trim() === "" || busy}
-          aria-busy={busy}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-control bg-chestnut px-4 text-sm font-semibold text-ivory disabled:not-aria-busy:opacity-40"
-        >
-          {busy && <Spinner />}
-          {t("form.add")}
-        </button>
+    <form onSubmit={add} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+        <label className={fieldRow}>
+          <span>
+            {te("nameLabel")}
+            <RequiredMark />
+          </span>
+          <input
+            autoFocus
+            value={name}
+            maxLength={NAME_MAX}
+            onChange={(e) => {
+              setName(e.target.value.replace(/[^\p{L}\d &.'-]/gu, ""));
+              setError(null);
+            }}
+            aria-invalid={error ? true : undefined}
+            className={cn(
+              "min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60",
+              fieldClass(!!error),
+            )}
+          />
+          {error && <FieldMessage className="mt-0">{te(`errors.${error}`)}</FieldMessage>}
+        </label>
       </div>
-      {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-    </>
+
+      {/* Add, always tappable */}
+      <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
+        <SubmitButton busy={false}>{addLabel}</SubmitButton>
+      </footer>
+    </form>
   );
 }

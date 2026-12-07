@@ -68,11 +68,7 @@ export function TileTop({
   phoneShort = false,
   photoButton,
   onAdd,
-  noPick = false,
 }: {
-  // no chip picked or filled (a category popup's product card, which only lists the pack sizes); the photo is the first
-  // pack size's
-  noPick?: boolean;
   // the + after the pack sizes (the product's card): opens Add product for this product
   onAdd?: () => void;
   group: TileGroup;
@@ -91,8 +87,8 @@ export function TileTop({
       {/* pack sizes, always on top */}
       <PackChips
         packs={group.packs}
-        selected={noPick ? "" : pack.productId}
-        onSelect={noPick ? () => undefined : onPack}
+        selected={pack.productId}
+        onSelect={onPack}
         label={t("packSizes")}
         onChestnut={onChestnut}
         // the + that adds a pack size stays put at the end while the chips scroll
@@ -210,18 +206,17 @@ export function ProductTile({
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
   return (
-    // active: ivory; inactive: no fill, an ivory border and ivory ink (like an inactive category)
+    // on the page's ivory card, as a godown's product card: a soft chestnut outline; inactive, dashed
     <li
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-control border border-ivory p-2.5",
-        active ? "on-ivory bg-ivory text-chestnut" : "text-ivory",
+        "flex min-w-0 flex-col gap-2 rounded-control border p-2.5",
+        active ? "border-chestnut/20" : "border-dashed border-chestnut/40",
       )}
     >
       <TileTop
         group={group}
         pack={pack}
         onPack={setSelected}
-        onChestnut={!active}
         onAdd={onAdd}
         photoButton={
           <button

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
-import { packLabel, rupees, titleCase } from "~/lib/format";
+import { packLabel, rupees } from "~/lib/format";
 import { asField, packPriceFromRate, parseAmount, rateFromPackPrice, unitsIn } from "~/lib/price";
 import { cn } from "~/lib/utils";
 import { useProductActions } from "~/providers/products";
@@ -17,13 +17,15 @@ import { FiguresTable, MoneyBox } from "../../transaction/shared/figures-table";
 import { categoryError } from "../categories/category-errors";
 import { PackChips } from "./pack-chips";
 import { PriceChart } from "./price-chart";
-import { type ProductGroup, ProductImage, productTitle } from "./product-tile";
+import { ProductHead } from "../../transaction/shared/product-details-card";
+import type { ProductGroup } from "./product-tile";
 
 // a read-only figure in a row's right column
 const figure = "tabular flex min-h-11 items-center justify-end text-base font-bold";
 
 // one product's card zoomed in over the dimmed page, to change one pack size's price. On top the pack size chips and
-// ✕, the name and the square photo (as on a sale's card), the last 5 prices, then four rows: Rate per unit and
+// ✕, the photo with brand | name and category | sub-category beside it (as the product details card), the last 5
+// prices with a ₹ scale on the left, then four rows: Rate per unit and
 // Price + GST (each fills in the other), the cost a pack, and the profit or loss that price makes (green or red).
 // Save price; a price below cost asks first. The ✕, a tap on the dim area or Escape closes it unsaved
 export function PriceCard({
@@ -145,14 +147,8 @@ export function PriceCard({
           </button>
         </div>
 
-        {/* the name, category | sub-category, then the square photo in the middle (as on a sale's card) */}
-        <div className="min-w-0">
-          <p className="wrap-break-word font-heading text-base font-bold leading-6">{productTitle(group)}</p>
-          <p className="truncate text-xs opacity-70">
-            {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
-          </p>
-        </div>
-        <ProductImage group={group} imageUrl={pack.imageUrl} className="size-40 self-center" />
+        {/* the photo on the left, brand | name and category | sub-category beside it (as the product details card) */}
+        <ProductHead group={group} pack={pack} />
 
         {/* the last 5 saved prices */}
         <PriceChart productId={pack.productId} />
@@ -164,7 +160,8 @@ export function PriceCard({
               {
                 key: "rate",
                 label: rateLabel,
-                input: <MoneyBox value={rate} maxDigits={6} label={rateLabel} onChange={typeRate} autoFocus />,
+                // no soft edge until it has the cursor
+                input: <MoneyBox value={rate} maxDigits={6} label={rateLabel} onChange={typeRate} autoFocus quiet />,
               },
               {
                 key: "price",
@@ -180,6 +177,8 @@ export function PriceCard({
               // what the price makes a pack over that cost, green, or under it, red, and as a share of the cost
               {
                 key: "profit",
+                // a line above it, under the figures it comes from
+                lineAbove: true,
                 label: loss ? t("loss") : t("profit"),
                 input: (
                   <span className={cn(figure, "flex-col items-end justify-center leading-tight", profit != null && (loss ? "text-danger" : "text-success"))}>

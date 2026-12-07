@@ -1,25 +1,18 @@
 "use client";
 
-import { Check, ChevronDown, CircleAlert, Plus, Search } from "lucide-react";
+import { CircleAlert, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import {
-  ADD_BUTTON,
-  addSquare,
-  FILTER_CONTROL,
-  FILTER_TRIGGER,
-  PAGE,
-  SEARCH_BOX,
-  SEARCH_INPUT,
-} from "~/components/ui/page-styles";
-import { ClearButton } from "~/components/ui/clear-button";
-import { Menu, MenuItem } from "~/components/ui/menu";
+import { FilterMenu } from "~/components/ui/filter-menu";
+import { FilterSearch } from "~/components/ui/filter-search";
+import { ADD_BUTTON, FILTER_BAR, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { packLabel, titleCase } from "~/lib/format";
 import { useCategories } from "~/providers/categories";
 import { useProducts } from "~/providers/products";
 
+import { CategoryPie } from "../categories/category-pie";
 import { chip } from "../row-styles";
 import { NewProductSheet } from "./new-product-sheet";
 import { PriceCard } from "./price-card";
@@ -30,7 +23,6 @@ import { cn } from "~/lib/utils";
 // every product as a tile, filtered by category and sub-category
 export function ProductsBoard() {
   const t = useTranslations("products.items");
-  const tc = useTranslations("common");
 
   // the filters: a category, then one of its sub-categories, and Show inactive
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -39,7 +31,6 @@ export function ProductsBoard() {
   const categories = useCategories(false);
   const category = categories.categories?.find((c) => c.id === categoryId);
   const subs = category?.subCategories ?? [];
-  const sub = subs.find((s) => s.id === subCategoryId);
 
   // the products for those filters
   const list = useProducts({
@@ -100,138 +91,55 @@ export function ProductsBoard() {
         {/* the page's name, for screen readers only: the heading below says it visually */}
         <h1 className="sr-only">{t("title")}</h1>
 
-        {/* the page header: Products and how many are shown on the left; search and + Add product on the right. On a
-            phone: the name, count and a square + on one row, search full width under them */}
-        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <h2 className="shrink-0 font-heading text-2xl font-bold">{t("title")}</h2>
-          <span className="tabular ml-1 shrink-0 rounded-control bg-ivory px-2.5 py-0.5 font-heading text-lg font-bold text-chestnut">
-            {shown?.length ?? 0}
-          </span>
-          <span className="flex-1" aria-hidden />
-          <label className={cn(SEARCH_BOX, "order-last sm:order-none sm:w-64")}>
-            <Search className="size-4 shrink-0 text-ivory/70" aria-hidden />
-            <span className="sr-only">{t("search")}</span>
-            <input
-              type="search"
-              value={typed}
-              maxLength={100}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={t("search")}
-              className={SEARCH_INPUT}
+        {/* the insights (each category's quantity, as the Categories page's pie) with + Add product beside them (under them
+            on a phone), as the Stock page's */}
+        <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="sm:w-[26.25rem] sm:shrink-0">
+            <CategoryPie />
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-1">
+            <button type="button" onClick={() => setAdding(true)} className={cn(ADD_BUTTON, "sm:w-full")}>
+              <Plus className="size-5" aria-hidden /> {t("add")}
+            </button>
+          </div>
+        </div>
+
+        {/* the filters, under the header while the cards scroll: the category, then its sub-category (once one with some
+            is picked), Show inactive, then the search after them; on a phone they scroll sideways */}
+        <div className={`mt-3 ${FILTER_BAR}`}>
+          <div className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
+            <FilterMenu
+              label={t("category")}
+              allLabel={t("allCategories")}
+              value={categoryId}
+              options={(categories.categories ?? []).map((c) => ({ key: c.id, label: titleCase(c.name) }))}
+              onPick={(id) => {
+                setCategoryId(id);
+                setSubCategoryId(null);
+              }}
             />
-            {typed && <ClearButton onClear={() => setTyped("")} label={tc("clearSearch")} />}
-          </label>
-          {/* + Add product; a square + on a phone */}
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            aria-label={t("add")}
-            className={cn(addSquare("size-11"), "sm:hidden")}
-          >
-            <Plus className="size-5" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className={cn(ADD_BUTTON, "hidden shrink-0 sm:flex")}
-          >
-            <Plus className="size-5" aria-hidden /> {t("add")}
-          </button>
+            <FilterMenu
+              label={t("subCategory")}
+              allLabel={t("allSubCategories")}
+              value={subCategoryId}
+              options={subs.map((s) => ({ key: s.id, label: titleCase(s.name) }))}
+              onPick={setSubCategoryId}
+              disabled={subs.length === 0}
+            />
+            <button
+              type="button"
+              aria-pressed={showInactive}
+              onClick={() => setShowInactive((v) => !v)}
+              className={`shrink-0 ${chip(showInactive)}`}
+            >
+              {t("showInactive")}
+            </button>
+            <FilterSearch label={t("search")} value={typed} onChange={setTyped} maxLength={100} />
+          </div>
         </div>
 
-        {/* the filters, on top of the cards: the category, then its sub-category (once one with some is picked), then
-            Show inactive; one row that scrolls sideways, the dropdown lists floating above it */}
-        <div className="-mx-4 mt-6 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6">
-          <Menu
-            label={t("category")}
-            surface="chestnut"
-            align="left"
-            boxed
-            floating
-            triggerClassName={cn(FILTER_TRIGGER, FILTER_CONTROL, "shrink-0")}
-            trigger={
-              <>
-                <span className="truncate">
-                  {category ? titleCase(category.name) : t("allCategories")}
-                </span>
-                <ChevronDown className="size-4 shrink-0" aria-hidden />
-              </>
-            }
-          >
-            {(close) => (
-              <>
-                {[
-                  { id: null, name: t("allCategories") },
-                  ...(categories.categories ?? []).map((c) => ({ id: c.id, name: titleCase(c.name) })),
-                ].map((c) => (
-                  <MenuItem
-                    key={c.id ?? "all"}
-                    selected={categoryId === c.id}
-                    onClick={() => {
-                      setCategoryId(c.id);
-                      setSubCategoryId(null);
-                      close();
-                    }}
-                  >
-                    <span className="flex-1">{c.name}</span>
-                    {categoryId === c.id && <Check className="size-4" aria-hidden />}
-                  </MenuItem>
-                ))}
-              </>
-            )}
-          </Menu>
-
-          {/* sub-categories: only once a category with some is picked */}
-          <Menu
-            label={t("subCategory")}
-            surface="chestnut"
-            align="left"
-            disabled={subs.length === 0}
-            boxed
-            floating
-            triggerClassName={cn(FILTER_TRIGGER, FILTER_CONTROL, "shrink-0")}
-            trigger={
-              <>
-                <span className="truncate">
-                  {sub ? titleCase(sub.name) : t("allSubCategories")}
-                </span>
-                <ChevronDown className="size-4 shrink-0" aria-hidden />
-              </>
-            }
-          >
-            {(close) => (
-              <>
-                {[
-                  { id: null, name: t("allSubCategories") },
-                  ...subs.map((s) => ({ id: s.id, name: titleCase(s.name) })),
-                ].map((s) => (
-                  <MenuItem
-                    key={s.id ?? "all"}
-                    selected={subCategoryId === s.id}
-                    onClick={() => {
-                      setSubCategoryId(s.id);
-                      close();
-                    }}
-                  >
-                    <span className="flex-1">{s.name}</span>
-                    {subCategoryId === s.id && <Check className="size-4" aria-hidden />}
-                  </MenuItem>
-                ))}
-              </>
-            )}
-          </Menu>
-
-          <button
-            type="button"
-            aria-pressed={showInactive}
-            onClick={() => setShowInactive((v) => !v)}
-            className={cn(chip(showInactive), FILTER_CONTROL, "shrink-0")}
-          >
-            {t("showInactive")}
-          </button>
-        </div>
-
-        {/* the tiles: 2 across on phones, more on wider screens */}
+        {/* the tiles: as many of one size as fit (two on a phone), as a count's godown card lays its products, on an ivory
+            card */}
         {list.loading ? (
           <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
             <Spinner /> {t("loading")}
@@ -249,7 +157,8 @@ export function ProductsBoard() {
                 : t("empty")}
           </p>
         ) : (
-          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+          // the cards on one ivory card, as a godown's products sit in its card
+          <ul className="on-ivory mt-4 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 rounded-control bg-ivory p-3 text-chestnut">
             {shown!.map((group) => (
               <ProductTile
                 key={group.key}

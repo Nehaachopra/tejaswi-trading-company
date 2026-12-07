@@ -192,6 +192,10 @@
       "reactivateName": "Reactivate {name}"
     },
     "subCategories": {
+      "active": "Active",
+      "activeHint": "An inactive sub-category is hidden from lists and can't take new products. It can be made inactive only once all its products are inactive.",
+      "saveDetails": "Save",
+      "edit": "Edit",
       "add": "Add sub-category",
       "close": "Close",
       "namePlaceholder": "Sona Masoori",
@@ -207,6 +211,7 @@
       "inactive": "Inactive",
       "empty": "No sub-categories yet. Add the first one.",
       "toast": {
+        "saved": "{name} saved",
         "added": "{name} added",
         "renamed": "Renamed to {name}",
         "deactivated": "{name} deactivated",
@@ -307,6 +312,10 @@
       },
       "form": {
         "addTitle": "Add product",
+        "next": "Next",
+        "otherDetails": "Other details",
+        "active": "Active",
+        "activeHint": "An inactive pack size is hidden from the product cards and can't be sold. Its stock and history stay.",
         "addPackTitle": "Add pack size to {name}",
         "detailsTitle": "Edit details",
         "close": "Close",

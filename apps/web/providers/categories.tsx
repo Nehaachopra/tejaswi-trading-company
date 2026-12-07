@@ -100,3 +100,38 @@ export function useCategoryCache() {
       patch((all) => all.map((c) => (c.id === categoryId ? { ...c, subCategories: c.subCategories.filter((s) => s.id !== id) } : c))),
   };
 }
+
+// a category or sub-category typed in a product form but not saved yet: picked as "new:<name>", made only when the
+// product is saved, so a form left unsaved leaves no empty one behind
+const NEW = "new:";
+export const newNameId = (name: string) => `${NEW}${name}`;
+export const isNewName = (id: string) => id.startsWith(NEW);
+export const newName = (id: string) => id.slice(NEW.length);
+
+// just before a product is saved: makes the new category and/or sub-category picked (a name an inactive one has
+// switches that one back on), and gives back their real ids, with `undo` to remove what it made should the product's
+// save then fail (removing a category takes its empty sub-categories)
+export function useNewCategories() {
+  const cache = useCategoryCache();
+  const category = useCategoryActions();
+  const sub = useSubCategoryActions();
+  return async function resolve(categoryId: string, subCategoryId: string) {
+    const madeCategory = isNewName(categoryId)
+      ? (await category.create.mutateAsync({ name: newName(categoryId) })).id
+      : null;
+    const realCategory = madeCategory ?? categoryId;
+    const madeSub = isNewName(subCategoryId)
+      ? (await sub.create.mutateAsync({ categoryId: realCategory, name: newName(subCategoryId) })).id
+      : null;
+    if (madeCategory || madeSub) void cache.refresh();
+    return {
+      categoryId: realCategory,
+      subCategoryId: madeSub ?? subCategoryId,
+      undo: async () => {
+        if (madeCategory) await category.remove.mutateAsync({ id: madeCategory }).catch(() => undefined);
+        else if (madeSub) await sub.remove.mutateAsync({ id: madeSub }).catch(() => undefined);
+        void cache.refresh();
+      },
+    };
+  };
+}

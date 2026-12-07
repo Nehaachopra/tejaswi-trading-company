@@ -20,6 +20,8 @@ export type FigureRow = {
   input: ReactNode;
   // (kept for callers; every row with a box now sits at its top)
   top?: boolean;
+  // a line across the table above this row (the price card's Profit, under the figures it comes from)
+  lineAbove?: boolean;
 };
 
 // the order line's figures as a table: Basis | Current | New, one row each (rate per unit, price + GST, quantity …);
@@ -70,6 +72,7 @@ function Row({ row, withCurrent }: { row: FigureRow; withCurrent: boolean }) {
   const boxed = row.top || !(isValidElement(row.input) && row.input.type === "span");
   return (
     <>
+      {row.lineAbove && <div className="col-span-full -my-1 border-t border-chestnut/15" />}
       <span className={cn("min-w-0 break-words", boxed && "flex min-h-11 items-center")}>{row.label}</span>
       {/* the current figure: smaller when long, cut (whole on hover) only if it still can't fit */}
       {withCurrent && (
