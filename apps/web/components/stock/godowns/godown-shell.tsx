@@ -22,6 +22,7 @@ export function GodownShell({
   items,
   quantity,
   corner,
+  status,
   isActive = true,
   startOpen = true,
   stickTop,
@@ -29,16 +30,21 @@ export function GodownShell({
   grid = "stock",
   collapsible = true,
   children,
+  propertyType,
 }: {
   // off on a page holding one godown (a godown just counted): always open, no arrow
   collapsible?: boolean;
   id: string;
+  // Godown or Office before the name; left out where it isn't known (a count's day)
+  propertyType?: "godown" | "office";
   name: string;
   tags?: ReactNode;
   items: number;
   // left out while a godown is being counted (a blind count)
   quantity?: number;
   corner?: ReactNode;
+  // a row above the name, at the right, as an order tile's status (a stock take's Counting / Counted)
+  status?: ReactNode;
   isActive?: boolean;
   startOpen?: boolean;
   // the sticky header's top: under the page header and its filters (the Stock page), or the header alone
@@ -71,16 +77,22 @@ export function GodownShell({
           isActive ? "bg-ivory" : "bg-chestnut",
         )}
       >
+        {/* the status, on its own row above the name, at the right */}
+        {status && <span className="col-span-2 row-start-1 justify-self-end">{status}</span>}
+
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((v) => !v)}
           disabled={!isActive || !collapsible}
-          className="row-span-2 grid grid-rows-subgrid items-center text-left"
+          className={cn("row-span-2 grid grid-rows-subgrid items-center text-left", status && "row-start-2")}
         >
           <span className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 truncate font-heading text-xl font-bold leading-7">{name}</h2>
+            <h2 className="min-w-0 truncate font-heading font-bold leading-7 flex gap-2 items-center">
+              {propertyType && <span className="text-md">{propertyType === "office" ? t("office") : t("godown")}</span>}
+              <span className="text-xl">{name}</span>
+            </h2>
             {tags}
           </span>
           <span className="flex gap-4 text-sm">
@@ -88,7 +100,7 @@ export function GodownShell({
               <span className="opacity-70">{t("items", { count: items })}</span>
               <span className="tabular font-semibold">{items.toLocaleString("en-IN")}</span>
             </span>
-            
+
             {quantity !== undefined && (
               <span className="flex items-baseline gap-2">
                 <span className="opacity-70">{t("quantity")}</span>
@@ -105,14 +117,16 @@ export function GodownShell({
             tabIndex={-1}
             aria-hidden
             onClick={() => setOpen((v) => !v)}
-            className="col-start-2 row-start-1 grid size-9 place-items-center justify-self-end"
+            className={cn("col-start-2 grid size-9 place-items-center justify-self-end", status ? "row-start-2" : "row-start-1")}
           >
             <ChevronDown className={cn("size-5 transition-transform", open && "rotate-180")} />
           </button>
         )}
 
         {/* in line with the stats: Edit (the Stock page) or Matched (a count) */}
-        {corner && <span className="col-start-2 row-start-2 justify-self-end">{corner}</span>}
+        {corner && (
+          <span className={cn("col-start-2 justify-self-end", status ? "row-start-3" : "row-start-2")}>{corner}</span>
+        )}
       </header>
 
       {/* what it holds */}

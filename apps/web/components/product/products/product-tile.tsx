@@ -68,7 +68,11 @@ export function TileTop({
   phoneShort = false,
   photoButton,
   onAdd,
+  noPick = false,
 }: {
+  // no chip picked or filled (a category popup's product card, which only lists the pack sizes); the photo is the first
+  // pack size's
+  noPick?: boolean;
   // the + after the pack sizes (the product's card): opens Add product for this product
   onAdd?: () => void;
   group: TileGroup;
@@ -87,8 +91,8 @@ export function TileTop({
       {/* pack sizes, always on top */}
       <PackChips
         packs={group.packs}
-        selected={pack.productId}
-        onSelect={onPack}
+        selected={noPick ? "" : pack.productId}
+        onSelect={noPick ? () => undefined : onPack}
         label={t("packSizes")}
         onChestnut={onChestnut}
         // the + that adds a pack size stays put at the end while the chips scroll

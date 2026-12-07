@@ -93,34 +93,25 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
           </div>
         )}
 
-        {/* + Add godown (admin) on its own line on a phone, See moves and Stock count side by side under it; one
-            column beside the insights from sm, never taller than them: more buttons scroll inside */}
-        <div className={cn("sm:flex-1", !held.loadFailed && "sm:relative")}>
-          <div
-            className={cn(
-              "flex flex-col gap-2",
-              !held.loadFailed &&
-                "sm:absolute sm:inset-0 sm:overflow-y-auto sm:overscroll-contain sm:scrollbar-none",
-            )}
-          >
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                className={cn(ADD_BUTTON, "sm:w-full")}
-              >
-                <Plus className="size-5" aria-hidden /> {t("add")}
-              </button>
-            )}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-              <Link href="/stock/moves" className={cn(QUIET_BUTTON, "sm:w-full")}>
-                <History className="size-4" aria-hidden /> {t("seeMoves")}
-              </Link>
-              <Link href="/stock/count" className={cn(QUIET_BUTTON, "sm:w-full")}>
-                <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
-              </Link>
-            </div>
-          </div>
+        {/* + Add godown (admin), then Stock count (ivory too), then See moves, each on its own line; one column beside
+            the insights from sm (the insights keep their own height) */}
+        <div className="flex flex-col gap-2 sm:flex-1">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={cn(ADD_BUTTON, "sm:w-full")}
+            >
+              <Plus className="size-5" aria-hidden /> {t("add")}
+            </button>
+          )}
+          {/* Stock count under + Add godown, ivory as it is; See moves under it */}
+          <Link href="/stock/count" className={cn(ADD_BUTTON, "sm:w-full")}>
+            <ClipboardCheck className="size-5" aria-hidden /> {t("stockCount")}
+          </Link>
+          <Link href="/stock/moves" className={cn(QUIET_BUTTON, "sm:w-full")}>
+            <History className="size-4" aria-hidden /> {t("seeMoves")}
+          </Link>
         </div>
       </div>
 

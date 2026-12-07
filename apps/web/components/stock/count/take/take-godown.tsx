@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Check, ChevronRight, Warehouse } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -70,31 +70,20 @@ export function CountStatus({
   );
 }
 
-// before a godown's name (names are often numbers): a warehouse, or a building for an office
-export function GodownIcon({ type }: { type: TakeGodown["type"] }) {
-  const Icon = type === "office" ? Building2 : Warehouse;
-  // (nudged down: the heading font's figures sit low in their line, so a centred icon looks high beside them)
-  return <Icon className="size-4 shrink-0 translate-y-0.5" aria-hidden />;
-}
-
-// a godown's or office's tags, as on the Stock page
-export function GodownTags({ godown }: { godown: Pick<TakeGodown, "isMain" | "type"> }) {
-  const tg = useTranslations("stock.godowns");
-  return (
-    <>
-      {godown.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
-      {godown.type === "office" && <span className={GODOWN_TAG}>{tg("office")}</span>}
-    </>
-  );
-}
-
-// one godown to count, as the Stock page's godown tile: Godown/Office and its name with its Main tag, then under a
-// line how many items (no quantity: the count is blind), its count status and the arrow. The whole tile opens the
+// one godown to count, as the Stock page's godown tile: its count status on a row above, Godown/Office and its name
+// with its Main tag, then under a line how many items (no quantity: the count is blind) and the arrow. The whole tile opens the
 // godown's own counting page
 export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
   const tg = useTranslations("stock.godowns");
   return (
-    <li className="on-ivory relative flex flex-col gap-2.5 rounded-control border border-ivory bg-ivory p-3.5 text-chestnut">
+    <li className="on-ivory relative flex flex-col justify-end gap-2.5 rounded-control border border-ivory bg-ivory p-3.5 text-chestnut">
+      {/* its count status on its own row above the name, at the right, as an order tile's status */}
+      {godown.status !== "not_started" && (
+        <span className="flex justify-end">
+          <CountStatus status={godown.status} mismatched={godown.mismatched} lockedUntil={godown.lockedUntil} />
+        </span>
+      )}
+
       {/* the name (the link stretched over the tile) with its tags */}
       <span className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="font-heading text-md font-bold">{godown.type === "office" ? tg("office") : tg("godown")}</span>
@@ -107,16 +96,13 @@ export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
         {godown.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
       </span>
 
-      {/* under a line: how many items, then the count status and the arrow at the right end */}
+      {/* under a line: how many items, the arrow at the right end */}
       <span className="flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
         <span className="flex items-baseline gap-2">
           <span className="opacity-70">{tg("itemsLabel")}</span>
           <span className="tabular font-semibold">{godown.items.toLocaleString("en-IN")}</span>
         </span>
-        <span className="flex items-center gap-2">
-          <CountStatus status={godown.status} mismatched={godown.mismatched} lockedUntil={godown.lockedUntil} />
-          <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
-        </span>
+        <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
       </span>
     </li>
   );

@@ -1,10 +1,10 @@
 import {
   Activity,
+  BookOpen,
   ClipboardList,
   HandCoins,
   History,
   House,
-  Landmark,
   Lightbulb,
   type LucideIcon,
   Package,
@@ -38,11 +38,20 @@ export type NavItem = {
   place: "bar" | "more" | "none";
   // pages listed under it (Accounts: the six heads); `also` are paths that belong to one, such as a bank
   // account's pages under Asset
-  children?: { href: string; label: SubLabel; also?: string[] }[];
+  // `exact`: lit only on its own path (Products at /product, so Categories at /product/categories doesn't light it)
+  children?: { href: string; label: SubLabel; also?: string[]; exact?: boolean }[];
 };
 
 // keys under shell.nav.heads
-export type SubLabel = HeadLabel | "opening" | "parties" | "landlords" | "lenders" | "banks";
+export type SubLabel =
+  | HeadLabel
+  | "opening"
+  | "parties"
+  | "landlords"
+  | "lenders"
+  | "banks"
+  | "categories"
+  | "products";
 
 // the six heads (listed under Debit or Credit)
 export type HeadLabel = "asset" | "liability" | "income" | "expense" | "profit" | "loss";
@@ -74,7 +83,18 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/history", label: "history", icon: History, place: "bar" },
   { href: "/stock", label: "stock", icon: Warehouse, place: "bar" },
   { href: "/order", label: "orders", icon: ClipboardList, place: "bar" },
-  { href: "/product", label: "products", icon: Package, adminOnly: true, place: "more" },
+  // categories and products, a page each
+  {
+    href: "/product",
+    label: "products",
+    icon: Package,
+    adminOnly: true,
+    place: "more",
+    children: [
+      { href: "/product/categories", label: "categories" },
+      { href: "/product", label: "products", exact: true },
+    ],
+  },
   // the people and accounts the business deals with, added and edited here (Accounts shows their ledgers)
   {
     href: "/entities",
@@ -91,7 +111,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: "/account",
     label: "accounts",
-    icon: Landmark,
+    icon: BookOpen,
     adminOnly: true,
     place: "more",
     children: [
@@ -129,9 +149,11 @@ export const navFor = (role: Role) =>
 
 // a page under an item lights up on its own path and on the paths that belong to it
 export const isSubCurrent = (child: NonNullable<NavItem["children"]>[number], pathname: string) =>
-  [child.href, ...(child.also ?? [])].some(
-    (href) => pathname === href || pathname.startsWith(`${href}/`),
-  );
+  child.exact
+    ? pathname === child.href
+    : [child.href, ...(child.also ?? [])].some(
+        (href) => pathname === href || pathname.startsWith(`${href}/`),
+      );
 
 // Home lights up only on "/"; every other item also for the pages under it (/product/categories → Products)
 export const isCurrent = (href: string, pathname: string) =>

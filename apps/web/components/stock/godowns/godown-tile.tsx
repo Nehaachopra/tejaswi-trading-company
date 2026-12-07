@@ -20,7 +20,7 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
   return (
     <li
       className={cn(
-        "relative flex flex-col gap-2.5 rounded-control border p-3.5",
+        "relative flex flex-col justify-end gap-2.5 rounded-control border p-3.5",
         isActive
           ? "on-ivory border-ivory bg-ivory text-chestnut"
           : "border-dashed border-ivory/60 text-ivory",
@@ -31,7 +31,7 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
         <span className="font-heading text-md font-bold">{godown.type === "office" ? t("office") : t("godown")}</span>
         <Link
           href={`/stock/${godown.godownId}`}
-          className="min-w-0 truncate font-heading text-lg font-bold after:absolute after:inset-0 after:rounded-control"
+          className="min-w-0 truncate font-heading text-xl font-bold after:absolute after:inset-0 after:rounded-control"
         >
           {godown.godownName}
         </Link>

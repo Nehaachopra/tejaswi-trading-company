@@ -34,7 +34,9 @@
         "parties": "Parties",
         "landlords": "Landlords",
         "banks": "Bank accounts",
-        "lenders": "Lenders"
+        "lenders": "Lenders",
+        "categories": "Categories",
+        "products": "Products"
       },
       "debit": "Debit",
       "credit": "Credit",
@@ -134,14 +136,23 @@
   },
   "products": {
     "adminOnly": "Products are for the admin only.",
-    "tabs": {
-      "label": "Products area",
-      "categories": "Categories",
-      "products": "Products"
-    },
     "categories": {
       "title": "Categories",
-      "cardCounts": "{subCategories, plural, one {# sub-category} other {# sub-categories}} · {products, plural, one {# product} other {# products}}",
+      "search": "Search categories",
+      "noMatch": "No category matches.",
+      "insights": {
+        "label": "Stock by category",
+        "total": "Total",
+        "other": "Other",
+        "empty": "No stock yet.",
+        "loadError": "Couldn't load stock."
+      },
+      "active": "Active",
+      "activeHint": "An inactive category is hidden from lists and can't take new products. It can be made inactive only once all its products are inactive.",
+      "saveDetails": "Save",
+      "noProducts": "No products yet.",
+      "subCategoriesLabel": "Sub-categories",
+      "productsLabel": "Products",
       "add": "Add category",
       "addTitle": "Add category",
       "close": "Close",
@@ -158,6 +169,7 @@
       "loadError": "Couldn't load the categories. Check your connection and try again.",
       "empty": "No categories yet. Add the first one.",
       "toast": {
+        "saved": "{name} saved",
         "added": "{name} added",
         "renamed": "Renamed to {name}",
         "deactivated": "{name} deactivated",
@@ -426,11 +438,10 @@
   },
   "stock": {
     "insights": {
-      "label": "Stock at a glance",
-      "godowns": "Godowns",
-      "items": "Items",
-      "quantity": "Total quantity",
-      "categories": "Categories"
+      "other": "Other",
+      "empty": "No stock yet.",
+      "total": "Total",
+      "label": "Stock at a glance"
     },
     "godowns": {
       "title": "Godowns",

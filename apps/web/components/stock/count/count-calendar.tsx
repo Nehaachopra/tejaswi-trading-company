@@ -101,9 +101,9 @@ export function CountCalendar({ month, today, onMonth }: { month: string; today:
               aria-label={`${day}: ${t(d.status)}${d.partial ? `, ${t("partial")}` : ""}`}
               className={cn(
                 "tabular grid aspect-square place-items-center rounded-control text-[15px] font-semibold",
-                // every godown counted: filled; only some: the bottom half filled under a frame of the colour
+                // every godown counted: filled; only some: the bottom half filled (no frame: only today has a ring)
                 d.partial
-                  ? cn("border-2 text-chestnut", ok ? "border-success bg-[linear-gradient(to_top,var(--color-success)_50%,transparent_50%)]" : "border-danger bg-[linear-gradient(to_top,var(--color-danger)_50%,transparent_50%)]")
+                  ? cn("text-chestnut", ok ? "bg-[linear-gradient(to_top,var(--color-success)_50%,transparent_50%)]" : "bg-[linear-gradient(to_top,var(--color-danger)_50%,transparent_50%)]")
                   : cn("text-white", ok ? "bg-success" : "bg-danger"),
                 ring,
               )}
@@ -124,10 +124,10 @@ export function CountCalendar({ month, today, onMonth }: { month: string; today:
         </span>
         {/* only some godowns counted: the bottom half */}
         <span className="flex items-center gap-1.5">
-          <i className="size-3.5 rounded border-2 border-success bg-[linear-gradient(to_top,var(--color-success)_50%,transparent_50%)]" aria-hidden /> {t("partialMatched")}
+          <i className="size-3.5 rounded bg-[linear-gradient(to_top,var(--color-success)_50%,transparent_50%)]" aria-hidden /> {t("partialMatched")}
         </span>
         <span className="flex items-center gap-1.5">
-          <i className="size-3.5 rounded border-2 border-danger bg-[linear-gradient(to_top,var(--color-danger)_50%,transparent_50%)]" aria-hidden /> {t("partialMismatched")}
+          <i className="size-3.5 rounded bg-[linear-gradient(to_top,var(--color-danger)_50%,transparent_50%)]" aria-hidden /> {t("partialMismatched")}
         </span>
       </div>
     </section>

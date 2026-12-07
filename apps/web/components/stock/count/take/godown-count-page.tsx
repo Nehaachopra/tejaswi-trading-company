@@ -26,7 +26,9 @@ import { ResolveSheet } from "../resolve-sheet";
 import { AddCountProducts } from "./add-count-products";
 import { countError } from "./count-error";
 import { CountPackCard, groupLines } from "./count-pack-card";
-import { CountStatus, GodownIcon, GodownTags, useIsPaused } from "./take-godown";
+import { GODOWN_TAG, GodownShell } from "../../godowns/godown-shell";
+
+import { CountStatus, useIsPaused } from "./take-godown";
 
 // /stock/count/take/[godownId]: one godown or office counted on its own page, in History's centred column: back to
 // today's godowns, the godown's name and tags with its status, then its products with Counted, the dashed + Product
@@ -223,29 +225,24 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
             </p>
           )
         ) : (
-          <section className="on-ivory overflow-clip rounded-control bg-ivory text-chestnut">
-            {/* the godown, as its card's header: name and tags, items, and its status; stuck under the page header until the
-                last product scrolls past, as on the Stock page */}
-            <header className="sticky top-16 z-10 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-t-control bg-ivory py-3 pl-4 pr-3">
-              <span className="flex flex-wrap items-center gap-2">
-                <h1 className="flex min-w-0 items-center gap-2 font-heading text-xl font-bold leading-7">
-                  {tags && <GodownIcon type={tags.type} />}
-                  <span className="truncate">{godown.godownName}</span>
-                </h1>
-                {tags && <GodownTags godown={tags} />}
-              </span>
-              <span className="text-sm">
-                <b className="tabular">{lines.length.toLocaleString("en-IN")}</b>{" "}
-                {tg("items", { count: lines.length })}
-              </span>
-              {/* Counting once its first count is typed */}
-              <span className="col-start-2 row-start-2 justify-self-end">
+          // the godown's card from the Stock page, the same header: Godown/Office, its name and Main tag, how many items
+          // (no quantity: the count is blind), and its count status on a row above the name (no Edit details here)
+          <GodownShell
+            id={godownId}
+            name={godown.godownName}
+            propertyType={tags?.type}
+            tags={tags?.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
+            items={lines.length}
+            status={
+              godown.status !== "not_started" && (
                 <CountStatus status={godown.status} mismatched={false} lockedUntil={godown.lockedUntil} />
-              </span>
-            </header>
-
+              )
+            }
+            stickTop="top-16"
+            grid="fixed"
+            collapsible={false}
+          >
             {/* its products, the dashed + Product card, then Submit */}
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 border-t border-chestnut/15 p-3">
               {groups.length === 0 && (
                 <li className="col-span-full py-4 text-center text-sm text-chestnut/70">
                   {t("nothingListed")}
@@ -308,8 +305,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                   onClose={() => setAdding(false)}
                 />
               </li>
-            </ul>
-          </section>
+          </GodownShell>
         )}
       </div>
       <ResolveSheet line={resolving} onClose={() => setResolving(null)} />

@@ -3,81 +3,40 @@
 import { useTranslations } from "next-intl";
 
 import type { RouterOutputs } from "@repo/trpc/client";
+
+import { PieLegend } from "~/components/ui/pie-legend";
 import { titleCase } from "~/lib/format";
 
 type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
 
-const indian = (n: number) => n.toLocaleString("en-IN");
-
-// the top of /stock: across every active godown (whatever the filters below), how many godowns, items and how much in
-// all, each with the number on top; then each category's quantity, largest first, three in view and the rest scrolling
+// the top of /stock: a pie of how the quantity is shared among the active godowns and offices (whatever the filters
+// below), with its legend (each category's is on the Categories page's pie)
 export function StockInsights({ stock, loading }: { stock: GodownStock[]; loading: boolean }) {
   const t = useTranslations("stock.insights");
+  const tg = useTranslations("stock.godowns");
 
-  // the figures: active godowns, pack sizes held anywhere, every pack size's quantity added up
-  const groups = stock.flatMap((g) => g.products);
-  const items = new Set(groups.flatMap((p) => p.packs.map((k) => k.productId))).size;
-  const sumOf = (p: (typeof groups)[number]) => p.packs.reduce((q, k) => q + k.quantity, 0);
-  const quantity = groups.reduce((sum, p) => sum + sumOf(p), 0);
-  const figures = [
-    { key: "godowns", value: stock.length },
-    { key: "items", value: items },
-    { key: "quantity", value: quantity },
-  ] as const;
-
-  // each category's quantity, largest first
-  const byCategory = new Map<string, number>();
-  for (const p of groups)
-    byCategory.set(p.categoryName, (byCategory.get(p.categoryName) ?? 0) + sumOf(p));
-  const categories = [...byCategory].sort((a, b) => b[1] - a[1]);
-  const largest = categories[0]?.[1] ?? 0;
+  // a pack size's quantity, every pack of a product added up
+  const sumOf = (p: GodownStock["products"][number]) => p.packs.reduce((q, k) => q + k.quantity, 0);
 
   return (
     <section
       aria-label={t("label")}
-      className="on-ivory flex flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut"
+      className="on-ivory rounded-control bg-ivory p-4 text-chestnut"
     >
-      {/* the figures */}
-      <dl className="grid grid-cols-3">
-        {figures.map((f, i) => (
-          // the number on top, its name under it (the name stays first for screen readers)
-          <div
-            key={f.key}
-            className={`flex flex-col-reverse ${i > 0 ? "border-l border-chestnut/20 pl-3" : "pr-3"}`}
-          >
-            <dt className="text-xs text-chestnut/70">{t(f.key)}</dt>
-            <dd className="tabular font-heading text-2xl font-bold leading-8">
-              {loading ? "–" : indian(f.value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {/* each category's quantity */}
-      {categories.length > 0 && (
-        <ul
-          aria-label={t("categories")}
-          className="flex max-h-[11.0625rem] flex-col overflow-y-auto overscroll-contain border-t border-chestnut/15"
-        >
-          {categories.map(([name, q]) => (
-            <li
-              key={name}
-              className="flex shrink-0 flex-col gap-1.5 border-b border-chestnut/15 py-2.5 last:border-b-0"
-            >
-              <span className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-medium">{titleCase(name)}</span>
-                <span className="tabular font-semibold">{indian(q)}</span>
-              </span>
-              <span className="h-2 overflow-hidden rounded-full bg-chestnut/10">
-                <span
-                  className="block h-full rounded-full bg-chestnut"
-                  style={{ width: `${largest ? (q / largest) * 100 : 0}%` }}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* how the quantity is shared among the godowns and offices, as a pie with its legend */}
+      <div>
+        <PieLegend
+          parts={stock.map((g) => ({
+            key: g.godownId,
+            name: `${g.type === "office" ? tg("office") : tg("godown")} ${titleCase(g.godownName)}`,
+            quantity: g.products.reduce((sum, p) => sum + sumOf(p), 0),
+          }))}
+          loading={loading}
+          emptyText={t("empty")}
+          otherLabel={t("other")}
+          totalLabel={t("total")}
+        />
+      </div>
     </section>
   );
 }

@@ -1,29 +1,37 @@
 "use client";
 
-import { CircleAlert, Plus } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
-import { ADD_BUTTON, FILTER_BAR_UNDER_TABS, PAGE } from "~/components/ui/page-styles";
+import { FilterSearch } from "~/components/ui/filter-search";
+import { FILTER_BAR, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { useCategories } from "~/providers/categories";
 
-import { ProductTabs } from "../product-tabs";
 import { chip } from "../row-styles";
-import { AddCategorySheet } from "./add-category-sheet";
-import { CategoryDrawer } from "./category-drawer";
+import { CategoryPie } from "./category-pie";
+import { CategoryPopup } from "./category-popup";
 import { CategoryRow } from "./category-row";
 
-// the top of the products area: categories, each opening a drawer with its sub-categories
+// the top of the products area: categories, each opening its popup (name, Active, sub-categories with their products)
 export function CategoriesBoard() {
   const t = useTranslations("products.categories");
   const [showInactive, setShowInactive] = useState(false);
-  const [adding, setAdding] = useState(false);
   // the categories, with or without the inactive ones
   const list = useCategories(showInactive);
-  const close = useCallback(() => setAdding(false), []);
+  // the search: a category whose name, or one of whose sub-categories' names, holds what's typed
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const shown = query
+    ? list.categories?.filter(
+        (c) =>
+          c.name.includes(query) ||
+          c.subCategories.some((s) => s.name.toLowerCase().includes(query)),
+      )
+    : list.categories;
 
-  // the category whose drawer is open; read from the list each time, so the drawer follows every change
+  // the category whose popup is open; read from the list each time, so the popup follows every change
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = list.categories?.find((c) => c.id === openId) ?? null;
 
@@ -32,27 +40,30 @@ export function CategoriesBoard() {
       {/* the page's name, for screen readers only: the tiles below say it visually */}
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* Categories · Products, each with its count */}
-      <ProductTabs />
-
-      {/* Add category */}
-      <button type="button" onClick={() => setAdding(true)} className={`mt-6 ${ADD_BUTTON}`}>
-        <Plus className="size-5" aria-hidden /> {t("add")}
-      </button>
-
-      {/* the filters; for now only Show inactive */}
-      <div className={`mt-3 ${FILTER_BAR_UNDER_TABS}`}>
-        <button
-          type="button"
-          aria-pressed={showInactive}
-          onClick={() => setShowInactive((v) => !v)}
-          className={chip(showInactive)}
-        >
-          {t("showInactive")}
-        </button>
+      {/* the pie, a phone's width as the Stock page's insights, at the start of History's narrower column (no Add
+          category: a category is made with its first product, in the new-product form, so an empty one never lingers) */}
+      <div className="mx-auto w-full max-w-2xl">
+        <div className="sm:w-[26.25rem]">
+          <CategoryPie />
+        </div>
       </div>
 
-      {/* the list: loading, error, empty, or the categories (rows on phones, tiles from 1024px) */}
+      {/* the filters: Show inactive, and the search beside it */}
+      <div className={`mt-3 ${FILTER_BAR}`}>
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={showInactive}
+            onClick={() => setShowInactive((v) => !v)}
+            className={`shrink-0 ${chip(showInactive)}`}
+          >
+            {t("showInactive")}
+          </button>
+          <FilterSearch label={t("search")} value={search} onChange={setSearch} />
+        </div>
+      </div>
+
+      {/* the list: loading, error, empty, or the categories (rows on phones, two tiles across from sm) */}
       {list.loading ? (
         <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
           <Spinner /> {t("loading")}
@@ -63,9 +74,11 @@ export function CategoriesBoard() {
         </p>
       ) : list.categories.length === 0 ? (
         <p className="mt-16 text-center text-ivory/70">{t("empty")}</p>
+      ) : shown!.length === 0 ? (
+        <p className="mt-16 text-center text-ivory/70">{t("noMatch")}</p>
       ) : (
-        <ul className="mt-4 grid gap-2 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
-          {list.categories.map((category) => (
+        <ul className="mx-auto mt-4 grid w-full max-w-2xl gap-2 sm:grid-cols-2 sm:gap-3">
+          {shown!.map((category) => (
             <CategoryRow
               key={category.id}
               category={category}
@@ -75,11 +88,8 @@ export function CategoriesBoard() {
         </ul>
       )}
 
-      {/* the Add category sheet */}
-      <AddCategorySheet open={adding} onClose={close} />
-
-      {/* the open category's sheet: its sub-categories */}
-      <CategoryDrawer category={opened} onClose={() => setOpenId(null)} />
+      {/* the open category's popup: its name, Active, and its sub-categories with their products */}
+      <CategoryPopup category={opened} onClose={() => setOpenId(null)} />
     </main>
   );
 }

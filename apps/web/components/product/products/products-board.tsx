@@ -20,7 +20,6 @@ import { packLabel, titleCase } from "~/lib/format";
 import { useCategories } from "~/providers/categories";
 import { useProducts } from "~/providers/products";
 
-import { ProductTabs } from "../product-tabs";
 import { chip } from "../row-styles";
 import { NewProductSheet } from "./new-product-sheet";
 import { PriceCard } from "./price-card";
@@ -95,17 +94,15 @@ export function ProductsBoard() {
 
   return (
     <main className={`${PAGE} pb-16`}>
-      {/* everything behind an open sheet or the price card is inert: no taps, focus or scrolling of tiles and filters */}
-      <div inert={!!opened || adding || !!addingTo || !!priced} className="contents">
-        {/* the page's name, for screen readers only: the tabs say it visually */}
+      {/* everything behind an open sheet or the price card is inert: no taps, focus or scrolling of tiles and filters; in
+          History's narrower column, centred */}
+      <div inert={!!opened || adding || !!addingTo || !!priced} className="mx-auto w-full max-w-2xl">
+        {/* the page's name, for screen readers only: the heading below says it visually */}
         <h1 className="sr-only">{t("title")}</h1>
-
-        {/* Categories · Products */}
-        <ProductTabs />
 
         {/* the page header: Products and how many are shown on the left; search and + Add product on the right. On a
             phone: the name, count and a square + on one row, search full width under them */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <h2 className="shrink-0 font-heading text-2xl font-bold">{t("title")}</h2>
           <span className="tabular ml-1 shrink-0 rounded-control bg-ivory px-2.5 py-0.5 font-heading text-lg font-bold text-chestnut">
             {shown?.length ?? 0}
@@ -252,7 +249,7 @@ export function ProductsBoard() {
                 : t("empty")}
           </p>
         ) : (
-          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
+          <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
             {shown!.map((group) => (
               <ProductTile
                 key={group.key}

@@ -41,7 +41,7 @@ function GodownProductCard({
       <div className="flex items-center justify-center">
         <div className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-lg bg-chestnut py-1 tabular font-heading text-xl font-semibold text-ivory">
           {/* a sack before the count, as ₹ comes before a price */}
-          <Box className="size-4" />
+          <Box className="size-3.5" />
           {pack.quantity.toLocaleString("en-IN")}
         </div>
         {canMove && (
@@ -100,8 +100,7 @@ export function GodownCard({
         <>
           {/* the main godown: returned items go into it */}
           {godown.isMain && <span className={GODOWN_TAG}>{t("main")}</span>}
-          {/* an office says so; a godown needs no tag */}
-          {godown.type === "office" && <span className={GODOWN_TAG}>{t("office")}</span>}
+          
           {godown.beingCounted && <span className={GODOWN_TAG}>{t("beingCounted")}</span>}
           {!isActive && <span className={GODOWN_TAG}>{t("inactive")}</span>}
         </>
@@ -119,6 +118,7 @@ export function GodownCard({
         )
       }
       empty={shown.length === 0 ? t("emptyGodown") : undefined}
+      propertyType={godown.type}
     >
       {shown.map((group) => (
         <GodownProductCard key={group.key} group={group} canMove onMove={onMove} />
