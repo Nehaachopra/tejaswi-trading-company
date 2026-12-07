@@ -16,8 +16,8 @@ import { countError } from "./count-error";
 import { TakeGodownCard } from "./take-godown";
 
 // /stock/count/take: counting today, in History's centred column: back to the calendar, today's progress (godowns
-// counted of all) and every godown as a row under it, all one card, each opening its own counting page; Cancel count
-// under it, once begun
+// counted of all) with Reset count under it once begun, then a tile per godown as on the Stock page, each opening its
+// own counting page
 export function TakeCountBoard() {
   const t = useTranslations("stock.count.take");
   const tc = useTranslations("stock.count");
@@ -48,7 +48,8 @@ export function TakeCountBoard() {
           </p>
         ) : (
           <>
-            {/* one card: today's progress (godowns counted, as a bar), then a row per godown */}
+            {/* today's progress (godowns counted, as a bar) on top; Reset count its last row once begun and until a
+                godown is submitted: asks first, then wipes today's count */}
             <section
               aria-label={tc("today")}
               className="on-ivory overflow-hidden rounded-control bg-ivory text-chestnut"
@@ -71,12 +72,6 @@ export function TakeCountBoard() {
                   />
                 </div>
               </div>
-              {take.godowns.map((g) => (
-                <TakeGodownCard key={g.godownId} godown={g} />
-              ))}
-
-              {/* Reset count, the card's last row once begun and until a godown is submitted: asks first, then
-                  wipes today's count */}
               {take.status === "counting" && counted === 0 && (
                 <div className="border-t border-chestnut/15 p-3.5">
                   <button
@@ -90,6 +85,13 @@ export function TakeCountBoard() {
                 </div>
               )}
             </section>
+
+            {/* a tile per godown, as the Stock page's godown tiles */}
+            <ul className="mt-1 grid w-full gap-3 sm:grid-cols-2">
+              {take.godowns.map((g) => (
+                <TakeGodownCard key={g.godownId} godown={g} />
+              ))}
+            </ul>
           </>
         )}
       </div>

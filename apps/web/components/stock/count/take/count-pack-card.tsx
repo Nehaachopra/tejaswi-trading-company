@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Box, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -149,7 +149,9 @@ function CountEntry({
   if (!editing && value !== "") {
     return (
       <div className="mt-auto flex min-h-11 items-center justify-between gap-2">
-        <span className="tabular font-heading text-lg font-bold">
+        {/* a box before the count, as on the Stock page's product cards */}
+        <span className="flex items-center gap-1.5 tabular font-heading text-lg font-bold">
+          <Box className="size-3.5" aria-hidden />
           {Number(value).toLocaleString("en-IN")}
         </span>
         <button
@@ -188,13 +190,13 @@ function CountEntry({
         label={label}
         invalid={invalid}
       />
-      {/* Save, under the box: done typing (once there's a number) */}
+      {/* Save, under the box, an outline button: done typing (once there's a number) */}
       {value !== "" && (
         <button
           type="button"
           aria-label={doneLabel}
           onClick={() => setEditing(false)}
-          className="flex min-h-10 w-full items-center justify-center rounded-control bg-chestnut px-4 text-sm font-semibold text-ivory"
+          className="flex min-h-10 w-full items-center justify-center rounded-control border border-chestnut/50 px-4 text-sm font-semibold hover:border-chestnut"
         >
           {saveText}
         </button>

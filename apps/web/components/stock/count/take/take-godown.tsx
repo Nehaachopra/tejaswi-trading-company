@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import type { RouterOutputs } from "@repo/trpc/client";
 
+import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
 import { cn } from "~/lib/utils";
 
 import { GODOWN_TAG } from "../../godowns/godown-shell";
@@ -52,14 +53,11 @@ export function CountStatus({
         {t("statusPaused")}
       </span>
     );
-  // counting: a softly glowing dot before the words (still for anyone who turns motion off)
+  // counting: the glowing dot and the words in amber, as an order pending has
   if (status === "counting")
     return (
-      <span className="inline-flex items-center gap-2 text-sm font-semibold">
-        <span className="relative flex size-2.5" aria-hidden>
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" />
-          <span className="relative inline-flex size-2.5 rounded-full bg-success" />
-        </span>
+      <span className={cn("inline-flex items-center gap-2 text-sm font-semibold", PENDING_TONE)}>
+        <GlowDot />
         {t("statusCounting")}
       </span>
     );
@@ -90,31 +88,36 @@ export function GodownTags({ godown }: { godown: Pick<TakeGodown, "isMain" | "ty
   );
 }
 
-// one godown to count, a row in today's card laid out as the Stock page card's header: its name and tags, how many
-// items (no quantity: the count is blind) with its count status where Edit sits there; the icon before the name, the arrow on the right;
-// tapping it opens the godown's own counting page
+// one godown to count, as the Stock page's godown tile: Godown/Office and its name with its Main tag, then under a
+// line how many items (no quantity: the count is blind), its count status and the arrow. The whole tile opens the
+// godown's own counting page
 export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
   const tg = useTranslations("stock.godowns");
   return (
-    <Link
-      href={`/stock/count/take/${godown.godownId}`}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 border-t border-chestnut/15 py-3 pl-4 pr-3 hover:bg-chestnut/[0.04]"
-    >
-      <span className="flex flex-wrap items-center gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 font-heading text-xl font-bold leading-7">
-          <GodownIcon type={godown.type} />
-          <span className="truncate">{godown.godownName}</span>
-        </h2>
-        <GodownTags godown={godown} />
+    <li className="on-ivory relative flex flex-col gap-2.5 rounded-control border border-ivory bg-ivory p-3.5 text-chestnut">
+      {/* the name (the link stretched over the tile) with its tags */}
+      <span className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="font-heading text-md font-bold">{godown.type === "office" ? tg("office") : tg("godown")}</span>
+        <Link
+          href={`/stock/count/take/${godown.godownId}`}
+          className="min-w-0 truncate font-heading text-xl font-bold after:absolute after:inset-0 after:rounded-control"
+        >
+          {godown.godownName}
+        </Link>
+        {godown.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
       </span>
-      <ChevronRight className="size-5 justify-self-end" aria-hidden />
-      <span className="text-sm">
-        <b className="tabular">{godown.items.toLocaleString("en-IN")}</b>{" "}
-        {tg("items", { count: godown.items })}
+
+      {/* under a line: how many items, then the count status and the arrow at the right end */}
+      <span className="flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
+        <span className="flex items-baseline gap-2">
+          <span className="opacity-70">{tg("itemsLabel")}</span>
+          <span className="tabular font-semibold">{godown.items.toLocaleString("en-IN")}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <CountStatus status={godown.status} mismatched={godown.mismatched} lockedUntil={godown.lockedUntil} />
+          <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+        </span>
       </span>
-      <span className="justify-self-end">
-        <CountStatus status={godown.status} mismatched={godown.mismatched} lockedUntil={godown.lockedUntil} />
-      </span>
-    </Link>
+    </li>
   );
 }

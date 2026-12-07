@@ -12,6 +12,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { useSideScroll } from "~/components/ui/use-side-scroll";
 import { toast } from "~/components/ui/toast";
 import { packLabel, rupees, titleCase } from "~/lib/format";
+import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
 import { cn } from "~/lib/utils";
 import { useCancelOrder, useOrderProducts } from "~/providers/orders";
 
@@ -22,7 +23,7 @@ import { useLocalLetters } from "~/lib/use-local-letters";
 
 // each status's colour, for its sign and word
 const STATUS_TONE = {
-  pending: "text-[#a15c07]",
+  pending: PENDING_TONE,
   completed: "text-success",
   cancelled: "text-chestnut/60",
 } as const;
@@ -176,7 +177,7 @@ export function OrderPage({
             )}
           >
             {o.status === "pending" ? (
-              <span className="status-glow size-2 rounded-full bg-current" aria-hidden />
+              <GlowDot />
             ) : o.status === "completed" ? (
               <Check className="size-3.5" strokeWidth={3} aria-hidden />
             ) : (

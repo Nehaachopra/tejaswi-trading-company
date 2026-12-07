@@ -23,6 +23,7 @@ import { FILTER_BAR, FILTER_TRIGGER, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { titleCase } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
+import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
 import { cn } from "~/lib/utils";
 import { usePurchaseOrders, useSaleOrders } from "~/providers/orders";
 
@@ -37,7 +38,7 @@ const RANGES: Range[] = ["today", "week", "month", "lastMonth", "custom"];
 
 // each status's colour, for its dot and word
 const STATUS_TONE: Record<Status, string> = {
-  pending: "text-[#a15c07]",
+  pending: PENDING_TONE,
   completed: "text-success",
   cancelled: "text-chestnut/60",
 };
@@ -325,7 +326,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                     )}
                   >
                     {o.status === "pending" ? (
-                      <span className="status-glow size-2 rounded-full bg-current" aria-hidden />
+                      <GlowDot />
                     ) : o.status === "completed" ? (
                       <Check className="size-3.5" strokeWidth={3} aria-hidden />
                     ) : (
