@@ -28,12 +28,21 @@ export type MoveStart = { fromGodownId: string; productId: string };
 const VEHICLE_MAX = 15;
 const REMARKS_MAX = 100;
 
-const box = (bad: boolean) => cn("min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/50", fieldClass(bad));
+const box = (bad: boolean) =>
+  cn("min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/50", fieldClass(bad));
 
 // move one pack size out of a godown, as a popup: the product as its card shows it (only this pack size), then From and
 // To side by side, then what's available and the quantity side by side (each a row, label left, value right) (the quantity never past what's available), then
 // the vehicle number and remarks as rows
-export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | null; cards: GodownCard[]; onClose: () => void }) {
+export function MoveStockSheet({
+  start,
+  cards,
+  onClose,
+}: {
+  start: MoveStart | null;
+  cards: GodownCard[];
+  onClose: () => void;
+}) {
   const t = useTranslations("stock.move");
   const tg = useTranslations("stock.godowns");
   const { move, refreshMoved, refreshStock } = useGodownActions();
@@ -60,7 +69,9 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
 
   // the pack size and where it's moving from, found in the latest stock (it updates live)
   const from = cards.find((c) => c.godownId === start?.fromGodownId);
-  const liveGroup = from?.products.find((g) => g.packs.some((p) => p.productId === start?.productId));
+  const liveGroup = from?.products.find((g) =>
+    g.packs.some((p) => p.productId === start?.productId),
+  );
   const livePack = liveGroup?.packs.find((p) => p.productId === start?.productId);
   useEffect(() => {
     if (liveGroup && livePack) setSeen({ group: liveGroup, pack: livePack });
@@ -100,13 +111,21 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
         remarks,
       });
       toast.success(
-        tg("toast.moved", { quantity: qty.toLocaleString("en-IN"), pack: `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`, to: to!.godownName }),
+        tg("toast.moved", {
+          quantity: qty.toLocaleString("en-IN"),
+          pack: `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`,
+          to: to!.godownName,
+        }),
       );
       refreshMoved();
       onClose();
     } catch (err) {
       const code = (err as { data?: { code?: string } })?.data?.code;
-      setError(t(`errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "stock" : code === "CONFLICT" ? "counting" : "failed"}`));
+      setError(
+        t(
+          `errors.${code === undefined ? "network" : code === "PRECONDITION_FAILED" ? "stock" : code === "CONFLICT" ? "counting" : "failed"}`,
+        ),
+      );
       refreshStock();
     }
   }
@@ -125,7 +144,9 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
             <div className="grid grid-cols-2 items-start gap-x-4">
               <div className={fieldRow}>
                 <span>{t("from")}</span>
-                <span className="flex min-h-11 items-center truncate text-base font-medium">{from.godownName}</span>
+                <span className="flex min-h-11 items-center truncate text-base font-medium">
+                  {from.godownName}
+                </span>
               </div>
               <div className={fieldRow}>
                 <span>{t("to")}</span>
@@ -150,7 +171,9 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
             <div className="grid grid-cols-2 items-start gap-x-4">
               <div className={fieldRow}>
                 <span>{t("available")}</span>
-                <span className="tabular flex min-h-11 items-center font-heading text-2xl font-bold">{pack.quantity.toLocaleString("en-IN")}</span>
+                <span className="tabular flex min-h-11 items-center font-heading text-2xl font-bold">
+                  {pack.quantity.toLocaleString("en-IN")}
+                </span>
               </div>
               <label className={fieldRow}>
                 <span>{t("quantity")}</span>
@@ -165,9 +188,16 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
                   className={cn(box(show("quantity") || over), "tabular")}
                 />
                 {over ? (
-                  <FieldMessage className="mt-0">{t("errors.tooMany", { from: from.godownName, count: pack.quantity.toLocaleString("en-IN") })}</FieldMessage>
+                  <FieldMessage className="mt-0">
+                    {t("errors.tooMany", {
+                      from: from.godownName,
+                      count: pack.quantity.toLocaleString("en-IN"),
+                    })}
+                  </FieldMessage>
                 ) : (
-                  show("quantity") && <FieldMessage className="mt-0">{t("errors.quantity")}</FieldMessage>
+                  show("quantity") && (
+                    <FieldMessage className="mt-0">{t("errors.quantity")}</FieldMessage>
+                  )
                 )}
               </label>
             </div>
@@ -186,14 +216,21 @@ export function MoveStockSheet({ start, cards, onClose }: { start: MoveStart | n
             </label>
             <label className={fieldRow}>
               <span>{t("remarks")}</span>
-              <input value={remarks} maxLength={REMARKS_MAX} onChange={(e) => setRemarks(e.target.value)} className={box(false)} />
+              <input
+                value={remarks}
+                maxLength={REMARKS_MAX}
+                onChange={(e) => setRemarks(e.target.value)}
+                className={box(false)}
+              />
             </label>
           </div>
 
           {/* Move stock, and the one line saying what's wrong under it */}
           <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
             <SubmitButton busy={move.isPending}>{t("save")}</SubmitButton>
-            {tried && (bad.to || bad.quantity) && !over && !error && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
+            {tried && (bad.to || bad.quantity) && !over && !error && (
+              <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>
+            )}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
           </footer>
         </form>

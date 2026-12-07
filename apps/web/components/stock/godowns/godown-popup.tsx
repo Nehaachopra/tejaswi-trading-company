@@ -63,10 +63,19 @@ export function GodownPopup({ godownId, onClose }: { godownId?: string; onClose:
   if (godownId && !read.godown)
     return (
       <Sheet popup open title={title} closeLabel={t("close")} onClose={onClose}>
-        <p className="flex justify-center py-16 text-chestnut/70">{read.loadFailed ? t("errors.failed") : <Spinner />}</p>
+        <p className="flex justify-center py-16 text-chestnut/70">
+          {read.loadFailed ? t("errors.failed") : <Spinner />}
+        </p>
       </Sheet>
     );
-  return <GodownPopupBody title={title} saved={read.godown ?? null} place={place.place} onClose={onClose} />;
+  return (
+    <GodownPopupBody
+      title={title}
+      saved={read.godown ?? null}
+      place={place.place}
+      onClose={onClose}
+    />
+  );
 }
 
 // the popup's form, started once from the saved godown (or empty), its address from our place of business
@@ -86,7 +95,9 @@ function GodownPopupBody({
   const tg = useTranslations("stock.godowns");
   const { create, update, refreshGodown, refreshWithProducts } = useGodownActions();
 
-  const [draft, setDraft] = useState<GodownDraft>(() => (saved ? draftFrom(saved, place) : emptyDraft(place)));
+  const [draft, setDraft] = useState<GodownDraft>(() =>
+    saved ? draftFrom(saved, place) : emptyDraft(place),
+  );
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<GodownDraft>) => {
     setError(null);
@@ -111,10 +122,18 @@ function GodownPopupBody({
   // was tapped on
   const steps: Step[] = ["property", "address", "other"];
   const [step, setStep] = useState<Step>("property");
-  const [tried, setTried] = useState<Record<Step, boolean>>({ property: false, address: false, other: false });
+  const [tried, setTried] = useState<Record<Step, boolean>>({
+    property: false,
+    address: false,
+    other: false,
+  });
   const at = steps.indexOf(step);
   const last = steps[steps.length - 1]!;
-  const right: Record<Step, boolean> = { property: propertyOk(draft) && !nameTaken, address: addressOk(draft), other: wrong.size === 0 };
+  const right: Record<Step, boolean> = {
+    property: propertyOk(draft) && !nameTaken,
+    address: addressOk(draft),
+    other: wrong.size === 0,
+  };
 
   // the parts: as tall as the one showing, the others kept out of reach
   const paneRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -132,7 +151,14 @@ function GodownPopupBody({
   const backRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const slide = (to: Step) => {
     setStep(to);
-    setTimeout(() => backRefs.current[steps.indexOf(to)]?.focus({ preventScroll: true, focusVisible: false } as FocusOptions), 320);
+    setTimeout(
+      () =>
+        backRefs.current[steps.indexOf(to)]?.focus({
+          preventScroll: true,
+          focusVisible: false,
+        } as FocusOptions),
+      320,
+    );
   };
 
   // Next: on to the next part once this one is right; Save on the last (every part right first)
@@ -195,14 +221,28 @@ function GodownPopupBody({
 
   return (
     // after the first part, the name in the title's place
-    <Sheet popup open title={step === "property" || draft.godownName.trim() === "" ? title : draft.godownName.trim()} closeLabel={t("close")} onClose={onClose}>
+    <Sheet
+      popup
+      open
+      title={
+        step === "property" || draft.godownName.trim() === "" ? title : draft.godownName.trim()
+      }
+      closeLabel={t("close")}
+      onClose={onClose}
+    >
       <form onSubmit={(e) => void next(e)} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           {/* the parts side by side, sliding across */}
-          <div className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none" style={{ height }}>
+          <div
+            className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none"
+            style={{ height }}
+          >
             <div
               className="flex items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
-              style={{ width: `${steps.length * 100}%`, transform: `translateX(-${(at * 100) / steps.length}%)` }}
+              style={{
+                width: `${steps.length * 100}%`,
+                transform: `translateX(-${(at * 100) / steps.length}%)`,
+              }}
             >
               {/* Property details */}
               <div
@@ -213,7 +253,12 @@ function GodownPopupBody({
                 className="flex min-w-0 flex-1 basis-0 flex-col gap-3 px-5 py-5"
               >
                 <h3 className={SECTION_TITLE}>{t("property")}</h3>
-                <PropertyFields draft={draft} onChange={set} tried={tried.property} nameTaken={nameTaken} />
+                <PropertyFields
+                  draft={draft}
+                  onChange={set}
+                  tried={tried.property}
+                  nameTaken={nameTaken}
+                />
               </div>
 
               {/* Address details: the whole address, our place of business to start with */}
@@ -252,7 +297,9 @@ function GodownPopupBody({
                 className="flex min-w-0 flex-1 basis-0 flex-col gap-3 px-5 pb-5"
               >
                 {backRow(2)}
-                <h3 className={cn(SECTION_TITLE, "pt-2")}>{saved ? tp("other") : t("productDetails")}</h3>
+                <h3 className={cn(SECTION_TITLE, "pt-2")}>
+                  {saved ? tp("other") : t("productDetails")}
+                </h3>
                 {saved ? (
                   <StatusFields draft={draft} onChange={set} saved={saved} />
                 ) : (
@@ -278,7 +325,8 @@ function GodownPopupBody({
               <span className="font-semibold">{t("total")}</span>
               <span className="flex gap-4">
                 <span>
-                  <b className="tabular">{(typed.length - wrong.size).toLocaleString("en-IN")}</b> {tg("items", { count: typed.length - wrong.size })}
+                  <b className="tabular">{(typed.length - wrong.size).toLocaleString("en-IN")}</b>{" "}
+                  {tg("items", { count: typed.length - wrong.size })}
                 </span>
                 <span>
                   <b className="tabular">{units.toLocaleString("en-IN")}</b> {tg("quantity")}
@@ -286,8 +334,14 @@ function GodownPopupBody({
               </span>
             </div>
           )}
-          <SubmitButton busy={create.isPending || update.isPending}>{step === last ? t(saved ? "saveDetails" : "save") : tp("next")}</SubmitButton>
-          {tried[step] && !right[step] && <FieldMessage className="mt-0">{t(step === "other" ? "errors.quantity" : "errors.fill")}</FieldMessage>}
+          <SubmitButton busy={create.isPending || update.isPending}>
+            {step === last ? t(saved ? "saveDetails" : "save") : tp("next")}
+          </SubmitButton>
+          {tried[step] && !right[step] && (
+            <FieldMessage className="mt-0">
+              {t(step === "other" ? "errors.quantity" : "errors.fill")}
+            </FieldMessage>
+          )}
           {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
         </footer>
       </form>

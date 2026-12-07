@@ -469,6 +469,7 @@
       "allGodowns": "सभी गोदाम",
       "search": "आइटम खोजें",
       "items": "{count, plural, one {आइटम} other {आइटम}}",
+      "itemsLabel": "आइटम",
       "quantity": "मात्रा",
       "noMatch": "आपकी खोज से कोई आइटम नहीं मिला।",
       "stockCount": "स्टॉक गिनती",

@@ -15,14 +15,13 @@ import { useGodowns, useStockByGodown } from "~/providers/stock";
 import { chip } from "../../product/row-styles";
 import { productTitle } from "../../product/products/product-tile";
 import { GodownPopup } from "./godown-popup";
-import { GodownCard } from "./godown-card";
-import { type MoveStart, MoveStockSheet } from "./move-stock-sheet";
+import { GodownTile } from "./godown-tile";
 import { MovesSheet } from "./moves-sheet";
 import { StockInsights } from "./stock-insights";
 
 // /stock: the insights across every godown, then + Add godown (admin), Moves history and Stock count; filters under the
-// header (a godown, Show inactive for the admin, a search of the items); then a card per godown with the products it
-// holds, each product's Move for everyone, Edit for the admin
+// header (a godown, Show inactive for the admin, a search of the items); then a tile per godown, as Orders' tiles: its
+// name and tags, how many items and the arrow; the tile opens the godown's own page (Edit details there)
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslations("stock.godowns");
   const held = useStockByGodown();
@@ -33,8 +32,6 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
 
   // the open sheets
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [moving, setMoving] = useState<MoveStart | null>(null);
   const [history, setHistory] = useState(false);
 
   // inactive godowns hold nothing, so they come from the godown list with an empty card
@@ -59,7 +56,11 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const matches = (g: (typeof cards)[number]) =>
     query === ""
       ? g.products
-      : g.products.filter((p) => [productTitle(p), p.categoryName, p.subCategoryName].some((v) => v.toLowerCase().includes(query)));
+      : g.products.filter((p) =>
+          [productTitle(p), p.categoryName, p.subCategoryName].some((v) =>
+            v.toLowerCase().includes(query),
+          ),
+        );
   const byItems = (a: (typeof cards)[number], b: (typeof cards)[number]) =>
     b.productCount - a.productCount || a.godownName.localeCompare(b.godownName);
   const shown = [
@@ -69,7 +70,10 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
     .filter(({ g }) => godownPick === null || g.godownId === godownPick)
     .map((c) => ({ ...c, products: matches(c.g) }))
     .filter((c) => query === "" || c.products.length > 0);
-  const godownOptions = [...cards, ...(showInactive ? inactive : [])].map((g) => ({ key: g.godownId, label: g.godownName }));
+  const godownOptions = [...cards, ...(showInactive ? inactive : [])].map((g) => ({
+    key: g.godownId,
+    label: g.godownName,
+  }));
 
   // hiding the inactive godowns lets go of a picked inactive one
   function toggleInactive() {
@@ -97,16 +101,25 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
           <div
             className={cn(
               "flex flex-col gap-2",
-              !held.loadFailed && "sm:absolute sm:inset-0 sm:overflow-y-auto sm:overscroll-contain sm:scrollbar-none",
+              !held.loadFailed &&
+                "sm:absolute sm:inset-0 sm:overflow-y-auto sm:overscroll-contain sm:scrollbar-none",
             )}
           >
             {isAdmin && (
-              <button type="button" onClick={() => setAdding(true)} className={cn(ADD_BUTTON, "sm:w-full")}>
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className={cn(ADD_BUTTON, "sm:w-full")}
+              >
                 <Plus className="size-5" aria-hidden /> {t("add")}
               </button>
             )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-              <button type="button" onClick={() => setHistory(true)} className={cn(QUIET_BUTTON, "sm:w-full")}>
+              <button
+                type="button"
+                onClick={() => setHistory(true)}
+                className={cn(QUIET_BUTTON, "sm:w-full")}
+              >
                 <History className="size-4" aria-hidden /> {t("seeMoves")}
               </button>
               <Link href="/stock/count" className={cn(QUIET_BUTTON, "sm:w-full")}>
@@ -120,9 +133,20 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       {/* the filters, under the header while the list scrolls; on a phone they scroll sideways */}
       <div className={`mt-3 ${FILTER_BAR}`}>
         <div className="mx-auto flex w-full max-w-2xl flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
-          <FilterMenu label={t("godown")} allLabel={t("allGodowns")} value={godownPick} options={godownOptions} onPick={setGodownPick} />
+          <FilterMenu
+            label={t("godown")}
+            allLabel={t("allGodowns")}
+            value={godownPick}
+            options={godownOptions}
+            onPick={setGodownPick}
+          />
           {isAdmin && (
-            <button type="button" aria-pressed={showInactive} onClick={toggleInactive} className={`shrink-0 ${chip(showInactive)}`}>
+            <button
+              type="button"
+              aria-pressed={showInactive}
+              onClick={toggleInactive}
+              className={`shrink-0 ${chip(showInactive)}`}
+            >
               {t("showInactive")}
             </button>
           )}
@@ -130,7 +154,7 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </div>
 
-      {/* the godown cards */}
+      {/* the godown tiles */}
       {held.loading ? (
         <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
           <Spinner /> {t("loading")}
@@ -144,26 +168,16 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       ) : shown.length === 0 ? (
         <p className="mt-16 text-center text-ivory/70">{t("noMatch")}</p>
       ) : (
-        // the godown cards, in the same narrower column as History's list
-        <div className="mx-auto mt-4 flex w-full max-w-2xl flex-col gap-3">
-          {shown.map(({ g, isActive, products }) => (
-            <GodownCard
-              key={g.godownId}
-              godown={g}
-              shown={products}
-              isActive={isActive}
-              isAdmin={isAdmin}
-              onEdit={() => setEditing(g.godownId)}
-              onMove={(productId) => setMoving({ fromGodownId: g.godownId, productId })}
-            />
+        // the godown tiles, in the same narrower column as History's list; a search leaves the godowns holding a match
+        <ul className="mx-auto mt-4 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
+          {shown.map(({ g, isActive }) => (
+            <GodownTile key={g.godownId} godown={g} isActive={isActive} />
           ))}
-        </div>
+        </ul>
       )}
 
       {/* the sheets */}
       {isAdmin && adding && <GodownPopup onClose={() => setAdding(false)} />}
-      {isAdmin && editing && <GodownPopup godownId={editing} onClose={() => setEditing(null)} />}
-      <MoveStockSheet start={moving} cards={cards} onClose={() => setMoving(null)} />
       <MovesSheet
         open={history}
         godowns={cards.map((c) => ({ id: c.godownId, name: c.godownName }))}

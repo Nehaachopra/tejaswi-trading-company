@@ -28,7 +28,8 @@ export const NAME_MAX = 20;
 const RENT_MAX = 9_999_999_999_999;
 const EVERY_MAX = 12;
 // how often, kept between 1 and 12 while it's typed (0 can't be typed; past 12 becomes 12)
-const capEvery = (v: string) => (v === "" ? "" : Number(v) < 1 ? "" : String(Math.min(Number(v), EVERY_MAX)));
+const capEvery = (v: string) =>
+  v === "" ? "" : Number(v) < 1 ? "" : String(Math.min(Number(v), EVERY_MAX));
 
 // a godown's name: letters, digits, spaces and . & - ("Godown 2", "K.R. Market")
 export const godownNameChars = (v: string) => v.replace(/[^a-zA-Z0-9 .&-]/g, "");
@@ -129,15 +130,26 @@ export function propertyProblems(d: GodownDraft) {
   const every = d.rentEvery.trim();
   return {
     godownName: name === "" || name.length > NAME_MAX,
-    rent: rented && !(/^\d+(\.\d{1,2})?$/.test(d.rent.trim()) && Number(d.rent) > 0 && Number(d.rent) <= RENT_MAX),
-    rentEvery: rented && every !== "" && !(/^\d+$/.test(every) && Number(every) >= 1 && Number(every) <= EVERY_MAX),
+    rent:
+      rented &&
+      !(
+        /^\d+(\.\d{1,2})?$/.test(d.rent.trim()) &&
+        Number(d.rent) > 0 &&
+        Number(d.rent) <= RENT_MAX
+      ),
+    rentEvery:
+      rented &&
+      every !== "" &&
+      !(/^\d+$/.test(every) && Number(every) >= 1 && Number(every) <= EVERY_MAX),
     landlordId: rented && d.landlordId === null,
     usedFrom: d.usedFrom !== "" && d.usedFrom > today(),
   };
 }
 
-export const propertyOk = (d: GodownDraft) => Object.values(propertyProblems(d)).every((bad) => !bad);
-export const addressOk = (d: GodownDraft) => Object.values(addressProblems(d.address)).every((bad) => !bad);
+export const propertyOk = (d: GodownDraft) =>
+  Object.values(propertyProblems(d)).every((bad) => !bad);
+export const addressOk = (d: GodownDraft) =>
+  Object.values(addressProblems(d.address)).every((bad) => !bad);
 
 // the details as the API takes them; an owned godown sends no rental details (the server drops them too)
 export function draftInput(d: GodownDraft) {
@@ -164,7 +176,8 @@ export function draftInput(d: GodownDraft) {
   };
 }
 
-const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
+const input = (bad: boolean) =>
+  `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
 // Property details as rows (label left, box right): name, godown or office, rented (rent, how often, landlord), in use
 // from
@@ -245,7 +258,10 @@ export function PropertyFields({
             </span>
             {/* ₹ inside the box, on the left */}
             <span className="relative block">
-              <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2" aria-hidden />
+              <IndianRupee
+                className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2"
+                aria-hidden
+              />
               <NumberInput
                 value={draft.rent}
                 decimals={2}
@@ -269,9 +285,15 @@ export function PropertyFields({
                 aria-invalid={show("rentEvery") || undefined}
                 className={cn(input(show("rentEvery")), "tabular pr-20")}
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-chestnut/70">{t("months")}</span>
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-chestnut/70">
+                {t("months")}
+              </span>
             </span>
-            {show("rentEvery") && <FieldMessage className="mt-0">{t("errors.rentEvery", { max: EVERY_MAX })}</FieldMessage>}
+            {show("rentEvery") && (
+              <FieldMessage className="mt-0">
+                {t("errors.rentEvery", { max: EVERY_MAX })}
+              </FieldMessage>
+            )}
             {/* what the months are */}
             <Hint className="text-xs">{t("rentEveryHint")}</Hint>
           </label>
@@ -287,7 +309,9 @@ export function PropertyFields({
               onPick={(landlordId) => onChange({ landlordId })}
               invalid={show("landlordId")}
             />
-            {show("landlordId") && <FieldMessage className="mt-0">{t("errors.landlord")}</FieldMessage>}
+            {show("landlordId") && (
+              <FieldMessage className="mt-0">{t("errors.landlord")}</FieldMessage>
+            )}
           </div>
         </>
       )}
@@ -309,23 +333,35 @@ export function PropertyFields({
         />
         {show("usedFrom") && <FieldMessage className="mt-0">{t("errors.futureDate")}</FieldMessage>}
       </label>
-
     </div>
   );
 }
 
 // an edit's Other details as rows: Active, then (while active) Main godown. A switch that can't go off stays on, the
 // reason under it
-export function StatusFields({ draft, onChange, saved }: { draft: GodownDraft; onChange: (patch: Partial<GodownDraft>) => void; saved: Godown }) {
+export function StatusFields({
+  draft,
+  onChange,
+  saved,
+}: {
+  draft: GodownDraft;
+  onChange: (patch: Partial<GodownDraft>) => void;
+  saved: Godown;
+}) {
   const t = useTranslations("stock.form");
   const tg = useTranslations("stock.godowns");
   const activeLabel = useId();
   const mainLabel = useId();
   // why Active can't be switched off, and which switch was just refused: each refused tap shows its reason afresh (a new
   // key), so it comes back every time, not only the first
-  const activeBlock = saved.isMain ? tg("isMainNow") : saved.productCount > 0 ? tg("holdsStock") : null;
+  const activeBlock = saved.isMain
+    ? tg("isMainNow")
+    : saved.productCount > 0
+      ? tg("holdsStock")
+      : null;
   const [refused, setRefused] = useState<{ which: "active" | "main"; tap: number } | null>(null);
-  const refuse = (which: "active" | "main") => setRefused((r) => ({ which, tap: (r?.tap ?? 0) + 1 }));
+  const refuse = (which: "active" | "main") =>
+    setRefused((r) => ({ which, tap: (r?.tap ?? 0) + 1 }));
 
   return (
     <div className="flex flex-col gap-3">

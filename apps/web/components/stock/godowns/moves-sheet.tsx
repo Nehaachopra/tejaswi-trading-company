@@ -118,7 +118,12 @@ export function MovesSheet({
                       {/* by whom, then when */}
                       <ByWhen
                         by={m.movedByName}
-                        at={format.dateTime(new Date(m.movedAt), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                        at={format.dateTime(new Date(m.movedAt), {
+                          day: "numeric",
+                          month: "short",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
                       />
                       {/* the product and how many */}
                       <div className="flex items-baseline justify-between gap-3">
@@ -134,7 +139,11 @@ export function MovesSheet({
                         <span className="truncate">{m.toGodownName}</span>
                       </p>
                       {/* the vehicle and remarks, each on its own line when there is one */}
-                      {m.vehicleNumber && <p className="text-xs text-chestnut/70">{t("vehicle", { number: m.vehicleNumber })}</p>}
+                      {m.vehicleNumber && (
+                        <p className="text-xs text-chestnut/70">
+                          {t("vehicle", { number: m.vehicleNumber })}
+                        </p>
+                      )}
                       {m.remarks && <p className="text-xs text-chestnut/70">{m.remarks}</p>}
                     </li>
                   ))}

@@ -13,7 +13,15 @@ type GodownStock = RouterOutputs["inventory"]["stock"]["byGodown"][number];
 
 // one product inside a godown: its face (pack sizes, then the image, name and quantity) with Move for the picked pack
 // size right of the pack sizes
-function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; canMove: boolean; onMove: (productId: string) => void }) {
+function GodownProductCard({
+  group,
+  canMove,
+  onMove,
+}: {
+  group: GodownProduct;
+  canMove: boolean;
+  onMove: (productId: string) => void;
+}) {
   const t = useTranslations("stock.godowns");
   const [selected, setSelected] = useState(group.packs[0]!.productId);
   const pack = group.packs.find((p) => p.productId === selected) ?? group.packs[0]!;
@@ -42,7 +50,7 @@ function GodownProductCard({ group, canMove, onMove }: { group: GodownProduct; c
   );
 }
 
-// one godown on the Stock page: the shared godown card with its tags (Main, Office, Being counted, Inactive), the
+// one godown on its own page (/stock/<id>): the shared godown card with its tags (Main, Office, Being counted, Inactive), the
 // admin's Edit in the corner, and its products with Move
 export function GodownCard({
   godown,
@@ -62,15 +70,19 @@ export function GodownCard({
 }) {
   const t = useTranslations("stock.godowns");
   // every pack size's quantity in it, added up
-  const quantity = godown.products.reduce((sum, p) => sum + p.packs.reduce((q, k) => q + k.quantity, 0), 0);
+  const quantity = godown.products.reduce(
+    (sum, p) => sum + p.packs.reduce((q, k) => q + k.quantity, 0),
+    0,
+  );
 
   return (
     <GodownShell
       id={godown.godownId}
       name={godown.godownName}
       isActive={isActive}
-      // (under the page header's 4rem and the filters' 3.25rem, as History's months)
-      stickTop="top-[7.25rem]"
+      // stuck under the page header till its last product row; the page holds only it, so always open
+      stickTop="top-16"
+      collapsible={false}
       items={godown.productCount}
       quantity={quantity}
       tags={

@@ -469,6 +469,7 @@
       "allGodowns": "All godowns",
       "search": "Search items",
       "items": "{count, plural, one {item} other {items}}",
+      "itemsLabel": "Items",
       "quantity": "quantity",
       "noMatch": "No items match your search.",
       "stockCount": "Stock count",

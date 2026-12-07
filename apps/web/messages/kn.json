@@ -469,6 +469,7 @@
       "allGodowns": "ಎಲ್ಲಾ ಗೋದಾಮುಗಳು",
       "search": "ಐಟಂಗಳನ್ನು ಹುಡುಕಿ",
       "items": "{count, plural, one {ಐಟಂ} other {ಐಟಂಗಳು}}",
+      "itemsLabel": "ಐಟಂಗಳು",
       "quantity": "ಪ್ರಮಾಣ",
       "noMatch": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವ ಐಟಂ ಸಿಗಲಿಲ್ಲ.",
       "stockCount": "ಸ್ಟಾಕ್ ಎಣಿಕೆ",
