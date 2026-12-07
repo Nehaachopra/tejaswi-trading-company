@@ -3305,7 +3305,9 @@
       "products": "ಉತ್ಪನ್ನಗಳು",
       "title": "ಪಟ್ಟಿಗಳು",
       "town": "ಊರು",
-      "allTowns": "ಎಲ್ಲಾ ಊರುಗಳು"
+      "allTowns": "ಎಲ್ಲಾ ಊರುಗಳು",
+      "saleOrders": "ಮಾರಾಟ ಪಟ್ಟಿಗಳು",
+      "purchaseOrders": "ಖರೀದಿ ಪಟ್ಟಿಗಳು"
     },
     "page": {
       "items": "ಐಟಂಗಳು",

@@ -12,6 +12,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ ki
   if (kind !== "purchase" && kind !== "sale") notFound();
   const session = await getSession();
   const isAdmin = session!.user.role === "admin";
-  if (kind === "purchase" && !isAdmin) redirect("/order");
+  if (kind === "purchase" && !isAdmin) redirect("/order/sale");
   return <OrderPage kind={kind} id={id} isAdmin={isAdmin} />;
 }

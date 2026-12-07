@@ -3305,7 +3305,9 @@
       "products": "प्रोडक्ट",
       "title": "पट्टियाँ",
       "town": "शहर",
-      "allTowns": "सभी शहर"
+      "allTowns": "सभी शहर",
+      "saleOrders": "बिक्री पट्टियाँ",
+      "purchaseOrders": "खरीद पट्टियाँ"
     },
     "page": {
       "items": "आइटम",

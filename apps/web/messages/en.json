@@ -3306,7 +3306,9 @@
       "products": "Products",
       "title": "Orders",
       "town": "Town",
-      "allTowns": "All towns"
+      "allTowns": "All towns",
+      "saleOrders": "Sale orders",
+      "purchaseOrders": "Purchase orders"
     },
     "page": {
       "items": "Items",

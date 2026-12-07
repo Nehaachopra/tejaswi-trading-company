@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Ban, Check, CircleAlert, Pencil, Truck } from "lucide-react";
+import { ArrowLeft, Ban, Calendar, Check, CircleAlert, Hash, MapPin, Pencil, Phone, Truck } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -18,6 +18,7 @@ import { useCancelOrder, useOrderProducts } from "~/providers/orders";
 import { type Pack, type ProductGroup, productTitle } from "../product/products/product-tile";
 import { OrderItemCard } from "./order-item-card";
 import { type OrderKind, useOrderDoc } from "../transaction/order/doc-data";
+import { useLocalLetters } from "~/lib/use-local-letters";
 
 // each status's colour, for its sign and word
 const STATUS_TONE = {
@@ -71,6 +72,7 @@ export function OrderPage({
   const catalog = useOrderProducts();
   const cancel = useCancelOrder(kind, id);
   const [asking, setAsking] = useState(false);
+  const local = useLocalLetters();
 
   if (read.loading)
     return (
@@ -146,7 +148,7 @@ export function OrderPage({
     <main className={`${PAGE} flex flex-col gap-3 pb-16`}>
       <h1 className="sr-only">{o.orderId}</h1>
       <Link
-        href={kind === "sale" ? "/order" : `/order?kind=${kind}`}
+        href={`/order/${kind}`}
         className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium"
       >
         <ArrowLeft className="size-4" aria-hidden /> {tl("title")}
@@ -157,12 +159,13 @@ export function OrderPage({
       <section className={card}>
         <div className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm font-semibold text-chestnut/60">
-            <span className="font-medium">
+            <span className="flex gap-1 items-center">
+              <Calendar className="size-3.5" aria-hidden />
               {dateThenDay(new Date(`${o.orderDate}T12:00:00+05:30`), locale)}
             </span>
             {/* the number with Copy right beside it */}
             <span className="flex items-center">
-              <span className="tabular">{o.orderId}</span>
+              <span className="flex gap-1 items-center"><Hash className="size-3.5" aria-hidden />{o.orderId}</span>
               <CopyButton value={o.orderId} />
             </span>
           </span>
@@ -185,12 +188,28 @@ export function OrderPage({
         {/* who it's with, on one line; while pending, Record dispatch or arrival, Edit order and Cancel order (the last
             two the admin's): beside it on wider screens, under it on a phone */}
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p
+          <div>
+            <p
             className="min-w-0 truncate font-heading text-2xl font-extrabold leading-tight"
             title={titleCase(toName)}
           >
             {titleCase(toName)}
           </p>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-70">
+                                {to.phone && (
+                                  <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
+                                    <Phone className="size-3" aria-hidden /> +91 {to.phone}
+                                  </span>
+                                )}
+                                {to.address?.city && (
+                                  <span className="inline-flex min-w-0 items-center gap-1">
+                                    <MapPin className="size-3 shrink-0" aria-hidden />{" "}
+                                    <span className="truncate leading-normal">{local(to.address.city)}</span>
+                                  </span>
+                                )}
+                              </span>
+          </div>
+          
           {o.status === "pending" && (
             <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
               {/* Record dispatch (a sale order) or arrival (a purchase order): the main action, filled; its page comes next */}
