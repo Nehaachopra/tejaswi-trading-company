@@ -174,7 +174,13 @@ export default class StockService {
     const from = aliasedTable(godownsTable, "from_godown");
     const to = aliasedTable(godownsTable, "to_godown");
     const rows = await db
-      .select({ move: stockMovesTable, fromGodownName: from.godownName, toGodownName: to.godownName })
+      .select({
+        move: stockMovesTable,
+        fromGodownName: from.godownName,
+        fromGodownType: from.type,
+        toGodownName: to.godownName,
+        toGodownType: to.type,
+      })
       .from(stockMovesTable)
       .innerJoin(from, eq(from.id, stockMovesTable.fromGodownId))
       .innerJoin(to, eq(to.id, stockMovesTable.toGodownId))
@@ -191,14 +197,16 @@ export default class StockService {
       .orderBy(desc(stockMovesTable.createdAt))
       .limit(input.limit);
 
-    return rows.map(({ move: m, fromGodownName, toGodownName }) => ({
+    return rows.map(({ move: m, fromGodownName, fromGodownType, toGodownName, toGodownType }) => ({
       id: m.id,
       productId: m.productId,
       productName: m.productNameSnapshot,
       fromGodownId: m.fromGodownId,
       fromGodownName,
+      fromGodownType,
       toGodownId: m.toGodownId,
       toGodownName,
+      toGodownType,
       quantity: m.quantity,
       vehicleNumber: m.vehicleNumber,
       remarks: m.remarks,

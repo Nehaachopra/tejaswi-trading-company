@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowRightLeft, Pencil, Wheat } from "lucide-react";
+import { ArrowRightLeft, Box, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
-import { SackIcon } from "~/components/ui/icons/sack-icon";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { packLabel } from "~/lib/format";
 import type { RouterOutputs } from "@repo/trpc/client";
@@ -39,10 +38,10 @@ function GodownProductCard({
       <TileTop group={shown} pack={pack} onPack={setSelected} />
 
       {/* the picked pack size's quantity behind a sack, and Move for it */}
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-center">
         <div className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-lg bg-chestnut py-1 tabular font-heading text-xl font-semibold text-ivory">
           {/* a sack before the count, as ₹ comes before a price */}
-          <Wheat className="size-1 shrink-0" />
+          <Box className="size-4" />
           {pack.quantity.toLocaleString("en-IN")}
         </div>
         {canMove && (

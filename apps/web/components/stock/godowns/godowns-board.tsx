@@ -16,10 +16,9 @@ import { chip } from "../../product/row-styles";
 import { productTitle } from "../../product/products/product-tile";
 import { GodownPopup } from "./godown-popup";
 import { GodownTile } from "./godown-tile";
-import { MovesSheet } from "./moves-sheet";
 import { StockInsights } from "./stock-insights";
 
-// /stock: the insights across every godown, then + Add godown (admin), Moves history and Stock count; filters under the
+// /stock: the insights across every godown, then + Add godown (admin), See moves (its own page) and Stock count; filters under the
 // header (a godown, Show inactive for the admin, a search of the items); then a tile per godown, as Orders' tiles: its
 // name and tags, how many items and the arrow; the tile opens the godown's own page (Edit details there)
 export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
@@ -30,9 +29,8 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   const [search, setSearch] = useState("");
   const read = useGodowns(showInactive);
 
-  // the open sheets
+  // the open sheet
   const [adding, setAdding] = useState(false);
-  const [history, setHistory] = useState(false);
 
   // inactive godowns hold nothing, so they come from the godown list with an empty card
   const inactive = (read.godowns ?? [])
@@ -115,13 +113,9 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
               </button>
             )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-              <button
-                type="button"
-                onClick={() => setHistory(true)}
-                className={cn(QUIET_BUTTON, "sm:w-full")}
-              >
+              <Link href="/stock/moves" className={cn(QUIET_BUTTON, "sm:w-full")}>
                 <History className="size-4" aria-hidden /> {t("seeMoves")}
-              </button>
+              </Link>
               <Link href="/stock/count" className={cn(QUIET_BUTTON, "sm:w-full")}>
                 <ClipboardCheck className="size-4" aria-hidden /> {t("stockCount")}
               </Link>
@@ -176,13 +170,8 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
         </ul>
       )}
 
-      {/* the sheets */}
+      {/* the sheet */}
       {isAdmin && adding && <GodownPopup onClose={() => setAdding(false)} />}
-      <MovesSheet
-        open={history}
-        godowns={cards.map((c) => ({ id: c.godownId, name: c.godownName }))}
-        onClose={() => setHistory(false)}
-      />
     </main>
   );
 }
