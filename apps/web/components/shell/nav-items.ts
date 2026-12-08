@@ -38,7 +38,7 @@ export type NavItem = {
   place: "bar" | "more" | "none";
   // pages listed under it (Accounts: the six heads); `also` are paths that belong to one, such as a bank
   // account's pages under Asset
-  // `exact`: lit only on its own path (Products at /product, so Categories at /product/categories doesn't light it)
+  // `exact`: lit only on its own path, not on the pages under it
   children?: { href: string; label: SubLabel; also?: string[]; exact?: boolean }[];
 };
 
@@ -49,9 +49,7 @@ export type SubLabel =
   | "parties"
   | "landlords"
   | "lenders"
-  | "banks"
-  | "categories"
-  | "products";
+  | "banks";
 
 // the six heads (listed under Debit or Credit)
 export type HeadLabel = "asset" | "liability" | "income" | "expense" | "profit" | "loss";
@@ -80,21 +78,12 @@ export function bySide(children: Child[]): { side: "debit" | "credit" | null; it
 // every page the shell links to, in sidebar order; New transaction (/transaction) has its own button
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "home", icon: House, place: "none" },
-  { href: "/history", label: "history", icon: History, place: "bar" },
+  // in More on a phone (Products has its place in the bar)
+  { href: "/history", label: "history", icon: History, place: "more" },
   { href: "/stock", label: "stock", icon: Warehouse, place: "bar" },
   { href: "/order", label: "orders", icon: ClipboardList, place: "bar" },
-  // categories and products, a page each
-  {
-    href: "/product",
-    label: "products",
-    icon: Package,
-    adminOnly: true,
-    place: "more",
-    children: [
-      { href: "/product/categories", label: "categories" },
-      { href: "/product", label: "products", exact: true },
-    ],
-  },
+  // products, by category (each category edited from its heading); in the bar on a phone, for the admin
+  { href: "/product", label: "products", icon: Package, adminOnly: true, place: "bar" },
   // the people and accounts the business deals with, added and edited here (Accounts shows their ledgers)
   {
     href: "/entities",
@@ -155,6 +144,6 @@ export const isSubCurrent = (child: NonNullable<NavItem["children"]>[number], pa
         (href) => pathname === href || pathname.startsWith(`${href}/`),
       );
 
-// Home lights up only on "/"; every other item also for the pages under it (/product/categories → Products)
+// Home lights up only on "/"; every other item also for the pages under it (/stock/moves → Stock)
 export const isCurrent = (href: string, pathname: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

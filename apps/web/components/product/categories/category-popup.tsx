@@ -18,17 +18,16 @@ import { type Category, useCategoryActions, useCategoryCache } from "~/providers
 import { useProductActions, useProducts } from "~/providers/products";
 
 import { fieldRow } from "../../transaction/shared/form-basics";
-import { type ProductGroup, TileTop } from "../products/product-tile";
+import type { ProductGroup } from "../products/product-tile";
 import { SubCategoryPopup } from "../sub-categories/sub-category-popup";
 import { type CategoryError, categoryError, NAME_MAX, nameProblem } from "./category-errors";
 
-const PANES = ["main", "subs", "products"] as const;
+const PANES = ["main", "subs"] as const;
 type Pane = (typeof PANES)[number];
 
-// a category's popup, opened from its tile: its Name and Active as rows (label left, box right), then Sub-categories ›,
-// which slides the card to its sub-categories as tiles (‹ slides back), as the product details
-// card's Godowns; each sub-category's › slides on to its product cards. Save at the bottom keeps a changed name and
-// Active
+// a category's popup, opened from Edit category beside its heading on Products: its Name and Active as rows (label
+// left, box right), then Sub-categories ›, which slides the card to its sub-categories as tiles, each with Edit (‹
+// slides back), as the product details card's Godowns. Save at the bottom keeps a changed name and Active
 export function CategoryPopup({
   category,
   onClose,
@@ -66,8 +65,7 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
   const [refused, setRefused] = useState(0);
   const busy = rename.isPending || setActive.isPending;
 
-  // three panes side by side (the category, its sub-categories, one sub-category's products); the frame as tall as the
-  // one showing
+  // two panes side by side (the category, its sub-categories); the frame as tall as the one showing
   const [pane, setPane] = useState<Pane>("main");
   const at = PANES.indexOf(pane);
   const paneRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -86,6 +84,7 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
   const open = useRef<HTMLButtonElement>(null);
   const slide = (to: Pane) => {
     setPane(to);
+    if (to === "subs") setOpened(true);
     setTimeout(
       () =>
         (to === "main" ? open.current : backRefs.current[PANES.indexOf(to)])?.focus({
@@ -94,14 +93,9 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
       320,
     );
   };
-  // the sub-category whose products show on the third pane
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const picked = category.subCategories.find((s) => s.id === pickedId) ?? null;
-  // its products (and every sub-category's count): read once the sub-categories are first opened
-  const list = useProducts(
-    { categoryId: category.id, includeInactive: true },
-    pane !== "main" || !!pickedId,
-  );
+  // its products, for every sub-category's count: read once the sub-categories are first opened
+  const [opened, setOpened] = useState(false);
+  const list = useProducts({ categoryId: category.id, includeInactive: true }, pane !== "main" || opened);
 
   // a ‹ row back to the pane before
   const backRow = (i: number, label: string) => (
@@ -153,8 +147,8 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
           style={{ height }}
         >
           <div
-            className="flex w-[300%] items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
-            style={{ transform: `translateX(-${(at * 100) / 3}%)` }}
+            className="flex w-[200%] items-start transition-transform duration-300 ease-out motion-reduce:transition-none"
+            style={{ transform: `translateX(-${(at * 100) / 2}%)` }}
           >
             {/* Name, Active, then Sub-categories › */}
             <div
@@ -162,7 +156,7 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
                 paneRefs.current[0] = el;
               }}
               inert={pane !== "main"}
-              className="flex w-1/3 min-w-0 flex-col gap-3 px-5 py-5"
+              className="flex w-1/2 min-w-0 flex-col gap-3 px-5 py-5"
             >
               <label className={fieldRow}>
                 <span>
@@ -229,38 +223,14 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
                 paneRefs.current[1] = el;
               }}
               inert={pane !== "subs"}
-              className="flex w-1/3 min-w-0 flex-col gap-2 px-5 pb-5"
+              className="flex w-1/2 min-w-0 flex-col gap-2 px-5 pb-5"
             >
               {backRow(1, t("subCategoriesLabel"))}
               <SubCategoryTiles
                 category={category}
                 products={list.products}
                 loadFailed={list.loadFailed}
-                onOpen={(id) => {
-                  setPickedId(id);
-                  slide("products");
-                }}
               />
-            </div>
-
-            {/* one sub-category's products, two cards to a row, with ‹ its name on top */}
-            <div
-              ref={(el) => {
-                paneRefs.current[2] = el;
-              }}
-              inert={pane !== "products"}
-              className="flex w-1/3 min-w-0 flex-col gap-2 px-5 pb-5"
-            >
-              {backRow(2, picked ? titleCase(picked.name) : t("subCategoriesLabel"))}
-              {picked && list.products && (
-                <ul className="grid grid-cols-2 gap-2 pt-1">
-                  {list.products
-                    .filter((g) => g.subCategoryId === picked.id)
-                    .map((g) => (
-                      <ProductRow key={g.key} group={g} />
-                    ))}
-                </ul>
-              )}
             </div>
           </div>
         </div>
@@ -275,17 +245,15 @@ function CategoryPopupBody({ category, onClose }: { category: Category; onClose:
 }
 
 // the sub-categories that hold products, each as a category tile: its name (with Inactive), then under a line how many
-// products on the left, with Edit and › on the right (› slides to its products)
+// products on the left, with Edit on the right
 function SubCategoryTiles({
   category,
   products,
   loadFailed,
-  onOpen,
 }: {
   category: Category;
   products: ProductGroup[] | undefined;
   loadFailed: boolean;
-  onOpen: (id: string) => void;
 }) {
   const t = useTranslations("products.categories");
   const ts = useTranslations("products.subCategories");
@@ -327,30 +295,20 @@ function SubCategoryTiles({
               )}
             </h3>
 
-            {/* under a line: Products and its count, then Edit and › */}
+            {/* under a line: Products and its count, then Edit */}
             <div className="flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
               <span className="flex items-baseline gap-2">
                 <span className="opacity-70">{t("productsLabel")}</span>
                 <span className="tabular font-semibold">{s.count.toLocaleString("en-IN")}</span>
               </span>
-              <span className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setEditing(s.id)}
-                  aria-haspopup="dialog"
-                  className="flex min-h-9 items-center gap-1.5 rounded-control border border-current/50 px-3 text-sm font-medium hover:border-current"
-                >
-                  <Pencil className="size-4" aria-hidden /> {ts("edit")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpen(s.id)}
-                  aria-label={`${t("productsLabel")}: ${titleCase(s.name)}`}
-                  className="grid size-9 shrink-0 place-items-center rounded-control hover:bg-chestnut/8"
-                >
-                  <ChevronRight className="size-5" aria-hidden />
-                </button>
-              </span>
+              <button
+                type="button"
+                onClick={() => setEditing(s.id)}
+                aria-haspopup="dialog"
+                className="flex min-h-9 items-center gap-1.5 rounded-control border border-current/50 px-3 text-sm font-medium hover:border-current"
+              >
+                <Pencil className="size-4" aria-hidden /> {ts("edit")}
+              </button>
             </div>
           </li>
         ))}
@@ -359,17 +317,5 @@ function SubCategoryTiles({
       {/* a sub-category's Edit: its Name and Active */}
       <SubCategoryPopup category={category} sub={edited} onClose={() => setEditing(null)} />
     </>
-  );
-}
-
-// one product, as a product card on the Products page or in a godown: its pack sizes on top (the picked one filled, its
-// photo shown), then brand | name, category | sub-category and the photo
-function ProductRow({ group }: { group: ProductGroup }) {
-  const [selected, setSelected] = useState(group.packs[0]!.productId);
-  const pack = group.packs.find((p) => p.productId === selected) ?? group.packs[0]!;
-  return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/20 p-2.5">
-      <TileTop group={group} pack={pack} onPack={setSelected} />
-    </li>
   );
 }

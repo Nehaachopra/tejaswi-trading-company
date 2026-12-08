@@ -1,32 +1,39 @@
 "use client";
 
-import { CircleAlert, Plus } from "lucide-react";
+import { CircleAlert, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
-import { ADD_BUTTON, PAGE } from "~/components/ui/page-styles";
+import { PageHead } from "~/components/ui/page-head";
+import { MAIN_ON_IVORY, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { packLabel, titleCase } from "~/lib/format";
 import { useCategories } from "~/providers/categories";
 import { useProducts } from "~/providers/products";
 
 import { CategoryPie } from "../categories/category-pie";
+import { CategoryPopup } from "../categories/category-popup";
 import { NewProductSheet } from "./new-product-sheet";
 import { PriceCard } from "./price-card";
 import { ProductSheet } from "./product-sheet";
 import { type ProductGroup, ProductTile } from "./product-tile";
-import { cn } from "~/lib/utils";
 
 // every product as a tile, filtered by category and sub-category
 export function ProductsBoard() {
   const t = useTranslations("products.items");
+  const tc = useTranslations("products.categories");
 
   // the filters: a category, then one of its sub-categories, and Show inactive
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [subCategoryId, setSubCategoryId] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const categories = useCategories(false);
+  // every category, inactive ones too: what a heading's Edit opens (a product can sit in an inactive category)
+  const allCategories = useCategories(true);
+  // the category whose popup is open; read from the list each time, so the popup follows every change
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const editingCategory = allCategories.categories?.find((c) => c.id === editingCategoryId) ?? null;
   const category = categories.categories?.find((c) => c.id === categoryId);
   const subs = category?.subCategories ?? [];
 
@@ -57,6 +64,19 @@ export function ProductsBoard() {
     });
   }, [list.products, typed]);
 
+  // what's shown, a group per category, in the Categories page's order (any category not listed there after them)
+  const byCategory = useMemo(() => {
+    const order = (categories.categories ?? []).map((c) => c.id);
+    const groups = new Map<string, { id: string; name: string; products: ProductGroup[] }>();
+    for (const g of shown ?? []) {
+      const id = g.categoryId ?? "";
+      if (!groups.has(id)) groups.set(id, { id, name: g.categoryName ?? "", products: [] });
+      groups.get(id)!.products.push(g);
+    }
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    return [...groups.values()].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
+  }, [shown, categories.categories]);
+
   // the open product sheet, found again on every change: by any of its pack sizes (the key changes when
   // the brand or sub-category is edited), else by the key (when the pack shown was just hidden)
   const [open, setOpen] = useState<{ key: string; packIds: string[]; packId: string } | null>(null);
@@ -82,32 +102,23 @@ export function ProductsBoard() {
   const [addingTo, setAddingTo] = useState<ProductGroup | null>(null);
 
   return (
-    <main className={`${PAGE} pb-16`}>
-      {/* everything behind an open sheet or the price card is inert: no taps, focus or scrolling of tiles and filters; in
-          History's narrower column, centred */}
-      <div
-        inert={!!opened || adding || !!addingTo || !!priced}
-        className="mx-auto w-full max-w-2xl"
-      >
+    <main className={`${PAGE} pb-16 flex flex-col gap-3 w-full`}>
+      {/* everything behind an open sheet or the price card is inert: no taps, focus or scrolling of tiles and filters;
+          the page's full width, as Stock's */}
+      <div inert={!!opened || adding || !!addingTo || !!priced || !!editingCategory} className="flex w-full flex-col gap-3">
         {/* the page's name, for screen readers only: the heading below says it visually */}
         <h1 className="sr-only">{t("title")}</h1>
 
-        {/* the insights (each category's quantity, as the Categories page's pie) with + Add product beside them (under them
-            on a phone), as the Stock page's */}
-        <div className="flex flex-col gap-4 sm:flex-row">
-          <div className="sm:w-[26.25rem] sm:shrink-0">
-            <CategoryPie />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-1">
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className={cn(ADD_BUTTON, "sm:w-full")}
-            >
+        {/* the head on an ivory card, as Stock's: the insights (each category's quantity, as the Categories page's pie)
+            on the left, + Add product on the right (under the insights on a phone) */}
+        <PageHead
+          insights={<CategoryPie />}
+          actions={
+            <button type="button" onClick={() => setAdding(true)} className={MAIN_ON_IVORY}>
               <Plus className="size-5" aria-hidden /> {t("add")}
             </button>
-          </div>
-        </div>
+          }
+        />
 
         {/* how many are listed, then Filter (category, its sub-category, Show inactive in a popup) and the search */}
         <ListBar
@@ -148,8 +159,7 @@ export function ProductsBoard() {
           search={{ label: t("search"), value: typed, onChange: setTyped, maxLength: 100 }}
         />
 
-        {/* the tiles: as many of one size as fit (two on a phone), as a count's godown card lays its products, on an ivory
-            card */}
+        {/* the tiles: as many of one size as fit (two on a phone), grouped by category */}
         {list.loading ? (
           <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
             <Spinner /> {t("loading")}
@@ -167,24 +177,49 @@ export function ProductsBoard() {
                 : t("empty")}
           </p>
         ) : (
-          // the cards on one ivory card, as a godown's products sit in its card
-          <ul className="on-ivory mt-4 grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3">
-            {shown!.map((group) => (
-              <ProductTile
-                key={group.key}
-                group={group}
-                onDetails={(packId) =>
-                  setOpen({ key: group.key, packIds: group.packs.map((p) => p.productId), packId })
-                }
-                onPrice={(packId) =>
-                  setPricing({ packIds: group.packs.map((p) => p.productId), packId })
-                }
-                onAdd={() => setAddingTo(group)}
-              />
+          // a section per category, as History's months: its name stuck under the filters while its cards scroll, then
+          // its cards on their own ivory card
+          <div className="flex flex-col gap-3">
+            {byCategory.map((c) => (
+              <section key={c.id} aria-label={titleCase(c.name)}>
+                {/* the name with Edit category beside it, stuck under the filters */}
+                <div className="sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 flex items-center justify-between gap-3 bg-chestnut pb-2 pt-1">
+                  <h2 className="min-w-0 truncate font-heading text-lg font-bold">{titleCase(c.name)}</h2>
+                  {c.id && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingCategoryId(c.id)}
+                      aria-haspopup="dialog"
+                      aria-label={`${tc("edit")}: ${titleCase(c.name)}`}
+                      className="flex shrink-0 items-center gap-2 rounded-control border border-ivory/40 px-5 py-3 text-sm font-medium text-ivory transition-colors hover:border-ivory"
+                    >
+                      <Pencil className="size-4" aria-hidden /> {tc("edit")}
+                    </button>
+                  )}
+                </div>
+                <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-4">
+                  {c.products.map((group) => (
+                    <ProductTile
+                      key={group.key}
+                      group={group}
+                      onDetails={(packId) =>
+                        setOpen({ key: group.key, packIds: group.packs.map((p) => p.productId), packId })
+                      }
+                      onPrice={(packId) =>
+                        setPricing({ packIds: group.packs.map((p) => p.productId), packId })
+                      }
+                      onAdd={() => setAddingTo(group)}
+                    />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </div>
+
+      {/* a category's popup (from Edit beside its heading): its name, Active, and its sub-categories with their products */}
+      <CategoryPopup category={editingCategory} onClose={() => setEditingCategoryId(null)} />
 
       {/* a pack size's details drawer, the price card, and the new-product form */}
       <ProductSheet group={opened} packId={open?.packId ?? null} onClose={() => setOpen(null)} />

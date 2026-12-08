@@ -173,7 +173,8 @@
         "notEmpty": "ಉತ್ಪನ್ನಗಳಿಲ್ಲದ ವರ್ಗವನ್ನು ಮಾತ್ರ ಅಳಿಸಬಹುದು. ಬದಲಿಗೆ ಅದನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ.",
         "takenInactive": "{name} ಈಗಾಗಲೇ ಇದೆ, ಆದರೆ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ."
       },
-      "countLabel": "{count, plural, one {ವರ್ಗ} other {ವರ್ಗಗಳು}}"
+      "countLabel": "{count, plural, one {ವರ್ಗ} other {ವರ್ಗಗಳು}}",
+      "edit": "ವರ್ಗ ಬದಲಿಸಿ"
     },
     "subCategories": {
       "active": "ಸಕ್ರಿಯ",
@@ -642,7 +643,8 @@
           "search": "ಗೋದಾಮು ಹುಡುಕಿ",
           "noMatch": "ಯಾವ ಗೋದಾಮೂ ಸಿಗಲಿಲ್ಲ.",
           "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}"
-        }
+        },
+        "packsProgress": "{total} ರಲ್ಲಿ {counted} ಪ್ಯಾಕ್ ಗಾತ್ರಗಳು"
       },
       "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ",
       "partialMatched": "ಭಾಗಶಃ ಎಣಿಕೆ, ಹೊಂದಿಕೆಯಾಗಿದೆ",

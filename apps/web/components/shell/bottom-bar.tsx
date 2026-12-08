@@ -25,7 +25,7 @@ const slot =
 const tone = (current: boolean) =>
   current ? "font-semibold text-chestnut" : "text-chestnut/80 hover:text-chestnut";
 
-// phones only, ivory: History · Stock · + · Orders · More, fixed to the bottom of the screen
+// phones only, ivory: Products (admin) · Stock · + · Orders · More, fixed to the bottom of the screen
 export function BottomBar({ role }: { role: Role }) {
   const t = useTranslations("shell.nav");
   const pathname = usePathname();
@@ -35,11 +35,10 @@ export function BottomBar({ role }: { role: Role }) {
   const [toggled, setToggled] = useState<string[]>([]);
 
   const items = navFor(role);
-  const [history, stock, orders] = items.filter((i) => i.place === "bar") as [
-    NavItem,
-    NavItem,
-    NavItem,
-  ];
+  // the bar's slots: Products (staff don't have it) and Stock before +, Orders after it
+  const bar = (href: string) => items.find((i) => i.place === "bar" && i.href === href);
+  const before = [bar("/product"), bar("/stock")].filter((i): i is NavItem => !!i);
+  const orders = bar("/order")!;
   // staff have nothing in More, so their bar has no More button
   const more = items.filter((i) => i.place === "more");
   const inMore = more.some((i) => isCurrent(i.href, pathname));
@@ -50,9 +49,14 @@ export function BottomBar({ role }: { role: Role }) {
         aria-label={t("label")}
         className="on-ivory fixed inset-x-0 bottom-0 z-30 border-t border-chestnut/15 bg-ivory pb-[env(safe-area-inset-bottom)] text-chestnut lg:hidden"
       >
-        <ul className={cn("mx-auto grid max-w-lg", more.length ? "grid-cols-5" : "grid-cols-4")}>
-          {/* History and Stock */}
-          {[history, stock].map((item) => (
+        <ul
+          className={cn(
+            "mx-auto grid max-w-lg",
+            before.length + 2 + (more.length ? 1 : 0) === 5 ? "grid-cols-5" : "grid-cols-4",
+          )}
+        >
+          {/* Products and Stock */}
+          {before.map((item) => (
             <li key={item.href}>
               <BarLink item={item} current={isCurrent(item.href, pathname)} label={t(item.label)} />
             </li>
@@ -97,7 +101,7 @@ export function BottomBar({ role }: { role: Role }) {
         </ul>
       </nav>
 
-      {/* the More sheet, with the logo on top: Products, Accounts, GST and Jobs */}
+      {/* the More sheet, with the logo on top: History, Entities, Accounts, Dues, GST, Jobs, Settings and Good to know */}
       <Sheet
         open={moreOpen}
         title={t("more")}

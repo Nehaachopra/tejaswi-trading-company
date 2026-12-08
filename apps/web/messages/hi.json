@@ -173,7 +173,8 @@
         "notEmpty": "केवल बिना उत्पादों वाली श्रेणी हटाई जा सकती है। इसके बजाय इसे निष्क्रिय करें।",
         "takenInactive": "{name} पहले से मौजूद है, पर निष्क्रिय है।"
       },
-      "countLabel": "{count, plural, one {श्रेणी} other {श्रेणियाँ}}"
+      "countLabel": "{count, plural, one {श्रेणी} other {श्रेणियाँ}}",
+      "edit": "श्रेणी बदलें"
     },
     "subCategories": {
       "active": "सक्रिय",
@@ -642,7 +643,8 @@
           "search": "गोदाम खोजें",
           "noMatch": "कोई गोदाम नहीं मिला।",
           "countLabel": "गोदाम"
-        }
+        },
+        "packsProgress": "{total} में से {counted} पैक साइज़"
       },
       "partial": "कुछ गोदाम नहीं गिने गए",
       "partialMatched": "आंशिक गिनती, मिलान हुआ",

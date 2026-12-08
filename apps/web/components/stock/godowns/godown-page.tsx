@@ -100,7 +100,7 @@ export function GodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: b
         </p>
       ) : (
         <>
-        {/* the name (Godown or Office before it) with its tags (Main, Being counted, Inactive), then the insights and Edit */}
+        {/* the name (Godown or Office before it) with its tags (Main, Being counted, Inactive), then the insights on the left and Edit on the right */}
         <PageHead
           kind={godown.type === "office" ? t("office") : t("godown")}
           name={godown.godownName}
@@ -111,15 +111,10 @@ export function GodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: b
               {off && <span className={GODOWN_TAG}>{t("inactive")}</span>}
             </>
           }
-        >
-          {/* the insights on the left, Edit details on the right (under them on a phone) */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="sm:w-[30rem] sm:shrink-0">
-              <GodownInsights products={godown.products} loading={false} />
-            </div>
-            {/* Edit details (admin): its popup also holds Make main and Mark inactive / active */}
-            <div className="flex flex-row gap-3 items-start flex-wrap flex-1 justify-start">
-            {isAdmin && (
+          insights={<GodownInsights products={godown.products} loading={false} />}
+          actions={
+            // Edit details (admin): its popup also holds Make main and Mark inactive / active
+            isAdmin && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -128,10 +123,9 @@ export function GodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: b
               >
                 <Pencil className="size-4" aria-hidden /> {t("edit")}
               </button>
-            )}
-            </div>
-          </div>
-        </PageHead>
+            )
+          }
+        />
 
 
           {/* Items and Quantity, then the category, its sub-category and the search */}

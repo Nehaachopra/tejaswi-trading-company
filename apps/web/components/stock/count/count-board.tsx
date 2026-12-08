@@ -24,7 +24,7 @@ export function CountBoard() {
   const share = count && count.total > 0 ? Math.round((count.counted / count.total) * 100) : 0;
 
   return (
-    <main className={`${PAGE} pb-16`}>
+    <main className={`${PAGE} pb-16 flex flex-col gap-3 w-full`}>
       <h1 className="sr-only">{t("title")}</h1>
       {/* two cards, one under the other: the calendar, then today's progress with Start or Continue count */}
       <div className="mx-auto flex w-full max-w-[26.25rem] flex-col gap-3">

@@ -2,21 +2,21 @@
 
 import { Box, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { packLabel, titleCase } from "~/lib/format";
+import { packLabel } from "~/lib/format";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
 import { GODOWN_TAG } from "../../godowns/godown-shell";
 import type { GodownProduct } from "../../godowns/product-face";
-import { PackChips } from "../../../product/products/pack-chips";
-import { ProductImage, productTitle } from "../../../product/products/product-tile";
+import { productTitle, TileTop } from "../../../product/products/product-tile";
 import { QuantityBox } from "../../../transaction/shared/pack-parts";
 import { COUNT_MAX } from "./count-max";
 
-// a product on the counting list, laid out as the same godown's card on the day page: its pack sizes on one line, the
-// name and category | sub-category, the photo, then the box counting the picked pack size (no app quantity: blind)
+// a product on the counting list, a copy of its card on /stock/<godown>: pack sizes on top, the name and category |
+// sub-category, the photo, then the picked pack size's count (the − / + box till typed, then the chestnut pill with a
+// pencil beside it, where that card has the quantity and Move; no app quantity: blind)
 export function CountPackCard({
   group,
   values,
@@ -36,7 +36,6 @@ export function CountPackCard({
   attempt: number;
 }) {
   const t = useTranslations("stock.count.take");
-  const tg = useTranslations("stock.godowns");
   const valueOf = (productId: string) => values[productId] ?? "";
   const [selected, setSelected] = useState(group.packs[0]!.productId);
   const pack = group.packs.find((p) => p.productId === selected) ?? group.packs[0]!;
@@ -52,60 +51,38 @@ export function CountPackCard({
   }, [attempt]);
 
   const anyEmpty = attempt > 0 && group.packs.some((p) => valueOf(p.productId) === "");
-  const kind = [group.categoryName, group.subCategoryName]
-    .filter(Boolean)
-    .map(titleCase)
-    .join(" | ");
+  // every pack size being counted is in use, so no chip is dashed
+  const shown = useMemo(() => ({ ...group, packs: group.packs.map((p) => ({ ...p, isActive: true })) }), [group]);
   const label = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
   return (
     <li
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-control border p-2.5",
-        anyEmpty ? "border-danger" : "border-chestnut/15",
+        "on-ivory flex min-w-0 flex-col gap-2 rounded-control border p-2.5",
+        anyEmpty ? "border-danger" : "border-chestnut/20",
       )}
     >
-      {/* added here by + Product: says so, with the bin to take it off the list again */}
-      {added.has(pack.productId) && (
-        <div className="flex items-center justify-between gap-2">
-          <span className={GODOWN_TAG}>{t("added")}</span>
-          <button
-            type="button"
-            aria-label={t("remove", { product: label })}
-            onClick={() => onRemove(pack.productId, label)}
-            className={`${ICON_BUTTON} size-9`}
-          >
-            <Trash2 className="size-4" aria-hidden />
-          </button>
-        </div>
-      )}
-
-      {/* the pack sizes, as the day page's card has its one */}
-      <PackChips
-        packs={group.packs.map((p) => ({ ...p, isActive: true }))}
-        selected={pack.productId}
-        onSelect={setSelected}
-        label={tg("packSizes")}
-      />
-
-      {/* the name, then category | sub-category */}
-      <div className="min-w-0">
-        <p
-          className="truncate font-heading text-base font-bold leading-6"
-          title={productTitle(group)}
-        >
-          {productTitle(group)}
-        </p>
-        <p className="truncate text-xs opacity-70" title={kind}>
-          {kind}
-        </p>
-      </div>
-
-      {/* the photo, one height at every width */}
-      <ProductImage
-        group={group}
-        imageUrl={pack.imageUrl}
-        className="h-24 w-full aspect-auto! grid-rows-[100%]"
+      {/* the top half as /stock/<godown>'s card: pack sizes, the name and category | sub-category, the photo; added here
+          by + Product: Added on the photo's left corner, the bin to take it off the list on its right */}
+      <TileTop
+        group={shown}
+        pack={shown.packs.find((p) => p.productId === pack.productId) ?? shown.packs[0]!}
+        onPack={setSelected}
+        photoButton={
+          added.has(pack.productId) && (
+            <>
+              <span className={`${GODOWN_TAG} absolute left-1.5 top-1.5 bg-ivory`}>{t("added")}</span>
+              <button
+                type="button"
+                aria-label={t("remove", { product: label })}
+                onClick={() => onRemove(pack.productId, label)}
+                className={PHOTO_BUTTON}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </>
+          )
+        }
       />
 
       {/* what was counted of the picked pack size (no app quantity: the count is blind) */}
@@ -122,6 +99,10 @@ export function CountPackCard({
     </li>
   );
 }
+
+// a button on the photo's top-right corner, as the Products card's Details
+const PHOTO_BUTTON =
+  "absolute right-1.5 top-1.5 grid size-[34px] place-items-center rounded-control bg-ivory text-chestnut shadow-[0_1px_2px_rgba(60,25,10,0.08),0_3px_10px_rgba(60,25,10,0.1)] hover:bg-chestnut/8";
 
 // one pack size's count: the − / + box while empty or being typed in; once typing is done, the number with a pen on
 // the right, which opens the box again (the pen gone while it's open); Save under the box closes it
@@ -148,17 +129,19 @@ function CountEntry({
 
   if (!editing && value !== "") {
     return (
-      <div className="mt-auto flex min-h-11 items-center justify-between gap-2">
-        {/* a box before the count, as on the Stock page's product cards */}
-        <span className="flex items-center gap-1.5 tabular font-heading text-lg font-bold">
+      <div className="mt-auto flex items-center justify-center">
+        {/* the count on a chestnut pill behind a box, as /stock/<godown>'s quantity */}
+        <span className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-lg bg-chestnut py-1 tabular font-heading text-xl font-semibold text-ivory">
           <Box className="size-3.5" aria-hidden />
           {Number(value).toLocaleString("en-IN")}
         </span>
+        {/* the pencil beside it, where that card has Move */}
         <button
           type="button"
           aria-label={editLabel}
+          title={editLabel}
           onClick={() => setEditing(true)}
-          className={`${ICON_BUTTON} size-11`}
+          className={`${ICON_BUTTON} p-2`}
         >
           <Pencil className="size-4" aria-hidden />
         </button>

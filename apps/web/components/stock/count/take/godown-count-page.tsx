@@ -237,7 +237,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   }
 
   return (
-    <main className={`${PAGE} pb-16`}>
+    <main className={`${PAGE} pb-16 flex flex-col gap-3 w-full`}>
       <div className="flex w-full flex-col gap-3">
         {/* back to today's godowns, always: counts save as typed (any still waiting go on leaving), and a godown being
             counted stays locked, showing Counting on its card, till it's submitted or reset (or an hour passes idle) */}
@@ -268,7 +268,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
           )
         ) : (
           <>
-            {/* the name, Godown or Office before it, its Main tag, then its count status (no insights, no buttons) */}
+            {/* the name, Godown or Office before it, its Main tag, its count status, then how many pack sizes are counted */}
             <PageHead
               kind={tags?.type && (tags.type === "office" ? tg("office") : tg("godown"))}
               name={godown.godownName}
@@ -278,6 +278,12 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                   <CountStatus status={godown.status} mismatched={false} lockedUntil={godown.lockedUntil} />
                 )
               }
+              progress={{
+                label: t("statusCounted"),
+                text: t("packsProgress", { counted: lines.length - empty, total: lines.length }),
+                done: lines.length - empty,
+                total: lines.length,
+              }}
             />
 
             {/* the category, its sub-category and the search, as /stock/<godown>'s (no figures) */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChartColumn, ChartLine, SlidersHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { FilterMenu } from "~/components/ui/filter-menu";
 import { FilterSearch } from "~/components/ui/filter-search";
@@ -30,8 +30,21 @@ export function ListBar({
 }) {
   // the first row's figures: those given, else the count, else none
   const figures = stats ?? (count !== undefined && countLabel ? [{ value: count, label: countLabel }] : []);
+  // its height, kept in --list-bar-h, so a list's headings (Products' categories) stick right under it
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const note = new ResizeObserver(() => root.style.setProperty("--list-bar-h", `${el.offsetHeight}px`));
+    note.observe(el);
+    return () => {
+      note.disconnect();
+      root.style.removeProperty("--list-bar-h");
+    };
+  }, []);
   return (
-    <div className={FILTER_BAR}>
+    <div ref={bar} className={FILTER_BAR}>
       <div className="mx-auto flex w-full flex-col gap-3">
         {/* second row: a filter icon, every filter, then the search (16rem wide); always one row, sliding sideways when it runs out of room */}
         {(filters || search) && (

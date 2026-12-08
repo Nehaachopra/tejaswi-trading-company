@@ -82,38 +82,26 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* the head on an ivory card, as a godown's page: the insights with the actions beside them (under them on a phone) */}
-      <PageHead>
-      <div className="flex w-full flex-col gap-3 sm:flex-row">
-        {/* the insights across every godown, a phone's width on every screen */}
-        {!held.loadFailed && (
-          <div className="sm:w-[30rem] sm:shrink-0">
-            <StockInsights stock={cards} loading={held.loading} />
-          </div>
-        )}
-
-        {/* + Add godown (admin), then Stock count (ivory too), then See moves, each on its own line; one column beside
-            the insights from sm (the insights keep their own height) */}
-        <div className="flex flex-row gap-3 items-start flex-wrap flex-1">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className={MAIN_ON_IVORY}
-            >
-              <Plus className="size-5" aria-hidden /> {t("add")}
-            </button>
-          )}
-          {/* Stock count beside + Add godown, chestnut as it is; See moves after them */}
-          <Link href="/stock/count" className={MAIN_ON_IVORY}>
-            <ClipboardCheck className="size-5" aria-hidden /> {t("stockCount")}
-          </Link>
-          <Link href="/stock/moves" className={QUIET_ON_IVORY}>
-            <History className="size-4" aria-hidden /> {t("seeMoves")}
-          </Link>
-        </div>
-      </div>
-      </PageHead>
+      {/* the head on an ivory card, as a godown's page: the insights across every godown on the left, the buttons on
+          the right (under them on a phone): + Add godown (admin), Stock count (ivory too), then See moves */}
+      <PageHead
+        insights={!held.loadFailed && <StockInsights stock={cards} loading={held.loading} />}
+        actions={
+          <>
+            {isAdmin && (
+              <button type="button" onClick={() => setAdding(true)} className={MAIN_ON_IVORY}>
+                <Plus className="size-5" aria-hidden /> {t("add")}
+              </button>
+            )}
+            <Link href="/stock/count" className={MAIN_ON_IVORY}>
+              <ClipboardCheck className="size-5" aria-hidden /> {t("stockCount")}
+            </Link>
+            <Link href="/stock/moves" className={QUIET_ON_IVORY}>
+              <History className="size-4" aria-hidden /> {t("seeMoves")}
+            </Link>
+          </>
+        }
+      />
 
       {/* how many godowns are listed, then the filters (a godown, and Show inactive for the admin) and the search of
           the items */}

@@ -40,9 +40,9 @@ export function CountDayPage({ date, isAdmin }: { date: string; isAdmin: boolean
   const { day, loading, loadFailed } = useCountDay(date);
   const [resolving, setResolving] = useState<CountLine | null>(null);
   return (
-    <main className={`${PAGE} pb-16`}>
+    <main className={`${PAGE} flex flex-col gap-3 w-full pb-16`}>
       {/* back to the calendar, then the day */}
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+      <div className="mx-auto flex w-full flex-col gap-3">
         <Link
           href="/stock/count"
           className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"

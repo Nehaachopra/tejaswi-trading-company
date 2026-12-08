@@ -173,7 +173,8 @@
         "notEmpty": "Only a category without products can be deleted. Deactivate it instead.",
         "takenInactive": "{name} already exists but is inactive."
       },
-      "countLabel": "{count, plural, one {Category} other {Categories}}"
+      "countLabel": "{count, plural, one {Category} other {Categories}}",
+      "edit": "Edit category"
     },
     "subCategories": {
       "active": "Active",
@@ -642,7 +643,8 @@
           "search": "Search godowns",
           "noMatch": "No godown matches.",
           "countLabel": "{count, plural, one {Godown} other {Godowns}}"
-        }
+        },
+        "packsProgress": "{counted} of {total} pack sizes"
       },
       "partial": "some godowns not counted",
       "partialMatched": "Partially counted and matched",
