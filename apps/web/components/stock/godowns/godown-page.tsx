@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
+import { PageHead } from "~/components/ui/page-head";
 import { PAGE, QUIET_ON_IVORY } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { packLabel, titleCase } from "~/lib/format";
@@ -99,24 +100,25 @@ export function GodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: b
         </p>
       ) : (
         <>
-        <div className="bg-ivory rounded-control flex flex-col gap-3 text-chestnut p-4">
-        {/* the name, Godown or Office before it, then its tags (Main, Being counted, Inactive) */}
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="flex min-w-0 items-baseline gap-2 font-heading font-bold text-2xl">
-              <span>{godown.type === "office" ? t("office") : t("godown")}</span>
-              <span className="">{godown.godownName}</span>
-            </h1>
-            {godown.isMain && <span className={GODOWN_TAG}>{t("main")}</span>}
-            {godown.beingCounted && <span className={GODOWN_TAG}>{t("beingCounted")}</span>}
-            {off && <span className={GODOWN_TAG}>{t("inactive")}</span>}
-          </div>
-
+        {/* the name (Godown or Office before it) with its tags (Main, Being counted, Inactive), then the insights and Edit */}
+        <PageHead
+          kind={godown.type === "office" ? t("office") : t("godown")}
+          name={godown.godownName}
+          tags={
+            <>
+              {godown.isMain && <span className={GODOWN_TAG}>{t("main")}</span>}
+              {godown.beingCounted && <span className={GODOWN_TAG}>{t("beingCounted")}</span>}
+              {off && <span className={GODOWN_TAG}>{t("inactive")}</span>}
+            </>
+          }
+        >
           {/* the insights on the left, Edit details on the right (under them on a phone) */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="sm:w-[30rem] sm:shrink-0">
               <GodownInsights products={godown.products} loading={false} />
             </div>
             {/* Edit details (admin): its popup also holds Make main and Mark inactive / active */}
+            <div className="flex flex-row gap-3 items-start flex-wrap flex-1 justify-start">
             {isAdmin && (
               <button
                 type="button"
@@ -127,11 +129,12 @@ export function GodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: b
                 <Pencil className="size-4" aria-hidden /> {t("edit")}
               </button>
             )}
+            </div>
           </div>
-        </div>
-          
+        </PageHead>
 
-          {/* Items and Quantity, then Filter (category, its sub-category, in a popup) and the search */}
+
+          {/* Items and Quantity, then the category, its sub-category and the search */}
           <ListBar
             count={items}
             countLabel={t("itemsLabel")}

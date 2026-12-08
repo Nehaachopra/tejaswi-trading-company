@@ -124,7 +124,7 @@ export function PieLegend({
                   style={{ background: r.colour }}
                   aria-hidden
                 />
-                <span className="min-w-0 flex-1 font-medium flex-wrap break-words">{r.name}</span>
+                <span className="min-w-0 flex-1 font-medium truncate">{r.name}</span>
                 <span className="tabular font-semibold">{indian(r.quantity)}</span>
                 <span className="tabular w-10 text-right text-xs text-chestnut/70">
                   {Math.round((r.quantity / total) * 100)}%

@@ -427,7 +427,7 @@
       "noMatch": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವ ಐಟಂ ಸಿಗಲಿಲ್ಲ.",
       "stockCount": "ಸ್ಟಾಕ್ ಎಣಿಕೆ",
       "beingCountedBy": "{person} ಎಣಿಸುತ್ತಿದ್ದಾರೆ",
-      "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}"
+      "countLabel": "ಒಟ್ಟು ಸ್ಥಳಗಳು"
     },
     "form": {
       "addTitle": "ಗೋದಾಮು ಸೇರಿಸಿ",

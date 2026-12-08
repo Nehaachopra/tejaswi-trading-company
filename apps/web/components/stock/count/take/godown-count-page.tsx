@@ -4,13 +4,16 @@ import { ArrowLeft, Plus, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { FilterPick, ListBar } from "~/components/ui/list-bar";
+import { PageHead } from "~/components/ui/page-head";
 import { PAGE } from "~/components/ui/page-styles";
 import { toast } from "~/components/ui/toast";
+import { packLabel, titleCase } from "~/lib/format";
 import {
   useCountActions,
   useCountingGodown,
@@ -26,17 +29,19 @@ import { ResolveSheet } from "../resolve-sheet";
 import { AddCountProducts } from "./add-count-products";
 import { countError } from "./count-error";
 import { CountPackCard, groupLines } from "./count-pack-card";
-import { GODOWN_TAG, GodownShell } from "../../godowns/godown-shell";
+import { GODOWN_TAG } from "../../godowns/godown-shell";
 
 import { CountStatus, useIsPaused } from "./take-godown";
 
-// /stock/count/take/[godownId]: one godown or office counted on its own page, in History's centred column: back to
-// today's godowns, the godown's name and tags with its status, then its products with Counted, the dashed + Product
-// card after them, and Submit. Counts save as typed (the first one begins the godown), so leaving keeps them; a
+// /stock/count/take/[godownId]: one godown or office counted on its own page, laid out as /stock/<godown>: back to
+// today's godowns, an ivory card with the name, its tags and its status, the list bar (category, sub-category
+// and the search), then its products with Counted on an ivory card, the dashed + Product card after them,
+// and Submit. No insights, no quantity (the count is blind). Counts save as typed (the first one begins the godown), so leaving keeps them; a
 // submitted godown turns into the day page's card for it: App, Counted, Difference, and Resolve on each mismatch
 export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: boolean }) {
   const t = useTranslations("stock.count.take");
   const tg = useTranslations("stock.godowns");
+  const tp = useTranslations("products.items");
   const { godown, loading, loadFailed } = useCountingGodown(godownId);
   const { take } = useTakeCount();
   // submitted: the day page's card for this godown, App quantity revealed, mismatches resolvable
@@ -147,12 +152,49 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
       setError(t(`errors.${countError(err)}`));
     }
   }
+  // the filters: a category listed, then one of that category's sub-categories
+  const [category, setCategory] = useState<string | null>(null);
+  const [subCategory, setSubCategory] = useState<string | null>(null);
+  const categories = [...new Set(groups.map((g) => g.categoryName))].sort();
+  const subs = [
+    ...new Set(groups.filter((g) => g.categoryName === category).map((g) => g.subCategoryName)),
+  ].sort();
+
+  // what's shown: the filters, then the search (every word typed in the brand, name, category, sub-category or a pack size)
+  const [typed, setTyped] = useState("");
+  const shown = useMemo(() => {
+    const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return groups
+      .filter((g) => category === null || g.categoryName === category)
+      .filter((g) => subCategory === null || g.subCategoryName === subCategory)
+      .filter((g) => {
+        if (words.length === 0) return true;
+        const text = [
+          g.brand,
+          g.name,
+          g.categoryName,
+          g.subCategoryName,
+          ...g.packs.map((k) => packLabel(k.packSize, k.packSizeCode, k.packCount)),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return words.every((w) => text.includes(w));
+      });
+  }, [groups, category, subCategory, typed]);
+
   const empty = lines.filter((l) => (values[l.productId] ?? "") === "").length;
-  // Submit: every pack size counted, then asks first (counts can't change after)
+  // Submit: every pack size counted, then asks first (counts can't change after). Some left: the filters and search
+  // are cleared, so every one still empty shows, marked red
   function askSubmit() {
     setAttempt((n) => n + 1);
     setError(null);
     if (empty === 0) setConfirming(true);
+    else {
+      setCategory(null);
+      setSubCategory(null);
+      setTyped("");
+    }
   }
 
   // Cancel: what's waiting to save is dropped, this godown's counts are wiped, it unlocks, and back to today's godowns
@@ -196,7 +238,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
 
   return (
     <main className={`${PAGE} pb-16`}>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+      <div className="flex w-full flex-col gap-3">
         {/* back to today's godowns, always: counts save as typed (any still waiting go on leaving), and a godown being
             counted stays locked, showing Counting on its card, till it's submitted or reset (or an hour passes idle) */}
         <Link
@@ -225,30 +267,57 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
             </p>
           )
         ) : (
-          // the godown's card from the Stock page, the same header: Godown/Office, its name and Main tag, how many items
-          // (no quantity: the count is blind), and its count status on a row above the name (no Edit details here)
-          <GodownShell
-            id={godownId}
-            name={godown.godownName}
-            propertyType={tags?.type}
-            tags={tags?.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
-            items={lines.length}
-            status={
-              godown.status !== "not_started" && (
-                <CountStatus status={godown.status} mismatched={false} lockedUntil={godown.lockedUntil} />
-              )
-            }
-            stickTop="top-16"
-            grid="fixed"
-            collapsible={false}
-          >
+          <>
+            {/* the name, Godown or Office before it, its Main tag, then its count status (no insights, no buttons) */}
+            <PageHead
+              kind={tags?.type && (tags.type === "office" ? tg("office") : tg("godown"))}
+              name={godown.godownName}
+              tags={tags?.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
+              status={
+                godown.status !== "not_started" && (
+                  <CountStatus status={godown.status} mismatched={false} lockedUntil={godown.lockedUntil} />
+                )
+              }
+            />
+
+            {/* the category, its sub-category and the search, as /stock/<godown>'s (no figures) */}
+            <ListBar
+              filters={
+                <>
+                  <FilterPick
+                    label={tp("category")}
+                    allLabel={tp("allCategories")}
+                    value={category}
+                    options={categories.map((c) => ({ key: c, label: titleCase(c) }))}
+                    onPick={(c) => {
+                      setCategory(c);
+                      setSubCategory(null);
+                    }}
+                  />
+                  {/* its sub-categories, once a category is picked */}
+                  {subs.length > 0 && (
+                    <FilterPick
+                      label={tp("subCategory")}
+                      allLabel={tp("allSubCategories")}
+                      value={subCategory}
+                      options={subs.map((v) => ({ key: v, label: titleCase(v) }))}
+                      onPick={setSubCategory}
+                    />
+                  )}
+                </>
+              }
+              search={{ label: tg("search"), value: typed, onChange: setTyped, maxLength: 100 }}
+            />
+
+            {/* the product cards on one ivory card, as /stock/<godown>'s */}
+            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-4">
             {/* its products, the dashed + Product card, then Submit */}
-              {groups.length === 0 && (
+              {shown.length === 0 && (
                 <li className="col-span-full py-4 text-center text-sm text-chestnut/70">
-                  {t("nothingListed")}
+                  {groups.length === 0 ? t("nothingListed") : tg("noMatch")}
                 </li>
               )}
-              {groups.map((g) => (
+              {shown.map((g) => (
                 <CountPackCard
                   key={g.key}
                   group={g}
@@ -305,7 +374,8 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                   onClose={() => setAdding(false)}
                 />
               </li>
-          </GodownShell>
+            </ul>
+          </>
         )}
       </div>
       <ResolveSheet line={resolving} onClose={() => setResolving(null)} />

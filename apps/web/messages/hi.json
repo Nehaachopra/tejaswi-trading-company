@@ -427,7 +427,7 @@
       "noMatch": "आपकी खोज से कोई आइटम नहीं मिला।",
       "stockCount": "स्टॉक गिनती",
       "beingCountedBy": "{person} गिन रहे हैं",
-      "countLabel": "गोदाम"
+      "countLabel": "कुल स्थान"
     },
     "form": {
       "addTitle": "गोदाम जोड़ें",

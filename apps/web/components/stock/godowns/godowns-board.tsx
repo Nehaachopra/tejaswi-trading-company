@@ -6,9 +6,9 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
-import { ADD_BUTTON, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
+import { PageHead } from "~/components/ui/page-head";
+import { MAIN_ON_IVORY, PAGE, QUIET_ON_IVORY } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { cn } from "~/lib/utils";
 import { useGodowns, useStockByGodown } from "~/providers/stock";
 
 import { productTitle } from "../../product/products/product-tile";
@@ -82,8 +82,9 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* the insights with the actions beside them (under them on a phone), in History's narrower column, centred */}
-      <div className="mx-auto flex w-full flex-col gap-3 sm:flex-row">
+      {/* the head on an ivory card, as a godown's page: the insights with the actions beside them (under them on a phone) */}
+      <PageHead>
+      <div className="flex w-full flex-col gap-3 sm:flex-row">
         {/* the insights across every godown, a phone's width on every screen */}
         {!held.loadFailed && (
           <div className="sm:w-[30rem] sm:shrink-0">
@@ -98,23 +99,24 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className={cn(ADD_BUTTON)}
+              className={MAIN_ON_IVORY}
             >
               <Plus className="size-5" aria-hidden /> {t("add")}
             </button>
           )}
-          {/* Stock count under + Add godown, ivory as it is; See moves under it */}
-          <Link href="/stock/count" className={cn(ADD_BUTTON)}>
+          {/* Stock count beside + Add godown, chestnut as it is; See moves after them */}
+          <Link href="/stock/count" className={MAIN_ON_IVORY}>
             <ClipboardCheck className="size-5" aria-hidden /> {t("stockCount")}
           </Link>
-          <Link href="/stock/moves" className={cn(QUIET_BUTTON)}>
+          <Link href="/stock/moves" className={QUIET_ON_IVORY}>
             <History className="size-4" aria-hidden /> {t("seeMoves")}
           </Link>
         </div>
       </div>
+      </PageHead>
 
-      {/* how many godowns are listed, then Filter (a godown, and Show inactive for the admin, in a popup) and the search
-          of the items */}
+      {/* how many godowns are listed, then the filters (a godown, and Show inactive for the admin) and the search of
+          the items */}
       <ListBar
         count={held.loading ? null : shown.length}
         countLabel={t("countLabel", { count: shown.length })}

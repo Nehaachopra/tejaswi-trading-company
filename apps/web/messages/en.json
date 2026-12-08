@@ -427,7 +427,7 @@
       "noMatch": "No items match your search.",
       "stockCount": "Stock count",
       "beingCountedBy": "Being counted by {person}",
-      "countLabel": "{count, plural, one {Godown} other {Godowns}}"
+      "countLabel": "Total places"
     },
     "form": {
       "addTitle": "Add godown",
