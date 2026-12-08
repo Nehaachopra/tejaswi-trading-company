@@ -182,8 +182,8 @@ export function ProductsBoard() {
           <div className="flex flex-col gap-3">
             {byCategory.map((c) => (
               <section key={c.id} aria-label={titleCase(c.name)}>
-                {/* the name with Edit category beside it, stuck under the filters */}
-                <div className="sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 flex items-center justify-between gap-3 bg-chestnut pb-2 pt-1">
+                {/* the name with Edit category beside it, stuck under the filters; a chestnut edge on top and sides hides the card scrolling under it */}
+                <div className="sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 flex items-center justify-between gap-3 bg-chestnut py-2 shadow-[0_-2px_0_var(--color-chestnut),-2px_0_0_var(--color-chestnut),2px_0_0_var(--color-chestnut)]">
                   <h2 className="min-w-0 truncate font-heading text-lg font-bold">{titleCase(c.name)}</h2>
                   {c.id && (
                     <button
@@ -197,7 +197,7 @@ export function ProductsBoard() {
                     </button>
                   )}
                 </div>
-                <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-4">
+                <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-5">
                   {c.products.map((group) => (
                     <ProductTile
                       key={group.key}

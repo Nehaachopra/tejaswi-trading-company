@@ -137,6 +137,7 @@
   "products": {
     "adminOnly": "Products are for the admin only.",
     "categories": {
+      "editTitle": "Category edit form",
       "title": "Categories",
       "search": "Search categories",
       "noMatch": "No category matches.",
@@ -177,6 +178,7 @@
       "edit": "Edit category"
     },
     "subCategories": {
+      "editTitle": "Sub-category edit form",
       "active": "Active",
       "activeHint": "An inactive sub-category is hidden from lists and can't take new products. It can be made inactive only once all its products are inactive.",
       "saveDetails": "Save",

@@ -43,7 +43,7 @@ export function SubCategoryPopup({
     <Sheet
       popup
       open={!!sub}
-      title={sub ? titleCase(sub.name) : ""}
+      title={t("editTitle")}
       closeLabel={t("close")}
       onClose={onClose}
     >
