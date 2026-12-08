@@ -1,0 +1,118 @@
+<title>Order On Phone</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: two ways the items on the order could sit on a 390px phone, side by side; the wide-screen table is unchanged */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --tinted: #ede3d0;
+    --soft: rgba(92, 47, 29, 0.05);
+    --photo: rgba(92, 47, 29, 0.08);
+    --ink-soft: rgba(92, 47, 29, 0.65);
+    --ink-line: rgba(92, 47, 29, 0.15);
+    --danger: #B42318;
+    --rule: rgba(246, 240, 225, 0.24);
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; display: grid; gap: 24px; }
+  h1 { font-family: var(--head); font-size: 30px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; max-width: 70ch; }
+  .opts { display: flex; flex-wrap: wrap; gap: 28px; }
+  .opt { width: 100%; max-width: 390px; display: grid; gap: 8px; align-content: start; }
+  .opt h2 { font-family: var(--head); font-size: 22px; margin: 0; }
+  .opt p { margin: 0; opacity: .8; font-size: 13px; }
+  .tag { font-size: 12px; font-weight: 600; background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 2px 8px; margin-left: 6px; vertical-align: middle; font-family: var(--body); }
+  .screen { border: 1px solid var(--rule); border-radius: 22px; padding: 12px; display: grid; gap: 10px; }
+  .sbar { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; }
+  .sbar b { font-family: var(--head); font-size: 17px; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+  .oh { display: flex; align-items: center; gap: 8px; }
+  .oh span { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .oh b { background: var(--chestnut); color: var(--ivory); border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1; }
+
+  .det { display: flex; align-items: center; gap: 10px; }
+  .sq { width: 36px; height: 36px; border-radius: 8px; background: var(--photo); display: grid; place-items: center; font-family: var(--head); font-weight: 700; color: rgba(92,47,29,.5); flex: none; }
+  .sq.img { background: linear-gradient(160deg, #3561d6, #1a3f9e); }
+  .nm { font-family: var(--head); font-weight: 700; font-size: 15px; line-height: 1.2; }
+  .c1 { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
+  .c2 { font-size: 12px; opacity: .8; }
+  .chip { display: inline-flex; min-height: 28px; align-items: center; padding: 0 9px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; flex: none; }
+  .lab { font-size: 11px; height: 18px; display: flex; align-items: center; white-space: nowrap; }
+  .star { color: var(--danger); }
+  .box { min-height: 36px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); padding: 0 8px; display: flex; align-items: center; justify-content: space-between; background: var(--ivory); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px; }
+  .box .rs { opacity: .55; font-weight: 400; font-size: 13px; }
+  .box.dark { background: var(--chestnut); color: var(--ivory); }
+  .step { min-height: 36px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .step span { width: 32px; text-align: center; font-size: 17px; opacity: .85; }
+  .step b { font-size: 15px; }
+  .x { width: 32px; height: 32px; display: grid; place-items: center; color: var(--ink-soft); flex: none; }
+
+  /* A: each product, its pack sizes stacked under it */
+  .prod { display: grid; gap: 8px; border: 1px solid var(--ink-line); border-radius: 12px; padding: 10px; }
+  .pk { background: var(--soft); border-radius: var(--r); padding: 8px; display: grid; gap: 7px; }
+  .pktop { display: flex; align-items: center; gap: 8px; }
+  .pktop .step { margin-left: auto; width: 140px; }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+
+  /* B: one product's pack sizes as a small table, its details above */
+  .mini { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+  .mini th { font-size: 10px; font-weight: 600; color: var(--ink-soft); text-align: left; padding: 0 4px 4px; white-space: nowrap; }
+  .mini td { padding: 4px; border-top: 1px solid var(--ink-line); }
+  .mini .box { min-width: 0; }
+  .mini .step span { width: 26px; }
+  .sub { font-size: 11px; color: var(--ink-soft); display: flex; gap: 10px; padding: 0 4px 6px; }
+  .sub b { color: var(--chestnut); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Items on the order, on a phone</h1>
+    <p>The wide-screen table stays as it is. On a phone the table can't fit, so each product is stacked. The list is part of the page here (no scrolling inside it). Figures are examples.</p>
+  </header>
+  <div class="opts" id="opts"></div>
+</div>
+
+<script>
+  const products = [
+    { name: "Aishwarya", c1: "Rice", c2: "Jeera", ini: "A", packs: [
+      { pack: "25 kg", rate: "60", price: "1,500", gst: "1,500", qty: "40" },
+      { pack: "26 kg", rate: "68", price: "1,768", gst: "1,768", qty: "1,200" },
+    ] },
+    { name: "Gemini", c1: "Oil", c2: "Oil", ini: "G", packs: [{ pack: "5 l", rate: "300", price: "1,500", gst: "1,575", qty: "12" }] },
+  ];
+  const det = (p) => `<div class="det"><span class="sq">${p.ini}</span><div><div class="nm">${p.name}</div><div class="c1">${p.c1}</div><div class="c2">${p.c2}</div></div></div>`;
+  const money = (v, dark) => `<span class="box${dark ? " dark" : ""}"><span class="rs">₹</span>${v}</span>`;
+
+  // A: chip, quantity and ✕ on one line; the three prices side by side under it
+  const A = products.map((p) => `<div class="prod">${det(p)}${p.packs.map((k) => `
+      <div class="pk">
+        <div class="pktop"><span class="chip">${k.pack}</span><span class="step"><span>−</span><b>${k.qty}</b><span>+</span></span><span class="x">✕</span></div>
+        <div class="three">
+          <span class="lab">Rate / unit</span><span class="lab">Price</span><span class="lab">Price + GST<span class="star">*</span></span>
+          ${money(k.rate)}${money(k.price)}${money(k.gst, true)}
+        </div>
+      </div>`).join("")}</div>`).join("");
+
+  // B: details, then a small table: Pack, Price + GST, Quantity, ✕; under each row its rate and price, small, tap to change
+  const B = products.map((p) => `<div class="prod">${det(p)}
+      <table class="mini"><thead><tr><th>Pack</th><th>Price + GST<span class="star">*</span></th><th>Quantity<span class="star">*</span></th><th></th></tr></thead>
+      <tbody>${p.packs.map((k) => `<tr><td><span class="chip">${k.pack}</span></td><td>${money(k.gst, true)}</td><td><span class="step"><span>−</span><b>${k.qty}</b><span>+</span></span></td><td><span class="x">✕</span></td></tr>
+        <tr><td colspan="4" style="border-top:0;padding-top:0"><div class="three"><span class="lab">Rate / unit</span><span class="lab">Price</span><span></span>${money(k.rate)}${money(k.price)}<span></span></div></td></tr>`).join("")}</tbody></table>
+    </div>`).join("");
+
+  const screen = (inner) => `<div class="screen"><div class="sbar"><span>SUMMARY</span><b>₹ 22,00,500 ▾</b></div>
+      <div class="card"><div class="oh"><span>On the order</span><b>3</b></div>${inner}</div></div>`;
+  document.getElementById("opts").innerHTML = `
+    <div class="opt"><h2>A · Stacked<span class="tag">My pick</span></h2><p>Each pack size: its chip, Quantity and ✕ on one line; Rate / unit, Price and Price + GST side by side under it.</p>${screen(A)}</div>
+    <div class="opt"><h2>B · Small table per product</h2><p>Pack, Price + GST and Quantity as a small table under each product; Rate / unit and Price under each row.</p>${screen(B)}</div>`;
+</script>

@@ -1,0 +1,187 @@
+<title>Paid from: one or many</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+  /* layout: the chestnut page, phone-width ivory cards side by side (stacked on a phone); each option is the payment's Amount card */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --danger: #b42318;
+    --faint: rgba(92, 47, 29, 0.25);
+    --tint: rgba(92, 47, 29, 0.06);
+    --line: rgba(92, 47, 29, 0.15);
+    --soft: rgba(92, 47, 29, 0.6);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; }
+  .opt { width: 390px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .opt > h2 { color: var(--ivory); font: 700 18px/1.1 var(--heading); margin: 0; text-wrap: balance; }
+  .opt > p { color: var(--ivory); opacity: 0.8; font-size: 13px; margin: 0; line-height: 1.45; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+  .row > .lab { font-size: 14px; }
+  .right { width: 60%; flex-shrink: 0; }
+  .hr { border-top: 1px solid var(--line); }
+  .cap { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; margin: 0; }
+
+  /* the amount: always chestnut */
+  .amount { background: var(--chestnut); color: var(--ivory); border-radius: var(--r); min-height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+  .amount b { font: 700 22px/1 var(--heading); padding-top: 4px; }
+
+  /* the question: two chips */
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chip { min-height: 44px; border-radius: var(--r); border: 0; background: var(--ivory); color: var(--chestnut); font: 600 14px var(--text);
+    box-shadow: 0 0 5px var(--faint); cursor: pointer; padding: 6px 8px; line-height: 1.2; }
+  .chip.on { background: var(--chestnut); color: var(--ivory); box-shadow: none; }
+  .chip small { display: block; font-weight: 400; font-size: 11px; opacity: 0.75; margin-top: 2px; }
+  .chip:focus-visible, .place:focus-visible, .add:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+  /* segmented, option B */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border-radius: var(--r); box-shadow: 0 0 5px var(--faint); overflow: hidden; }
+  .seg .chip { box-shadow: none; border-radius: 0; min-height: 40px; }
+
+  /* places: the accordion */
+  .places { border-radius: var(--r); box-shadow: 0 0 5px var(--faint); overflow: hidden; background: var(--ivory); }
+  .place { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border: 0;
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .place + .place { border-top: 1px solid var(--line); }
+  .place .n { font-size: 14px; font-weight: 600; }
+  .place .s { font-size: 12px; opacity: 0.6; }
+  .place .h { font: 700 17px/1 var(--heading); padding-top: 3px; }
+  .place.on { background: var(--chestnut); color: var(--ivory); }
+  .place.on .s { opacity: 0.75; }
+
+  /* the bank card */
+  .bank { background: var(--tint); border-radius: var(--r); box-shadow: 0 0 5px var(--faint); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .mini { min-height: 40px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; font: 700 18px/1 var(--heading); }
+  .mini.empty { background: var(--ivory); color: var(--soft); box-shadow: 0 0 5px var(--faint); font-family: var(--text); font-weight: 400; font-size: 15px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .modes .chip { min-height: 38px; font-size: 13px; }
+  .warn { font-size: 13px; color: #8a4b00; display: flex; flex-direction: column; gap: 6px; }
+  .link { background: none; border: 0; padding: 0; color: var(--chestnut); font: 600 13px var(--text); text-decoration: underline; cursor: pointer; text-align: left; }
+
+  /* meter: the bar with its coin */
+  .meter .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; }
+  .meter .top b { font: 700 22px/1 var(--heading); }
+  .bar { position: relative; height: 6px; border-radius: 9px; background: rgba(92,47,29,0.1); margin: 10px 0 4px; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--chestnut); border-radius: 9px; }
+  .coin { position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%; transform: translate(-50%, -50%);
+    background: #fcd34d; border: 2px solid #d97706; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #78350f; }
+  .auto { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .sw { width: 34px; height: 20px; border-radius: 20px; background: var(--chestnut); position: relative; }
+  .sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--ivory); }
+  .folded { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--tint); border-radius: var(--r); box-shadow: 0 0 5px var(--faint); padding: 8px 12px; }
+  .folded b { font: 700 18px/1 var(--heading); background: var(--chestnut); color: var(--ivory); border-radius: 8px; padding: 8px 10px 5px; }
+  .add { min-height: 44px; border-radius: var(--r); border: 1.5px dashed var(--soft); background: none; color: var(--chestnut); font: 600 14px var(--text); cursor: pointer; }
+  .note { font-size: 12px; color: var(--soft); margin: 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <!-- A: two chips under the amount -->
+  <section class="opt">
+    <h2>A. Two chips</h2>
+    <p>Under the amount, two chips. "One account" gives one card with no amount box, no bar and no Auto. "More than one" gives today's breakdown.</p>
+    <div class="card" data-opt="a">
+      <div class="row"><span class="lab">Amount</span><div class="amount right"><span>₹</span><b class="num">50,000</b></div></div>
+      <div class="hr"></div>
+      <div class="row" style="align-items:flex-start"><span class="lab" style="padding-top:12px">Paid from</span>
+        <div class="right chips">
+          <button type="button" class="chip" data-mode="one">One account</button>
+          <button type="button" class="chip" data-mode="many">More than one</button>
+        </div>
+      </div>
+      <div data-body></div>
+    </div>
+  </section>
+
+  <!-- B: a toggle in the Paid from row -->
+  <section class="opt">
+    <h2>B. One | Split toggle</h2>
+    <p>The same idea as a small toggle in the Paid from row. One is picked by default, so most payments skip the question.</p>
+    <div class="card" data-opt="b">
+      <div class="row"><span class="lab">Amount</span><div class="amount right"><span>₹</span><b class="num">50,000</b></div></div>
+      <div class="hr"></div>
+      <div class="row"><span class="lab">Paid from</span>
+        <div class="right seg">
+          <button type="button" class="chip" data-mode="one">One</button>
+          <button type="button" class="chip" data-mode="many">Split</button>
+        </div>
+      </div>
+      <div data-body></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // the places, what each holds
+  const places = [
+    { id: "cash", n: "Cash", s: "", h: 12400 },
+    { id: "hdfc", n: "HDFC Bank", s: "••4821", h: 38000 },
+    { id: "sbi", n: "State Bank of India", s: "••1190", h: 120000 },
+  ];
+  const total = 50000;
+  const rs = (n) => "₹" + n.toLocaleString("en-IN");
+  const state = { a: { mode: null, pick: null, how: null }, b: { mode: "one", pick: null, how: null } };
+
+  // one account: the places, then (a bank) how it was paid; short of the amount, a note with a way to split
+  function one(st) {
+    const list = st.pick ? places.filter((p) => p.id === st.pick) : places;
+    let html = `<div class="bank"><div class="places">` + list.map((p) =>
+      `<button type="button" class="place${st.pick === p.id ? " on" : ""}" data-pick="${p.id}"><span><span class="n">${p.n}</span>${p.s ? `<br><span class="s">${p.s}</span>` : ""}</span><span class="h num">${rs(p.h)}${st.pick === p.id ? " ▾" : ""}</span></button>`).join("") + `</div>`;
+    const p = places.find((x) => x.id === st.pick);
+    if (p && p.h < total) {
+      html += `<div class="warn">Only ${rs(p.h)} is in ${p.n}. <button type="button" class="link" data-mode="many">Pay the rest from another account</button></div>`;
+    } else if (p && p.id !== "cash") {
+      html += `<div class="row"><span class="lab" style="font-size:14px">Paid by</span></div><div class="modes">` +
+        ["UPI", "NEFT / RTGS", "IMPS", "Cheque"].map((m) => `<button type="button" class="chip${st.how === m ? " on" : ""}" data-how="${m}">${m}</button>`).join("") + `</div>`;
+    }
+    return html + `</div>`;
+  }
+
+  // more than one: today's breakdown, Auto, the bar, the cards
+  function many() {
+    return `<div style="display:flex;flex-direction:column;gap:12px">
+      <div class="row"><p class="cap">Breakdown</p><span class="auto">Auto <span class="sw"></span></span></div>
+      <div class="meter"><div class="top"><span>Left to pay</span><b class="num">₹0</b></div>
+        <div class="bar"><i style="width:100%;background:var(--success)"></i><span class="coin" style="left:calc(100% - 10px)">₹</span></div></div>
+      <div class="folded"><span><span class="n" style="font-weight:600;font-size:14px">HDFC Bank</span> <span class="s" style="opacity:.6;font-size:12px">••4821</span></span><b class="num">₹38,000</b></div>
+      <div class="folded"><span style="font-weight:600;font-size:14px">Cash</span><b class="num">₹12,000</b></div>
+      <p class="note">Same as today (Auto filled it from what each holds).</p></div>`;
+  }
+
+  // draw each option from its state
+  function draw(key) {
+    const root = document.querySelector(`[data-opt="${key}"]`);
+    const st = state[key];
+    root.querySelectorAll(".chips [data-mode], .seg [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === st.mode));
+    root.querySelector("[data-body]").innerHTML = st.mode === "one" ? one(st) : st.mode === "many" ? many() : "";
+    root.querySelector("[data-body]").hidden = st.mode === null;
+  }
+
+  // taps: the question, a place (a second tap opens the list again), how it was paid
+  document.querySelectorAll("[data-opt]").forEach((root) => {
+    const key = root.dataset.opt;
+    root.addEventListener("click", (e) => {
+      const t = e.target.closest("button");
+      if (!t) return;
+      const st = state[key];
+      if (t.dataset.mode) { st.mode = t.dataset.mode; st.pick = null; st.how = null; }
+      else if (t.dataset.pick) { st.pick = st.pick === t.dataset.pick ? null : t.dataset.pick; st.how = null; }
+      else if (t.dataset.how) st.how = t.dataset.how;
+      draw(key);
+    });
+    draw(key);
+  });
+</script>

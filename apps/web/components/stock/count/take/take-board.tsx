@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
-import { FilterPickRow, ListBar } from "~/components/ui/list-bar";
+import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { PAGE } from "~/components/ui/page-styles";
 import { toast } from "~/components/ui/toast";
@@ -106,15 +106,9 @@ export function TakeCountBoard() {
             <ListBar
               count={shown.length}
               countLabel={tb("countLabel", { count: shown.length })}
-              setCount={(status ? 1 : 0) + (place ? 1 : 0)}
-              onClear={() => {
-                setStatus(null);
-                setPlace(null);
-              }}
-              showLabel={tb("showCount", { count: shown.length })}
               filters={
                 <>
-                  <FilterPickRow
+                  <FilterPick
                     label={tb("status")}
                     allLabel={tb("allStatus")}
                     value={status}
@@ -125,7 +119,7 @@ export function TakeCountBoard() {
                     ]}
                     onPick={setStatus}
                   />
-                  <FilterPickRow
+                  <FilterPick
                     label={tb("place")}
                     allLabel={tb("allPlaces")}
                     value={place}

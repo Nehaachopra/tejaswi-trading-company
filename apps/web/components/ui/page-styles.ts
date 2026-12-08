@@ -35,11 +35,13 @@ export const HUB_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3";
 // a second button beside + Add on the chestnut page (See moves): see-through with a soft ivory edge; full width on a
 // phone
 export const QUIET_BUTTON =
-  "flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-ivory/40 px-5 text-sm font-medium text-ivory transition-colors hover:border-ivory sm:w-fit";
+  "flex w-full items-center justify-center gap-2 rounded-control border border-ivory/40 px-5 py-3 text-sm font-medium text-ivory transition-colors hover:border-ivory sm:w-fit";
+
+export const QUIET_ON_IVORY = "flex w-full items-center justify-center gap-2 rounded-control border border-chestnut/40 px-5 py-3 text-sm font-medium text-chestnut transition-colors hover:border-chestnut sm:w-fit";
 
 // a list's + Add button on the chestnut page
 export const ADD_BUTTON =
-  "on-ivory flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-ivory px-5 font-heading text-lg font-bold text-chestnut sm:w-fit";
+  "on-ivory flex w-full items-center justify-center gap-2 rounded-control bg-ivory px-5 py-3 font-heading text-lg font-bold text-chestnut sm:w-fit";
 
 // a + Add button on an ivory card or sheet: ivory too, with a chestnut outline so it reads as a button; full width on
 // a phone, like every button

@@ -1,0 +1,154 @@
+<title>Purchase cart standout</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* layout: the purchase's Products card at phone width; a cart button with its count at the top, the products row
+     (never what's in the cart) below; the cart button opens the cart as a card over the page with today's cart cards */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --line: rgba(92, 47, 29, 0.15);
+    --mid: rgba(92, 47, 29, 0.35);
+    --tint: rgba(92, 47, 29, 0.06);
+    --soft: rgba(92, 47, 29, 0.4);
+    --danger: #b3261e;
+    --scrim: rgba(40, 18, 10, 0.55);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .opt { width: 100%; max-width: 390px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .opt > h2 { font: 700 20px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .opt > p { color: var(--ivory); opacity: 0.85; font-size: 13px; line-height: 1.45; margin: 0; }
+  .phone { position: relative; overflow: hidden; border-radius: 16px; min-height: 560px; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; margin: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+
+  /* the heading row: Products, then the cart button (total and its count) */
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .cartbtn { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--chestnut); color: var(--ivory); font-size: 13px; font-weight: 700; cursor: pointer; }
+  .cartbtn[disabled] { background: none; color: var(--chestnut); border: 1px solid var(--mid); cursor: default; opacity: .7; }
+  .badge { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--ivory); color: var(--chestnut); box-shadow: 0 0 0 2px var(--chestnut); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+  @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.5); } 100% { transform: scale(1); } }
+  .bump { animation: bump .5s ease-out; }
+
+  /* the filters, as now */
+  .filters { display: flex; gap: 8px; }
+  .filter { min-height: 40px; padding: 0 12px; border: 1px solid var(--mid); border-radius: 10px; background: none; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+
+  /* tiles, swiped sideways: the products row and the cart's cards */
+  .row { display: flex; gap: 8px; overflow-x: auto; list-style: none; margin: 0 -4px; padding: 0 4px 4px; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .tile { flex: 0 0 150px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--ivory); }
+  .pk { display: inline-flex; align-items: center; align-self: flex-start; min-height: 26px; padding: 0 9px; border-radius: 8px; background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .nm { font: 700 15px/1.25 var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+  .sub { font-size: 11px; opacity: .7; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .photo { aspect-ratio: 1.3; max-width: 100%; border-radius: 8px; background: var(--tint); display: grid; place-items: center; font: 700 28px/1 var(--heading); opacity: 0.75; }
+  .add { margin-top: auto; min-height: 36px; border: 1px solid var(--mid); border-radius: 10px; background: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .add:hover { background: var(--tint); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .ic { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 10px; background: none; cursor: pointer; flex: none; }
+  .ic.bin { color: var(--danger); }
+  .ic:hover { background: var(--tint); }
+  .facts { margin-top: auto; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 12px; }
+  .facts p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .facts b { font-size: 14px; }
+  .none { margin: 0; padding: 22px 10px; text-align: center; font-size: 13px; opacity: .7; }
+
+  /* the Total row, as now */
+  .total { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--chestnut); color: var(--ivory); border-radius: 10px; }
+  .total p { margin: 0; display: flex; align-items: baseline; gap: 10px; padding: 10px; font-size: 13px; font-weight: 600; }
+  .total p + p { justify-content: space-between; border-left: 1px solid rgba(246, 240, 225, .25); }
+  .total b { font: 800 18px/1 var(--heading); }
+
+  /* the cart card over the page: rises from the bottom on a phone, ✕ to close */
+  .scrim { position: absolute; inset: 0; background: var(--scrim); display: flex; align-items: flex-end; }
+  .sheet { width: 100%; background: var(--ivory); border-radius: 16px 16px 0 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: rise .25s ease-out; }
+  .sheet h3 { margin: 0; font: 700 18px/1.2 var(--heading); }
+  @keyframes rise { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .done { min-height: 44px; border: 0; border-radius: 10px; background: var(--chestnut); color: var(--ivory); font-weight: 700; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .bump, .sheet { animation: none; } }
+
+  .reset { align-self: flex-start; border: 1px solid rgba(246, 240, 225, .5); background: none; color: var(--ivory); border-radius: 10px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+</style>
+
+<section class="opt">
+  <h2>Cart button with count</h2>
+  <p>Tap + Add: the product leaves the row and the cart's count jumps. Tap the cart button to open the cart card, with today's In the cart cards and the Total row. Remove one there and it comes back to the row.</p>
+  <div class="phone" id="phone"></div>
+  <button class="reset" type="button" id="reset">Start again</button>
+</section>
+
+<script>
+  // sample products: name, pack, category | sub-category, initial, rate per pack, quantity typed on its product card
+  const PRODUCTS = [
+    { id: "sona", name: "Sona Masoori", pack: "25 kg", cat: "Rice | Raw", ini: "SM", rate: 1450, qty: 40 },
+    { id: "toor", name: "Toor Dal", pack: "1 kg × 30", cat: "Pulses | Dal", ini: "TD", rate: 3960, qty: 12 },
+    { id: "oil", name: "Sunflower Oil", pack: "1 ltr × 10", cat: "Oil | Refined", ini: "SO", rate: 1525, qty: 20 },
+    { id: "sugar", name: "Sugar", pack: "50 kg", cat: "Sugar | White", ini: "SU", rate: 2180, qty: 15 },
+    { id: "basmati", name: "Basmati Rice", pack: "5 kg", cat: "Rice | Basmati", ini: "BR", rate: 545, qty: 60 },
+  ];
+  const inr = (n) => "₹" + n.toLocaleString("en-IN");
+  const byId = (id) => PRODUCTS.find((p) => p.id === id);
+  let cart = ["sona"];
+  let open = false;
+  let bumped = false;
+  const total = () => cart.reduce((a, id) => a + byId(id).rate * byId(id).qty, 0);
+  const pen = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const bin = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+  const cartIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6"/></svg>';
+
+  function render() {
+    const rest = PRODUCTS.filter((p) => !cart.includes(p.id));
+    // the products: only what isn't in the cart
+    const tiles = rest.length === 0
+      ? `<p class="none">All products are in the cart</p>`
+      : `<ul class="row">${rest.map((p) => `<li class="tile"><span class="pk">${p.pack}</span><p class="nm">${p.name}</p><div class="photo">${p.ini}</div><button class="add" type="button" data-add="${p.id}">+ Add</button></li>`).join("")}</ul>`;
+    // the cart's cards, as the In the cart cards today: pack chip, pen and bin, name, category, photo, Rate, Quantity
+    const cards = cart.map((id) => {
+      const p = byId(id);
+      return `<li class="tile"><div class="top"><span class="pk">${p.pack}</span><span style="display:flex"><button class="ic" type="button" aria-label="Change">${pen}</button><button class="ic bin" type="button" aria-label="Remove" data-rm="${id}">${bin}</button></span></div>
+        <div><p class="nm">${p.name}</p><p class="sub">${p.cat}</p></div><div class="photo">${p.ini}</div>
+        <div class="facts num"><p><span>Rate</span><b>${inr(p.rate)}</b></p><p><span>Quantity</span><b>${p.qty}</b></p></div></li>`;
+    }).join("");
+    const sheet = !open ? "" : `<div class="scrim" data-close>
+      <div class="sheet" role="dialog" aria-label="In the cart">
+        <div class="head"><h3>In the cart</h3><button class="ic" type="button" aria-label="Close" data-close>✕</button></div>
+        ${cart.length === 0 ? `<p class="none">Cart is empty</p>` : `<ul class="row">${cards}</ul>
+        <div class="total num"><p>Items <b>${cart.length}</b></p><p>Total <b>${inr(total())}</b></p></div>`}
+        <button class="done" type="button" data-close>Done</button>
+      </div></div>`;
+    document.getElementById("phone").innerHTML = `
+      <div class="card">
+        <div class="head"><p class="eyebrow">Products</p>
+          <button class="cartbtn" type="button" data-cart ${cart.length === 0 ? "disabled" : ""} aria-label="Cart, ${cart.length} items">${cartIcon}<span class="num">${cart.length ? inr(total()) : "Cart"}</span><span class="badge num${bumped ? " bump" : ""}">${cart.length}</span></button></div>
+        <div class="filters"><span class="filter">All categories ⌄</span><span class="filter">All sub-categories ⌄</span></div>
+        ${tiles}
+      </div>${sheet}`;
+    bumped = false;
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.closest("#reset")) { cart = ["sona"]; open = false; render(); return; }
+    const add = t.closest("[data-add]");
+    if (add) { cart.push(add.dataset.add); bumped = true; render(); return; }
+    const rm = t.closest("[data-rm]");
+    if (rm) { cart = cart.filter((x) => x !== rm.dataset.rm); if (!cart.length) open = false; render(); return; }
+    if (t.closest("[data-cart]")) { open = true; render(); return; }
+    // ✕, Done, or a tap outside the card closes it
+    const close = t.closest("[data-close]");
+    if (close && (close.tagName === "BUTTON" || t === close)) { open = false; render(); }
+  });
+  render();
+</script>

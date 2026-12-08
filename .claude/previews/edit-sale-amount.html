@@ -1,0 +1,151 @@
+<title>Edit sale received card</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: a switch for the two cases on top, then the edit's Amount card on a phone; its first row slides the card to the original amount */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --line: rgba(92, 47, 29, 0.15);
+    --soft: rgba(92, 47, 29, 0.6);
+    --tint: rgba(92, 47, 29, 0.06);
+    --faint: rgba(92, 47, 29, 0.25);
+    --ivory-line: rgba(246, 240, 225, 0.4);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 400px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .switch button { min-height: 38px; border-radius: var(--r); border: 1px solid var(--ivory-line); background: none; color: var(--ivory); font: 600 13px var(--text); cursor: pointer; }
+  .switch button.on { background: var(--ivory); color: var(--chestnut); border-color: var(--ivory); }
+  button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+  .hint { font-size: 13px; opacity: 0.8; margin: 0; line-height: 1.45; }
+
+  /* the card: two panels side by side, the card slides between them */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 14px; overflow: hidden; }
+  .track { display: flex; width: 200%; transition: transform 0.3s; }
+  .track.slid { transform: translateX(-50%); }
+  .panel { width: 50%; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .cap { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; margin: 4px 0 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 30px; font-size: 14px; }
+  .row b { font: 700 18px/1 var(--heading); padding-top: 3px; }
+  .row.strong { border-top: 1px solid var(--line); padding-top: 10px; }
+  .row.strong span:first-child { font-weight: 600; }
+  .box { width: 55%; min-height: 40px; border-radius: var(--r); background: var(--ivory); box-shadow: 0 0 5px var(--faint); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 15px; }
+  .box .v { font: 700 17px/1 var(--heading); padding-top: 3px; }
+  .box.filled { background: var(--chestnut); color: var(--ivory); box-shadow: none; }
+  .total { background: var(--chestnut); color: var(--ivory); border-radius: var(--r); min-height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 14px; font-weight: 600; }
+  .total b { font: 700 21px/1 var(--heading); padding-top: 4px; }
+  .hr { border-top: 1px solid var(--line); margin: 2px 0; }
+  .go { display: flex; align-items: center; gap: 10px; min-height: 48px; width: 100%; border: 0; background: var(--tint); border-radius: var(--r); padding: 0 12px; color: inherit; font: inherit; cursor: pointer; box-shadow: 0 0 5px var(--faint); }
+  .go .l { flex: 1; text-align: left; font-size: 14px; font-weight: 600; }
+  .go b { font: 700 18px/1 var(--heading); padding-top: 3px; }
+  .go .arrow { font-size: 22px; line-height: 1; opacity: 0.6; }
+  .back { align-self: flex-start; border: 0; background: none; color: inherit; font: 600 14px var(--text); padding: 6px 0; cursor: pointer; }
+  .acct { background: var(--tint); border-radius: var(--r); box-shadow: 0 0 5px var(--faint); padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; }
+  .acct b { font: 700 17px/1 var(--heading); background: var(--chestnut); color: var(--ivory); border-radius: 8px; padding: 7px 10px 4px; }
+  .muted { color: var(--soft); font-size: 12px; }
+  /* the four rows: name, figure or box ending at one edge, the arrow slot */
+  .r3 { display: grid; grid-template-columns: 1fr auto 32px; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+  .r3 .fig { font: 700 18px/1 var(--heading); padding-top: 3px; text-align: right; }
+  .r3 .b3 { width: 150px; }
+  .slot { display: grid; place-items: center; }
+  .arrow { width: 32px; height: 32px; border-radius: 8px; border: 0; background: var(--tint); color: var(--chestnut); font-size: 20px; line-height: 1; cursor: pointer; }
+  .arrow:focus-visible, .back:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+  /* the slider: a thin bar with the gold coin on the end of what's filled */
+  .bar { position: relative; height: 6px; border-radius: 9px; background: rgba(92,47,29,0.1); margin: 6px 0 8px; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--chestnut); border-radius: 9px; }
+  .coin { position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%; transform: translate(-50%, -50%); background: #fcd34d; border: 2px solid #d97706; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #78350f; }
+  @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+</style>
+
+<div class="wrap">
+  <div class="switch" role="group" aria-label="What the edit did">
+    <button type="button" id="up" class="on">Bill went up</button>
+    <button type="button" id="down">Bill went down</button>
+  </div>
+  <p class="hint">The edit uses the sale's own cards; the Amount card is unchanged. This is the Received card. Example: SA26110018 was ₹84,750, paid in cash; the edit added a product (up) or lowered a price (down); Advance left and Due left come only from this edit. The arrows open what was received then, and how Advance left and Due left come about.</p>
+  <div class="card"><div class="track" id="track"><div class="panel" id="now"></div><div class="panel" id="was"></div></div></div>
+</div>
+
+<script>
+  const rs = (n) => "₹" + Math.abs(n).toLocaleString("en-IN");
+  const cases = {
+    up: { cart: 96250, diff: 11500, received: 11500 },
+    down: { cart: 82250, diff: -2500, received: 0 },
+  };
+  let which = "up";
+
+  // one row, every row the same: its name, its figure or box ending at the same edge, then a slot for the arrow
+  const line = (name, value, open) => `<div class="r3"><span>${name}</span>${value}<span class="slot">${open ? `<button type="button" class="arrow" data-open="${open}" aria-label="Show ${name} breakdown">›</button>` : ""}</span></div>`;
+  const fig = (n) => `<b class="fig num">${rs(n)}</b>`;
+
+  // the card as it is now: Amount paid, then what this edit leaves owed either way (arrows open how), the amount
+  // received now, then Left to receive with its slider and where it came into
+  function now() {
+    const c = cases[which];
+    const due = Math.max(0, c.diff);
+    const advance = Math.max(0, -c.diff);
+    const left = due - c.received;
+    const share = due > 0 ? Math.min(100, (c.received / due) * 100) : 100;
+    const done = left === 0;
+    const box = `<span class="box b3${c.received ? " filled" : ""}"><span>₹</span><span class="${c.received ? "v" : "muted"} num">${c.received ? rs(c.received).slice(1) : "0"}</span></span>`;
+    return `
+      ${line("Amount paid", fig(84750), "paid")}
+      ${line("Advance left", fig(advance), "advance")}
+      ${line("Due left", fig(due), "due")}
+      ${line("Amount received", box, null)}
+      <div class="hr"></div>
+      <div class="row"><span>Left to receive</span><b class="num" style="${done ? "color:var(--success)" : ""}">${done ? "✓" : rs(left)}</b></div>
+      <div class="bar"><i style="width:${share}%;${done ? "background:var(--success)" : ""}"></i><span class="coin" style="left:clamp(10px, ${share}%, calc(100% - 10px))">₹</span></div>
+      ${c.received ? `<div class="acct"><span>Cash</span><b class="num">${rs(c.received)}</b></div>` : ""}
+    `;
+  }
+
+  // what the arrows open: what was received then, or how this edit's due or advance comes about
+  function slid(kind) {
+    const c = cases[which];
+    const back = `<button type="button" class="back" data-close>‹ Back</button>`;
+    if (kind === "paid")
+      return back + `
+        <p class="cap">Received then</p>
+        <div class="row"><span>Bill</span><b class="num">₹84,750</b></div>
+        <div class="row"><span>Amount received</span><b class="num">₹84,750</b></div>
+        <div class="acct"><span>Cash</span><b class="num">₹84,750</b></div>
+        <p class="muted">Saved 20 Nov, 11:40 am. This part can't be changed.</p>`;
+    const now = 84750 + c.diff;
+    const due = Math.max(0, c.diff), advance = Math.max(0, -c.diff);
+    return back + `
+      <p class="cap">${kind === "due" ? "Due left" : "Advance left"}: breakdown</p>
+      <div class="row"><span>Bill after this edit</span><b class="num">${rs(now)}</b></div>
+      <div class="row"><span>Amount paid</span><b class="num">− ${rs(84750)}</b></div>
+      <div class="row strong"><span>${kind === "due" ? "Due left" : "Advance left"}</span><b class="num">${rs(kind === "due" ? due : advance)}</b></div>
+      <p class="muted">${kind === "due" ? (due ? "The bill is more than what was paid." : "Nothing is owed: the bill isn't more than what was paid.") : (advance ? "The bill is less than what was paid: the customer has this much with us." : "No advance: the bill isn't less than what was paid.")}</p>`;
+  }
+
+  const track = document.getElementById("track");
+  function draw() {
+    document.getElementById("now").innerHTML = now();
+    document.getElementById("up").classList.toggle("on", which === "up");
+    document.getElementById("down").classList.toggle("on", which === "down");
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "up" || b.id === "down") { which = b.id; track.classList.remove("slid"); draw(); }
+    if (b.dataset.open) { document.getElementById("was").innerHTML = slid(b.dataset.open); track.classList.add("slid"); }
+    if (b.hasAttribute("data-close")) track.classList.remove("slid");
+  });
+  draw();
+</script>

@@ -1,0 +1,158 @@
+<title>Edit payment amount</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* VOICE work: the edit payment's Amount stage on a phone, three ways to show what was saved
+     IDEA the real Amount card, with the saved payment never hidden
+     PICTURE the card itself, live as the amount is typed
+     COLOUR chestnut ground, ivory card, chestnut fill for To pay / the change
+     TYPE Baloo Tamma 2 figures + Inter
+     LAYOUT option switch, example switch, then the card; one column at every width */
+  :root {
+    --chestnut: #5c2f1d; --ivory: #f6f0e1; --success: #067647; --danger: #b42318;
+    --line: rgba(92,47,29,.15); --soft: rgba(92,47,29,.6); --tint: rgba(92,47,29,.06); --faint: rgba(92,47,29,.25);
+    --ivory-line: rgba(246,240,225,.4);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif; --text: Inter, system-ui, sans-serif; --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { background: var(--chestnut); color: var(--ivory); font-family: var(--text); padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left,0px)); padding-right: max(16px, env(safe-area-inset-right,0px)); overflow-x: clip; }
+  .wrap { max-width: 400px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .switch { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+  .switch.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .switch button { min-height: 40px; border-radius: var(--r); border: 1px solid var(--ivory-line); background: none; color: var(--ivory); font: 600 13px var(--text); cursor: pointer; padding: 4px 6px; }
+  .switch button.on { background: var(--ivory); color: var(--chestnut); border-color: var(--ivory); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+  .hint { font-size: 13px; opacity: .85; margin: 0; line-height: 1.45; }
+
+  /* the card */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .cap { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 6px 0 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; font-size: 14px; }
+  .row b { font: 700 18px/1 var(--heading); padding-top: 3px; white-space: nowrap; }
+  .row.top { border-top: 1px solid var(--line); padding-top: 10px; }
+  .row.top span:first-child { font-weight: 600; }
+  .muted { color: var(--soft); font-size: 12px; }
+  .hr { border-top: 1px solid var(--line); }
+  .field { position: relative; width: 58%; }
+  .field span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font: 700 18px var(--heading); padding-top: 3px; }
+  .field input { width: 100%; min-height: 48px; border: 0; border-radius: var(--r); background: var(--ivory); box-shadow: 0 0 5px var(--faint); color: var(--chestnut); font: 700 20px var(--heading); padding: 4px 12px 0 36px; text-align: right; }
+  .field input:focus-visible { outline: 2px solid var(--chestnut); }
+  .chg { border-radius: var(--r); min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 14px; font-weight: 600; background: var(--chestnut); color: var(--ivory); }
+  .chg b { font: 700 20px/1 var(--heading); padding-top: 4px; white-space: nowrap; }
+  .chg.zero { background: var(--tint); color: var(--soft); }
+  .saved { background: var(--tint); border-radius: var(--r); box-shadow: 0 0 5px var(--faint); padding: 8px 12px; }
+  .saved .row { min-height: 30px; }
+  .warn { color: var(--danger); font-size: 13px; margin: 0; text-align: right; }
+  .src { background: var(--tint); border-radius: var(--r); padding: 8px 12px; }
+  .src .row { min-height: 30px; }
+  .pill { font: 600 12px var(--text); border-radius: 99px; padding: 3px 9px; background: var(--chestnut); color: var(--ivory); white-space: nowrap; }
+  /* option B: was / now / change table */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tbl th { font: 600 12px var(--text); color: var(--soft); text-align: right; padding: 4px 0 6px; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .tbl td { padding: 8px 0; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tbl td b { font: 700 16px/1 var(--heading); }
+  .tbl td.c { font-weight: 600; }
+  .note { font-size: 12px; color: var(--soft); margin: 0; }
+</style>
+
+<div class="wrap">
+  <div class="switch" role="group" aria-label="Option">
+    <button type="button" data-opt="A" class="on">A · Saved row</button>
+    <button type="button" data-opt="B">B · Was / Now</button>
+    <button type="button" data-opt="C">C · Saved box</button>
+  </div>
+  <div class="switch two" role="group" aria-label="Example">
+    <button type="button" data-ex="down" class="on">Typed too much</button>
+    <button type="button" data-ex="up">Typed too little</button>
+  </div>
+  <p class="hint" id="hint"></p>
+  <div class="card" id="card"></div>
+  <p class="hint">Sample: supplier payment to Sri Lakshmi Traders on 12 Nov, paid from Cash. Cash held now: ₹20,000. Type in the box to try it.</p>
+</div>
+
+<script>
+{
+  // sample payment
+  const owedBefore = 62000, cashHeld = 20000;
+  const ex = { down: { saved: 50000, typed: 5000 }, up: { saved: 5000, typed: 8000 } };
+  let opt = "A", which = "down", typed = ex.down.typed, note = "";
+  const hints = {
+    A: "The saved amount stays on screen as its own row. You type the correct amount, and the change is worked out under it.",
+    B: "A small Was / Now table: every figure the edit touches, before and after, with the change.",
+    C: "The saved payment sits in its own box at the top, read-only. The rest is the normal Amount card, plus a Change line."
+  };
+  const inr = (n) => "₹" + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const signed = (n) => (n > 0 ? "+ " : n < 0 ? "− " : "") + inr(n);
+  const card = document.getElementById("card");
+
+  // the typed box, capped: only the extra over the saved amount has to fit the cash held
+  const box = () => `<div class="row"><label for="amt">Correct amount</label><div class="field"><span>₹</span><input id="amt" inputmode="decimal" value="${typed ? typed.toLocaleString("en-IN") : ""}" placeholder="0"></div></div>${note ? `<p class="warn">${note}</p>` : ""}`;
+
+  // where the change goes: back to cash, or more from cash
+  const source = (diff) => diff === 0 ? "" : `<div class="src"><div class="row"><span>${diff < 0 ? "Back to Cash" : "More from Cash"}</span><b>${inr(diff)}</b></div>${diff > 0 ? `<div class="row muted"><span>Cash held</span><span>${inr(cashHeld)}</span></div>` : ""}</div>`;
+
+  const render = () => {
+    const saved = ex[which].saved, diff = typed - saved;
+    const dueNow = owedBefore - saved, dueLeft = owedBefore - typed;
+    const chg = `<div class="chg ${diff === 0 ? "zero" : ""}"><span>Change</span><b>${diff === 0 ? "No change" : signed(diff)}</b></div>`;
+    let h = "";
+    if (opt === "A") {
+      h = `<p class="cap">Due</p>
+        <div class="row"><span>Due now</span><b>${inr(dueNow)}</b></div>
+        <div class="hr"></div>
+        <p class="cap">Payment</p>
+        <div class="row"><span>Paid on 12 Nov</span><b>${inr(saved)}</b></div>
+        ${box()}${chg}${source(diff)}
+        <div class="row top"><span>Due left</span><b>${inr(dueLeft)}</b></div>`;
+    } else if (opt === "B") {
+      h = `${box()}
+        <table class="tbl"><thead><tr><th></th><th>Was</th><th>Now</th><th>Change</th></tr></thead><tbody>
+          <tr><td>Paid</td><td>${inr(saved)}</td><td><b>${inr(typed)}</b></td><td class="c">${signed(diff)}</td></tr>
+          <tr><td>Due left</td><td>${inr(dueNow)}</td><td><b>${inr(dueLeft)}</b></td><td class="c">${signed(-diff)}</td></tr>
+          <tr><td>Cash</td><td>${inr(cashHeld)}</td><td><b>${inr(cashHeld - diff)}</b></td><td class="c">${signed(-diff)}</td></tr>
+        </tbody></table>${note ? "" : ""}`;
+    } else {
+      h = `<div class="saved">
+          <div class="row"><span style="font-weight:600">Saved payment</span><span class="pill">12 Nov</span></div>
+          <div class="row"><span>Paid</span><b>${inr(saved)}</b></div>
+          <div class="row"><span>Paid from</span><span>Cash</span></div>
+          <div class="row"><span>Due left then</span><span>${inr(dueNow)}</span></div>
+        </div>
+        <p class="cap">Correction</p>
+        ${box()}${chg}${source(diff)}
+        <div class="row top"><span>Due left</span><b>${inr(dueLeft)}</b></div>`;
+    }
+    card.innerHTML = h;
+    const input = document.getElementById("amt");
+    input.addEventListener("input", () => {
+      const pos = input.value.length - input.selectionStart;
+      let v = Number(input.value.replace(/[^\d.]/g, "")) || 0;
+      const most = saved + cashHeld;
+      note = "";
+      if (v > most) { v = most; note = `Only ${inr(most)} can be paid.`; }
+      typed = v;
+      render();
+      const n = document.getElementById("amt");
+      n.focus();
+      const p = Math.max(0, n.value.length - pos);
+      n.setSelectionRange(p, p);
+    });
+    document.getElementById("hint").textContent = hints[opt];
+  };
+
+  // switches
+  document.querySelectorAll("[data-opt]").forEach((b) => b.addEventListener("click", () => {
+    opt = b.dataset.opt;
+    document.querySelectorAll("[data-opt]").forEach((x) => x.classList.toggle("on", x === b));
+    render();
+  }));
+  document.querySelectorAll("[data-ex]").forEach((b) => b.addEventListener("click", () => {
+    which = b.dataset.ex; typed = ex[which].typed; note = "";
+    document.querySelectorAll("[data-ex]").forEach((x) => x.classList.toggle("on", x === b));
+    render();
+  }));
+  render();
+}
+</script>

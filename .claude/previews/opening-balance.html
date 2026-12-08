@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening balance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the real popups, as they'd look, so the rows are judged in place
+   IDEA: an optional opening balance row, as on 1 April, in two popups
+   PICTURE: the New ledger popup, and the landlord popup's Other details
+   COLOUR and TYPE: TTC chestnut page, ivory popups, mustard hints; Baloo Tamma 2 + Inter
+   LAYOUT: tabs pick the popup; one field to a row, label left, box right; stacks on phone */
+:root{--ch:#5c2f1d;--iv:#f6f0e1;--mu:#8a6500;--dg:#b42318}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:560px;margin:auto;padding:clamp(16px,4vw,40px) 12px;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(246,240,225,.4);background:none;color:var(--iv);font:600 14px Inter;cursor:pointer}
+.tabs button.on{background:var(--iv);color:var(--ch)}
+.pop{background:var(--iv);color:var(--ch);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 4px}
+.top h2{margin:0;font:700 22px/1.1 "Baloo Tamma 2",sans-serif}
+.x{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--ch)}
+.body{padding:4px 20px 18px;display:flex;flex-direction:column;gap:12px}
+.back{display:flex;align-items:center;gap:6px;min-height:48px;border-bottom:1px solid rgba(92,47,29,.15);font:600 14px Inter}
+.sec{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.6;padding-top:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 60%;gap:6px 14px;align-items:start;font-size:14px}
+.row>.l{min-height:44px;display:flex;align-items:center}
+.row>.l i{color:var(--dg);font-style:normal;margin-left:2px}
+.row>:nth-child(n+3){grid-column:2}
+.in{min-height:44px;width:100%;border-radius:10px;padding:0 12px;font:16px Inter;color:var(--ch);background:#fffaf0;box-shadow:0 0 5px rgba(92,47,29,.4);display:flex;align-items:center}
+.in.ph{color:rgba(92,47,29,.5)}
+.money{justify-content:space-between;font-variant-numeric:tabular-nums}
+textarea.in{padding:10px 12px;min-height:64px;border:0;resize:none}
+.hint{display:flex;gap:6px;font-size:12px;color:var(--mu);align-items:flex-start}
+.hint svg{flex:none;margin-top:2px}
+.foot{border-top:1px solid rgba(92,47,29,.15);padding:14px 20px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.main{min-height:44px;padding:0 22px;border-radius:10px;border:0;background:var(--ch);color:var(--iv);font:600 15px Inter}
+.note{font-size:13px;opacity:.85}
+@media(max-width:520px){.row{grid-template-columns:1fr}.row>:nth-child(n+2){grid-column:1}.row>.l{min-height:0}.main{width:100%}}
+</style></head><body>
+<main class="wrap">
+ <div class="tabs" id="tabs"></div>
+ <div class="pop" id="pop"></div>
+ <p class="note" id="note"></p>
+</main>
+<script>
+{
+const bulb='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>';
+const hint=t=>`<span class="hint">${bulb}<span>${t}</span></span>`;
+const row=(l,box,extra='',req=false)=>`<div class="row"><span class="l">${l}${req?'<i>*</i>':''}</span>${box}${extra}</div>`;
+const money=(v,ph)=>`<span class="in money ${v?'':'ph'}"><span>₹</span><span>${v||ph||'0'}</span></span>`;
+const heads={Income:'Earned before 1 April 2026 this year? Usually leave empty.',Expense:'Spent before 1 April 2026? Usually leave empty.',Asset:'What it was worth on 1 April 2026.',Liability:'What was owed on 1 April 2026.',Profit:'',Loss:''};
+let tab=0, head='Expense';
+const views=[
+ ()=>`<div class="top"><h2>New ledger</h2><span class="x">×</span></div>
+  <div class="body">
+   <div class="sec">${head}</div>
+   ${row('Ledger name','<span class="in">Electricity</span>','',true)}
+   ${row('Opening balance (1 April 2026)',money('','0'),hint('Optional. '+(heads[head]||'As it stood on 1 April 2026.')))}
+  </div>
+  <div class="foot"><button class="main">Save</button></div>`,
+ ()=>`<div class="top"><h2>Ramesh Gowda</h2><span class="x">×</span></div>
+  <div class="body">
+   <span class="back">‹ Rent details</span>
+   <div class="sec">Other details</div>
+   ${row('UPI ID','<span class="in ph">name@bank</span>')}
+   ${row('Remarks','<textarea class="in" placeholder="Optional"></textarea>')}
+   ${row('Rent owed on 1 April 2026',money('45,000'),hint('Optional. Rent unpaid as it stood on 1 April 2026.'))}
+  </div>
+  <div class="foot"><button class="main">Save landlord</button></div>`,
+];
+const notes=['The New ledger popup opened from + Add new ledger (shown under Expense). The opening balance is always as on 1 April of this financial year; no date is asked.','The landlord popup\'s last part. Rent owed sits at the end of Other details. Party popups would get the same row (They owe us / We owe them).'];
+function draw(){
+ document.getElementById('tabs').innerHTML=['New ledger','Landlord: Other details'].map((t,i)=>`<button class="${i===tab?'on':''}" data-t="${i}">${t}</button>`).join('');
+ document.getElementById('pop').innerHTML=views[tab]();
+ document.getElementById('note').textContent=notes[tab];
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=+b.dataset.t;draw()}});
+draw();
+}
+</script>
+</body></html>

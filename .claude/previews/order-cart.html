@@ -1,0 +1,147 @@
+<title>Order Items Layout</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the order's Products card, two ways to set off the items on the order (a tinted tray, an outlined box);
+     each item a wide card, photo on the left and details on the right; wide screen and phone */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --tint: rgba(92, 47, 29, 0.07);
+    --rule: rgba(246, 240, 225, 0.24);
+    --ink-soft: rgba(92, 47, 29, 0.6);
+    --ink-line: rgba(92, 47, 29, 0.15);
+    --danger: #B42318;
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 40px; }
+  .intro h1 { font-family: var(--head); font-size: 30px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; max-width: 72ch; }
+  section.opt { display: grid; gap: 14px; border-top: 1px solid var(--rule); padding-top: 22px; }
+  .opt h2 { font-family: var(--head); font-size: 24px; margin: 0; line-height: 1.1; }
+  .opt > p { margin: 0; opacity: .8; max-width: 74ch; }
+  .tag { font-size: 12px; font-weight: 600; background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 2px 8px; margin-left: 6px; vertical-align: middle; font-family: var(--body); }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin-bottom: 6px; }
+  .frames { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+  @media (max-width: 1000px) { .frames { grid-template-columns: minmax(0, 1fr); } .phone { justify-self: center; } }
+  .deskw { overflow-x: auto; }
+  .desk { min-width: 820px; border: 1px solid var(--rule); border-radius: 14px; padding: 20px; display: grid; grid-template-columns: minmax(0,1fr) 250px; gap: 20px; align-items: start; }
+  .phone { width: 100%; max-width: 360px; }
+  .pscreen { border: 1px solid var(--rule); border-radius: 18px; padding: 12px; display: grid; gap: 10px; }
+  .sbar { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 13px; }
+  .sbar b { font-family: var(--head); font-size: 17px; }
+
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 16px; display: grid; gap: 14px; }
+  .back { font-size: 13px; font-weight: 600; }
+  .h { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; display: flex; justify-content: space-between; }
+  .next { height: 46px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 16px; }
+  .sum h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .sum .total { font-family: var(--head); font-weight: 700; font-size: 24px; }
+  .sitem { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+  .sph { width: 30px; height: 30px; border-radius: 6px; background: var(--tint); display: grid; place-items: center; font-family: var(--head); font-weight: 700; color: rgba(92,47,29,.55); }
+
+  /* the two ways to set off the items on the order */
+  .tray { background: var(--tint); border-radius: 14px; padding: 12px; display: grid; gap: 10px; }
+  .boxed { border: 1.5px solid rgba(92,47,29,.45); border-radius: 14px; padding: 12px; display: grid; gap: 10px; position: relative; padding-top: 18px; }
+  .boxed > .h { position: absolute; top: -9px; left: 12px; background: var(--ivory); padding: 0 6px; opacity: 1; color: var(--ink-soft); gap: 8px; }
+  .boxed > .h .cnt { background: var(--chestnut); color: var(--ivory); border-radius: 6px; padding: 0 5px; }
+
+  /* the row of items, swiped sideways */
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 10px) / 1.6); gap: 10px; overflow-x: auto; scrollbar-width: none; }
+  .pscreen .row { grid-auto-columns: 92%; }
+
+  /* an item: Remove above; the card with the photo left and the details right */
+  .it { display: grid; gap: 6px; align-content: start; }
+  .rm { height: 32px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.35); display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--ivory); }
+  .ic { background: var(--ivory); border: 1px solid var(--ink-line); border-radius: var(--r); padding: 12px; display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 12px; }
+  .ph { width: 88px; aspect-ratio: 1; border-radius: var(--r); background: var(--tint); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 26px; color: rgba(92,47,29,.5); overflow: hidden; }
+  .ph.img { background: linear-gradient(160deg, #2b55c9, #163a9c); color: rgba(255,255,255,.7); }
+  .det { display: grid; gap: 8px; min-width: 0; align-content: start; }
+  .top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .chip { min-height: 24px; padding: 0 8px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; flex: none; }
+  .nm { font-family: var(--head); font-weight: 700; font-size: 15px; line-height: 1.2; }
+  .ct { font-size: 11px; color: var(--ink-soft); margin-top: -6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .f { display: grid; gap: 4px; font-size: 11px; font-weight: 400; }
+  .f .lab { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+  .star { color: var(--danger); }
+  .box { min-height: 40px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); padding: 0 10px; display: flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; background: var(--ivory); }
+  .box .rs { opacity: .55; font-weight: 400; font-size: 14px; margin-right: auto; }
+  .box.dark { background: var(--chestnut); color: var(--ivory); }
+  .step { min-height: 40px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .step span { width: 38px; text-align: center; font-size: 18px; }
+  .step b { flex: 1; text-align: center; font-size: 16px; }
+
+  /* the products below */
+  .fbar { display: flex; gap: 6px; }
+  .fdd { height: 38px; display: inline-flex; align-items: center; padding: 0 11px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .pscreen .grid { grid-template-columns: 1fr 1fr; }
+  .rest { display: grid; gap: 6px; }
+  .add { height: 32px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.35); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .rt { border: 1px solid var(--ink-line); border-radius: var(--r); padding: 12px; display: grid; gap: 7px; }
+  .rt .ph { width: 100%; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Items on the order</h1>
+    <p>Two ways to set the items on the order apart from the products below: a tinted tray, or an outlined box with its name on the edge. Each item is a wider card: photo on the left, details on the right, with smaller labels. Figures are examples.</p>
+  </header>
+  <div id="opts"></div>
+</div>
+
+<script>
+  // one item on the order: Remove above, then photo left and details right
+  const item = (pack, name, cat, ini, rate, price, qty, img) => `
+    <div class="it"><span class="rm">✕ Remove</span>
+      <div class="ic"><div class="ph${img ? " img" : ""}">${ini}</div>
+        <div class="det">
+          <div class="top"><span class="chip">${pack}</span></div>
+          <div class="nm">${name}</div><div class="ct">${cat}</div>
+          <div class="two">
+            <div class="f"><span class="lab">Rate / kg</span><span class="box"><span class="rs">₹</span>${rate}</span></div>
+            <div class="f"><span class="lab">Price + GST ▾<span class="star">*</span></span><span class="box dark"><span class="rs">₹</span>${price}</span></div>
+          </div>
+          <div class="f"><span class="lab">Quantity<span class="star">*</span></span><span class="step"><span>−</span><b>${qty}</b><span>+</span></span></div>
+        </div></div></div>`;
+  const ITEMS = item("25 kg", "Aishwarya", "Rice | Jeera", "A", "60", "1,500", "40") +
+    item("26 kg", "Aishwarya", "Rice | Jeera", "", "68", "1,768", "1,200", true) +
+    item("5 l", "Gemini", "Oil | Oil", "G", "315", "1,575", "12");
+
+  const rest = (chips, name, cat, ini) => `<div class="rest"><span class="add">+ Add</span><div class="rt"><div class="top">${chips}</div><div class="nm">${name}</div><div class="ct">${cat}</div><div class="ph">${ini}</div></div></div>`;
+  const REST = rest('<span class="chip">50 kg</span>', "Aishwarya", "Rice | Jeera", "A") + rest('<span class="chip">26 kg</span>', "Kks", "Rice | Sona Masoori", "K") + rest('<span class="chip">1 kg</span>', "Madhur", "Sugar | Sugar", "M");
+
+  const summary = `<div class="card sum"><h3>Summary</h3><span class="total">₹ 21,99,900</span>
+    <div class="sitem"><span class="sph">A</span><span>Aishwarya 25 kg</span><b>40</b></div>
+    <div class="sitem"><span class="sph" style="background:#2b55c9"></span><span>Aishwarya 26 kg</span><b>1,200</b></div>
+    <div class="sitem"><span class="sph">G</span><span>Gemini 5 l</span><b>12</b></div></div>`;
+
+  const holder = (kind) => kind === "tray"
+    ? `<div class="tray"><div class="h"><span>On the order</span><span>3</span></div><div class="row">${ITEMS}</div></div>`
+    : `<div class="boxed"><div class="h"><span>On the order</span><span class="cnt">3</span></div><div class="row">${ITEMS}</div></div>`;
+
+  const card = (kind) => `<div class="card"><span class="back">← Back</span>${holder(kind)}
+    <div class="h"><span>Products</span></div><div class="fbar"><span class="fdd">All categories ▾</span><span class="fdd">All sub-categories ▾</span></div>
+    <div class="grid">${REST}</div><div class="next">Next →</div></div>`;
+
+  const opts = [
+    ["tray", "A · Tinted tray", "My pick", "The items sit in a softly tinted tray, so the order reads as one place, apart from the white products below."],
+    ["boxed", "B · Outlined box", "", "An outlined box with “On the order” on its top edge, like a cart; the card stays ivory inside."],
+  ];
+  document.getElementById("opts").innerHTML = opts.map(([k, h, tag, p]) => `
+    <section class="opt" style="margin-bottom:36px"><h2>${h}${tag ? `<span class="tag">${tag}</span>` : ""}</h2><p>${p}</p>
+      <div class="frames">
+        <div><div class="label">Wide screen</div><div class="deskw"><div class="desk">${card(k)}${summary}</div></div></div>
+        <div class="phone"><div class="label">Phone</div><div class="pscreen"><div class="sbar"><span>Summary</span><b>₹ 21,99,900 ▾</b></div>${card(k)}</div></div>
+      </div></section>`).join("");
+</script>

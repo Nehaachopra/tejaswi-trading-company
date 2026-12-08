@@ -1,0 +1,385 @@
+<title>Sale Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the sale's cards after Products, in the payment's frame: one card on the left (← Back, its heading, the
+   content, Next full width) and the Summary card on the right; on a phone the Summary folds into a bar above the card.
+   Cards: Amount → Cash or credit → Customer → the success card */
+:root{--chestnut:#5a2a1a;--ivory:#fbf4e6;--line:rgba(90,42,26,.15);--danger:#b3261e;--ok:#2f7d4f;
+--display:"Baloo Tamma 2",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#5c2e1e;color:var(--ivory);font-family:var(--body);padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+button{font:inherit;color:inherit}
+p{margin:0}
+.tab{font-variant-numeric:tabular-nums}
+.page{max-width:900px;margin:0 auto;display:grid;grid-template-columns:minmax(0,620px) 260px;gap:12px;align-items:start}
+.card{background:var(--ivory);color:var(--chestnut);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.backl{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;align-self:flex-start;min-height:28px}
+.h{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.next{min-height:48px;border:0;border-radius:12px;background:var(--chestnut);color:var(--ivory);font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%}
+.next:disabled{opacity:.4;cursor:not-allowed}
+.rule{border-top:1px solid var(--line)}
+
+/* Summary: the total big, then a heading + value each, a line between */
+.sum{background:var(--ivory);color:var(--chestnut);border-radius:16px;padding:16px;display:flex;flex-direction:column}
+.sum .big{font-family:var(--display);font-size:1.6rem;font-weight:700;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.sum .it{all:unset;cursor:pointer;border-top:1px solid var(--line);padding:9px 0;display:flex;flex-direction:column;gap:2px}
+.sum .it:last-child{border-bottom:1px solid var(--line)}
+.sum .it span:first-child{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.sum .it span:last-child{font-size:14px;font-weight:600}
+.bar{display:none}
+@media(max-width:899px){
+ .page{grid-template-columns:minmax(0,1fr);max-width:420px}
+ .sum{display:none}
+ .bar{display:flex;justify-content:space-between;align-items:center;background:var(--ivory);color:var(--chestnut);border-radius:16px;padding:10px 16px;min-height:52px}
+ .bar b{font-family:var(--display);font-size:1.25rem}
+}
+
+/* rows: name left, value right (payment's Due / Bill amount rows) */
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;min-height:28px;font-variant-numeric:tabular-nums}
+.vrow b{font-weight:600;font-size:15px}
+/* the ₹ box (payment's Bill amount box: soft shadow, ₹ left, figure right) */
+.ab{position:relative;width:170px;flex-shrink:0}
+.ab>span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:17px;pointer-events:none}
+.ab input{width:100%;min-height:44px;border:0;border-radius:12px;padding:0 14px 0 38px;background:transparent;color:var(--chestnut);font-family:var(--display);font-size:1.15rem;font-weight:700;text-align:right;outline:none;font-variant-numeric:tabular-nums;box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.ab input:focus{box-shadow:0 0 5px 0 rgba(90,42,26,.8)}
+.ab input::placeholder{color:rgba(90,42,26,.35)}
+.req{color:var(--danger);margin-left:2px}
+.msg{font-size:12px;color:var(--danger);text-align:right;margin-top:-8px}
+/* two columns on a wide card: the left with the boxes and the group, the right with the fold (as payment) */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media(max-width:899px){.two{grid-template-columns:minmax(0,1fr)}}
+/* the tinted group (payment's PAYMENT box) */
+.grp{border-radius:12px;background:rgba(90,42,26,.07);padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin:0 -12px}
+.grp .vrow{min-height:24px}
+.grp .tot{border-top:1px solid rgba(90,42,26,.3);padding-top:8px;margin-top:2px}
+.grp .tot strong{font-size:14px}
+.cbox{min-height:44px;width:170px;border-radius:12px;background:var(--chestnut);color:var(--ivory);display:flex;align-items:center;justify-content:flex-end;padding:0 14px;font-family:var(--display);font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+/* the fold (payment's PAYMENT TOWARDS) */
+.fold{border-radius:12px;background:rgba(90,42,26,.07);padding:2px 12px}
+.fold>button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;font-variant-numeric:tabular-nums}
+.fold .fr{display:flex;align-items:center;gap:6px}.fold .fr b{font-family:var(--display);font-size:1.1rem}
+.fold .chev{transition:transform .2s}.fold.open .chev{transform:rotate(180deg)}
+.fold .fb{display:none;padding:2px 0 10px;flex-direction:column;gap:8px}.fold.open .fb{display:flex}
+.fold .fb .tot{border-top:1px solid rgba(90,42,26,.3);padding-top:8px}
+
+/* chips (payment's PAID FOR chips) */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(90,42,26,.45);background:none;font-size:13px;font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut)}
+
+/* Breakdown: Left to receive with the coin, then Into: the place list (payment's Source) */
+.meter{display:flex;flex-direction:column;gap:8px;max-width:300px}
+.mt{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.mt b{font-family:var(--display);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums}
+.mt b.done{color:var(--ok);font-size:1.1rem}
+.trk{position:relative;padding:6px 0}
+.trk .b{height:6px;border-radius:99px;background:rgba(90,42,26,.1);overflow:hidden}.trk .b i{display:block;height:100%;background:var(--chestnut);transition:width .3s}
+.trk .b i.done{background:var(--ok)}
+.coin{position:absolute;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:99px;border:2px solid #d97706;background:#fcd34d;color:#78350f;display:grid;place-items:center;font-size:10px;font-weight:800;box-shadow:0 1px 3px rgba(90,42,26,.5);transition:left .3s}
+.src{display:flex;gap:12px;border-radius:12px;background:rgba(90,42,26,.07);padding:10px;max-width:300px}
+.src>span{font-size:14px;padding-top:8px;width:60px;flex-shrink:0}
+.places{flex:1;background:var(--ivory);border-radius:10px;box-shadow:0 0 5px 0 rgba(90,42,26,.3);display:flex;flex-direction:column;padding:4px 0}
+.place{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;font-size:14px}
+.place small{display:block;font-size:11px;opacity:.6}
+.place b{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.place[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-radius:8px;margin:0 4px}
+
+/* Customer: search, the party cards in a scrolling box, + New party (payment's PAID TO) */
+.search{display:flex;align-items:center;gap:8px;min-height:44px;border-radius:12px;padding:0 12px;box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.search input{all:unset;flex:1;font-size:14px}
+.search input::placeholder{color:rgba(90,42,26,.5)}
+.plist{max-height:280px;overflow-y:auto;border-radius:12px;display:grid;grid-template-columns:1fr 1fr;gap:0 16px;padding:0 4px}
+@media(max-width:899px){.plist{grid-template-columns:1fr}}
+.party{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:8px}
+.party[aria-pressed=true]{background:rgba(90,42,26,.1)}
+.party .sn{font-weight:700;font-size:13px}
+.badge{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid rgba(90,42,26,.4);border-radius:6px;font-size:10.5px;font-weight:600}
+.party .pn{font-size:13px;margin:2px 0}
+.party .meta{display:flex;gap:12px;font-size:11.5px;opacity:.75}
+.party .due{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}.party .due small{display:block;font-weight:400;font-size:11px;opacity:.6}
+/* the picked card (payment's PICKED): chestnut fill, ivory ink; Edit and Change in words under a thin line */
+.picked{border:2px solid var(--chestnut);background:var(--chestnut);color:var(--ivory);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.pk-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.picked .sn{font-weight:700;font-size:13px}.picked .badge{border-color:rgba(251,244,230,.5)}
+.picked .pn{font-size:14px;font-weight:600;margin:2px 0}
+.picked .meta{display:flex;gap:12px;font-size:11.5px;opacity:.8}
+.picked .due{text-align:right;font-size:14px;font-weight:600;white-space:nowrap}.picked .due small{display:block;font-weight:400;font-size:11px;opacity:.7}
+.pk-act{display:flex;justify-content:flex-end;gap:4px;border-top:1px solid rgba(251,244,230,.2);padding-top:6px}
+.pk-act button{all:unset;cursor:pointer;min-height:36px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.pk-act button:hover{background:rgba(251,244,230,.1)}
+/* a field as a row (payment's fieldRow): name left, box right at 62%, rows line up */
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 62%;gap:6px 12px;align-items:start;font-size:14px}
+.frow>label{display:flex;align-items:center;min-height:44px}
+.frow>:nth-child(n+3){grid-column-start:2}
+.frow input{min-height:44px;border:0;border-radius:12px;padding:0 12px;background:transparent;color:var(--chestnut);font-size:15px;outline:none;width:100%;box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.frow input:focus{box-shadow:0 0 5px 0 rgba(90,42,26,.8)}
+.frow input::placeholder{color:rgba(90,42,26,.35)}
+/* name and phone side by side on a wide card, one under the other on a phone */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px}
+@media(max-width:899px){.pair{grid-template-columns:1fr}}
+.hint{font-size:12px;opacity:.7}
+.sel{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:0 10px;border-radius:12px;border:0;background:transparent;font-size:12px;cursor:pointer;box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.sel.wide{min-height:44px;width:100%;font-size:15px;padding:0 12px}
+/* the address box (a party's AddressFields) */
+.abox{border:1px solid rgba(90,42,26,.2);border-radius:12px;padding:12px;margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+.an{display:flex;align-items:center;gap:2px;font-size:14px;font-weight:600}
+.aact{display:flex;align-items:center;gap:8px}
+.ib{all:unset;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:12px}
+.ib:hover{background:rgba(90,42,26,.08)}.ib.bord{border:1px solid rgba(90,42,26,.5);box-sizing:border-box}
+.defb{min-height:36px;padding:0 12px;border-radius:12px;border:1px solid rgba(90,42,26,.5);background:none;font-size:12px;cursor:pointer}
+.defb[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut);font-weight:500}
+/* + Add address (ADD_ON_IVORY): outlined, centred, full width on a phone */
+.addon{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;border-radius:12px;border:1px solid var(--chestnut);background:var(--ivory);font-size:14px;font-weight:600;cursor:pointer;align-self:center}
+@media(max-width:899px){.addon{width:100%}}
+.addon:hover{background:rgba(90,42,26,.06)}
+/* an accordion (PlacePicker): rows in one box, all open until one is picked, then only the pick (tap to reopen) */
+.acc{display:flex;flex-direction:column;border-radius:12px;box-shadow:0 0 5px 0 rgba(90,42,26,.4);overflow:hidden}
+.accrow{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 12px;font-size:14px}
+.accrow+.accrow{border-top:1px solid var(--line)}
+.accrow small{display:block;font-size:11px;opacity:.6}
+.accrow[aria-pressed=true]{background:var(--chestnut);color:var(--ivory)}
+.acc.light{background:var(--ivory)}
+/* the account cards: half the row on a wide card, the sidebar's tint, fields as rows */
+.acards{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.acard{width:calc(50% - 6px);background:rgba(90,42,26,.07);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+@media(max-width:899px){.acard{width:100%}}
+.acard.folded{flex-direction:row;justify-content:space-between;align-items:center;padding:6px 8px 6px 12px;cursor:pointer}
+.fl{display:flex;align-items:center;gap:4px;min-width:0}.fn{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fl small{font-size:13px;opacity:.7}
+.fa{font-family:var(--display);font-size:1.25rem}
+.ab.full{width:100%}
+.frow .ab input{padding:0 14px 0 38px;font-family:var(--display);font-size:1.15rem;font-weight:700;text-align:right}
+.ab.filled input{background:var(--chestnut);color:var(--ivory)}.ab.filled>span{color:var(--ivory);z-index:1}
+.warn{font-size:12px;color:#9a5b00;margin:0}
+.cact{display:flex;justify-content:flex-end;gap:6px}
+.ib.red{color:var(--danger)}.ib.red:hover{background:rgba(179,38,30,.1)}
+.qr{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;background:var(--ivory);border-radius:12px;box-shadow:0 0 5px 0 rgba(90,42,26,.3)}
+.qid{font-size:13px;font-weight:600}.qbox{width:120px;height:120px;border-radius:8px;background:repeating-conic-gradient(var(--chestnut) 0 25%,var(--ivory) 0 50%) 0 0/16px 16px;color:transparent}
+.qamt{font-family:var(--display);font-weight:700}
+/* the success card's facts: one box, a row each, name left, value right */
+.facts{width:100%;max-width:420px;border:1px solid rgba(90,42,26,.25);border-radius:12px;padding:6px 16px;display:flex;flex-direction:column;text-align:left}
+.facts .vrow{min-height:44px;border-bottom:1px solid var(--line)}
+.facts .vrow:last-child{border-bottom:0}
+.facts .big{font-family:var(--display);font-size:1.25rem;font-weight:700}
+.facts .vrow.top{align-items:flex-start;padding:10px 0}
+.parts{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.parts>span{display:flex;gap:12px;font-size:14px}
+/* the ID and Invoice side by side, one on top of the other on a phone */
+.idrow{width:100%;max-width:520px;display:flex;gap:8px;align-items:stretch}
+.idrow .idbox{flex:1;max-width:none}
+.idrow .outline{width:auto;flex-shrink:0}
+@media(max-width:899px){.idrow{flex-direction:column}.idrow .outline{width:100%}}
+.done .facts,.done>.outline{max-width:520px}
+.newp{align-self:center;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(90,42,26,.45);background:none;font-size:13px;font-weight:600;cursor:pointer}
+/* cash: optional details, the address revealed after the name (Hiriyur by default) */
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.f label .opt{opacity:.6;font-size:12px;margin-left:4px}
+.f input,.f select{min-height:44px;border:0;border-radius:12px;padding:0 12px;background:transparent;color:var(--chestnut);font-size:15px;outline:none;box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.f input:focus{box-shadow:0 0 5px 0 rgba(90,42,26,.8)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.short{max-width:200px}
+
+/* the success card (the payment's: a green tick, the title, the ID with copy, the voucher, cash/bank now, new) */
+.done{align-items:center;text-align:center;gap:22px;padding:28px 20px}
+.tick{width:80px;height:80px;border-radius:99px;background:rgba(47,125,79,.15);display:grid;place-items:center;color:var(--ok)}
+.done h2{font-family:var(--display);font-size:1.5rem;margin:0}
+.idbox{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid rgba(90,42,26,.25);border-radius:12px;padding:6px 8px 6px 16px}
+.idbox b{font-family:var(--display);font-size:1.15rem}
+.copy{all:unset;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:10px}
+.copy:hover{background:rgba(90,42,26,.08)}
+.held{width:100%;max-width:420px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.held .vrow{border:1px solid rgba(90,42,26,.15);border-radius:12px;padding:8px 14px}
+.outline{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid rgba(90,42,26,.45);background:none;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:420px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="page">
+  <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+    <div class="bar" id="bar"><span class="h">Summary</span><b id="barTotal"></b></div>
+    <div class="card" id="card"></div>
+  </div>
+  <aside class="sum" id="sum"></aside>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const r=(n)=>"₹ "+n.toLocaleString("en-IN",{maximumFractionDigits:2});
+const ICON={
+ back:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+ next:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+ chev:'<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+ search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+ phone:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+ pin:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+ tick:'<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+ copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+ file:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>',
+ pen:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>',
+ bin:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+ wa:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z"/></svg>',
+ plus:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+};
+// from the Products card: 3 lines, Price + GST × quantity
+const ITEMS=1942.5*5+820*4+1480*2,COUNT=3;
+const S={step:"amount",cards:[{place:null,amt:0,mode:null,ref:"",folded:false}],ch:{},mode:null,into:null,party:null,cash:{name:"",phone:"",addrs:[{city:"Hiriyur",pin:"577598",place:"Chitradurga, Karnataka",state:"Karnataka",district:"Chitradurga",line:"",landmark:"",gstin:"",def:true}]},fold:false};
+const CH=[["discount","Discount",-1],["transport","Transport charges",1],["packing","Packing charges",1],["loading","Loading charges",1]];
+const total=()=>Math.round((ITEMS+CH.reduce((a,[k,,s])=>a+s*(S.ch[k]||0),0))*100)/100;
+const PLACES=[{k:"cash",n:"Cash",h:70500},{k:"bob",n:"Bank of Baroda",l:"3430",h:50000},{k:"hdfc",n:"HDFC Bank",l:"6789",h:160000},{k:"sbi",n:"State Bank of India",l:"5678",h:50000}];
+const PARTIES=[["RSM","Raghavendra Stores","+91 9448123411","Hiriyur",42000],["SVT","Sri Vinayaka Traders","+91 9845012233","Chitradurga",0],["MKS","Manjunatha Kirana","+91 9901122334","Hiriyur",8500],["LGS","Lakshmi General Store","+91 9741555012","Hosadurga",0]];
+
+// the Summary: the total, then each answer, a tap goes back to its card
+function drawSum(){
+ const items=[["Sold",COUNT+" items","amount"]];
+ if(S.mode)items.push(["Payment",S.mode==="cash"?"Cash":"Credit","mode"]);
+ if(S.mode==="cash"&&S.into)items.push(["Received into",S.into==="cash"?"Cash":S.cards.filter(c=>c.place&&c.amt).map(c=>PLACES.find(x=>x.k===c.place).n).join(", ")||(S.into==="bank"?"Bank":"Cash + Bank"),"mode"]);
+ if(S.party)items.push(["Customer",S.party,"customer"]);
+ else if(S.mode==="cash"&&S.cash.name)items.push(["Customer",S.cash.name,"customer"]);
+ $("sum").innerHTML=`<span class="h">Summary</span><p class="big">${r(total())}</p>`+items.map(([h,v,s])=>`<button class="it" data-go="${s}"><span>${h}</span><span>${v}</span></button>`).join("");
+ $("sum").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+ $("barTotal").textContent=r(total());
+}
+function go(s){S.step=s;draw();}
+const back=(to)=>`<button class="backl" data-back="${to}">${ICON.back} Back</button>`;
+const nextBtn=(ok=true,label="Next")=>`<button class="next" id="nx" ${ok?"":"disabled"}>${label} ${ICON.next}</button>`;
+
+// ---- Amount: the boxes and the Sale group on the left, GST folded on the right (as payment's Payment towards)
+function amount(){
+ const t=total();
+ return back("products")+`<span class="h">Amount</span>
+ <div class="col" style="max-width:340px">
+  <div class="vrow"><span>Items</span><b>${r(ITEMS)}</b></div>
+  ${CH.map(([k,n])=>`<div class="vrow"><label for="${k}">${n}</label><span class="ab"><span>₹</span><input id="${k}" data-ch="${k}" inputmode="decimal" placeholder="0" value="${S.ch[k]?S.ch[k].toLocaleString("en-IN"):""}"></span></div>${k==="discount"&&S.cut?`<p class="msg">Only ${r(ITEMS)} can be taken off.</p>`:""}`).join("")}
+  <div class="vrow tot" style="border-top:1px solid rgba(90,42,26,.3);padding-top:10px"><strong>To receive / Total</strong><span class="cbox">${r(t)}</span></div>
+ </div>`+nextBtn();
+}
+// ---- Cash or credit: two chips; Credit moves on by itself, Cash shows where it's received (as payment's Breakdown)
+function mode(){
+ let h=back("amount")+`<span class="h">Cash or credit</span><div class="chips">`+[["cash","Cash"],["credit","Credit"]].map(([k,n])=>`<button class="chip" data-mode="${k}" aria-pressed="${S.mode===k}">${n}</button>`).join("")+`</div>`;
+ if(S.mode!=="cash")return h;
+ // Received into: Cash / Bank / Cash + Bank as an accordion, every row open until one is picked, then only the pick
+ const opts=[["cash","Cash"],["bank","Bank"],["both","Cash + Bank"]];
+ h+=`<div class="rule"></div><div class="frow"><label>Received into<span class="req">*</span></label><div class="acc">${opts.filter(([k])=>!S.into||S.into===k).map(([k,n])=>`<button class="accrow" data-into="${k}" aria-pressed="${S.into===k}"><span>${n}</span>${S.into===k?ICON.chev:""}</button>`).join("")}</div></div>`;
+ if(S.into==="bank"||S.into==="both"){
+  const t=total(),given=S.cards.reduce((a,c)=>a+(c.amt||0),0),left=Math.max(0,Math.round((t-given)*100)/100),done=left===0,fill=Math.min(100,given/t*100);
+  // Breakdown: the meter, then a card per place (half the row wide), then Another account while something's left
+  h+=`<span class="h" style="margin-top:4px">Breakdown</span>
+  <div class="meter"><div class="mt"><span>Left to receive</span>${done?`<b class="done">✓ Nothing</b>`:`<b>${r(left)}</b>`}</div>
+   <div class="trk"><div class="b"><i class="${done?"done":""}" style="width:${fill}%"></i></div><span class="coin" style="left:clamp(10px,${fill}%,calc(100% - 10px))">₹</span></div></div>
+  <div class="acards">`;
+  S.cards.forEach((c,i)=>{
+   const pl=PLACES.find(x=>x.k===c.place),taken=S.cards.filter((x,j)=>j!==i&&x.place).map(x=>x.place);
+   const avail=PLACES.filter(x=>(S.into==="both"||x.k!=="cash")&&!taken.includes(x.k));
+   if(c.folded&&pl){h+=`<div class="acard folded" data-open="${i}"><span class="fl"><b class="fn">${pl.n}</b>${pl.l?`<small>••${pl.l}</small>`:""}</span><span class="fl"><b class="fa">${r(c.amt)}</b><button class="ib" data-open="${i}" aria-label="Open">${ICON.chev}</button></span></div>`;return;}
+   h+=`<div class="acard">
+    <div class="frow"><label>Source</label><div class="acc light">${avail.filter(x=>!c.place||x.k===c.place).map(x=>`<button class="accrow" data-place="${i}:${x.k}" aria-pressed="${c.place===x.k}"><span>${x.n}${x.l?`<small>••${x.l}</small>`:""}</span>${c.place===x.k?ICON.chev:""}</button>`).join("")}</div></div>`;
+   if(pl){
+    const room=Math.round((left+(c.amt||0))*100)/100;
+    h+=`<div class="frow"><label>Amount into this account</label><span class="ab full ${c.amt?"filled":""}"><span>₹</span><input data-amt="${i}" inputmode="decimal" placeholder="0" value="${c.amt?c.amt.toLocaleString("en-IN"):""}"></span>${c.cut?`<p class="warn">Only ${r(room)} is left to receive.</p>`:""}</div>`;
+    if(pl.k!=="cash"&&c.amt>0){
+     const modes=["UPI","IMPS","NEFT / RTGS","Cheque"];
+     h+=`<div class="frow"><label>Received by<span class="req">*</span></label><div class="acc light">${modes.filter(m=>!c.mode||c.mode===m).map(m=>`<button class="accrow" data-modeof="${i}:${m}" aria-pressed="${c.mode===m}"><span>${m}</span>${c.mode===m?ICON.chev:""}</button>`).join("")}</div></div>`;
+     if(c.mode==="UPI")h+=`<div class="frow"><label>UPI</label><div class="qr"><span class="qid">tejaswi@okhdfc</span><span class="qbox" aria-hidden="true">QR</span><span class="qamt">${r(c.amt)}</span></div></div>`;
+     if(c.mode)h+=`<div class="frow"><label>${c.mode==="Cheque"?"Cheque no.":"Reference / UTR"} (optional)</label><input data-ref="${i}" value="${c.ref||""}"></div>`;
+    }
+    h+=`<div class="cact"><button class="ib red" data-rmcard="${i}" aria-label="Remove account">${ICON.bin}</button>${c.amt>0?`<button class="ib" data-fold="${i}" aria-label="Fold">${ICON.chev}</button>`:""}</div>`;
+   }
+   h+=`</div>`;
+  });
+  const last=S.cards[S.cards.length-1],placesLeft=PLACES.filter(x=>S.into==="both"||x.k!=="cash").length;
+  if(!done&&last.place&&last.amt>0&&S.cards.length<placesLeft)h+=`<button class="addon" id="another" style="align-self:flex-start">${ICON.plus} Another account</button>`;
+  h+=`</div>`;
+  const ok=done&&S.cards.every(c=>c.place&&c.amt>0&&(c.place==="cash"||c.mode));
+  return h+nextBtn(ok);
+ }
+ return h+nextBtn(S.into==="cash");
+}
+// ---- Customer: credit picks a party (as payment's Paid to); cash takes optional details, the address after the name
+function customer(){
+ let h=back("mode")+`<span class="h">Customer</span>`;
+ if(S.mode==="credit"){
+  // picked: the list gives way to the picked card (as payment's): who it is left, what's due right, then Edit and Change
+  const pk=S.party&&PARTIES.find(x=>x[1]===S.party);
+  if(pk){const[sn,n,ph,town,due]=pk;
+   h+=`<div class="picked"><div class="pk-top"><span style="min-width:0"><span class="sn">${sn}</span><span class="badge">Customer</span><p class="pn">${n}</p><span class="meta"><span>${ICON.phone} ${ph}</span><span>${ICON.pin} ${town}</span></span></span>${due?`<span class="due">${r(due)}<small>due</small></span>`:""}</div>
+    <div class="pk-act"><button>Edit</button><button id="change">Change</button></div></div>`+nextBtn(true,"Save sale");
+   return h;}
+  h+=`<label class="search">${ICON.search}<input placeholder="Name, short name or phone" aria-label="Search customers"></label>
+  <div class="plist">${PARTIES.map(([sn,n,ph,town,due])=>`<button class="party" data-party="${n}" aria-pressed="${S.party===n}"><span><span class="sn">${sn}</span><span class="badge">Customer</span><p class="pn">${n}</p><span class="meta"><span>${ICON.phone} ${ph}</span><span>${ICON.pin} ${town}</span></span></span>${due?`<span class="due">${r(due)}<small>due</small></span>`:""}</button>`).join("")}</div>
+  <button class="newp">${ICON.plus} New party</button>`+nextBtn(!!S.party,"Save sale");
+ }else{
+  const c=S.cash;
+  // taxable value ₹50,000 or more: name and phone needed (decided here, never asked); under it, both optional
+  const need=total()/1.05>=50000,mark=need?'<span class="req">*</span>':'';
+  const ok=(!need||(c.name.trim()&&c.phone.length===10))&&c.addrs.every(a=>a.city.trim()&&a.pin.length===6);
+  // every field a row: name left, box right (the payment's rows)
+  h+=`<div class="pair"><div class="frow"><label for="cn">Full name${mark}</label><input id="cn" data-cash="name" value="${c.name}" maxlength="100"></div>
+   <div class="frow"><label for="cp">Phone${mark}</label><input id="cp" data-cash="phone" inputmode="numeric" value="${c.phone}"></div></div>
+   <span class="h" style="margin-top:8px">Addresses</span>`;
+  // each address in its box, as a party's: its name with the pen, Used for, Default (and a bin once there are two)
+  c.addrs.forEach((a,i)=>{h+=`<fieldset class="abox"><legend class="sr">Address ${i+1}</legend>
+   <div class="ahead"><span class="an">Address ${i+1} <button class="ib" aria-label="Rename">${ICON.pen}</button></span>
+    <span class="aact"><button class="sel">Billing and shipping ${ICON.chev}</button><button class="defb" data-def="${i}" aria-pressed="${a.def}">${a.def?"Default":"Make default"}</button>${c.addrs.length>1?`<button class="ib bord" data-rm="${i}" aria-label="Remove address">${ICON.bin}</button>`:""}</span></div>
+   <div class="frow"><label>City<span class="req">*</span></label><input data-addr="${i}" data-f="city" value="${a.city}"></div>
+   <div class="frow"><label>PIN code<span class="req">*</span></label><input data-addr="${i}" data-f="pin" inputmode="numeric" value="${a.pin}" placeholder="560022"><small class="hint">${a.pin.length===6?a.place:""}</small></div>
+   <div class="frow"><label>State<span class="req">*</span></label><button class="sel wide">${a.state||"Pick"} ${ICON.chev}</button></div>
+   <div class="frow"><label>District<span class="req">*</span></label><button class="sel wide">${a.district||"Pick"} ${ICON.chev}</button></div>
+   <div class="frow"><label>Address line 1 (optional)</label><input data-addr="${i}" data-f="line" value="${a.line}"></div>
+   <div class="frow"><label>Landmark (optional)</label><input data-addr="${i}" data-f="landmark" value="${a.landmark}"></div>
+   <div class="frow"><label>GSTIN</label><input data-addr="${i}" data-f="gstin" value="${a.gstin}" placeholder="29ABCDE1234F1Z5" style="text-transform:uppercase"></div>
+  </fieldset>`;});
+  if(c.addrs.length<5)h+=`<button class="addon" id="addAddr">${ICON.plus} Add address</button>`;
+  h+=nextBtn(ok,"Save sale");
+ }
+ return h;
+}
+// ---- the success card
+function success(){
+ const party=S.mode==="credit"&&PARTIES.find(x=>x[1]===S.party);
+ const phone=party?party[2]:(S.cash.phone?"+91 "+S.cash.phone:"");
+ // the ID with Invoice beside it (under it on a phone); then the facts: Items, Total, Payment
+ return `<span class="tick">${ICON.tick}</span><h2>Sale saved</h2>
+ <div class="idrow">
+  <div class="idbox"><span style="font-size:14px">Sale</span><span style="display:flex;align-items:center;gap:4px"><b>SA26110007</b><button class="copy" aria-label="Copy ID">${ICON.copy}</button></span></div>
+  <button class="outline">${ICON.file} Invoice</button>
+ </div>
+ <div class="facts">
+  <div class="vrow"><span>Items</span><b>${COUNT}</b></div>
+  <div class="vrow"><span>Total</span><b class="big">${r(total())}</b></div>
+  <div class="vrow"><span>Payment</span><b>${S.mode==="cash"?"Cash":"Credit"}</b></div>
+ </div>
+ ${phone?`<button class="outline wa">${ICON.wa} Share on WhatsApp</button>`:""}
+ <button class="next" style="max-width:520px">${ICON.plus} New transaction</button>`;
+}
+
+function draw(){
+ const c=$("card");c.classList.toggle("done",S.step==="done");
+ c.innerHTML=({amount,mode,customer,done:success})[S.step]();
+ $("sum").style.display=S.step==="done"?"none":"";$("bar").style.visibility=S.step==="done"?"hidden":"";
+ drawSum();
+ c.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{if(b.dataset.back!=="products")go(b.dataset.back);});
+ c.querySelectorAll("[data-ch]").forEach(el=>el.oninput=()=>{const k=el.dataset.ch;let n=parseFloat(el.value.replace(/[^\d.]/g,""))||0;S.cut=false;if(k==="discount"&&n>ITEMS){n=ITEMS;S.cut=true;}S.ch[k]=n;draw();const e=$(k);e.focus();e.setSelectionRange(e.value.length,e.value.length);});
+ c.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;if(S.mode==="credit"){S.into=null;go("customer");}else{S.party=null;draw();}});
+ c.querySelectorAll("[data-into]").forEach(b=>b.onclick=()=>{const k=b.dataset.into;S.into=S.into===k?null:k;S.cards=[{place:null,amt:0,mode:null,ref:"",folded:false}];draw();});
+ const card=(v)=>S.cards[+v];
+ c.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.place.split(":"),cd=card(i);if(cd.place===k){cd.place=null;}else{cd.place=k;cd.amt=0;cd.mode=null;cd.ref="";}draw();const e=c.querySelector(`[data-amt="${i}"]`);if(e)e.focus();});
+ c.querySelectorAll("[data-amt]").forEach(el=>el.oninput=()=>{const cd=card(el.dataset.amt),t=total(),others=S.cards.reduce((a,x)=>x===cd?a:a+(x.amt||0),0),room=Math.round((t-others)*100)/100;let n=parseFloat(el.value.replace(/[^\d.]/g,""))||0;cd.cut=n>room;if(cd.cut)n=room;cd.amt=n;draw();const e=c.querySelector(`[data-amt="${el.dataset.amt}"]`);e.focus();e.setSelectionRange(e.value.length,e.value.length);});
+ c.querySelectorAll("[data-modeof]").forEach(b=>b.onclick=()=>{const[i,m]=b.dataset.modeof.split(":"),cd=card(i);cd.mode=cd.mode===m?null:m;draw();});
+ c.querySelectorAll("[data-ref]").forEach(el=>el.oninput=()=>{card(el.dataset.ref).ref=el.value.slice(0,30);});
+ c.querySelectorAll("[data-rmcard]").forEach(b=>b.onclick=()=>{if(S.cards.length===1)S.cards=[{place:null,amt:0,mode:null,ref:"",folded:false}];else S.cards.splice(+b.dataset.rmcard,1);draw();});
+ c.querySelectorAll("[data-fold]").forEach(b=>b.onclick=()=>{card(b.dataset.fold).folded=true;draw();});
+ c.querySelectorAll("[data-open]").forEach(b=>b.onclick=(e)=>{e.stopPropagation();card(b.dataset.open).folded=false;draw();});
+ const an=$("another");if(an)an.onclick=()=>{S.cards.forEach(x=>{if(x.place&&x.amt)x.folded=true;});S.cards.push({place:null,amt:0,mode:null,ref:"",folded:false});draw();};
+ c.querySelectorAll("[data-party]").forEach(b=>b.onclick=()=>{S.party=b.dataset.party;draw();});
+ c.querySelectorAll("[data-addr]").forEach(el=>el.oninput=()=>{const a=S.cash.addrs[+el.dataset.addr],f=el.dataset.f;let v=el.value;if(f==="pin")v=v.replace(/\D/g,"").slice(0,6);if(f==="city")v=v.replace(/\d/g,"");if(f==="gstin")v=v.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,15);a[f]=v;const id=el.dataset.addr+f;draw();const e=c.querySelector(`[data-addr="${el.dataset.addr}"][data-f="${f}"]`);e.focus();e.setSelectionRange(e.value.length,e.value.length);});
+ c.querySelectorAll("[data-def]").forEach(b=>b.onclick=()=>{S.cash.addrs.forEach((a,i)=>a.def=i===+b.dataset.def);draw();});
+ c.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const was=S.cash.addrs[+b.dataset.rm].def;S.cash.addrs.splice(+b.dataset.rm,1);if(was)S.cash.addrs[0].def=true;draw();});
+ const aa=$("addAddr");if(aa)aa.onclick=()=>{S.cash.addrs.push({city:"",pin:"",place:"",state:"",district:"",line:"",landmark:"",gstin:"",def:false});draw();};
+ const chg=$("change");if(chg)chg.onclick=()=>{S.party=null;draw();};
+ c.querySelectorAll("[data-cash]").forEach(el=>el.oninput=()=>{const k=el.dataset.cash,had=!!S.cash.name;S.cash[k]=k==="phone"?el.value.replace(/\D/g,"").slice(0,10):k==="name"?el.value.replace(/\d/g,""):el.value;if(true){draw();const e=$(el.id);e.focus();e.setSelectionRange(e.value.length,e.value.length);}else drawSum();});
+ const nx=$("nx");if(nx)nx.onclick=()=>go(S.step==="amount"?"mode":S.step==="mode"?"customer":"done");
+}
+draw();
+</script>

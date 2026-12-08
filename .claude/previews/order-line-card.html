@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Line Card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* tokens: the TTC chestnut + ivory palette (one theme, as the app) */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --photo: rgba(92, 47, 29, 0.08);
+    --line: rgba(92, 47, 29, 0.12);
+    --rule: rgba(246, 240, 225, 0.24);
+    --danger: #B42318;
+    --head: "Baloo Tamma 2", Georgia, serif;
+    --body: "Inter", system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chestnut: #5C2F1D; } }
+  :root[data-theme="dark"] { --chestnut: #5C2F1D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px; padding: 28px 16px 64px; }
+  .wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 22px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; line-height: 1.1; }
+  .opts { display: flex; flex-wrap: wrap; gap: 28px; }
+  .opt { width: 100%; max-width: 390px; display: grid; gap: 8px; align-content: start; }
+  .opt h2 { font-family: var(--head); font-size: 20px; margin: 0; }
+
+  /* the phone screen with the order page dimmed behind */
+  .screen { position: relative; border: 1px solid var(--rule); border-radius: 22px; overflow: hidden; height: 660px; }
+  .behind { padding: 12px; display: grid; gap: 10px; filter: blur(2px); }
+  .ghost { background: var(--ivory); border-radius: 16px; height: 120px; opacity: .9; }
+  .ghost.tall { height: 300px; }
+  .dim { position: absolute; inset: 0; background: rgba(30, 12, 6, .62); display: grid; place-items: center; padding: 16px; }
+
+  /* the card: as the Products page's price card */
+  .card { width: min(300px, 100%); background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 16px; display: grid; gap: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  .x { justify-self: end; margin: -8px -8px -6px 0; width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 20px; border-radius: var(--r); cursor: pointer; }
+  /* the product card's top, as on the Products page: pack chips, name, "Category | Sub-category", photo */
+  .photo { height: 110px; border-radius: var(--r); background: rgba(92,47,29,.06); display: grid; place-items: center; }
+  .photo span { font-family: var(--head); font-weight: 700; font-size: 36px; opacity: .7; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .chip { flex: none; min-height: 32px; padding: 0 10px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); background: none; color: inherit; font: 400 12px var(--body); font-variant-numeric: tabular-nums; cursor: pointer; }
+  .chip.on { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); font-weight: 600; }
+  .nm { font-family: var(--head); font-weight: 700; font-size: 16px; line-height: 24px; }
+  .sub { font-size: 12px; opacity: .7; }
+
+  /* rows: label left, box right */
+  .rows { display: grid; gap: 9px; margin-top: 4px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .row label { font-size: 13px; white-space: nowrap; }
+  .star { color: var(--danger); }
+  .box { width: 140px; min-height: 40px; border-radius: var(--r); background: var(--ivory); box-shadow: 0 0 5px rgba(92,47,29,.4); display: flex; align-items: center; padding: 0 9px; gap: 3px; }
+  .box:focus-within { box-shadow: 0 0 5px rgba(92,47,29,.8); }
+  .box.dark { background: var(--chestnut); color: var(--ivory); box-shadow: none; }
+  .box span { opacity: .6; font-size: 13px; }
+  .box input { width: 100%; min-width: 0; border: 0; background: transparent; color: inherit; text-align: right; font: 700 16px var(--body); font-variant-numeric: tabular-nums; outline: none; }
+  .step { width: 140px; min-height: 40px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; }
+  .step button { width: 36px; height: 40px; border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; }
+  .step input { flex: 1; min-width: 0; text-align: center; border: 0; background: none; color: inherit; font: 700 16px var(--body); outline: none; }
+
+  /* the line's total */
+  .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 9px; margin-top: 2px; }
+  .total span { font-size: 13px; }
+  .total b { font-family: var(--head); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  .main { min-height: 48px; border: 0; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font: 700 18px var(--head); cursor: pointer; }
+  .main:disabled { opacity: .4; cursor: default; }
+  .pair { display: grid; gap: 8px; }
+  .ghostbtn { min-height: 44px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.35); background: none; color: var(--danger); font: 600 14px var(--body); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Order line card</h1>
+  <div class="opts">
+    <div class="opt">
+      <h2>Tap + Add on a product</h2>
+      <div class="screen"><div class="behind"><div class="ghost"></div><div class="ghost tall"></div></div>
+        <div class="dim" id="add"></div></div>
+    </div>
+    <div class="opt">
+      <h2>Tap a row in the table</h2>
+      <div class="screen"><div class="behind"><div class="ghost"></div><div class="ghost tall"></div></div>
+        <div class="dim" id="edit"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // a working card: price + GST per unit, price and price + GST fill each other (5% GST), quantity steps, total follows
+  const packs = [["1 kg", 1], ["5 kg", 5], ["25 kg", 25]];
+  const fmt = (n) => n ? n.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "";
+  const num = (s) => Number(String(s).replace(/,/g, "")) || 0;
+
+  function card(el, { edit, pack, rate, qty }) {
+    el.innerHTML = `
+      <section class="card">
+        <button class="x" aria-label="Close">✕</button>
+        <div class="chips"><span class="chip on">${packs[pack][0]}</span></div>
+        <div><div class="nm">Aashirvaad Select</div><div class="sub">Atta | Whole Wheat</div></div>
+        <div class="photo"><span>A</span></div>
+        <div class="rows">
+          <div class="row"><label>Price + GST / kg</label><div class="box"><span>₹</span><input inputmode="decimal" data-f="rate"></div></div>
+          <div class="row"><label>Price</label><div class="box"><span>₹</span><input inputmode="decimal" data-f="price"></div></div>
+          <div class="row"><label>Price + GST<span class="star">*</span></label><div class="box dark"><span>₹</span><input inputmode="decimal" data-f="gst"></div></div>
+          <div class="row"><label>Quantity<span class="star">*</span></label><div class="step"><button data-q="-1">−</button><input inputmode="numeric" data-f="qty"><button data-q="1">+</button></div></div>
+          <div class="total"><span>Total</span><b data-t>–</b></div>
+        </div>
+        <div class="pair">
+          <button class="main">${edit ? "Save" : "Add to order"}</button>
+          ${edit ? `<button class="ghostbtn">Remove from order</button>` : ""}
+        </div>
+      </section>`;
+    const q = (s) => el.querySelector(s);
+    const f = { rate: q('[data-f=rate]'), price: q('[data-f=price]'), gst: q('[data-f=gst]'), qty: q('[data-f=qty]') };
+    let size = packs[pack][1];
+    const fill = (from) => {
+      let r = num(f.rate.value), p = num(f.price.value), g = num(f.gst.value);
+      if (from === "rate") { g = r * size; p = g / 1.05; }
+      if (from === "price") { g = p * 1.05; r = g / size; }
+      if (from === "gst") { p = g / 1.05; r = g / size; }
+      if (from !== "rate") f.rate.value = fmt(+r.toFixed(2));
+      if (from !== "price") f.price.value = fmt(+p.toFixed(2));
+      if (from !== "gst") f.gst.value = fmt(+g.toFixed(2));
+      const total = g * num(f.qty.value);
+      q('[data-t]').textContent = total ? "₹" + fmt(+total.toFixed(2)) : "–";
+      q('.main').disabled = !(g > 0 && num(f.qty.value) > 0);
+    };
+    ["rate", "price", "gst"].forEach((k) => f[k].addEventListener("input", () => fill(k)));
+    f.qty.addEventListener("input", () => { f.qty.value = f.qty.value.replace(/\D/g, "").slice(0, 5); fill("qty"); });
+    el.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => { f.qty.value = Math.max(1, num(f.qty.value) + +b.dataset.q); fill("qty"); });
+    el.querySelectorAll(".chip").forEach((c) => c.onclick = () => {
+      el.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c));
+      size = packs[+c.dataset.i][1]; fill("rate");
+    });
+    f.qty.value = qty;
+    if (rate) { f.rate.value = rate; fill("rate"); } else fill("qty");
+  }
+
+  card(document.getElementById("add"), { edit: false, pack: 1, rate: "", qty: 1 });
+  card(document.getElementById("edit"), { edit: true, pack: 1, rate: "52", qty: 20 });
+</script>
+</body>
+</html>

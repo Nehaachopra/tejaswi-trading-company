@@ -173,8 +173,7 @@
         "notEmpty": "ಉತ್ಪನ್ನಗಳಿಲ್ಲದ ವರ್ಗವನ್ನು ಮಾತ್ರ ಅಳಿಸಬಹುದು. ಬದಲಿಗೆ ಅದನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ.",
         "takenInactive": "{name} ಈಗಾಗಲೇ ಇದೆ, ಆದರೆ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ."
       },
-      "countLabel": "{count, plural, one {ವರ್ಗ} other {ವರ್ಗಗಳು}}",
-      "showCount": "{count} {count, plural, one {ವರ್ಗ} other {ವರ್ಗಗಳನ್ನು}} ತೋರಿಸಿ"
+      "countLabel": "{count, plural, one {ವರ್ಗ} other {ವರ್ಗಗಳು}}"
     },
     "subCategories": {
       "active": "ಸಕ್ರಿಯ",
@@ -328,8 +327,7 @@
       "belowCostTitle": "ವೆಚ್ಚಕ್ಕಿಂತ ಕಡಿಮೆಗೆ ಮಾರುವುದೇ?",
       "belowCostBody": "{price} ಒಂದು ಪ್ಯಾಕ್‌ನ ವೆಚ್ಚಕ್ಕಿಂತ ({cost}) ಕಡಿಮೆ. ಆದರೂ ಈ ಬೆಲೆ ಉಳಿಸುವುದೇ?",
       "saveAnyway": "ಆದರೂ ಉಳಿಸಿ",
-      "countLabel": "{count, plural, one {ಉತ್ಪನ್ನ} other {ಉತ್ಪನ್ನಗಳು}}",
-      "showCount": "{count} {count, plural, one {ಉತ್ಪನ್ನ} other {ಉತ್ಪನ್ನಗಳನ್ನು}} ತೋರಿಸಿ"
+      "countLabel": "{count, plural, one {ಉತ್ಪನ್ನ} other {ಉತ್ಪನ್ನಗಳು}}"
     }
   },
   "settings": {
@@ -424,12 +422,12 @@
       "search": "ಐಟಂಗಳನ್ನು ಹುಡುಕಿ",
       "items": "{count, plural, one {ಐಟಂ} other {ಐಟಂಗಳು}}",
       "itemsLabel": "ಐಟಂಗಳು",
+      "quantityLabel": "ಪ್ರಮಾಣ",
       "quantity": "ಪ್ರಮಾಣ",
       "noMatch": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವ ಐಟಂ ಸಿಗಲಿಲ್ಲ.",
       "stockCount": "ಸ್ಟಾಕ್ ಎಣಿಕೆ",
       "beingCountedBy": "{person} ಎಣಿಸುತ್ತಿದ್ದಾರೆ",
-      "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}",
-      "showCount": "{count} {count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳನ್ನು}} ತೋರಿಸಿ"
+      "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}"
     },
     "form": {
       "addTitle": "ಗೋದಾಮು ಸೇರಿಸಿ",
@@ -643,8 +641,7 @@
           "office": "ಕಚೇರಿ",
           "search": "ಗೋದಾಮು ಹುಡುಕಿ",
           "noMatch": "ಯಾವ ಗೋದಾಮೂ ಸಿಗಲಿಲ್ಲ.",
-          "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}",
-          "showCount": "{count} {count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳನ್ನು}} ತೋರಿಸಿ"
+          "countLabel": "{count, plural, one {ಗೋದಾಮು} other {ಗೋದಾಮುಗಳು}}"
         }
       },
       "partial": "ಕೆಲವು ಗೋದಾಮು ಎಣಿಸಿಲ್ಲ",
@@ -1225,10 +1222,7 @@
       "body": "ನೀವು ತುಂಬಿದ್ದು ಅಳಿಸಿಹೋಗುತ್ತದೆ.",
       "stay": "ವಹಿವಾಟು ಪೂರ್ಣಗೊಳಿಸಿ",
       "discard": "ಬಿಡಿ"
-    },
-    "filter": "ಫಿಲ್ಟರ್",
-    "clearFilters": "ತೆರವು",
-    "filtersSet": "{count} ಫಿಲ್ಟರ್ ಹಾಕಲಾಗಿದೆ"
+    }
   },
   "transactions": {
     "hub": {
@@ -3282,7 +3276,6 @@
       "saleOrders": "ಮಾರಾಟ ಪಟ್ಟಿಗಳು",
       "purchaseOrders": "ಖರೀದಿ ಪಟ್ಟಿಗಳು",
       "countLabel": "{count, plural, one {ಆರ್ಡರ್} other {ಆರ್ಡರ್‌ಗಳು}}",
-      "showCount": "{count} {count, plural, one {ಆರ್ಡರ್} other {ಆರ್ಡರ್‌ಗಳನ್ನು}} ತೋರಿಸಿ",
       "search": "ಆರ್ಡರ್ ಹುಡುಕಿ"
     },
     "page": {

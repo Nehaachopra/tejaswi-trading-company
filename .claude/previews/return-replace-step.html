@@ -1,0 +1,176 @@
+<title>Return: Replace or Return</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the return's product details card in its three moments, side by side (stacked on a phone):
+     the first step with Next, then the second step with Return picked, then with Replace picked */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --photo: #ede3d0;
+    --line: rgba(92, 47, 29, 0.15);
+    --field: 0 1px 6px rgba(92, 47, 29, 0.18);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* the three cards */
+  .views { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 320px)); gap: 28px; justify-content: center; align-items: start; }
+  @media (max-width: 1400px) { .views { grid-template-columns: repeat(2, minmax(0, 340px)); } }
+  @media (max-width: 740px) { .views { grid-template-columns: minmax(0, 340px); } }
+  .who { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,240,225,.75); }
+
+  /* the card, as the app draws it */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .pack { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 12px; background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; }
+  .icons { display: flex; gap: 4px; }
+  .icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; font-size: 18px; }
+  .bin { color: #b42318; }
+  .name { margin: 0; font: 700 16px/24px var(--heading); }
+  .sub { margin: -6px 0 0; font-size: 12px; opacity: .7; }
+  .photo { width: 160px; height: 160px; align-self: center; border-radius: 12px; background: var(--photo); display: grid; place-items: center; font: 800 36px var(--heading); color: rgba(92,47,29,.45); }
+  .photo.small { width: 96px; height: 96px; font-size: 24px; }
+
+  /* Basis | Current | New */
+  .grid3 { display: grid; grid-template-columns: minmax(0, 1fr) 72px 84px; gap: 12px; align-items: center; }
+  .heads { font-size: 12px; font-weight: 600; opacity: .6; margin-top: 4px; }
+  .heads span:nth-child(n+2) { text-align: center; }
+  .rule { border-top: 1px solid var(--line); }
+  .row { min-height: 48px; font-size: 14px; }
+  .row b { font-weight: 600; }
+  .row .c { text-align: center; font-weight: 600; }
+  .box { min-height: 44px; border-radius: 12px; box-shadow: var(--field); background: #fffdf8; display: grid; place-items: center; font-weight: 600; }
+  .fixed { text-align: center; font-weight: 600; }
+
+  /* a row that opens a pane, and a back row */
+  .go { min-height: 48px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; border-top: 1px solid var(--line); }
+  .go i { font-style: normal; width: 32px; height: 32px; border-radius: 12px; display: grid; place-items: center; }
+  .go em { font-style: normal; font-weight: 500; opacity: .7; margin-left: auto; margin-right: 10px; }
+  .back { min-height: 48px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--line); }
+
+  /* Replace / Return chips */
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-block: 4px; }
+  .chip svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .chip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px; border: 1px solid rgba(92,47,29,.5); background: none; color: var(--chestnut); font: 600 14px var(--text); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--chestnut); border-color: var(--chestnut); color: var(--ivory); }
+  .chip:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+
+  /* the replacement's godowns: Godown | Available | Quantity */
+  .gd { display: grid; grid-template-columns: minmax(0, 1fr) 76px 84px; gap: 10px; align-items: center; }
+  .gd.row .c { text-align: center; font-weight: 600; white-space: nowrap; }
+  /* the stock once saved: shown beside the stock now, bold */
+  .gd.row .c s { text-decoration: none; opacity: .55; font-weight: 500; }
+  .gd.row .c strong { font-weight: 700; }
+  .gd.heads span:nth-child(2) { text-align: center; }
+  .gd.heads span:nth-child(3) { text-align: right; }
+  .left { font-size: 12px; font-weight: 600; text-align: right; opacity: .7; }
+
+  /* total and action */
+  .total { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px; }
+  .total b { font: 800 24px/1.15 var(--heading); }
+  .act { min-height: 48px; margin-top: 4px; border-radius: 12px; background: var(--chestnut); color: var(--ivory); font: 700 18px var(--heading); display: grid; place-items: center; }
+</style>
+
+<main class="views">
+  <h1 class="sr">Return: Replace or Return</h1>
+
+  <!-- 1. the card as now, Save becomes Next -->
+  <section>
+    <p class="who">1. Quantity and godowns</p>
+    <div class="card">
+      <div class="top"><span class="pack num">1 ltr × 10</span><span class="icons"><span class="icon" aria-hidden="true">✕</span></span></div>
+      <p class="name">Gold Drop Sunflower Oil</p>
+      <p class="sub">Refined oil</p>
+      <div class="photo" aria-hidden="true">GD</div>
+      <div class="grid3 heads"><span>Basis</span><span>Current</span><span>New</span></div>
+      <div class="rule"></div>
+      <div class="grid3 row num"><b>Price with GST</b><span class="c">₹1,344</span><span></span></div>
+      <div class="grid3 row num"><b>Quantity</b><span class="c">5</span><span class="box">2</span></div>
+      <div class="go"><span>Item received in</span><em class="num">Main godown 2</em><i aria-hidden="true">›</i></div>
+      <div class="total num"><span>Line total</span><b>₹2,688</b></div>
+      <div class="act">Next</div>
+    </div>
+  </section>
+
+  <!-- 1b. the put-back pane, opened from the row above -->
+  <section>
+    <p class="who">1. Item received in (opened)</p>
+    <div class="card">
+      <div class="top"><span class="pack num">1 ltr × 10</span><span class="icons"><span class="icon" aria-hidden="true">✕</span></span></div>
+      <p class="name">Gold Drop Sunflower Oil</p>
+      <p class="sub">Refined oil</p>
+      <div class="photo small" aria-hidden="true">GD</div>
+      <div class="back"><span aria-hidden="true">‹</span> Item received in</div>
+      <div class="gd heads"><span>Godown</span><span>Available</span><span>Quantity</span></div>
+      <div class="rule"></div>
+      <div class="gd row num"><b>Main godown</b><span class="c">36</span><span class="box">2</span></div>
+      <div class="gd row num"><b>Shop</b><span class="c">6</span><span class="box"></span></div>
+      <p class="left num" style="margin:0">Left to place: 0 of 2</p>
+      <div class="total num"><span>Line total</span><b>₹2,688</b></div>
+      <div class="act">Next</div>
+    </div>
+  </section>
+
+  <!-- 2a. second step, Return picked -->
+  <section>
+    <p class="who">2. Refund picked</p>
+    <div class="card">
+      <div class="top"><span class="pack num">1 ltr × 10</span><span class="icons"><span class="icon" aria-hidden="true">✕</span></span></div>
+      <p class="name">Gold Drop Sunflower Oil</p>
+      <p class="sub">Refined oil</p>
+      <div class="photo small" aria-hidden="true">GD</div>
+      <div class="back"><span aria-hidden="true">‹</span> Quantity and godowns</div>
+      <div class="chips" role="group" aria-label="Replace or Refund">
+        <button type="button" class="chip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Replace</button>
+        <button type="button" class="chip" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>Refund</button>
+      </div>
+      <div class="total num"><span>Line total</span><b>₹2,688</b></div>
+      <div class="act">Save</div>
+    </div>
+  </section>
+
+  <!-- 2b. second step, Replace picked: where the new packs come from -->
+  <section>
+    <p class="who">2. Replace picked</p>
+    <div class="card">
+      <div class="top"><span class="pack num">1 ltr × 10</span><span class="icons"><span class="icon" aria-hidden="true">✕</span></span></div>
+      <p class="name">Gold Drop Sunflower Oil</p>
+      <p class="sub">Refined oil</p>
+      <div class="photo small" aria-hidden="true">GD</div>
+      <div class="back"><span aria-hidden="true">‹</span> Quantity and godowns</div>
+      <div class="chips" role="group" aria-label="Replace or Refund">
+        <button type="button" class="chip" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Replace</button>
+        <button type="button" class="chip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>Refund</button>
+      </div>
+      <div class="gd heads"><span>Godown</span><span>Available</span><span>Quantity</span></div>
+      <div class="rule"></div>
+      <div class="gd row num"><b>Main godown</b><span class="c">38</span><span class="box">2</span></div>
+      <div class="gd row num"><b>Shop</b><span class="c">6</span><span class="box"></span></div>
+      <p class="left num" style="margin:0">Left to place: 0 of 2</p>
+      <div class="total num"><span>Line total</span><b>₹0</b></div>
+      <div class="act">Save</div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // the chips in cards 2: tapping one fills it and clears the other
+  document.querySelectorAll(".chips").forEach((g) => {
+    g.addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (!b) return;
+      g.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
+    });
+  });
+</script>

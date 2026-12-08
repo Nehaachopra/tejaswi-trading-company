@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Page</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* tokens: the TTC chestnut + ivory palette (one theme, as the app) */
+  :root {
+    --chestnut: #5C2F1D; --ivory: #F6F0E1; --tint: #ede3d0; --line: rgba(92,47,29,.15); --rule: rgba(246,240,225,.24);
+    --success: #067647; --danger: #B42318; --amber: #A15C07;
+    --head: "Baloo Tamma 2", Georgia, serif; --body: "Inter", system-ui, sans-serif; --r: 10px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chestnut: #5C2F1D; } }
+  :root[data-theme="dark"] { --chestnut: #5C2F1D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px; padding: 28px 16px 64px; }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 24px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  h2 { font-family: var(--head); font-size: 20px; margin: 0; }
+  .note { margin: 0; opacity: .8; font-size: 13px; max-width: 80ch; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 28px; align-items: start; }
+  @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .page { display: grid; gap: 12px; min-width: 0; }
+  .phone { border: 1px solid var(--rule); border-radius: 22px; padding: 12px; }
+  .back { font-size: 13px; font-weight: 500; }
+
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+  .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+
+  /* top: the number (muted) with Copy and the date, the status, who it's with */
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .num { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: rgba(92,47,29,.6); font-variant-numeric: tabular-nums; }
+  .copy { font-size: 12px; }
+  .when { font-weight: 500; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--amber); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: glow 1.8s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  .who { font-family: var(--head); font-size: 22px; font-weight: 800; line-height: 1.15; }
+
+  /* items: a table; a row unfolds the sales that took it out */
+  .tbl { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+  th { background: var(--tint); color: rgba(92,47,29,.7); font-size: 11px; font-weight: 600; text-align: left; padding: 8px 10px; white-space: nowrap; }
+  td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .r { text-align: right; }
+  tr.main { cursor: pointer; }
+  tr.main:hover td { background: rgba(92,47,29,.03); }
+  .det { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .sq { width: 44px; height: 44px; flex: none; border-radius: 8px; background: rgba(92,47,29,.08); display: grid; place-items: center; font-family: var(--head); font-weight: 700; color: rgba(92,47,29,.6); }
+  .sq.blue { background: linear-gradient(160deg, #3561d6, #1a3f9e); }
+  .det b { display: block; font-family: var(--head); font-size: 15px; line-height: 1.2; }
+  .det small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .65; }
+  .det em { display: block; font-size: 12px; font-style: normal; opacity: .8; }
+  .chip { display: inline-flex; min-height: 26px; align-items: center; padding: 0 9px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .qty { font-weight: 700; }
+  .left { display: grid; gap: 5px; min-width: 96px; }
+  .left .lbl { font-size: 13px; font-weight: 600; text-align: right; }
+  .trk { display: flex; align-items: center; gap: 8px; }
+  .trk .left { flex: 1; }
+  .open-btn { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: none; color: inherit; }
+  .chev { opacity: .6; transition: transform .2s; }
+  tr.main.open .chev { transform: rotate(180deg); }
+  .open-btn .chev { opacity: .8; }
+  .bar { height: 6px; border-radius: 999px; background: rgba(92,47,29,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--chestnut); border-radius: 999px; }
+  tr.sub { display: none; }
+  tr.sub.open { display: table-row; }
+  tr.sub td { background: rgba(92,47,29,.04); }
+  /* each sale under a row: a small pill with its date and how many */
+  .sales { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sale { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 10px; border-radius: 8px; background: var(--ivory); border: 1px solid var(--line); }
+  .sale b { font-weight: 600; }
+  .none { font-size: 13px; opacity: .7; }
+
+  /* label left, value right */
+  .lrows { display: grid; gap: 10px; }
+  .lrow { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; font-size: 14px; }
+  .lrow span:first-child { opacity: .7; }
+  .lrow b { font-weight: 600; }
+  .rows { display: grid; gap: 10px; font-size: 14px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .row span:first-child { opacity: .75; }
+  .row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .amt { border-top: 1px solid rgba(92,47,29,.3); padding-top: 10px; }
+  .amt b { font-family: var(--head); font-size: 20px; font-weight: 800; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* history: newest first, a line between the events */
+  .hist { display: grid; }
+  .ev { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; position: relative; }
+  .ev::before { content: ""; position: absolute; left: 5px; top: 24px; bottom: -8px; width: 2px; background: var(--line); }
+  .ev:last-child::before { display: none; }
+  .ev i { width: 12px; height: 12px; border-radius: 50%; background: var(--chestnut); margin-top: 3px; }
+  .ev b { font-weight: 600; }
+  .ev small { display: block; font-size: 12px; opacity: .7; }
+  .ev time { font-size: 12px; opacity: .7; text-align: right; white-space: nowrap; }
+
+  /* the buttons */
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { min-height: 44px; padding: 0 18px; border-radius: var(--r); font: 600 14px var(--body); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.edit { border: 1px solid var(--ivory); background: var(--ivory); color: var(--chestnut); }
+  .btn.cancel { border: 1px solid rgba(255,180,171,.6); background: none; color: #ffb4ab; }
+
+  /* a phone: one column; the items show only the photo in Details */
+  .phone .page { gap: 10px; }
+  .phone .two { grid-template-columns: 1fr; }
+  .phone .det b, .phone .det small, .phone .det em { display: none; }
+  .phone .acts { display: grid; }
+  .phone .btn { width: 100%; }
+  .phone td, .phone th { padding: 8px 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Order page: what a card opens</h1>
+  <p class="note">A sale order is shown, where each dispatch is a sale. A purchase order is the same, but its rows count what has arrived, through purchases. Tap a row in Items to unfold its sales.</p>
+
+  <div class="split">
+    <!-- desktop -->
+    <div class="page">
+      <h2>Desktop</h2>
+      <span class="back">← Orders</span>
+      <div class="card">
+        <div class="top">
+          <span class="num">SO26110003 <span class="copy">⧉</span><span class="when">13 Nov, Fri</span></span>
+          <span class="status"><i class="dot"></i>Pending</span>
+        </div>
+        <div class="who">Ravi Kirana Traders</div>
+      </div>
+
+      <div class="card">
+        <span class="eyebrow">Items</span>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Details</th><th>Pack</th><th class="r">Quantity</th><th>Tracker</th></tr></thead>
+            <tbody>
+              <tr class="main open" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
+                <td><div class="det"><span class="sq blue"></span><span><b>Aishwarya</b><small>Rice</small><em>Jeera</em></span></div></td>
+                <td><span class="chip">25 kg</span></td>
+                <td class="r qty">20</td>
+                <td><div class="trk"><div class="left"><span class="lbl">8 left</span><div class="bar"><i style="width:60%"></i></div></div><button class="open-btn" aria-label="Show its sales"><span class="chev">▾</span></button></div></td>
+              </tr>
+              <tr class="sub open"><td colspan="4"><div class="sales">
+                <div class="sale"><span>15 Nov, Sun</span><b>8</b></div>
+                <div class="sale"><span>16 Nov, Mon</span><b>4</b></div>
+              </div></td></tr>
+              <tr class="main" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
+                <td><div class="det"><span class="sq">G</span><span><b>Gemini</b><small>Oil</small><em>Sunflower</em></span></div></td>
+                <td><span class="chip">5 l</span></td>
+                <td class="r qty">3</td>
+                <td><div class="trk"><div class="left"><span class="lbl">3 left</span><div class="bar"><i style="width:0%"></i></div></div><button class="open-btn" aria-label="Show its sales"><span class="chev">▾</span></button></div></td>
+              </tr>
+              <tr class="sub"><td colspan="4"><span class="none">Nothing has gone out yet.</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <span class="eyebrow">Address</span>
+          <div class="lrows">
+            <div class="lrow"><span>Name</span><b>Ravi Kirana Traders</b></div>
+            <div class="lrow"><span>Phone</span><b>+91 98450 12345</b></div>
+            <div class="lrow"><span>Address</span><b>4th Cross, Industrial Area<br>Near bus stand<br>Mandya, Karnataka 571401</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <span class="eyebrow">History</span>
+          <div class="hist">
+            <div class="ev"><i></i><span><b>Sale SA26110042</b><small>Aishwarya 25 kg: 4</small><small>Vehicle KA 11 AB 1234</small></span><time>16 Nov, Mon<br>11:20</time></div>
+            <div class="ev"><i></i><span><b>Sale SA26110031</b><small>Aishwarya 25 kg: 8</small><small>Vehicle KA 11 AB 1234</small></span><time>15 Nov, Sun<br>17:05</time></div>
+            <div class="ev"><i></i><span><b>Ordered</b><small>by Admin</small><small>Expected 20 Nov, Fri</small></span><time>13 Nov, Fri<br>10:40</time></div>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="acts">
+        <button class="btn edit">✎ Edit order</button>
+        <button class="btn cancel">Cancel order</button>
+      </div>
+    </div>
+
+    <!-- phone -->
+    <div>
+      <h2 style="margin-bottom:12px">Phone</h2>
+      <div class="phone">
+        <div class="page">
+          <span class="back">← Orders</span>
+          <div class="card">
+            <div class="top">
+              <span class="num">SO26110003 <span class="copy">⧉</span><span class="when">13 Nov, Fri</span></span>
+              <span class="status"><i class="dot"></i>Pending</span>
+            </div>
+            <div class="who">Ravi Kirana Traders</div>
+          </div>
+          <div class="card">
+            <span class="eyebrow">Items</span>
+            <div class="tbl">
+              <table>
+                <thead><tr><th></th><th>Pack</th><th class="r">Qty</th><th>Tracker</th></tr></thead>
+                <tbody>
+                  <tr class="main" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
+                    <td><div class="det"><span class="sq blue"></span></div></td>
+                    <td><span class="chip">25 kg</span></td>
+                    <td class="r qty">20</td>
+                    <td><div class="trk"><div class="left"><span class="lbl">8 left</span><div class="bar"><i style="width:60%"></i></div></div><button class="open-btn" aria-label="Show its sales"><span class="chev">▾</span></button></div></td>
+                  </tr>
+                  <tr class="sub"><td colspan="4"><div class="sales">
+                    <div class="sale"><span>15 Nov, Sun</span><b>8</b></div>
+                    <div class="sale"><span>16 Nov, Mon</span><b>4</b></div>
+                  </div></td></tr>
+                  <tr class="main" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
+                    <td><div class="det"><span class="sq">G</span></div></td>
+                    <td><span class="chip">5 l</span></td>
+                    <td class="r qty">3</td>
+                    <td><div class="trk"><div class="left"><span class="lbl">3 left</span><div class="bar"><i style="width:0%"></i></div></div><button class="open-btn" aria-label="Show its sales"><span class="chev">▾</span></button></div></td>
+                  </tr>
+                  <tr class="sub"><td colspan="4"><span class="none">Nothing has gone out yet.</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <span class="eyebrow">Address</span>
+            <div class="lrows">
+              <div class="lrow"><span>Name</span><b>Ravi Kirana Traders</b></div>
+              <div class="lrow"><span>Phone</span><b>+91 98450 12345</b></div>
+              <div class="lrow"><span>Address</span><b>4th Cross, Industrial Area<br>Mandya, Karnataka 571401</b></div>
+            </div>
+          </div>
+          <div class="card">
+            <span class="eyebrow">History</span>
+            <div class="hist">
+              <div class="ev"><i></i><span><b>Sale SA26110042</b><small>Aishwarya 25 kg: 4</small></span><time>16 Nov, Mon</time></div>
+              <div class="ev"><i></i><span><b>Sale SA26110031</b><small>Aishwarya 25 kg: 8</small></span><time>15 Nov, Sun</time></div>
+              <div class="ev"><i></i><span><b>Ordered</b><small>by Admin</small></span><time>13 Nov, Fri</time></div>
+            </div>
+          </div>
+          <div class="acts">
+            <button class="btn edit">✎ Edit order</button>
+            <button class="btn cancel">Cancel order</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">There's no Amount section, since each dispatch is its own sale with its own amount. History sits beside the Address instead, and lists, newest first, the order being placed (by whom, and the expected date), each sale (its number, items and vehicle), and a cancel if there is one, all from what's already recorded. Edit order and Cancel order are the admin's, and only while the order is pending. Cancelling asks first.</p>
+</div>
+</body>
+</html>

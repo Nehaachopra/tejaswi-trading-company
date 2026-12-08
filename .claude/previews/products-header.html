@@ -1,0 +1,140 @@
+<title>Products Header Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the app header stays as it is; under the Categories/Products tabs, a page header row (Products + count on
+     the left, search and + Add product on the right), then the filter buttons on top of the cards */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --ivory-dim: #ece3cf;
+    --rule: rgba(246, 240, 225, 0.24);
+    --ink-soft: rgba(92, 47, 29, 0.6);
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px; /* the app's --radius-control */
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
+  .intro h1 { font-family: var(--head); font-size: 30px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; max-width: 64ch; }
+  .frames { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; align-items: start; }
+  @media (max-width: 980px) { .frames { grid-template-columns: minmax(0, 1fr); } .phone { justify-self: center; } }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin-bottom: 6px; }
+
+  .screen { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--chestnut); }
+  .desk { overflow-x: auto; }
+  .desk .screen { min-width: 720px; }
+  .phone { width: 100%; max-width: 390px; }
+
+  /* the app header, unchanged */
+  .appbar { background: var(--ivory); color: var(--chestnut); height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .logo { font-family: var(--head); font-weight: 800; letter-spacing: .04em; font-size: 17px; }
+  .icons { display: flex; gap: 6px; }
+  .icons span { height: 28px; min-width: 28px; padding: 0 6px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.3); display: grid; place-items: center; font-size: 11px; }
+
+  .page { padding: 14px 18px 18px; display: grid; gap: 14px; }
+  .phone .page { padding: 12px; }
+  .tabs { display: flex; gap: 16px; font-size: 13px; border-bottom: 1px solid var(--rule); }
+  .tabs span { padding-bottom: 7px; opacity: .7; }
+  .tabs .on { opacity: 1; border-bottom: 2px solid var(--ivory); }
+
+  /* the page header: Products + count left; search and + Add product right */
+  .phead { display: flex; align-items: center; gap: 10px; }
+  .title { display: flex; align-items: center; gap: 8px; font-family: var(--head); font-weight: 700; font-size: 22px; white-space: nowrap; margin-right: auto; }
+  .count { font-variant-numeric: tabular-nums; background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 0 9px; font-size: 17px; line-height: 1.5; }
+  /* search: see-through with a soft ivory edge; brighter edge while typing */
+  .search { width: 280px; min-width: 0; display: flex; align-items: center; gap: 8px; background: transparent; color: var(--ivory); border-radius: var(--r); padding: 0 10px; height: 40px; border: 1px solid rgba(246,240,225,.35); transition: border-color .15s; }
+  .search:focus-within { border-color: var(--ivory); }
+  .search input::placeholder { color: rgba(246,240,225,.55) !important; }
+  .search svg { flex: none; opacity: .55; }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: inherit; outline: none; }
+  .search input::placeholder { color: var(--ink-soft); }
+  .add { height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border-radius: var(--r); background: var(--ivory); color: var(--chestnut); border: 0; font-family: var(--head); font-weight: 700; font-size: 15px; white-space: nowrap; flex: none; }
+  .add.sq { width: 40px; padding: 0; justify-content: center; font-size: 22px; }
+  /* on phone: Products + count with + on one row, search full width under it */
+  .phone .phead { flex-wrap: wrap; }
+  .phone .search { width: 100%; order: 3; }
+
+  /* the filter buttons on top of the cards, as now */
+  .filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-top: 12px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .dd { height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--r); border: 1px solid rgba(246,240,225,.5); background: transparent; white-space: nowrap; flex: none; }
+  .dd.set { background: var(--ivory); color: var(--chestnut); border-color: var(--ivory); font-weight: 600; }
+  .dd.off { opacity: .45; cursor: default; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .phone .cards { grid-template-columns: 1fr 1fr; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 8px; display: grid; gap: 4px; }
+  .card .pk { justify-self: start; background: var(--chestnut); color: var(--ivory); border-radius: var(--r); font-size: 11px; padding: 1px 6px; font-weight: 600; }
+  .card .nm { font-weight: 600; font-size: 13px; }
+  .card .ct { font-size: 11px; color: var(--ink-soft); }
+  .card .ph { height: 54px; border-radius: var(--r); background: var(--ivory-dim); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 20px; color: rgba(92,47,29,.55); }
+  .card .pr { font-family: var(--head); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 18px 8px; opacity: .8; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Products header</h1>
+    <p>Under the tabs: Products with its count, then search and + Add product on the right. The filter buttons sit on top of the cards. Type in search or tap a filter to try it.</p>
+  </header>
+  <div class="frames">
+    <div class="desk"><div class="label">Desktop</div><div class="screen"></div></div>
+    <div class="phone"><div class="label">Phone · 390px</div><div class="screen"></div></div>
+  </div>
+</div>
+
+<script>
+  // sample products as on the page now (Madhur is made up to fill the grid)
+  const products = [
+    { pk: "5 ltr", nm: "Gemini", cat: "Oil", sub: "Oil", pr: "₹ 250", ini: "G" },
+    { pk: "25 kg", nm: "Aishwarya", cat: "Rice", sub: "Jeera", pr: "₹ 1,900", ini: "A" },
+    { pk: "26 kg", nm: "Kks", cat: "Rice", sub: "Sona Masoori", pr: "₹ 1,768", ini: "K" },
+    { pk: "1 kg", nm: "Madhur", cat: "Sugar", sub: "Sugar", pr: "₹ 48", ini: "M" },
+  ];
+  const cats = ["All", "Oil", "Rice", "Sugar"];
+  const subsOf = (c) => ["All", ...new Set(products.filter((p) => p.cat === c).map((p) => p.sub))];
+  const icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const card = (p) => `<div class="card"><span class="pk">${p.pk}</span><span class="nm">${p.nm}</span><span class="ct">${p.cat} | ${p.sub}</span><div class="ph">${p.ini}</div><span class="pr">${p.pr}</span></div>`;
+
+  document.querySelectorAll(".screen").forEach((screen, i) => {
+    const phone = !!screen.closest(".phone");
+    const s = { cat: "All", sub: "All", q: "" };
+    screen.innerHTML = `<div class="appbar"><span class="logo">TEJASWI</span><span class="icons"><span>EN</span><span>A</span></span></div>
+      <div class="page"><div class="tabs"><span>Categories</span><span class="on">Products</span></div>
+        <div class="phead"><span class="title">Products <span class="count"></span></span>
+          <label class="search">${icon}<input id="q${i}" placeholder="Search products"></label>
+          ${phone ? '<button class="add sq" aria-label="Add product">+</button>' : '<button class="add">+ Add product</button>'}</div>
+        <div class="filters"></div><div class="cards"></div></div>`;
+    const input = screen.querySelector("input");
+    const draw = () => {
+      // the filter buttons; in this preview a tap steps to the next choice
+      screen.querySelector(".filters").innerHTML =
+        `<button class="dd${s.cat !== "All" ? " set" : ""}" data-f="cat">${s.cat === "All" ? "All categories" : s.cat} ▾</button>` +
+        `<button class="dd${s.sub !== "All" ? " set" : ""}${s.cat === "All" ? " off" : ""}" data-f="sub">${s.sub === "All" ? "All sub-categories" : s.sub} ▾</button>` +
+        `<button class="dd">Show inactive</button>`;
+      const shown = products.filter((p) => (s.cat === "All" || p.cat === s.cat) && (s.sub === "All" || p.sub === s.sub) &&
+        (!s.q || `${p.nm} ${p.cat} ${p.sub} ${p.pk}`.toLowerCase().includes(s.q)));
+      screen.querySelector(".count").textContent = shown.length;
+      screen.querySelector(".cards").innerHTML = shown.length ? shown.map(card).join("") : `<div class="empty">No products for “${input.value.trim()}”</div>`;
+    };
+    input.addEventListener("input", () => { s.q = input.value.trim().toLowerCase(); draw(); });
+    screen.addEventListener("click", (e) => {
+      const f = e.target.closest("[data-f]")?.dataset.f;
+      if (f === "cat") { s.cat = cats[(cats.indexOf(s.cat) + 1) % cats.length]; s.sub = "All"; }
+      else if (f === "sub" && s.cat !== "All") { const l = subsOf(s.cat); s.sub = l[(l.indexOf(s.sub) + 1) % l.length]; }
+      else return;
+      draw();
+    });
+    draw();
+  });
+</script>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Same name party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the real question popup, working, so it's judged by tapping it
+   IDEA: same name in the same town: use the one saved, or tell the new one apart by a phone or a short name
+   PICTURE: the popup over the party form, the saved party shown as a pick shows it
+   COLOUR and TYPE: TTC chestnut page, ivory popup; Baloo Tamma 2 + Inter
+   LAYOUT: one centred popup; rows label left, box right; buttons full width on phone */
+:root{--ch:#5c2f1d;--iv:#f6f0e1;--mu:#8a6500;--dg:#b42318}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:520px;margin:auto;padding:clamp(16px,4vw,40px) 12px;display:flex;flex-direction:column;gap:12px}
+.pop{background:var(--iv);color:var(--ch);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.top{padding:16px 20px 4px}
+.top h2{margin:0;font:700 22px/1.15 "Baloo Tamma 2",sans-serif}
+.body{padding:6px 20px 18px;display:flex;flex-direction:column;gap:14px}
+.saved{border-radius:12px;background:rgba(92,47,29,.06);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.saved b{font:700 16px "Baloo Tamma 2",sans-serif}
+.saved .chip{display:inline-block;margin-left:8px;border:1px solid rgba(92,47,29,.4);border-radius:8px;padding:0 6px;font:500 12px Inter;vertical-align:2px}
+.saved small{font-size:12px;opacity:.8}
+.or{font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 62%;gap:6px 14px;align-items:start;font-size:14px}
+.row>.l{min-height:44px;display:flex;align-items:center}
+.row>:nth-child(n+3){grid-column:2}
+.in{min-height:44px;width:100%;border:0;border-radius:10px;padding:0 12px;font:16px Inter;color:var(--ch);background:#fffaf0;box-shadow:0 0 5px rgba(92,47,29,.4)}
+.in.bad{box-shadow:0 0 5px rgba(180,35,24,.8)}
+.ph{display:flex;align-items:center;gap:8px}.ph span{opacity:.7}
+
+.foot{border-top:1px solid rgba(92,47,29,.15);padding:14px 20px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 20px;border-radius:10px;font:600 14px Inter;cursor:pointer}
+.ghost{border:1px solid rgba(92,47,29,.5);background:none;color:var(--ch)}
+.main{border:0;background:var(--ch);color:var(--iv)}
+.note{font-size:13px;opacity:.85}
+.err{grid-column:2;display:flex;align-items:flex-start;gap:8px;font:500 14px Inter;color:var(--dg)}
+.hit{grid-column:2;border-radius:12px;background:rgba(92,47,29,.05);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hit .who{display:flex;flex-direction:column;font-size:12px}
+.hit .who b{font:700 15px "Baloo Tamma 2",sans-serif}
+.pick{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--ch);background:none;color:var(--ch);font:600 13px Inter;cursor:pointer}
+@media(max-width:520px){.hit,.err{grid-column:1}.pick{width:100%}}
+@media(max-width:520px){.row{grid-template-columns:1fr}.row>:nth-child(n+2){grid-column:1}.row>.l{min-height:0}.btn{width:100%}}
+</style></head><body>
+<main class="wrap">
+ <div class="pop" role="dialog" aria-labelledby="ttl">
+  <div class="top"><h2 id="ttl">Ramesh Traders, Mysuru is already saved</h2></div>
+  <div class="body">
+   <div class="saved"><span><b>Ramesh Traders</b><span class="chip">Supplier</span></span><small>Mysuru</small></div>
+   <p class="or" style="margin:0">If this is someone else, add their phone or a short name to tell them apart.</p>
+   <div class="row"><span class="l">Phone</span><span class="ph in" id="phBox"><span>+91</span><input id="ph" inputmode="tel" maxlength="10" style="border:0;background:none;font:16px Inter;color:inherit;min-width:0;flex:1;outline:none"></span><p class="err" id="phErr" hidden style="margin:0"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Party with this number exists.</span></p><div class="hit" id="phHit" hidden><span class="who"><span><b>Ramesh Gowda</b><span class="chip" style="margin-left:6px;border:1px solid rgba(92,47,29,.4);border-radius:8px;padding:0 6px;font:500 11px Inter">Customer</span></span><span>98450 12345 · Hassan</span></span><button class="pick" data-pick="Ramesh Gowda">Use them</button></div></div>
+   <div class="row"><span class="l">Short name</span><input class="in" id="sn" maxlength="20" style="text-transform:uppercase"><p class="err" id="snErr" hidden style="margin:0"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Party with this short name exists.</span></p><div class="hit" id="snHit" hidden><span class="who"><span><b>Ramesh Traders</b><span class="chip" style="margin-left:6px;border:1px solid rgba(92,47,29,.4);border-radius:8px;padding:0 6px;font:500 11px Inter">Supplier</span></span><span>RAMESH · Mandya</span></span><button class="pick" data-pick="Ramesh Traders (RAMESH)">Use them</button></div></div>
+   <p class="msg err" id="msg" hidden style="margin:0;grid-column:auto"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg><span>Add a phone or a short name.</span></p>
+  </div>
+  <div class="foot"><button class="btn ghost" id="use">Use them</button><button class="btn main" id="add">Add new</button></div>
+ </div>
+ <p class="note" id="note">Sample party. Type 9845012345 as the phone, or RAMESH as the short name, to see one already saved.</p>
+</main>
+<script>
+{
+const ph=document.getElementById('ph'),sn=document.getElementById('sn'),msg=document.getElementById('msg'),note=document.getElementById('note');
+const phHit=document.getElementById('phHit'),snHit=document.getElementById('snHit'),phBox=document.getElementById('phBox');
+// sample saved ones: phone 9845012345, short name RAMESH
+const phTaken=()=>ph.value==='9845012345', snTaken=()=>sn.value.trim()==='RAMESH';
+function look(){phHit.hidden=!phTaken();snHit.hidden=!snTaken();document.getElementById('phErr').hidden=!phTaken();document.getElementById('snErr').hidden=!snTaken();phBox.classList.toggle('bad',phTaken());sn.classList.toggle('bad',snTaken());}
+ph.addEventListener('input',()=>{ph.value=ph.value.replace(/\D/g,'').slice(0,10);msg.hidden=true;msg.style.display='';phBox.classList.remove('bad');sn.classList.remove('bad');look()});
+sn.addEventListener('input',()=>{sn.value=sn.value.toUpperCase().replace(/[^A-Z0-9 &.-]/g,'');msg.hidden=true;msg.style.display='';phBox.classList.remove('bad');sn.classList.remove('bad');look()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b)note.textContent=b.dataset.pick+' is picked instead; nothing new is added.'});
+document.getElementById('add').addEventListener('click',()=>{
+ if(phTaken()||snTaken()){note.textContent='Not saved: change the phone or short name that is already saved, or tap Use them beside it.';return}
+ if(ph.value.length<10&&!sn.value.trim()){msg.hidden=false;msg.style.display='flex';document.getElementById('phBox').classList.add('bad');sn.classList.add('bad');return}
+ note.textContent='Saved as a new party, told apart by '+(ph.value.length===10?'+91 '+ph.value:sn.value)+'. (The phone or short name goes into their details too.)';
+});
+document.getElementById('use').addEventListener('click',()=>{note.textContent='The saved Ramesh Traders is picked instead; nothing new is added.'});
+}
+</script>
+</body></html>

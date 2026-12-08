@@ -1,0 +1,116 @@
+<title>To receive: typed or fixed</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the banner for both: two ways for the typed one (type in them), then the fixed one; each card as on a
+     phone */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --tint: rgba(92, 47, 29, 0.06);
+    --faint: rgba(92, 47, 29, 0.28);
+    --ivory-soft: rgba(246, 240, 225, 0.75);
+    --ivory-line: rgba(246, 240, 225, 0.35);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 24px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .page { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h2 { margin: 0; font: 700 22px/1.1 var(--heading); }
+  .lead { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--ivory-soft); max-width: 62ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .who { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ivory-soft); margin: 0 0 6px; }
+
+  /* the card */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; height: 100%; }
+  .cap { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; margin: 0; }
+  .line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .line .l { flex: 1; min-width: 0; font-size: 14px; }
+  .line .l.b { font-weight: 600; }
+  .fig { font: 700 17px/1 var(--heading); padding-top: 3px; }
+  .req { color: #e8a29a; margin-left: 2px; }
+  .req.dark { color: #b42318; }
+  .ico { width: 18px; height: 18px; }
+
+  /* the banner: one strip across the card, its name inside on the left, the amount on the right */
+  .banner { border-radius: var(--r); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 10px 10px 16px; min-height: 64px; }
+  .banner .t { font-size: 15px; font-weight: 600; display: flex; align-items: center; }
+  .banner b { font: 700 28px/1 var(--heading); padding: 4px 6px 0 0; }
+  .banner .amt { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  /* fixed: chestnut, nothing to tap */
+  .banner.fixed { background: var(--chestnut); color: var(--ivory); }
+  /* typed A: the strip itself is the field (ivory, soft shadow), the cursor in it */
+  .banner.light { background: var(--ivory); color: var(--chestnut); box-shadow: 0 0 7px 0 var(--faint); cursor: text; }
+  /* typed B: a chestnut strip with an ivory box inside to type in */
+  .banner.well { background: var(--chestnut); color: var(--ivory); }
+
+  .banner input { width: 9.5ch; min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding: 5px 10px 0; text-align: right; font: 700 26px/1 var(--heading); font-variant-numeric: tabular-nums; }
+  .banner input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .banner .rs { font: 500 20px var(--text); opacity: 0.75; }
+  .banner.light input { background: transparent; color: var(--chestnut); caret-color: var(--chestnut); }
+  .banner.light input::placeholder { color: var(--chestnut); opacity: 0.3; }
+  .banner.well input { background: var(--ivory); color: var(--chestnut); caret-color: var(--chestnut); }
+  .banner.well input::placeholder { color: var(--chestnut); opacity: 0.3; }
+  .mic { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; }
+  .banner.light .mic { background: var(--tint); }
+  .banner.well .mic { background: rgba(246, 240, 225, 0.14); }
+
+  .bar { height: 6px; border-radius: 99px; background: var(--tint); position: relative; margin: -2px 0 2px; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: #e0a526; }
+  @media (max-width: 360px) { .banner b { font-size: 24px; } .banner input { font-size: 22px; } }
+</style>
+
+<div class="page">
+  <h2>To receive as a banner, both ways</h2>
+  <p class="lead">Type in A and B. A: the strip itself is the field, ivory like every other box. B: a chestnut strip, as loud as the fixed one, with an ivory box inside to type in. The fixed one on the right has nothing to tap.</p>
+  <div class="grid">
+    <div><p class="who">A · Typed (customer)</p>
+      <div class="card"><p class="cap">Received</p>
+        <div class="line"><span class="l b">Due left</span><span class="fig num" data-left="a">₹1,768</span></div>
+        <label class="banner light" for="typed-a">
+          <span class="t">To receive<span class="req dark">*</span></span>
+          <span class="amt"><span class="rs">₹</span><input id="typed-a" inputmode="decimal" placeholder="0" data-for="a"><span class="mic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></span>
+        </label>
+      </div>
+    </div>
+    <div><p class="who">B · Typed (customer)</p>
+      <div class="card"><p class="cap">Received</p>
+        <div class="line"><span class="l b">Due left</span><span class="fig num" data-left="b">₹1,768</span></div>
+        <label class="banner well" for="typed-b">
+          <span class="t">To receive<span class="req">*</span></span>
+          <span class="amt"><input id="typed-b" inputmode="decimal" placeholder="₹ 0" data-for="b"><span class="mic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></span>
+        </label>
+      </div>
+    </div>
+    <div><p class="who">Fixed (walk-in)</p>
+      <div class="card"><p class="cap">Received</p>
+        <div class="line"><span class="l b">Due left</span><span class="fig num">₹0</span></div>
+        <div class="banner fixed num"><span class="t">To receive</span><b>₹1,768</b></div>
+        <div class="line"><span class="l">Left to receive</span><span class="fig num">₹1,768</span></div>
+        <div class="bar"><i style="width:0"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // the typed boxes: digits only, grouped the Indian way, capped at what's due; Due left follows
+  const DUE = 1768;
+  document.querySelectorAll("input[data-for]").forEach((box) => {
+    box.addEventListener("input", () => {
+      let n = Number(box.value.replace(/[^\d]/g, "")) || 0;
+      if (n > DUE) n = DUE;
+      box.value = n ? (box.dataset.for === "b" ? "₹ " : "") + n.toLocaleString("en-IN") : "";
+      document.querySelector(`[data-left="${box.dataset.for}"]`).textContent = "₹" + (DUE - n).toLocaleString("en-IN");
+    });
+  });
+</script>

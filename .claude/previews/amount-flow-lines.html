@@ -1,0 +1,105 @@
+<title>Amount flow lines</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+  /* layout: the payment's Amount card twice, as on a wide screen and as on a phone, the amount's box branching into
+     Due and Advance */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --line: rgba(92, 47, 29, 0.16);
+    --strong: rgba(92, 47, 29, 0.3);
+    --flow: rgba(92, 47, 29, 0.55);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .col { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+  .opt { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .opt > h2 { font: 700 18px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .opt > p { font-size: 12px; color: var(--ivory); opacity: 0.8; margin: 0; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; }
+  .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .num { font-variant-numeric: tabular-nums; }
+  .rows { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; min-height: 24px; }
+  .kv b { font-weight: 600; font-size: 16px; }
+  .kv.total { border-top: 1px solid var(--strong); padding-top: 10px; font-weight: 700; }
+  .kv.total b { font: 700 20px/1 var(--heading); }
+  .amount {
+    width: 60%; flex: none; border-radius: 10px; min-height: 48px; display: flex; align-items: center; padding: 0 14px;
+    font: 700 20px/1 var(--heading); color: var(--ivory);
+    background: linear-gradient(to right, var(--success) 15%, var(--chestnut) 60%);
+  }
+  .amount span { padding-top: 3px; }
+  svg path { fill: none; stroke: var(--flow); stroke-width: 1.5; stroke-linecap: round; }
+  svg circle { fill: var(--flow); }
+
+  /* wide: the breakup on the left, the lines across the middle, Due and Advance on the right */
+  .wide { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 0.8fr); align-items: start; overflow-x: auto; }
+  .wide .rows { min-width: 250px; }
+  .wide svg { width: 56px; height: 150px; }
+  .wide .out { display: flex; flex-direction: column; gap: 22px; padding-top: 52px; min-width: 150px; }
+
+  /* phone: Due and Advance right under the amount's box, the lines dropping from it */
+  .phone { max-width: 360px; }
+  .branch { display: grid; grid-template-columns: 28px minmax(0, 1fr); margin-left: 40%; }
+  .branch svg { width: 28px; height: 68px; }
+  .branch .out { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+</style>
+
+<div class="col">
+  <div class="opt">
+    <h2>Wider screens</h2>
+    <p>Two curved lines leave the amount's box and run to Due and Advance on the right.</p>
+    <div class="card wide">
+      <div class="rows">
+        <span class="eyebrow">Breakup</span>
+        <div class="kv num" style="margin-bottom: 8px"><span>Due</span><b>₹30,000</b></div>
+        <div class="kv num"><span>Amount</span><div class="amount"><span>₹50,000</span></div></div>
+        <div class="kv num"><span>TDS 0.1%</span><b>₹50</b></div>
+        <div class="kv total num"><span>Total</span><b>₹50,050</b></div>
+      </div>
+      <svg viewBox="0 0 56 150" aria-hidden="true">
+        <circle cx="3" cy="88" r="3"></circle>
+        <path d="M3 88 C 30 88, 26 64, 54 64"></path>
+        <path d="M3 88 C 30 88, 26 110, 54 110"></path>
+      </svg>
+      <div class="out">
+        <div class="kv num"><span>Due</span><b>₹30,000</b></div>
+        <div class="kv num"><span>Advance</span><b>₹20,000</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt phone">
+    <h2>Phone</h2>
+    <p>There is no right side, so Due and Advance move up to sit right under the amount's box, with the lines dropping into them. TDS and Total follow.</p>
+    <div class="card">
+      <div class="rows">
+        <span class="eyebrow">Breakup</span>
+        <div class="kv num" style="margin-bottom: 8px"><span>Due</span><b>₹30,000</b></div>
+        <div class="kv num"><span>Amount</span><div class="amount"><span>₹50,000</span></div></div>
+        <div class="branch">
+          <svg viewBox="0 0 28 68" aria-hidden="true">
+            <path d="M8 0 V 12 Q 8 20, 16 20 H 26"></path>
+            <path d="M8 0 V 46 Q 8 54, 16 54 H 26"></path>
+          </svg>
+          <div class="out">
+            <div class="kv num"><span>Due</span><b>₹30,000</b></div>
+            <div class="kv num"><span>Advance</span><b>₹20,000</b></div>
+          </div>
+        </div>
+        <div class="kv num"><span>TDS 0.1%</span><b>₹50</b></div>
+        <div class="kv total num"><span>Total</span><b>₹50,050</b></div>
+      </div>
+    </div>
+  </div>
+</div>

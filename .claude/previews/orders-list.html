@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orders List</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* tokens: the TTC chestnut + ivory palette (one theme, as the app) */
+  :root {
+    --chestnut: #5C2F1D; --ivory: #F6F0E1; --line: rgba(92,47,29,.15); --rule: rgba(246,240,225,.24);
+    --success: #2E7D32; --danger: #B42318; --amber: #A15C07;
+    --head: "Baloo Tamma 2", Georgia, serif; --body: "Inter", system-ui, sans-serif; --r: 10px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chestnut: #5C2F1D; } }
+  :root[data-theme="dark"] { --chestnut: #5C2F1D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px; padding: 28px 16px 64px; }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  h2 { font-family: var(--head); font-size: 20px; margin: 0 0 8px; }
+  .note { margin: 0; opacity: .8; font-size: 13px; max-width: 80ch; }
+
+  /* the page: tabs, + Add order, sticky filters, the cards */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--rule); }
+  .tabs { display: flex; gap: 22px; }
+  .tab { padding: 10px 2px; font-weight: 600; opacity: .7; border-bottom: 3px solid transparent; }
+  .tab.on { opacity: 1; border-color: var(--ivory); }
+  .add { min-height: 44px; border: 0; border-radius: var(--r); background: var(--ivory); color: var(--chestnut); font: 700 17px var(--head); padding: 0 18px; margin-bottom: 8px; }
+  .filters { display: flex; gap: 8px; padding: 12px 0; flex-wrap: wrap; }
+  .dd { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r); border: 1px solid rgba(246,240,225,.5); font-size: 13px; }
+  .dd.set { background: var(--ivory); color: var(--chestnut); border-color: var(--ivory); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+
+  /* one order */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .num { font-family: var(--head); font-size: 18px; font-weight: 800; }
+  .chip { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+  .chip.pending { background: rgba(161,92,7,.14); color: var(--amber); }
+  .chip.done { background: rgba(46,125,50,.14); color: var(--success); }
+  .chip.off { background: rgba(92,47,29,.1); color: rgba(92,47,29,.7); }
+  .who { font-weight: 700; font-size: 15px; margin-top: -4px; }
+  .rows { display: grid; gap: 6px; font-size: 13px; }
+  .r { display: flex; justify-content: space-between; }
+  .r span:first-child { opacity: .7; }
+  .r { align-items: baseline; }
+  .r b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .amt { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 8px; }
+  .amt b { font-family: var(--head); font-size: 20px; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 999px; background: rgba(92,47,29,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--chestnut); border-radius: 999px; }
+  .card.off { opacity: .65; }
+  /* two facts side by side: the name small on top, its value large below */
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .facts div { display: grid; gap: 2px; }
+  .facts span { font-size: 12px; opacity: .65; }
+  .facts b { font-family: var(--head); font-size: 22px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .facts div + div { border-left: 1px solid var(--line); padding-left: 12px; text-align: right; }
+  /* the status: a dot that softly glows (pending breathes; done and cancelled stay still) */
+  .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
+  .pending .dot { animation: glow 1.8s ease-in-out infinite; }
+  @keyframes glow { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 0%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .pending .dot { animation: none; } }
+
+  .phone { max-width: 390px; border: 1px solid var(--rule); border-radius: 22px; padding: 12px; }
+  .phone .grid { grid-template-columns: 1fr; }
+  .phone .top { flex-direction: column; align-items: stretch; }
+  .phone .add { width: 100%; }
+  .row2 { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .desk { flex: 1; min-width: 320px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Orders: how saved orders would show</h1>
+  <p class="note">At /order there are two tabs, Purchase (admin only) and Sale. + Add order goes to the form on Home. Three dropdown filters stay stuck under the header: Status; Supplier or Customer; and the date ordered (Today, This week, This month, Last month, or two dates picked). Each order is a card, newest first. Tapping a card opens that order's page, where you can view, share or cancel it.</p>
+
+  <div class="row2">
+    <div class="desk">
+      <h2>Desktop</h2>
+      <div class="top">
+        <div class="tabs"><span class="tab on">Purchase</span><span class="tab">Sale</span></div>
+        <button class="add">+ Add order</button>
+      </div>
+      <div class="filters"><span class="dd set">Pending ▾</span><span class="dd">All suppliers ▾</span><span class="dd">This month ▾</span></div>
+      <div class="grid">
+        <div class="card">
+          <div class="head"><span class="num">PO26110012</span><span class="chip pending"><i class="dot"></i>Pending</span></div>
+          <div class="who">Lakshmi Rice Mill</div>
+          <div class="rows">
+            <div class="r"><span>Ordered</span><b>Fri, 13 Nov</b></div>
+            <div class="r"><span>Products</span><b>4</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="head"><span class="num">PO26110011</span><span class="chip pending"><i class="dot"></i>Pending</span></div>
+          <div class="who">SRT</div>
+          <div class="rows">
+            <div class="r"><span>Ordered</span><b>Thu, 12 Nov</b></div>
+            <div class="r"><span>Products</span><b>2</b></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="head"><span class="num">PO26110009</span><span class="chip done"><i class="dot"></i>Completed</span></div>
+          <div class="who">Gemini Edible Oils</div>
+          <div class="rows">
+            <div class="r"><span>Ordered</span><b>Sun, 8 Nov</b></div>
+            <div class="r"><span>Products</span><b>1</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2>Phone (the Sale tab)</h2>
+      <div class="phone">
+        <div class="top">
+          <div class="tabs"><span class="tab">Purchase</span><span class="tab on">Sale</span></div>
+          <button class="add">+ Add order</button>
+        </div>
+        <div class="filters"><span class="dd">All ▾</span><span class="dd">All customers ▾</span><span class="dd set">Today ▾</span></div>
+        <div class="grid">
+          <div class="card">
+            <div class="head"><span class="num">SO26110003</span><span class="chip pending"><i class="dot"></i>Pending</span></div>
+            <div class="who">Suresh</div>
+            <div class="rows">
+              <div class="r"><span>Ordered</span><b>Sat, 14 Nov</b></div>
+              <div class="r"><span>Products</span><b>3</b></div>
+            </div>
+          </div>
+          <div class="card off">
+            <div class="head"><span class="num">SO26110001</span><span class="chip off"><i class="dot"></i>Cancelled</span></div>
+            <div class="who">Ravi Kirana Traders</div>
+            <div class="rows">
+              <div class="r"><span>Ordered</span><b>Wed, 11 Nov</b></div>
+              <div class="r"><span>Products</span><b>2</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Each card shows the order number with its status, where a pending order's dot softly glows. Then who it's with in bold, then two rows, label left and value right: the day and date it was ordered, and how many products are on it. A cancelled order is faded. Everything else is on the order's own page.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Godown product card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a working app screen, plain and exact, the TTC look
+IDEA: the godown card as it ships, one product card per option
+PICTURE: phone-width godown cards, each holding two product cards
+COLOUR and TYPE: chestnut page, ivory cards; Baloo Tamma 2 names and numbers, Inter the rest
+LAYOUT: options side by side, wrapping to one column on a phone
+*/
+:root{color-scheme:light dark;--ch:#5c2f1d;--iv:#f6f0e1;--r:10px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.h{font-family:"Baloo Tamma 2",Inter,sans-serif;font-weight:700}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:28px;line-height:1.1;margin:0 0 6px}
+.lead{margin:0 0 20px;opacity:.8;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:24px}
+.opt h2{font-size:20px;margin:0 0 2px}
+.opt p.note{margin:0 0 10px;font-size:14px;opacity:.8}
+.rec{display:inline-block;margin-left:6px;background:var(--iv);color:var(--ch);border-radius:var(--r);padding:0 8px;font:600 12px/22px Inter}
+
+/* the godown card */
+.gd{max-width:390px;background:var(--iv);color:var(--ch);border-radius:var(--r);overflow:hidden}
+.gh{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 8px;padding:12px 12px 12px 16px}
+.gh .n{font-size:20px;line-height:28px}
+.gh .s{font-size:14px}.gh .s b{font-weight:600}
+.arrow{justify-self:end;width:36px;height:36px;display:grid;place-items:center}
+.edit{justify-self:end;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid rgba(92,47,29,.5);border-radius:var(--r);font-size:14px;font-weight:500}
+.body{border-top:1px solid rgba(92,47,29,.15);padding:12px;display:grid;gap:8px}
+
+/* a product card's parts */
+.pc{border:1px solid rgba(92,47,29,.2);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;gap:8px}
+.chips{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chip{flex:none;min-height:32px;padding:0 10px;border:1px solid rgba(92,47,29,.5);border-radius:var(--r);font-size:12px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--ch);color:var(--iv);border-color:var(--ch);font-weight:600}
+.move{flex:none;display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid rgba(92,47,29,.5);border-radius:var(--r);font-size:12px;font-weight:500}
+.img{flex:none;display:grid;place-items:center;border-radius:var(--r);background:rgba(92,47,29,.06);font-family:"Baloo Tamma 2";font-weight:700;opacity:.85}
+.nm{font-size:16px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.cat{font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.q{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.q b{font-family:"Baloo Tamma 2";font-size:24px;line-height:32px;font-variant-numeric:tabular-nums}
+.q span{font-size:12px;opacity:.7}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1}
+.ql{display:flex;align-items:baseline;gap:6px}
+.ql b{font-family:"Baloo Tamma 2";font-size:24px;line-height:32px;font-variant-numeric:tabular-nums}
+.ql span{font-size:12px;opacity:.7}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.small{font-size:12px;opacity:.7;margin:24px 0 0}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Godown product card</h1>
+  <p class="lead">The current card beside option A as changed: Move under the name, the pack size under the quantity.</p>
+  <div class="grid" id="grid"></div>
+  <p class="small">Sample products, initials stand in for photos.</p>
+</main>
+<script>
+{
+// sample products in one godown
+const items=[
+  {ini:"IG",name:"India Gate Basmati Rice Classic",cat:"Rice | Basmati",chips:["1 kg × 20","5 kg","25 kg"],q:"1,240"},
+  {ini:"FO",name:"Fortune Sunflower Oil",cat:"Oil | Sunflower",chips:["1 ltr × 10","5 ltr","15 ltr"],q:"86"},
+];
+const ic={
+  move:'<svg viewBox="0 0 24 24"><path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></svg>',
+  edit:'<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+  down:'<svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M6 9l6 6 6-6"/></svg>',
+};
+const chips=p=>`<div class="chips">${p.chips.map((c,i)=>`<span class="chip${i?'':' on'}">${c}</span>`).join('')}</div>`;
+const top=p=>`<div class="top">${chips(p)}<span class="move">${ic.move} Move</span></div>`;
+const img=(p,s,f)=>`<div class="img" style="width:${s}px;height:${s}px;font-size:${f}px">${p.ini}</div>`;
+const names=p=>`<div><p class="nm h">${p.name}</p><p class="cat">${p.cat}</p></div>`;
+const qty=p=>`<p class="q" style="margin:0"><b>${p.q}</b><span>in godown</span></p>`;
+
+// each option's product card
+const unit=p=>p.chips[0];
+const moveRow=`<span class="move" style="justify-content:center;min-height:40px;font-size:14px">${ic.move} Move</span>`;
+const opts=[
+  {t:"Now",n:"Name and category beside the image.",card:p=>`<li class="pc">${top(p)}<div class="row">${img(p,56,18)}<div class="grow" style="min-width:0">${names(p)}</div>${qty(p)}</div></li>`},
+  {t:"A, updated",rec:1,n:"Chips alone on top. Image and quantity side by side, the picked pack size under the quantity. Name and category under them, Move last across the card.",card:p=>`<li class="pc">${chips(p)}<div class="row">${img(p,88,26)}<div class="grow"></div><p class="q" style="margin:0"><b>${p.q}</b><span>${unit(p)}</span></p></div>${names(p)}${moveRow}</li>`},
+];
+
+const godown=o=>`<section class="gd">
+  <header class="gh">
+    <div><div class="n h">Main Godown</div></div><span class="arrow">${ic.down}</span>
+    <div class="s"><b>2</b> items &nbsp;&nbsp; <b>1,326</b> quantity</div><span class="edit">${ic.edit} Edit</span>
+  </header>
+  <ul class="body" style="list-style:none;margin:0">${items.map(o.card).join('')}</ul>
+</section>`;
+
+document.getElementById('grid').innerHTML=opts.map(o=>`<div class="opt"><h2>${o.t}${o.rec?'<span class="rec">Recommended</span>':''}</h2><p class="note">${o.n}</p>${godown(o)}</div>`).join('');
+}
+</script>
+</body>
+</html>

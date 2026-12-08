@@ -1,0 +1,110 @@
+<title>Coin bar options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+  /* layout: the payment's ivory card on the chestnut page, one column; each option is the whole Amount card in small */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --faint: rgba(92, 47, 29, 0.14);
+    --tint: rgba(92, 47, 29, 0.06);
+    --soft: rgba(92, 47, 29, 0.6);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  body {
+    background: var(--chestnut);
+    color: var(--chestnut);
+    font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .try label { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; }
+  input[type="range"] { width: 100%; accent-color: var(--chestnut); }
+  h2 { font: 700 18px/1.1 var(--heading); margin: 0; }
+  .lab { font-size: 12px; font-weight: 600; }
+  .note { font-size: 12px; color: var(--soft); margin: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* the amount box: chestnut, green rising over it from the left as the cards take up the amount */
+  .amount {
+    position: relative; overflow: hidden; background: var(--chestnut); color: var(--ivory); border-radius: 10px;
+    min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px;
+  }
+  .amount i { position: absolute; inset: 0 auto 0 0; background: var(--success); transition: width 0.35s; }
+  .amount .big { position: relative; font: 700 24px/1 var(--heading); padding-top: 4px; }
+  .amount .side { position: relative; font-size: 12px; font-weight: 600; text-align: right; }
+
+  /* the line under it, and the cards */
+  .left { font-size: 13px; font-weight: 600; }
+  .left.done { color: var(--success); }
+  .folded {
+    background: var(--tint); border-radius: 10px; box-shadow: 0 0 5px var(--faint); padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .folded .a { font: 700 20px/1 var(--heading); padding-top: 3px; }
+  .folded .p { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .add {
+    min-height: 48px; border-radius: 10px; border: 1.5px dashed var(--soft); background: none; color: var(--chestnut);
+    font: 600 14px var(--text); width: 100%; cursor: pointer;
+  }
+  .add:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <div class="card try">
+    <label for="placed"><span>Drag: what the cards pay so far</span><span class="num" id="placedText"></span></label>
+    <input id="placed" type="range" min="0" max="50000" step="500" value="18500">
+  </div>
+
+  <div class="card">
+    <h2>A. The box fills, the words sit below</h2>
+    <span class="lab">Amount</span>
+    <div class="amount"><i data-fill></i><span class="big num">₹50,000</span></div>
+    <span class="left num" data-left></span>
+    <div class="folded" data-card><span class="a num" data-cardamount></span><span class="p">HDFC Bank ••4821</span></div>
+    <button class="add num" type="button" data-add></button>
+    <p class="note">Green covers the amount as it is paid. What's left is one line under the box and on the button.</p>
+  </div>
+
+  <div class="card">
+    <h2>B. The box fills, what's left inside it</h2>
+    <span class="lab">Amount</span>
+    <div class="amount"><i data-fill></i><span class="big num">₹50,000</span><span class="side num" data-side></span></div>
+    <div class="folded" data-card><span class="a num" data-cardamount></span><span class="p">HDFC Bank ••4821</span></div>
+    <button class="add num" type="button" data-add></button>
+    <p class="note">Same fill, but what's left is written inside the box on the right, so nothing sits under it.</p>
+  </div>
+</div>
+
+<script>
+  const total = 50000;
+  const rupees = (n) => "₹" + n.toLocaleString("en-IN");
+  const slider = document.getElementById("placed");
+  const all = (sel) => document.querySelectorAll(sel);
+  function draw() {
+    const placed = Number(slider.value);
+    const left = total - placed;
+    document.getElementById("placedText").textContent = rupees(placed);
+    all("[data-fill]").forEach((el) => (el.style.width = (placed / total) * 100 + "%"));
+    all("[data-left]").forEach((el) => {
+      el.textContent = left === 0 ? "Fully paid" : rupees(left) + " still to pay";
+      el.classList.toggle("done", left === 0);
+    });
+    all("[data-side]").forEach((el) => (el.textContent = left === 0 ? "Fully paid" : rupees(left) + " still to pay"));
+    all("[data-card]").forEach((el) => (el.hidden = placed === 0));
+    all("[data-cardamount]").forEach((el) => (el.textContent = rupees(placed)));
+    all("[data-add]").forEach((el) => {
+      el.hidden = left === 0;
+      el.textContent = placed === 0 ? "Pay " + rupees(left) + " from…" : "+ Pay remaining " + rupees(left) + " from another account";
+    });
+  }
+  slider.addEventListener("input", draw);
+  draw();
+</script>

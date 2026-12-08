@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock count calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a working app screen, plain and exact, the TTC look
+IDEA: the stock count page as a month calendar, each day coloured by its count, a tapped day opening its count
+PICTURE: the page at phone width beside the popup a tapped red day opens
+COLOUR and TYPE: chestnut page, ivory cards; green and red only for the count's result; Baloo Tamma 2 heads and numbers, Inter the rest
+LAYOUT: page and popup side by side, one column on a phone
+*/
+:root{color-scheme:light dark;--ch:#5c2f1d;--iv:#f6f0e1;--ok:#2f7d4a;--bad:#b3261e;--r:10px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.h{font-family:"Baloo Tamma 2",Inter,sans-serif;font-weight:700}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:28px;line-height:1.1;margin:0 0 6px}
+.lead{margin:0 0 20px;opacity:.8;font-size:15px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:32px;align-items:start}
+.cap{font-size:14px;opacity:.8;margin:0 0 8px}
+.phone{max-width:390px;display:flex;flex-direction:column;gap:12px}
+
+/* the calendar card */
+.card{background:var(--iv);color:var(--ch);border-radius:var(--r);padding:14px}
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mh .t{font-size:20px}
+.nav{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(92,47,29,.4);border-radius:var(--r);background:none;color:inherit}
+.wk,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.wk span{font-size:12px;opacity:.6;padding:2px 0}
+.d{aspect-ratio:1;display:grid;place-items:center;border-radius:var(--r);font-size:15px;font-variant-numeric:tabular-nums;border:1.5px solid transparent;background:none;color:inherit;font-family:inherit}
+.d.ok{background:var(--ok);color:#fff;font-weight:600}
+.d.bad{background:var(--bad);color:#fff;font-weight:600}
+.d.run{border-color:var(--ch);font-weight:600}
+.d.future{opacity:.35}
+.d.sel{outline:2px solid var(--ch);outline-offset:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:10px}
+.key span{display:flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(92,47,29,.35)}
+
+/* the popup */
+.pop{max-width:390px;background:var(--iv);color:var(--ch);border-radius:var(--r);overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 8px}
+.ph .t{font-size:22px}
+.x{width:36px;height:36px;display:grid;place-items:center}
+.body{padding:4px 20px 16px;display:flex;flex-direction:column;gap:8px}
+.gd{border:1px solid rgba(92,47,29,.2);border-radius:var(--r);overflow:hidden}
+.gh{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 12px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.gh .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:12px;font-weight:600;border-radius:var(--r);padding:2px 8px;border:1px solid currentColor}
+.tag.ok{color:var(--ok)}
+.tag.bad{color:var(--bad)}
+.gh svg{transition:transform .2s}
+.gd.open .gh svg{transform:rotate(180deg)}
+.tb{display:none;border-top:1px solid rgba(92,47,29,.15)}
+.gd.open .tb{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{font-weight:600;text-align:right;padding:8px 6px;font-size:12px;color:rgba(92,47,29,.7)}
+th:first-child,td:first-child{text-align:left;padding-left:12px}
+th:last-child,td:last-child{padding-right:12px}
+td{text-align:right;padding:7px 6px;border-top:1px solid rgba(92,47,29,.08)}
+td.minus{color:var(--bad);font-weight:600}
+td.plus{color:var(--ok);font-weight:600}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.foot{font-size:12px;opacity:.7;margin:24px 0 0}
+.prog{display:flex;flex-direction:column;gap:8px}
+.pt{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:10px;border-radius:99px;background:rgba(92,47,29,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ch);border-radius:99px}
+.start{min-height:48px;width:100%;border:0;border-radius:var(--r);background:var(--iv);color:var(--ch);font:600 16px Inter;cursor:pointer}
+.kv{display:flex;flex-direction:column;gap:4px;margin:0;font-size:14px}
+.kv div{display:flex;justify-content:space-between;gap:12px}
+.kv dt{color:rgba(92,47,29,.7)}
+.kv dd{margin:0;font-weight:600}
+.rw{display:flex;flex-direction:column;gap:6px}
+.lb{font-size:14px;color:rgba(92,47,29,.7)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.ch{min-height:36px;padding:0 12px;border-radius:var(--r);border:1px solid rgba(92,47,29,.5);background:none;color:var(--ch);font:500 14px Inter}
+.ch.on{background:var(--ch);color:var(--iv);border-color:var(--ch)}
+.in{min-height:44px;border:0;border-radius:var(--r);box-shadow:0 0 0 1px rgba(92,47,29,.08),0 2px 8px rgba(92,47,29,.12);padding:0 12px;font:16px Inter;background:#fff;color:var(--ch)}
+.pc{display:flex;flex-direction:column;gap:10px;border:1px solid rgba(92,47,29,.2);border-radius:var(--r);padding:10px}
+.chip{align-self:flex-start;min-height:28px;padding:0 10px;border-radius:var(--r);font-size:12px;font-weight:600;display:grid;place-items:center;background:var(--ch);color:var(--iv)}
+.face{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.img{display:grid;place-items:center;border-radius:var(--r);background:rgba(92,47,29,.08);font-family:"Baloo Tamma 2";font-weight:700;font-size:20px}
+.nm{font-size:16px;line-height:24px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat{font-size:12px;opacity:.7;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q{display:flex;flex-direction:column;align-items:flex-end}
+.q b{font-family:"Baloo Tamma 2";font-size:24px;line-height:32px}
+.q span{font-size:12px;opacity:.7}
+.kvf{display:flex;flex-direction:column;gap:10px;font-size:14px}
+.kvf>div{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.kvf>div>span:first-child{color:rgba(92,47,29,.7);padding-top:2px}
+.kvf b{font-family:"Baloo Tamma 2";font-size:18px;line-height:24px;font-variant-numeric:tabular-nums}
+.dd{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:var(--r);background:#fff;box-shadow:0 0 0 1px rgba(92,47,29,.08),0 2px 8px rgba(92,47,29,.12);width:60%;justify-content:space-between;font-weight:500}
+.pr{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-top:1px solid rgba(92,47,29,.1)}
+.pr .face{grid-template-columns:minmax(0,1fr) auto}
+.nums{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;font-size:13px}
+.nums span{color:rgba(92,47,29,.7)}
+.nums b{color:var(--ch);font-size:15px;font-variant-numeric:tabular-nums}
+.pcell{display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.pcell .face{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+td{vertical-align:middle}
+.rs{min-height:32px;padding:0 10px;border-radius:var(--r);border:1px solid var(--ch);background:none;color:var(--ch);font:600 12px Inter;cursor:pointer}
+td.done{font-size:12px;color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Stock count calendar</h1>
+  <p class="lead">Each day coloured by its count, today's progress and Start count under the calendar. Tap a day: one row per godown, the arrow opens its table with Resolve on each mismatch.</p>
+  <div class="grid">
+    <section>
+      <p class="cap">The page (phone width)</p>
+      <div class="phone">
+        <div class="card">
+          <div class="mh">
+            <button class="nav" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <span class="t h">December 2026</span>
+            <button class="nav" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="wk"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div class="days" id="days"></div>
+          <div class="key">
+            <span><i class="sw" style="background:var(--ok);border-color:var(--ok)"></i>Counted and matched</span>
+            <span><i class="sw" style="background:var(--bad);border-color:var(--bad)"></i>Counted and mismatched</span>
+          </div>
+        </div>
+        <!-- today's count: how many godowns are done, then the button -->
+        <div class="card prog">
+          <div class="pt"><span>Today's count</span><span class="tabular"><b>1</b> of 3 godowns</span></div>
+          <div class="bar"><i style="width:33%"></i></div>
+        </div>
+        <button class="start">Continue count</button>
+        <p class="cap" style="margin:0">Reads "Start count" until today's count has begun.</p>
+      </div>
+    </section>
+    <section>
+      <p class="cap">Tapped 3 December (red)</p>
+      <div class="pop">
+        <header class="ph"><span class="t h">3 December 2026</span><span class="x"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></header>
+        <div class="body" id="gds"></div>
+      </div>
+    </section>
+    <section>
+      <p class="cap">Resolve tapped on Rice (40 in app, 38 counted)</p>
+      <div class="pop">
+        <header class="ph"><span class="t h">Resolve</span><span class="x"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></header>
+        <div class="body" style="gap:14px">
+          <!-- the product as its card in the godown shows it -->
+          <div class="pc">
+            <span class="chip">25 kg</span>
+            <div class="face"><div class="img" style="width:80px;height:80px">IG</div><div><p class="nm h">India Gate Classic</p><p class="cat">Rice | Basmati</p></div><p class="q" style="margin:0"><b>40</b><span>25 kg</span></p></div>
+          </div>
+          <!-- key left, value right -->
+          <div class="kvf">
+            <div><span>App quantity</span><b>40</b></div>
+            <div><span>Counted quantity</span><b>38</b></div>
+            <div><span>Difference</span><b style="color:var(--bad)">−2</b></div>
+            <div><span>Reason</span><span class="dd">Damage <svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M6 9l6 6 6-6"/></svg></span></div>
+            <div><span>Remark</span><input class="in" style="width:60%"></div>
+          </div>
+          <button class="start" style="background:var(--ch);color:var(--iv)">Resolve</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="foot">Sample counts. The legend is shown only in this preview unless you want it on the page.</p>
+</main>
+<script>
+{
+// December 2026 starts on a Tuesday; today is the 5th
+const status={1:"ok",2:"ok",3:"bad",4:"ok"};
+const days=document.getElementById('days');
+let html='<span></span>';
+for(let d=1;d<=31;d++){
+  const s=status[d]||'';
+  html+=`<button class="d ${s} ${d>5?'future':''} ${d===3?'sel':''}">${d}</button>`;
+}
+days.innerHTML=html;
+
+// that day's godowns, each with its products
+const gds=[
+  {n:"Main godown",ok:false,open:true,rows:[["25 kg","India Gate Classic","Rice | Basmati","IG",40,38],["1 ltr × 10","Fortune","Oil | Sunflower","FO",12,12],["1 kg","Surf Excel Easy Wash","Detergent | Powder","SE",30,31,true],["1 kg","Tata Sampann","Dal | Toor","TS",55,55]]},
+  {n:"Hebbal",ok:true,rows:[["25 kg","India Gate","Rice | Sona Masoori","IG",22,22],["1 ltr × 10","Fortune","Oil | Sunflower","FO",8,8]]},
+  {n:"Office",ok:true,rows:[["1 kg","Surf Excel Easy Wash","Detergent | Powder","SE",6,6]]},
+];
+const arrow='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+document.getElementById('gds').innerHTML=gds.map(g=>`<div class="gd ${g.open?'open':''}">
+  <button class="gh"><span class="n">${g.n}</span><span class="tag ${g.ok?'ok':'bad'}">${g.ok?'Matched':'Not matched'}</span>${arrow}</button>
+  <div class="tb"><table><thead><tr><th>Product</th><th>App</th><th>Counted</th><th>Action</th></tr></thead><tbody>
+  ${g.rows.map(([pk,br,cat,ini,a,c,done])=>`<tr><td><div class="pcell"><span class="chip">${pk}</span><div class="face"><div><p class="nm h" style="font-size:14px;line-height:20px">${br}</p><p class="cat">${cat}</p></div><div class="img" style="width:44px;height:44px;font-size:13px">${ini}</div></div></div></td><td>${a}</td><td class="${c!==a?'minus':''}">${c}</td>${c===a?'<td></td>':done?'<td class="done">Resolved</td>':'<td><button class="rs">Resolve</button></td>'}</tr>`).join('')}
+  </tbody></table></div></div>`).join('');
+document.querySelectorAll('.gh').forEach(b=>b.addEventListener('click',()=>b.parentElement.classList.toggle('open')));
+}
+</script>
+</body>
+</html>

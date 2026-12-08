@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moves history rows</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a working app screen, plain and exact, the TTC look
+IDEA: the Moves history popup as it ships, one row design per column
+PICTURE: phone-width popups holding the same three moves
+COLOUR and TYPE: chestnut page, ivory popup; Baloo Tamma 2 names and numbers, Inter the rest
+LAYOUT: options side by side, one column on a phone
+*/
+:root{color-scheme:light dark;--ch:#5c2f1d;--iv:#f6f0e1;--r:10px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.h{font-family:"Baloo Tamma 2",Inter,sans-serif;font-weight:700}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:28px;line-height:1.1;margin:0 0 6px}
+.lead{margin:0 0 20px;opacity:.8;font-size:15px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:24px}
+.opt h2{font-size:20px;margin:0 0 2px}
+.opt p.note{margin:0 0 10px;font-size:14px;opacity:.8}
+.rec{display:inline-block;margin-left:6px;background:var(--iv);color:var(--ch);border-radius:var(--r);padding:0 8px;font:600 12px/22px Inter}
+
+/* the popup */
+.pop{max-width:390px;background:var(--iv);color:var(--ch);border-radius:var(--r);overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 8px}
+.ph .t{font-size:24px}
+.x{width:36px;height:36px;display:grid;place-items:center}
+.flt{display:flex;gap:8px;padding:12px 20px;border-bottom:1px solid rgba(92,47,29,.15)}
+.fchip{min-height:40px;padding:0 12px;border:1px solid rgba(92,47,29,.5);border-radius:var(--r);font-size:14px;display:flex;align-items:center;gap:6px}
+.list{padding:0 20px 12px}
+.mo{font-size:18px;padding:12px 0 4px}
+.row{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid rgba(92,47,29,.1)}
+.mo+.row{border-top:0}
+.bw{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:rgba(92,47,29,.8)}
+.bw span{display:flex;align-items:center;gap:6px}
+.bw b{font-weight:600}
+.chip{align-self:flex-start;min-height:28px;padding:0 10px;border-radius:var(--r);font-size:12px;font-weight:600;display:grid;place-items:center;background:var(--ch);color:var(--iv);font-variant-numeric:tabular-nums}
+.face{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.img{display:grid;place-items:center;border-radius:var(--r);background:rgba(92,47,29,.06);font-family:"Baloo Tamma 2";font-weight:700;opacity:.85}
+.nm{font-size:16px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.cat{font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.q{display:flex;flex-direction:column;align-items:flex-end}
+.q b{font-family:"Baloo Tamma 2";font-size:24px;line-height:32px;font-variant-numeric:tabular-nums}
+.q span{font-size:12px;opacity:.7}
+.ft{display:flex;align-items:center;gap:6px;font-size:14px}
+.ft svg{opacity:.6}
+.small{font-size:12px;color:rgba(92,47,29,.7);margin:0}
+.oldtop{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.oldtop p{margin:0}
+svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.foot{font-size:12px;opacity:.7;margin:24px 0 0}
+.kv{display:flex;flex-direction:column;gap:4px;margin:0;font-size:14px}
+.kv div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.kv dt{color:rgba(92,47,29,.7);flex:none}
+.kv dd{margin:0;font-weight:600;text-align:right;display:flex;align-items:center;gap:6px;justify-content:flex-end;min-width:0}
+.kv dd svg{opacity:.6}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Moves history rows</h1>
+  <p class="lead">The same three moves, now and redesigned. The new row reads like a godown's product card: the pack size moved on top, then the image, name and category, and the quantity moved on the right.</p>
+  <div class="grid" id="grid"></div>
+  <p class="foot">Sample moves, initials stand in for photos.</p>
+</main>
+<script>
+{
+// sample moves
+const moves=[
+  {by:"Neha",at:"5 Dec, 10:42 am",brand:"India Gate",title:"India Gate Classic",ini:"IG",name:"India Gate Basmati Rice Classic",cat:"Rice | Basmati",pack:"25 kg",q:"40",from:"Main godown",to:"Hebbal",veh:"KA01AB1234",rem:""},
+  {by:"Ravi",at:"4 Dec, 6:15 pm",brand:"Fortune",title:"Fortune Refined",ini:"FO",name:"Fortune Sunflower Oil",cat:"Oil | Sunflower",pack:"1 ltr × 10",q:"12",from:"Hebbal",to:"Office",veh:"",rem:"For the counter"},
+  {by:"Neha",at:"2 Dec, 9:05 am",brand:"Surf Excel",title:"Surf Excel Easy Wash",ini:"SU",name:"Surf Excel Easy Wash",cat:"Detergent | Powder",pack:"1 kg",q:"6",from:"Main godown",to:"Office",veh:"",rem:""},
+];
+const ic={
+  user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>',
+  clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  arrow:'<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  x:'<svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  down:'<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M6 9l6 6 6-6"/></svg>',
+};
+const bw=m=>`<p class="bw" style="margin:0"><span><b>${ic.user}</b><b>${m.by}</b></span><span>${ic.clock}${m.at}</span></p>`;
+const ft=m=>`<p class="ft" style="margin:0"><span>${m.from}</span>${ic.arrow}<span>${m.to}</span></p>`;
+// the other details as rows, key left and value right, as the edit log's rows
+const kv=m=>`<dl class="kv"><div><dt>Moved</dt><dd><span>${m.from}</span>${ic.arrow}<span>${m.to}</span></dd></div>${m.veh?`<div><dt>Vehicle</dt><dd>${m.veh}</dd></div>`:''}${m.rem?`<div><dt>Remarks</dt><dd>${m.rem}</dd></div>`:''}</dl>`;
+const extra=m=>(m.veh?`<p class="small">Vehicle ${m.veh}</p>`:'')+(m.rem?`<p class="small">${m.rem}</p>`:'');
+
+const opts=[
+  {t:"Now",n:"The product's name with its pack in one line, × quantity on the right.",row:m=>`<div class="row">${bw(m)}<div class="oldtop"><p style="font-weight:500">${m.name} ${m.pack}</p><p class="h" style="font-size:18px">× ${m.q}</p></div>${ft(m)}${extra(m)}</div>`},
+  {t:"Redesigned",n:"Who and when, then the pack size moved, then image | name and category | quantity moved, then the other details as rows: Moved (From → To), Vehicle, Remarks.",row:m=>`<div class="row">${bw(m)}<span class="chip">${m.pack}</span><div class="face"><div class="img" style="width:64px;height:64px;font-size:20px">${m.ini}</div><div><p class="nm h">${m.name}</p><p class="cat">${m.cat}</p></div><p class="q" style="margin:0"><b>${m.q}</b><span>moved</span></p></div>${kv(m)}</div>`},
+  {t:"Single line",n:"No pack chip: under the name one line of category | sub-category | brand | pack size, the quantity moved on the right, then the details as rows.",row:m=>`<div class="row">${bw(m)}<div class="face"><div class="img" style="width:64px;height:64px;font-size:20px">${m.ini}</div><div><p class="nm h">${m.name}</p><p class="cat">${m.cat} | ${m.brand} | ${m.pack}</p></div><p class="q" style="margin:0"><b>${m.q}</b><span>moved</span></p></div>${kv(m)}</div>`},
+  {t:"Plain",rec:1,n:"As now, no image: category | sub-category | brand and name in one line, × quantity on the right with the pack size below it; then the details as rows.",row:m=>`<div class="row">${bw(m)}<div class="oldtop" style="align-items:center"><p style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.cat} | ${m.title}</p><p class="q" style="margin:0;flex:none"><b style="font-size:18px;line-height:24px">× ${m.q}</b><span>${m.pack}</span></p></div>${kv(m)}</div>`},
+];
+const pop=o=>`<section class="pop">
+  <header class="ph"><span class="t h">Moves history</span><span class="x">${ic.x}</span></header>
+  <div class="flt"><span class="fchip">All godowns ${ic.down}</span><span class="fchip">All months ${ic.down}</span></div>
+  <div class="list"><h3 class="mo h" style="margin:0">December 2026</h3>${moves.map(o.row).join('')}</div>
+</section>`;
+document.getElementById('grid').innerHTML=opts.map(o=>`<div class="opt"><h2 class="h">${o.t}${o.rec?'<span class="rec">Recommended</span>':''}</h2><p class="note">${o.n}</p>${pop(o)}</div>`).join('');
+}
+</script>
+</body>
+</html>

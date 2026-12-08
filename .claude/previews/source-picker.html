@@ -1,0 +1,171 @@
+<title>Source picker layouts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: one row per option; in each row the same bank card twice, before a pick and after, so what moves (or
+     doesn't) is plain to see. Single look on purpose: the app's chestnut page, ivory cards, 6% tinted bank card. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --tint: rgba(92, 47, 29, 0.06);
+    --shadow: rgba(92, 47, 29, 0.4);
+    --soft: rgba(92, 47, 29, 0.6);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 30px; line-height: 1.1; margin: 0 0 6px; }
+  header p { margin: 0; max-width: 70ch; line-height: 1.55; opacity: 0.85; }
+  .option { display: flex; flex-direction: column; gap: 10px; }
+  .tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+  .tag b { font-family: var(--head); font-size: 22px; }
+  .pick { font-size: 12px; font-weight: 700; background: var(--green); color: #fff; padding: 3px 8px; border-radius: 5px; }
+  .why { margin: 0; max-width: 75ch; line-height: 1.5; font-size: 14px; opacity: 0.9; }
+  .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; align-items: start; }
+  .state { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .state > span { font-size: 12px; font-weight: 600; opacity: 0.8; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 14px; }
+  .bank { background: var(--tint); border-radius: 5px; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+          box-shadow: 0 0 5px 0 rgba(92, 47, 29, 0.25); font-size: 14px; }
+  .lab { font-size: 12px; font-weight: 600; }
+  .lab i { color: #b42318; font-style: normal; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .list { background: var(--ivory); border-radius: 5px; box-shadow: 0 0 5px 0 var(--shadow); padding: 6px;
+          display: flex; flex-direction: column; gap: 4px; }
+  .opt { min-height: 44px; border-radius: 5px; padding: 6px 12px; display: flex; align-items: center;
+         justify-content: space-between; gap: 10px; }
+  .opt.on { background: var(--chestnut); color: var(--ivory); }
+  .nm { display: flex; flex-direction: column; min-width: 0; }
+  .nm b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nm small { font-size: 12px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+  .bal { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; flex: none; }
+  .chev { width: 14px; height: 14px; flex: none; }
+  .field { min-height: 44px; border-radius: 5px; background: var(--ivory); box-shadow: 0 0 5px 0 var(--shadow);
+           display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; }
+  .filled { background: var(--chestnut); color: var(--ivory); box-shadow: none; }
+  .money { font-family: var(--head); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .ghost { color: var(--soft); }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; align-items: center; }
+  .rowcard { border-radius: 5px; padding: 8px 8px 8px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 124px;
+             gap: 10px; align-items: center; background: var(--ivory); box-shadow: 0 0 5px 0 var(--shadow); }
+  .rowcard.used { box-shadow: 0 0 0 1.5px var(--chestnut); }
+  .more { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 2px; }
+  .faded { opacity: 0.45; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <h1>Source picker layouts</h1>
+    <p>Today the picker is full width while open, then shrinks to a small button on the left once picked, so the bank
+      name gets cut and everything below jumps. Each layout here keeps its shape from start to finish. Left: before a
+      pick. Right: after picking HDFC Bank and typing ₹50,000.</p>
+  </header>
+
+  <!-- A -->
+  <section class="option" aria-labelledby="a">
+    <div class="tag"><b id="a">A. Picked row stays in place</b><span class="pick">Recommended</span></div>
+    <p class="why">The list is full width. Picking closes it to that same row, in the same spot and at the same width,
+      so the name is never cut and nothing jumps. The amount sits on its own line under it, the one chestnut fill in the card.</p>
+    <div class="states">
+      <div class="state"><span>Before a pick</span>
+        <div class="card"><div class="bank">
+          <div class="stack"><span class="lab">Source</span>
+            <div class="list">
+              <div class="opt"><span class="nm"><b>Bank of Baroda</b><small>••3430</small></span><span class="bal">₹40,000</span></div>
+              <div class="opt"><span class="nm"><b>HDFC Bank</b><small>••6789</small></span><span class="bal">₹1,75,000</span></div>
+              <div class="opt"><span class="nm"><b>State Bank of India</b><small>••5678</small></span><span class="bal">₹50,000</span></div>
+            </div></div>
+        </div></div>
+      </div>
+      <div class="state"><span>After the pick</span>
+        <div class="card"><div class="bank">
+          <div class="stack"><span class="lab">Source</span>
+            <div class="field"><span class="nm"><b>HDFC Bank</b><small>••6789</small></span><span style="display:flex;align-items:center;gap:8px"><span class="bal">₹1,75,000</span><svg class="chev"><use href="#chev"/></svg></span></div></div>
+          <div class="stack"><span class="lab">Amount from this account</span>
+            <div class="field filled"><span>₹</span><span class="money">50,000</span></div></div>
+          <div class="stack"><span class="lab">Paid by <i>*</i></span>
+            <div class="field"><b>IMPS</b><svg class="chev"><use href="#chev"/></svg></div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="option" aria-labelledby="b">
+    <div class="tag"><b id="b">B. Source and amount side by side, always</b></div>
+    <p class="why">One row from the start: the picker on the left, the amount box on the right (empty and waiting until
+      a pick). The list opens below that row. Steady, but the left side is narrower, so a long name like "State Bank of
+      India" may still be cut on a phone.</p>
+    <div class="states">
+      <div class="state"><span>Before a pick</span>
+        <div class="card"><div class="bank">
+          <div class="stack"><span class="lab">Source</span>
+            <div class="split">
+              <div class="field"><span class="ghost">Pick an account</span><svg class="chev"><use href="#chev"/></svg></div>
+              <div class="field faded"><span>₹</span><span class="money ghost">0</span></div>
+            </div>
+            <div class="list">
+              <div class="opt"><span class="nm"><b>Bank of Baroda</b><small>••3430</small></span><span class="bal">₹40,000</span></div>
+              <div class="opt"><span class="nm"><b>HDFC Bank</b><small>••6789</small></span><span class="bal">₹1,75,000</span></div>
+              <div class="opt"><span class="nm"><b>State Bank of India</b><small>••5678</small></span><span class="bal">₹50,000</span></div>
+            </div></div>
+        </div></div>
+      </div>
+      <div class="state"><span>After the pick</span>
+        <div class="card"><div class="bank">
+          <div class="stack"><span class="lab">Source</span>
+            <div class="split">
+              <div class="field"><span class="nm"><b>HDFC Bank</b><small>••6789 · ₹1,75,000</small></span><svg class="chev"><use href="#chev"/></svg></div>
+              <div class="field filled"><span>₹</span><span class="money">50,000</span></div>
+            </div></div>
+          <div class="stack"><span class="lab">Paid by <i>*</i></span>
+            <div class="field"><b>IMPS</b><svg class="chev"><use href="#chev"/></svg></div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="option" aria-labelledby="c">
+    <div class="tag"><b id="c">C. No picker: every account is a row with its own amount</b></div>
+    <p class="why">Like Salary's split. Every account is listed once, its name and balance on the left and an amount box
+      on the right. Type into any of them; a row with an amount opens below for Paid by and the reference. Nothing to
+      pick and no "Another account" button, but it's a bigger change to how the cards work.</p>
+    <div class="states">
+      <div class="state"><span>Before typing</span>
+        <div class="card"><div class="bank">
+          <span class="lab">Source</span>
+          <div class="rowcard"><span class="nm"><b>Bank of Baroda</b><small>••3430 · ₹40,000</small></span><div class="field"><span>₹</span><span class="money ghost">0</span></div></div>
+          <div class="rowcard"><span class="nm"><b>HDFC Bank</b><small>••6789 · ₹1,75,000</small></span><div class="field"><span>₹</span><span class="money ghost">0</span></div></div>
+          <div class="rowcard"><span class="nm"><b>State Bank of India</b><small>••5678 · ₹50,000</small></span><div class="field"><span>₹</span><span class="money ghost">0</span></div></div>
+        </div></div>
+      </div>
+      <div class="state"><span>After typing ₹50,000 into HDFC</span>
+        <div class="card"><div class="bank">
+          <span class="lab">Source</span>
+          <div class="rowcard"><span class="nm"><b>Bank of Baroda</b><small>••3430 · ₹40,000</small></span><div class="field"><span>₹</span><span class="money ghost">0</span></div></div>
+          <div class="rowcard used" style="grid-template-columns:1fr;gap:10px">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:10px;align-items:center">
+              <span class="nm"><b>HDFC Bank</b><small>••6789 · ₹1,75,000</small></span><div class="field filled"><span>₹</span><span class="money">50,000</span></div></div>
+            <div class="stack"><span class="lab">Paid by <i>*</i></span><div class="field"><b>IMPS</b><svg class="chev"><use href="#chev"/></svg></div></div>
+          </div>
+          <div class="rowcard"><span class="nm"><b>State Bank of India</b><small>••5678 · ₹50,000</small></span><div class="field"><span>₹</span><span class="money ghost">0</span></div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+</div>

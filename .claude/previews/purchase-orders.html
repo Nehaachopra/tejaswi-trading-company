@@ -1,0 +1,399 @@
+<title>Purchase Orders</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: rows of 390px phone frames — the Orders list, an order opened, then the new-order form card by card
+     (with two ways to type items) — in the app's look: chestnut page, ivory cards, 10px corners */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --ivory-dim: #ece3cf;
+    --rule: rgba(246, 240, 225, 0.24);
+    --ink-soft: rgba(92, 47, 29, 0.6);
+    --ink-line: rgba(92, 47, 29, 0.15);
+    --success: #067647;
+    --amber: #B54708;
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 40px; }
+  .intro h1 { font-family: var(--head); font-size: 30px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; max-width: 66ch; }
+  section.part { display: grid; gap: 14px; border-top: 1px solid var(--rule); padding-top: 22px; }
+  section.part > h2 { font-family: var(--head); font-size: 24px; margin: 0; line-height: 1.1; }
+  section.part > p { margin: 0; opacity: .8; max-width: 72ch; }
+  .tag { font-size: 12px; font-weight: 600; background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 2px 8px; margin-left: 6px; vertical-align: middle; font-family: var(--body); }
+  .row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .frame { width: 100%; max-width: 360px; display: grid; gap: 6px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+
+  /* a phone screen */
+  .screen { border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; background: var(--chestnut); min-height: 600px; display: flex; flex-direction: column; }
+  .appbar { background: var(--ivory); color: var(--chestnut); height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+  .logo { font-family: var(--head); font-weight: 800; letter-spacing: .04em; }
+  .icons { display: flex; gap: 6px; }
+  .icons span { height: 28px; min-width: 28px; padding: 0 6px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.3); display: grid; place-items: center; font-size: 11px; }
+  .page { padding: 12px; display: grid; gap: 12px; align-content: start; flex: 1; }
+  .tabs { display: flex; gap: 16px; font-size: 13px; border-bottom: 1px solid var(--rule); }
+  .tabs span { padding-bottom: 7px; opacity: .7; }
+  .tabs .on { opacity: 1; border-bottom: 2px solid var(--ivory); }
+  .phead { display: flex; align-items: center; gap: 8px; }
+  .title { font-family: var(--head); font-weight: 700; font-size: 22px; }
+  .count { font-variant-numeric: tabular-nums; background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 0 9px; font-family: var(--head); font-weight: 700; font-size: 17px; line-height: 1.5; }
+  .sq { margin-left: auto; width: 40px; height: 40px; border-radius: var(--r); background: var(--ivory); color: var(--chestnut); display: grid; place-items: center; font-size: 22px; border: 1px solid var(--chestnut); }
+  .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid rgba(246,240,225,.4); border-radius: var(--r); color: rgba(246,240,225,.6); }
+  .filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .dd { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--r); border: 1px solid rgba(246,240,225,.5); white-space: nowrap; flex: none; font-size: 13px; }
+  .dd.set { background: var(--ivory); color: var(--chestnut); border-color: var(--ivory); font-weight: 600; }
+
+  /* an order card on the list */
+  .ocard { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 12px; display: grid; gap: 8px; }
+  .otop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .party { font-weight: 600; font-size: 15px; }
+  .amt { font-family: var(--head); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: var(--ivory-dim); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--chestnut); border-radius: 3px; }
+  .arrived { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .late { color: var(--amber); font-weight: 600; }
+
+  /* a sheet / form card on ivory */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 14px; display: grid; gap: 12px; }
+  .card h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .hd { display: flex; align-items: center; justify-content: space-between; }
+  .hd .icons2 { display: flex; gap: 2px; }
+  .ib { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r); font-size: 15px; }
+  .steps { display: flex; gap: 4px; }
+  .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--ivory-dim); }
+  .steps i.on { background: var(--chestnut); }
+  .chips2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bigchip { height: 64px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 18px; }
+  .bigchip.on { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); }
+  .frow { display: grid; grid-template-columns: minmax(0,1fr) 60%; align-items: center; gap: 8px; font-size: 13px; }
+  .box { min-height: 44px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); padding: 0 12px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-variant-numeric: tabular-nums; font-size: 15px; background: var(--ivory); }
+  .box.left { justify-content: flex-start; }
+  .box.ph { color: rgba(92,47,29,.45); }
+  .box.dark { background: var(--chestnut); color: var(--ivory); }
+  .box .rs { margin-right: auto; opacity: .6; }
+  .pick { min-height: 48px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+  .list { border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); overflow: hidden; }
+  .list div { padding: 10px 12px; border-bottom: 1px solid var(--ink-line); display: flex; justify-content: space-between; font-size: 13px; }
+  .list div:last-child { border-bottom: 0; }
+  .list small { color: var(--ink-soft); }
+  .rows { display: grid; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .rows div { display: flex; justify-content: space-between; }
+  .rows .tot { border-top: 1px solid var(--ink-line); padding-top: 6px; font-weight: 700; font-family: var(--head); font-size: 17px; }
+  .muted { color: var(--ink-soft); }
+  .btns { display: flex; gap: 8px; }
+  .btn { flex: 1; height: 46px; border-radius: var(--r); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 16px; border: 1px solid var(--chestnut); }
+  .btn.main { background: var(--chestnut); color: var(--ivory); }
+  .note { font-size: 12px; color: var(--ink-soft); }
+
+  /* items: option A — each item its own little card */
+  .item { border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.3); padding: 10px; display: grid; gap: 8px; }
+  .item .it { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+  .packchip { display: inline-block; background: var(--chestnut); color: var(--ivory); border-radius: 6px; font-size: 11px; padding: 1px 6px; margin-right: 6px; font-weight: 600; }
+  .mini { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+  .mini label { display: grid; gap: 3px; font-size: 11px; color: var(--ink-soft); }
+  .mini .box { min-height: 38px; font-size: 14px; }
+  .add { height: 44px; border-radius: var(--r); border: 1px dashed rgba(92,47,29,.5); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+  .line { font-size: 12px; display: flex; justify-content: space-between; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .line b { color: var(--chestnut); }
+
+  /* items: option B — one table-like list, the item being typed opened under it */
+  .tbl { border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.3); overflow: hidden; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tr { display: grid; grid-template-columns: minmax(0,1fr) 44px 74px; gap: 6px; padding: 9px 10px; border-bottom: 1px solid var(--ink-line); align-items: center; }
+  .tr.h { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); padding-block: 6px; }
+  .tr span:nth-child(n+2) { text-align: right; }
+  .tr.open { background: rgba(92,47,29,.06); }
+
+  /* a wide screen: header, sidebar, then the card (left) and the summary (right) */
+  .desk-wrap { overflow-x: auto; }
+  .desk { min-width: 900px; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+  .dbar { background: var(--ivory); color: var(--chestnut); height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
+  .dbody { display: grid; grid-template-columns: 170px minmax(0,1fr); min-height: 520px; }
+  .side { background: var(--ivory); color: var(--chestnut); padding: 14px 10px; display: grid; align-content: start; gap: 4px; font-size: 13px; }
+  .side span { padding: 8px 10px; border-radius: var(--r); }
+  .side .on { background: var(--chestnut); color: var(--ivory); }
+  .dpage { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 24px; padding: 22px 26px; align-items: start; }
+  .dcol { max-width: 520px; width: 100%; justify-self: end; }
+  .slines { display: grid; gap: 10px; font-size: 13px; }
+  .slines div { display: grid; gap: 1px; padding: 6px 8px; border-radius: 8px; }
+  .slines small { font-size: 11px; color: var(--ink-soft); }
+  .slines .cur { background: rgba(92,47,29,.07); }
+  .sbar { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 13px; }
+  .sbar b { font-family: var(--head); font-size: 17px; font-variant-numeric: tabular-nums; }
+
+  /* the opened order */
+  .irow { display: grid; gap: 4px; padding-block: 8px; border-bottom: 1px solid var(--ink-line); }
+  .irow:last-child { border-bottom: 0; }
+  .irow .t { display: flex; justify-content: space-between; font-weight: 600; font-size: 13px; }
+  .pill { font-size: 11px; font-weight: 600; border-radius: 6px; padding: 2px 7px; }
+  .pill.pend { background: rgba(181,71,8,.12); color: var(--amber); }
+  .pill.done { background: rgba(6,118,71,.12); color: var(--success); }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Purchase orders</h1>
+    <p>The Orders page with Purchase and Sale tabs, one order opened, and the new-order form card by card. For typing items there are two ways (A and B) to pick from. All figures are examples.</p>
+  </header>
+
+  <!-- the form on a wide screen: the card left, the summary right, as the payment -->
+  <section class="part">
+    <h2>New order on a wide screen</h2>
+    <p>The payment's frame: the card on its own on the left, the summary of what's filled in on the right. Each summary line goes back to its card. On a phone the same summary folds into a bar above the card, with the total.</p>
+    <div class="desk-wrap">
+      <div class="desk">
+        <div class="dbar"><span class="logo">TEJASWI</span><span class="icons"><span>EN</span><span>A</span></span></div>
+        <div class="dbody">
+          <div class="side"><span>Home</span><span>History</span><span>Stock</span><span class="on">Orders</span><span>Products</span><span>Entities</span><span>Accounts</span></div>
+          <div class="dpage">
+            <div class="dcol">
+              <div class="card">
+                <div class="hd"><span class="muted" style="font-size:13px">‹ Back</span><b style="font-family:var(--head);font-size:18px">Items</b><span style="width:40px"></span></div>
+                <div class="item">
+                  <div class="it"><span><span class="packchip">5 l</span>Gemini</span><span class="muted">✕</span></div>
+                  <div class="mini">
+                    <label>Quantity<span class="box">12</span></label>
+                    <label>Rate<span class="box"><span class="rs">₹</span>1,500</span></label>
+                    <label>Discount<span class="box ph"><span class="rs">₹</span>0</span></label>
+                  </div>
+                  <div class="line"><span>GST 5%</span><span>₹ 900</span><b>₹ 18,900</b></div>
+                </div>
+                <div class="item">
+                  <div class="it"><span><span class="packchip">25 kg</span>Aishwarya</span><span class="muted">✕</span></div>
+                  <div class="mini">
+                    <label>Quantity<span class="box">40</span></label>
+                    <label>Rate<span class="box"><span class="rs">₹</span>1,500</span></label>
+                    <label>Discount<span class="box"><span class="rs">₹</span>500</span></label>
+                  </div>
+                  <div class="line"><span>GST 0%</span><b>₹ 59,500</b></div>
+                </div>
+                <span class="add">+ Add item</span>
+                <div class="btns"><span class="btn main">Next</span></div>
+              </div>
+            </div>
+            <div class="dsum">
+              <div class="card">
+                <div class="hd"><h3>Summary</h3></div>
+                <b style="font-family:var(--head);font-size:24px;font-variant-numeric:tabular-nums">₹ 78,400</b>
+                <div class="slines">
+                  <div><small>Order for</small><span>Purchase</span></div>
+                  <div><small>Supplier</small><span>Durga Oil Mills</span></div>
+                  <div class="cur"><small>Items</small><span>Gemini 5 l × 12</span><span>Aishwarya 25 kg × 40</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="frame"><span class="label">Phone: the summary folded into a bar</span>
+        <div class="screen"><div class="appbar"><span class="logo">TEJASWI</span><span class="icons"><span>EN</span><span>A</span></span></div>
+          <div class="page">
+            <div class="sbar"><span>Summary</span><b>₹ 78,400 ▾</b></div>
+            <div class="card">
+              <div class="hd"><span class="muted" style="font-size:13px">‹ Back</span><b style="font-family:var(--head);font-size:18px">Items</b><span style="width:40px"></span></div>
+              <div class="item">
+                <div class="it"><span><span class="packchip">5 l</span>Gemini</span><span class="muted">✕</span></div>
+                <div class="mini">
+                  <label>Quantity<span class="box">12</span></label>
+                  <label>Rate<span class="box"><span class="rs">₹</span>1,500</span></label>
+                  <label>Discount<span class="box ph"><span class="rs">₹</span>0</span></label>
+                </div>
+                <div class="line"><span>GST 5%</span><span>₹ 900</span><b>₹ 18,900</b></div>
+              </div>
+              <span class="add">+ Add item</span>
+              <div class="btns"><span class="btn main">Next</span></div>
+            </div>
+          </div></div></div>
+    </div>
+  </section>
+
+  <!-- the list -->
+  <section class="part">
+    <h2>Orders list</h2>
+    <p>Pending first by default. The bar shows how much of the order has arrived; a date past its expected delivery turns amber.</p>
+    <div class="row">
+      <div class="frame"><span class="label">Orders · Purchase</span>
+        <div class="screen"><div class="appbar"><span class="logo">TEJASWI</span><span class="icons"><span>EN</span><span>A</span></span></div>
+          <div class="page">
+            <div class="tabs"><span class="on">Purchase</span><span>Sale</span></div>
+            <div class="phead"><span class="title">Orders</span><span class="count">3</span><span class="sq">+</span></div>
+            <div class="search">⌕ Search supplier or PO number</div>
+            <div class="filters"><span class="dd set">Pending ▾</span><span class="dd">All suppliers ▾</span></div>
+            <div class="ocard">
+              <div class="otop"><span class="party">Durga Oil Mills</span><span class="amt">₹ 18,000</span></div>
+              <div class="meta"><span>PO26110002</span><span>13 Nov</span><span>Expected 18 Nov</span></div>
+              <div class="bar"><i style="width:0%"></i></div>
+              <div class="arrived"><span>0 of 12 arrived</span><span>1 item</span></div>
+            </div>
+            <div class="ocard">
+              <div class="otop"><span class="party">Basaveshwara Agencies</span><span class="amt">₹ 1,52,400</span></div>
+              <div class="meta"><span>PO26110003</span><span>10 Nov</span><span class="late">Expected 12 Nov</span></div>
+              <div class="bar"><i style="width:60%"></i></div>
+              <div class="arrived"><span>60 of 100 arrived</span><span>2 items</span></div>
+            </div>
+            <div class="ocard">
+              <div class="otop"><span class="party">Ballari Sugar Agencies</span><span class="amt">₹ 48,600</span></div>
+              <div class="meta"><span>PO26110004</span><span>9 Nov</span><span>No date</span></div>
+              <div class="bar"><i style="width:0%"></i></div>
+              <div class="arrived"><span>0 of 30 arrived</span><span>1 item</span></div>
+            </div>
+          </div></div></div>
+
+      <!-- the order opened -->
+      <div class="frame"><span class="label">An order opened (a sheet)</span>
+        <div class="screen"><div class="page" style="padding:0">
+          <div class="card" style="border-radius:18px 18px 0 0; min-height:600px; align-content:start">
+            <div class="hd"><span><b style="font-family:var(--head);font-size:20px">PO26110003</b> <span class="pill pend">Pending</span></span><span class="icons2"><span class="ib">✎</span><span class="ib">⊘</span><span class="ib">✕</span></span></div>
+            <div class="rows">
+              <div><span class="muted">Supplier</span><span>Basaveshwara Agencies</span></div>
+              <div><span class="muted">Ordered</span><span>10 Nov 2026</span></div>
+              <div><span class="muted">Expected</span><span class="late">12 Nov 2026</span></div>
+            </div>
+            <h3>Items</h3>
+            <div>
+              <div class="irow"><div class="t"><span><span class="packchip">25 kg</span>Aishwarya</span><span>₹ 1,500</span></div><div class="bar"><i style="width:60%"></i></div><div class="line"><span><b>60 of 100 arrived</b></span><span>100 × ₹1,500</span></div></div>
+              <div class="irow"><div class="t"><span><span class="packchip">26 kg</span>Kks</span><span>₹ 1,768</span></div><div class="bar"><i style="width:0%"></i></div><div class="line"><span><b>0 of 2 arrived</b></span><span>2 × ₹1,768</span></div></div>
+            </div>
+            <h3>Amount</h3>
+            <div class="rows">
+              <div><span>Items</span><span>₹ 1,53,536</span></div>
+              <div><span>Order discount</span><span>− ₹ 1,136</span></div>
+              <div><span>CGST + SGST</span><span>₹ 0</span></div>
+              <div class="tot"><span>Total</span><span>₹ 1,52,400</span></div>
+            </div>
+            <h3>Deliveries</h3>
+            <div class="list"><div><span>PU26110007</span><small>11 Nov</small><span>60 bags</span></div></div>
+            <div class="btns"><span class="btn main">Receive</span></div>
+            <span class="note">Receive comes with the purchase: it opens a purchase filled from what's still to arrive.</span>
+          </div></div></div></div>
+    </div>
+  </section>
+
+  <!-- the form -->
+  <section class="part">
+    <h2>New order, card by card</h2>
+    <p>As the payment: one card at a time with Back and Next; a card with only chips moves on by itself. Supplier first, then items, then the amount, then details and Save.</p>
+    <div class="row">
+      <div class="frame"><span class="label">1 · Purchase or Sale</span>
+        <div class="screen"><div class="page">
+          <div class="card"><div class="steps"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+            <h3>Order for</h3>
+            <div class="chips2"><span class="bigchip on">Purchase</span><span class="bigchip">Sale</span></div>
+            <span class="note">Picked from the tab you came from; tapping moves on.</span></div>
+        </div></div></div>
+
+      <div class="frame"><span class="label">2 · Supplier</span>
+        <div class="screen"><div class="page">
+          <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+            <h3>Supplier</h3>
+            <div class="box left ph">⌕ Search supplier</div>
+            <div class="list">
+              <div><span>Basaveshwara Agencies</span><small>Ballari</small></div>
+              <div><span>Ballari Sugar Agencies</span><small>Ballari</small></div>
+              <div><span>Durga Oil Mills</span><small>Davangere</small></div>
+            </div>
+            <span class="note">Only parties marked as suppliers. Picking one moves on.</span></div>
+        </div></div></div>
+    </div>
+
+    <div class="row">
+      <div class="frame"><span class="label">3 · Items — option A: a card per item <span class="tag">My pick</span></span>
+        <div class="screen"><div class="page">
+          <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+            <div class="hd"><h3>Items</h3><span class="muted" style="font-size:12px">Durga Oil Mills</span></div>
+            <div class="item">
+              <div class="it"><span><span class="packchip">5 l</span>Gemini</span><span class="muted">✕</span></div>
+              <div class="mini">
+                <label>Quantity<span class="box">12</span></label>
+                <label>Rate<span class="box"><span class="rs">₹</span>1,500</span></label>
+                <label>Discount<span class="box ph"><span class="rs">₹</span>0</span></label>
+              </div>
+              <div class="line"><span>GST 5%</span><span>₹ 900</span><b>₹ 18,900</b></div>
+            </div>
+            <div class="item">
+              <div class="it"><span><span class="packchip">25 kg</span>Aishwarya</span><span class="muted">✕</span></div>
+              <div class="mini">
+                <label>Quantity<span class="box">40</span></label>
+                <label>Rate<span class="box"><span class="rs">₹</span>1,500</span></label>
+                <label>Discount<span class="box"><span class="rs">₹</span>500</span></label>
+              </div>
+              <div class="line"><span>GST 0%</span><b>₹ 59,500</b></div>
+            </div>
+            <span class="add">+ Add item</span>
+            <span class="note">+ Add item opens a pack-size search. Rate is before GST; a "with GST" switch on the rate lets you type the price with GST instead.</span>
+            <div class="btns"><span class="btn">Back</span><span class="btn main">Next</span></div></div>
+        </div></div></div>
+
+      <div class="frame"><span class="label">3 · Items — option B: one list, a row opens to edit</span>
+        <div class="screen"><div class="page">
+          <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+            <div class="hd"><h3>Items</h3><span class="muted" style="font-size:12px">Durga Oil Mills</span></div>
+            <div class="tbl">
+              <div class="tr h"><span>Item</span><span>Qty</span><span>Amount</span></div>
+              <div class="tr"><span><span class="packchip">5 l</span>Gemini</span><span>12</span><span>₹ 18,900</span></div>
+              <div class="tr open"><span><span class="packchip">25 kg</span>Aishwarya</span><span>40</span><span>₹ 59,500</span></div>
+            </div>
+            <div class="frow"><span>Quantity</span><span class="box">40</span></div>
+            <div class="frow"><span>Rate</span><span class="box"><span class="rs">₹</span>1,500</span></div>
+            <div class="frow"><span>Price + GST</span><span class="box dark"><span class="rs">₹</span>1,500</span></div>
+            <div class="frow"><span>Discount</span><span class="box"><span class="rs">₹</span>500</span></div>
+            <span class="add">+ Add item</span>
+            <div class="btns"><span class="btn">Back</span><span class="btn main">Next</span></div></div>
+        </div></div></div>
+    </div>
+
+    <div class="row">
+      <div class="frame"><span class="label">4 · Amount</span>
+        <div class="screen"><div class="page">
+          <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+            <h3>Amount</h3>
+            <div class="frow"><span>Order discount</span><span class="box"><span class="rs">₹</span>400</span></div>
+            <div class="rows">
+              <div><span>Items</span><span>₹ 77,500</span></div>
+              <div><span>Order discount</span><span>− ₹ 400</span></div>
+              <div><span>CGST + SGST</span><span>₹ 880.95</span></div>
+              <div class="tot"><span>Total</span><span>₹ 77,980.95</span></div>
+            </div>
+            <span class="note">The order discount is spread over the items before GST, so the total matches the bill.</span>
+            <div class="btns"><span class="btn">Back</span><span class="btn main">Next</span></div></div>
+        </div></div></div>
+
+      <div class="frame"><span class="label">5 · Details and Save</span>
+        <div class="screen"><div class="page">
+          <div class="card"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+            <h3>Details</h3>
+            <div class="frow"><span>Order date</span><span class="box">13 November 2026</span></div>
+            <div class="frow"><span>Expected</span><span class="box ph">Optional</span></div>
+            <div class="frow"><span>Remarks</span><span class="box ph">Optional</span></div>
+            <div class="btns"><span class="btn">Back</span><span class="btn main">Save order</span></div></div>
+        </div></div></div>
+
+      <div class="frame"><span class="label">Saved</span>
+        <div class="screen"><div class="page">
+          <div class="card" style="justify-items:center;text-align:center">
+            <span style="font-size:34px;color:var(--success)">✓</span>
+            <b style="font-family:var(--head);font-size:20px">Order saved</b>
+            <span class="box" style="justify-content:center;gap:10px">PO26110002 <span class="muted">⧉</span></span>
+            <div class="rows" style="width:100%">
+              <div><span class="muted">Supplier</span><span>Durga Oil Mills</span></div>
+              <div><span class="muted">Items</span><span>2</span></div>
+              <div><span class="muted">Total</span><span>₹ 77,980.95</span></div>
+            </div>
+            <div class="btns" style="width:100%"><span class="btn">New order</span><span class="btn main">Done</span></div></div>
+        </div></div></div>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,104 @@
+<title>Payment section separators</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+  /* layout: three phone-width copies of the payment's Amount card side by side (stacked on a phone), one per option */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --line: rgba(92, 47, 29, 0.16);
+    --tint: rgba(92, 47, 29, 0.06);
+    --soft: rgba(92, 47, 29, 0.6);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
+  .opt { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .opt > h2 { font: 700 18px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .opt > p { font-size: 12px; color: var(--ivory); opacity: 0.8; margin: 0; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+  .sec { display: flex; flex-direction: column; gap: 10px; }
+  .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .lab { font-size: 12px; font-weight: 600; }
+  .num { font-variant-numeric: tabular-nums; }
+  .amount {
+    border-radius: 10px; min-height: 44px; display: flex; align-items: center; padding: 0 12px;
+    font: 700 24px/1 var(--heading); box-shadow: 0 0 5px rgba(92, 47, 29, 0.35);
+    background: linear-gradient(to right, var(--success) 22%, transparent 52%); color: var(--chestnut);
+  }
+  .amount span { padding-top: 4px; background: linear-gradient(to right, var(--ivory) 34%, var(--chestnut) 44%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .left { font-size: 12px; font-weight: 600; text-align: right; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+  .kv b { font-weight: 600; }
+  .fold {
+    background: var(--tint); border-radius: 10px; box-shadow: 0 0 5px var(--line); padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 600;
+  }
+  .fold .a { font: 700 20px/1 var(--heading); padding-top: 3px; }
+  .add { min-height: 44px; border-radius: 10px; border: 1.5px dashed var(--soft); display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+
+  /* A: a thin line between sections */
+  .a-lines .sec + .sec { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+
+  /* B: each section a card of its own on the chestnut page */
+  .b-cards { background: none; padding: 0; gap: 10px; }
+  .b-cards .sec { background: var(--ivory); border-radius: 14px; padding: 16px; }
+
+  /* C: a chestnut heading band on top of each section */
+  .c-bands { padding: 0; overflow: hidden; }
+  .c-bands .sec { padding: 0 16px 16px; }
+  .c-bands .eyebrow {
+    margin: 0 -16px 4px; padding: 8px 16px; background: var(--tint); opacity: 1; color: var(--chestnut);
+    border-top: 1px solid var(--line);
+  }
+  .c-bands .sec:first-child .eyebrow { border-top: 0; }
+</style>
+
+<div class="row">
+  <div class="opt">
+    <h2>A. A thin line between sections</h2>
+    <p>One card as now; a faint rule and more air between Amount, Breakup and Breakdown.</p>
+    <div class="card a-lines" data-fill></div>
+  </div>
+  <div class="opt">
+    <h2>B. Each section its own card</h2>
+    <p>Three ivory cards with the chestnut page showing between them. The strongest split.</p>
+    <div class="card b-cards" data-fill></div>
+  </div>
+  <div class="opt">
+    <h2>C. A heading band on each section</h2>
+    <p>One card; each section starts with a tinted band carrying its name, edge to edge.</p>
+    <div class="card c-bands" data-fill></div>
+  </div>
+</div>
+
+<template id="body">
+  <div class="sec">
+    <span class="eyebrow">Amount</span>
+    <div class="amount num"><span>₹50,000</span></div>
+    <span class="left num">Left ₹31,500</span>
+  </div>
+  <div class="sec">
+    <span class="eyebrow">Breakup</span>
+    <div class="kv num"><span>Amount</span><b>₹50,000</b></div>
+    <div class="kv num"><span>TDS 0.1%</span><b>₹50</b></div>
+    <div class="kv num"><span>Total</span><b>₹50,050</b></div>
+  </div>
+  <div class="sec">
+    <span class="eyebrow">Breakdown</span>
+    <div class="fold"><span>HDFC Bank ••4821</span><span class="a num">₹18,500</span></div>
+    <div class="add">+ Another account</div>
+  </div>
+</template>
+<script>
+  const body = document.getElementById("body");
+  document.querySelectorAll("[data-fill]").forEach((el) => el.appendChild(body.content.cloneNode(true)));
+</script>

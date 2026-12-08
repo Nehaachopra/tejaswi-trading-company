@@ -1,0 +1,120 @@
+<title>Payment breakup options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: one row per option; each shows the same rent payment's Amount card on the app's ivory card, so only the
+     way the breakup is grouped differs. Single look on purpose: the app's chestnut page and ivory cards. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --shadow: rgba(92, 47, 29, 0.4);
+    --line: rgba(92, 47, 29, 0.18);
+    --tint: rgba(92, 47, 29, 0.06);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .lede { margin: 6px 0 0; font-size: 14px; opacity: .85; max-width: 70ch; line-height: 1.5; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 20px; align-items: start; }
+  .option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .tag b { font-family: var(--head); font-size: 21px; }
+  .pick { font-size: 12px; font-weight: 700; background: var(--green); color: #fff; padding: 3px 8px; border-radius: 5px; }
+  .why { margin: 0; font-size: 13px; line-height: 1.5; opacity: .9; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; font-variant-numeric: tabular-nums; }
+  .row .v { font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .row small { display: block; font-size: 12px; opacity: .65; font-weight: 400; }
+  .box { width: 60%; min-height: 44px; border-radius: 10px; box-shadow: 0 0 5px 0 var(--shadow); display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; font-size: 16px; }
+  .fill { width: 60%; min-height: 48px; border-radius: 10px; background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; font-family: var(--head); font-weight: 700; font-size: 20px; }
+  .minus { color: var(--chestnut); }
+  .sum { border-top: 1px solid var(--line); padding-top: 8px; }
+  .big { font-family: var(--head); font-weight: 700; font-size: 20px; }
+  .group { display: flex; flex-direction: column; gap: 4px; border-radius: 10px; padding: 8px 12px; background: var(--tint); }
+  .group h4 { margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+  .label-strong { font-weight: 700; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .who { border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .who.payee { background: var(--chestnut); color: var(--ivory); }
+  .who.gov { box-shadow: 0 0 5px 0 rgba(92,47,29,.3); }
+  .who .k { font-size: 12px; opacity: .8; }
+  .who .n { font-family: var(--head); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .who .p { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
+  .note { font-size: 12px; opacity: .7; }
+</style>
+
+<div class="page">
+  <header>
+    <h1>Payment breakup</h1>
+    <p class="lede">Rent to Mahesh: bill ₹60,000, TDS 10% taken out, reverse-charge GST 18% paid by us on top. Today all of it sits in one list, so To pay and Total read like two answers to the same sum.</p>
+  </header>
+
+  <div class="options">
+    <section class="option">
+      <div class="tag"><b>A · Two sums</b></div>
+      <p class="why">Each sum gets its own little group with its own result: what goes to Mahesh, then what it costs us.</p>
+      <div class="card">
+        <div class="row"><span>Months <span style="color:#b42318">*</span></span><span class="box">1</span></div>
+        <div class="group">
+          <h4>To Mahesh</h4>
+          <div class="row"><span>Bill amount</span><span class="v">₹60,000</span></div>
+          <div class="row"><span>TDS 10%</span><span class="v">− ₹6,000</span></div>
+          <div class="row sum"><span class="label-strong">To pay</span><span class="fill">₹54,000</span></div>
+        </div>
+        <div class="group">
+          <h4>Cost to us</h4>
+          <div class="row"><span>Bill amount</span><span class="v">₹60,000</span></div>
+          <div class="row"><span>Reverse charge GST 18%</span><span class="v">+ ₹10,800</span></div>
+          <div class="row sum"><span class="label-strong">Total</span><span class="v big">₹70,800</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="option">
+      <div class="tag"><b>B · Who gets what</b><span class="pick">Recommended</span></div>
+      <p class="why">The bill, then split by who receives the money. Total is simply the two added up, so nothing reads twice.</p>
+      <div class="card">
+        <div class="row"><span>Months <span style="color:#b42318">*</span></span><span class="box">1</span></div>
+        <div class="row"><span>Bill amount</span><span class="v">₹60,000</span></div>
+        <div class="split">
+          <div class="who payee">
+            <span class="k">To pay Mahesh</span>
+            <span class="n">₹54,000</span>
+            <span class="p">Bill − TDS ₹6,000</span>
+          </div>
+          <div class="who gov">
+            <span class="k">To the government</span>
+            <span class="n">₹16,800</span>
+            <span class="p">TDS ₹6,000 + RCM ₹10,800</span>
+          </div>
+        </div>
+        <div class="row sum"><span class="label-strong">Total</span><span class="v big">₹70,800</span></div>
+        <span class="note">Only the ₹54,000 leaves cash or the bank now; the ₹16,800 is paid with the month's returns.</span>
+      </div>
+    </section>
+
+    <section class="option">
+      <div class="tag"><b>C · To pay only, cost apart</b></div>
+      <p class="why">The card answers one question, how much to hand over. The reverse-charge GST and the total sit in a quieter line under it.</p>
+      <div class="card">
+        <div class="row"><span>Months <span style="color:#b42318">*</span></span><span class="box">1</span></div>
+        <div class="row"><span>Bill amount</span><span class="v">₹60,000</span></div>
+        <div class="row"><span>TDS 10%</span><span class="v">− ₹6,000</span></div>
+        <div class="row sum"><span class="label-strong">To pay</span><span class="fill">₹54,000</span></div>
+        <div class="row" style="opacity:.75"><span>+ Reverse charge GST 18% ₹10,800, paid by us</span></div>
+        <div class="row" style="opacity:.75"><span>Total cost</span><span class="v">₹70,800</span></div>
+      </div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Supplier Share</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* tokens: the TTC chestnut + ivory palette (one theme, as the app) */
+  :root {
+    --chestnut: #5C2F1D; --ivory: #F6F0E1; --line: rgba(92,47,29,.15); --rule: rgba(246,240,225,.24);
+    --success: #2E7D32; --danger: #B42318;
+    --head: "Baloo Tamma 2", Georgia, serif; --body: "Inter", system-ui, sans-serif; --r: 10px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chestnut: #5C2F1D; } }
+  :root[data-theme="dark"] { --chestnut: #5C2F1D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px; padding: 28px 16px 64px; }
+  .wrap { max-width: 1260px; margin: 0 auto; display: grid; gap: 22px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .opts { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .opt { width: 100%; max-width: 390px; display: grid; gap: 8px; }
+  .opt h2 { font-family: var(--head); font-size: 20px; margin: 0; }
+  .screen { border: 1px solid var(--rule); border-radius: 22px; padding: 12px; display: grid; gap: 10px; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+  .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+
+  /* supplier card */
+  .search { min-height: 44px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); display: flex; align-items: center; gap: 8px; padding: 0 12px; opacity: .9; }
+  .pick { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 1px; }
+  .pick b { font-family: var(--head); font-size: 16px; }
+  .pick span { font-size: 12px; opacity: .7; }
+  .newbtn { min-height: 44px; border: 1px dashed rgba(92,47,29,.5); border-radius: var(--r); background: none; color: inherit; font: 600 14px var(--body); width: 100%; }
+  .box { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: grid; gap: 12px; background: rgba(92,47,29,.03); }
+  .row { display: grid; grid-template-columns: minmax(0,1fr) 62%; gap: 12px; align-items: center; font-size: 14px; }
+  .star { color: var(--danger); }
+  .field { min-height: 44px; border-radius: var(--r); background: var(--ivory); box-shadow: 0 0 5px rgba(92,47,29,.4); display: flex; align-items: center; padding: 0 12px; font-size: 16px; }
+  .field.ph { color: rgba(92,47,29,.5); }
+  .main { min-height: 48px; border: 0; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font: 700 18px var(--head); width: 100%; }
+  .muted { font-size: 12px; opacity: .7; }
+
+  /* details card: order date as text */
+  .drow { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); }
+  .drow:last-child { border-bottom: 0; }
+
+  /* done page */
+  .done { text-align: center; justify-items: center; }
+  .tick { width: 72px; height: 72px; border-radius: 50%; background: rgba(46,125,50,.15); display: grid; place-items: center; color: var(--success); font-size: 38px; font-weight: 800; }
+  .rows { width: 100%; border: 1px solid rgba(92,47,29,.25); border-radius: var(--r); padding: 0 14px; text-align: left; }
+  .rows p { display: flex; justify-content: space-between; margin: 0; padding: 11px 0; border-top: 1px solid var(--line); }
+  .rows p:first-child { border-top: 0; }
+  .btns { width: 100%; display: grid; gap: 8px; }
+  .wa { min-height: 44px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); background: none; color: var(--chestnut); font: 700 14px var(--body); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .solid { min-height: 44px; border-radius: var(--r); border: 0; background: var(--chestnut); color: var(--ivory); font: 600 14px var(--body); }
+  .ghost { min-height: 44px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); background: none; color: var(--chestnut); font: 600 14px var(--body); }
+
+  /* the supplier's copy */
+  .doc { background: #fff; color: #2a160d; border-radius: 12px; padding: 18px; display: grid; gap: 14px; font-size: 13px; }
+  .doc .co { display: grid; gap: 2px; border-bottom: 2px solid var(--chestnut); padding-bottom: 10px; }
+  .doc .co b { font-family: var(--head); font-size: 20px; color: var(--chestnut); }
+  .doc .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .doc .meta div { display: grid; gap: 2px; }
+  .doc .k { font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .06em; }
+  .doc table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .doc th { text-align: left; font-size: 11px; opacity: .7; font-weight: 600; padding: 6px 4px; border-bottom: 1px solid #ddd; }
+  .doc td { padding: 8px 4px; border-bottom: 1px solid #eee; vertical-align: top; }
+  .doc .r { text-align: right; }
+  .doc .sum p { display: flex; justify-content: space-between; margin: 4px 0; }
+  .doc .sum .t { font-family: var(--head); font-size: 18px; font-weight: 800; border-top: 1px solid #ddd; padding-top: 6px; }
+  .dl { min-height: 44px; border-radius: var(--r); border: 0; background: var(--ivory); color: var(--chestnut); font: 600 14px var(--body); }
+  .bubble { background: #dcf8c6; color: #111; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; }
+
+  /* the order, as the payment voucher */
+  .po { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); padding: 16px; font-size: 13px; }
+  .potitle { text-align: center; font-family: var(--head); font-size: 22px; font-weight: 700; margin: 0 0 8px; }
+  .pob { border: 1px solid rgba(92,47,29,.4); }
+  .po .band { background: var(--chestnut); color: var(--ivory); font-family: var(--head); font-weight: 700; font-size: 15px; margin: 0; padding: 6px 8px; }
+  .po .c { padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; margin: 0; }
+  .po .col { display: flex; flex-direction: column; }
+  .po .br { border-right: 1px solid rgba(92,47,29,.4); }
+  .po .bb { border-bottom: 1px solid rgba(92,47,29,.4); }
+  .po .bt { border-top: 1px solid rgba(92,47,29,.4); }
+  .po .g2 { display: grid; grid-template-columns: 1fr 1.5fr; }
+  .po .g2w { display: grid; grid-template-columns: 11rem 1fr; }
+  .po .det { display: grid; grid-template-columns: auto 1fr auto 1fr; align-content: start; }
+  .po .det span { padding: 6px 8px; border-bottom: 1px solid rgba(92,47,29,.4); border-right: 1px solid rgba(92,47,29,.4); }
+  .po .det span:nth-child(4n) { border-right: 0; }
+  .po table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .po th, .po td { padding: 6px 8px; text-align: left; vertical-align: top; }
+  .po .r { text-align: right; }
+  .po .strip { display: flex; }
+  .po .strip p { flex: 1; margin: 0; padding: 6px 8px; display: flex; flex-direction: column; }
+  .po .strip span { font-size: 11px; }
+  .po .strip b { font-family: var(--head); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .po .strip .tot { background: var(--chestnut); color: var(--ivory); }
+  @media (max-width: 640px) {
+    .po .g2, .po .g2w { grid-template-columns: 1fr; }
+    .po .det { grid-template-columns: auto 1fr; }
+    .po .det span:nth-child(2n) { border-right: 0; }
+    .po .br { border-right: 0; }
+    .po .strip { flex-wrap: wrap; }
+    .po .strip p { flex: 1 1 33%; }
+    .po .strip .tot { flex-basis: 100%; }
+  }
+
+  /* the breakup: column lines only, left of the labels and between label and amount; no row lines */
+  .po .sumbox { display: grid; justify-content: end; }
+  .po .sumbox p { margin: 0; display: grid; grid-template-columns: 10rem 9rem; text-align: right; border-left: 1px solid rgba(92,47,29,.4); }
+  .po .sumbox p span, .po .sumbox p b { padding: 6px 8px; }
+  .po .sumbox p span { border-right: 1px solid rgba(92,47,29,.4); }
+  .po .sumbox .amt span { border-right-color: rgba(246,240,225,.35); }
+  .po .sumbox b { font-variant-numeric: tabular-nums; }
+  .po .sumbox .amt { background: var(--chestnut); color: var(--ivory); font-family: var(--head); font-size: 16px; }
+  @media (max-width: 640px) { .po .sumbox { justify-content: stretch; } .po .sumbox p { grid-template-columns: 1fr 9rem; border-left: 0; } }
+
+  .numrow { width: 100%; display: flex; gap: 12px; align-items: stretch; }
+  @media (max-width: 480px) { .numrow { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>New supplier and sharing an order</h1>
+  <div class="opts">
+
+    <div class="opt">
+      <h2>1. Supplier card: a new one</h2>
+      <div class="screen">
+        <div class="card">
+          <div class="search">🔍 <span class="muted">Search supplier</span></div>
+          <div class="pick"><b>SRT</b><span>Sri Ramswamy Traders</span><span>Mysuru</span></div>
+          <button class="newbtn">+ New supplier</button>
+          <div class="box">
+            <div class="row"><span>Phone<span class="star">*</span></span><span class="field">98450 12345</span></div>
+            <div class="row"><span>Full name<span class="star">*</span></span><span class="field">Lakshmi Rice Mill</span></div>
+          </div>
+          <div class="box">
+            <div class="row"><span>City<span class="star">*</span></span><span class="field">Mandya</span></div>
+            <div class="row"><span>PIN code<span class="star">*</span></span><span class="field">571401</span></div>
+            <div class="row"><span>State<span class="star">*</span></span><span class="field" style="justify-content:space-between">Karnataka <span style="opacity:.6">▾</span></span></div>
+            <div class="row"><span>District<span class="star">*</span></span><span class="field" style="justify-content:space-between">Mandya <span style="opacity:.6">▾</span></span></div>
+            <div class="row"><span>Address line 1 (optional)</span><span class="field">4th Cross, Industrial Area</span></div>
+            <div class="row"><span>Landmark (optional)</span><span class="field ph">Near bus stand</span></div>
+            <div class="row"><span>GSTIN (optional)</span><span class="field ph">29ABCDE1234F1Z5</span></div>
+          </div>
+          <button class="main">Next →</button>
+        </div>
+      </div>
+      <p class="muted">The same fields as a new supplier in Payment, built from the same component: phone first (a phone already saved shows who it is), then the full name, then the address. City fills in the PIN, state and district, and PIN fills in the others; State and District are dropdowns. Optional fields say so in the label. No short name is asked.</p>
+    </div>
+
+    <div class="opt">
+      <h2>2. Saved order</h2>
+      <div class="screen">
+        <div class="card done">
+          <div class="tick">✓</div>
+          <b style="font-family:var(--head);font-size:22px">Order saved</b>
+          <div class="numrow">
+            <div class="rows" style="flex:1"><p><span>Order number</span><b style="font-family:var(--head);font-size:18px">PO26110012 <span style="opacity:.6;font-size:13px">⧉</span></b></p></div>
+            <button class="ghost" style="padding:0 16px">🗎 View order</button>
+          </div>
+          <div class="rows">
+            <p><span>Supplier</span><b>Lakshmi Rice Mill</b></p>
+            <p><span>Items</span><b>2</b></p>
+            <p><span>Amount</span><b style="font-family:var(--head);font-size:18px">₹ 27,000</b></p>
+          </div>
+          <div class="btns">
+            <button class="solid" style="display:flex;align-items:center;justify-content:center;gap:8px">Share order to supplier <svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.9-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.2Z"/></svg></button>
+          </div>
+        </div>
+        <div class="bubble">Purchase order PO26110012 from Tejaswi Trading Company for ₹ 27,000. Open it here: https://…/order/shared/…</div>
+      </div>
+      <p class="muted">As on the payment success page: the order number with Copy, and View order beside it (under it on a phone). Then one action, Share order to supplier, which opens WhatsApp on their number with the message and link ready to send.</p>
+    </div>
+
+    <div class="opt" style="max-width:820px">
+      <h2>3. The order, laid out like the payment voucher</h2>
+      <div class="screen">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span>← Back</span>
+          <span style="display:flex;gap:8px"><button class="dl" style="padding:0 14px;display:flex;align-items:center;gap:6px">Share on <svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.9-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.6-.1 1.2Z"/></svg></button><button class="dl" style="padding:0 14px">Download</button></span>
+        </div>
+        <article class="po">
+          <p class="potitle">Purchase Order</p>
+          <div class="pob">
+            <div class="g2">
+              <div class="col br bb">
+                <p class="band">Tejaswi Trading Company</p>
+                <div class="c"><span>12, APMC Yard, Mysuru - 570001</span><span>☎ 0821 2345678</span><span>✉ accounts@ttc.in</span><span>State: Karnataka Code: 29</span><span>GSTIN : 29ABCDE1234F1Z5</span><span>FSSAI No : 11223344556677</span></div>
+                <p class="c bt" style="margin-top:auto;font-weight:600">Subject to Mysuru jurisdiction</p>
+              </div>
+              <div class="det bb">
+                <span>Order No.</span><span><b>PO26110012</b></span><span>Dated</span><span>13-11-2026</span>
+                <span>Expected by</span><span>20-11-2026</span><span>Ordered by</span><span>Neha</span>
+              </div>
+            </div>
+            <div class="g2 bb">
+              <div class="col br">
+                <p class="band">To: Lakshmi Rice Mill</p>
+                <div class="c"><span>⚑ 4th Cross, Industrial Area, Mandya - 571401</span><span>State: Karnataka Code: 29</span><span>☎ +91 98450 12345</span></div>
+              </div>
+              <div class="c"><b>Remarks:</b><span>Deliver before noon.</span></div>
+            </div>
+            <div style="overflow-x:auto">
+            <table style="min-width:640px">
+              <tr class="bb"><th class="br" style="width:36px">Sl</th><th class="br">Particulars</th><th class="br r">Price before GST</th><th class="br r">GST %</th><th class="br r">GST</th><th class="br r">Price after GST</th><th class="br r">Qty</th><th class="r">Total</th></tr>
+              <tr><td class="br">1</td><td class="br">Aishwarya Jeera 25 kg</td><td class="br r">1,238.10</td><td class="br r">5%</td><td class="br r">61.90</td><td class="br r">1,300.00</td><td class="br r">20</td><td class="r">26,000.00</td></tr>
+              <tr><td class="br">2</td><td class="br">Gemini Oil 5 l</td><td class="br r">1,238.10</td><td class="br r">5%</td><td class="br r">61.90</td><td class="br r">1,300.00</td><td class="br r">1</td><td class="r">1,300.00</td></tr>
+              <tr><td class="br" style="height:56px"></td><td class="br"></td><td class="br"></td><td class="br"></td><td class="br"></td><td class="br"></td><td class="br"></td><td></td></tr>
+              <tr class="bt" style="font-weight:700"><td class="br"></td><td class="br">Total</td><td class="br"></td><td class="br"></td><td class="br r">1,300.00</td><td class="br"></td><td class="br r">21</td><td class="r">27,300.00</td></tr>
+            </table>
+            </div>
+            <div class="sumbox bt">
+              <p><span>Total</span><b>₹27,300.00</b></p>
+              <p><span>Less: Discount</span><b>− ₹300.00</b></p>
+              <p class="amt"><span>Amount</span><b>₹27,000.00</b></p>
+            </div>
+            <div class="g2w bt"><span class="c br" style="font-weight:600">Amount in words</span><span class="c">Twenty Seven Thousand Rupees Only</span></div>
+          </div>
+          <p style="font-weight:600;margin:8px 0 0">This is a computer generated order.</p>
+          <div style="display:flex;justify-content:space-between;margin-top:40px"><span>Ordered by: Neha</span><b>Authorised signatory</b></div>
+        </article>
+      </div>
+      <p class="muted">The same frame as the payment voucher: the title, our details beside the order's, then To the supplier with remarks beside it, the items, each item with its price before GST, GST %, GST, price after GST, quantity and total, a Total row adding up GST and Total, then the discount taken off that Total to give the Amount (chestnut), and the amount in words under it. On the supplier's link only Download shows, with no Back and no Share.</p>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

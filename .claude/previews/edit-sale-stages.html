@@ -1,0 +1,222 @@
+<title>Edit sale stages</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the edit sale form as the sale's frame: progress bar, the stage card on the left, the summary on the right
+     (a bar above on a phone). Three stages, Cart → Payment → Details, switched by Back / Next like the real form */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --photo: #ede3d0;
+    --line: rgba(92, 47, 29, 0.15);
+    --edge: rgba(92, 47, 29, 0.3);
+    --soft: rgba(246, 240, 225, 0.75);
+    --success: #067647;
+    --danger: #b42318;
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 20px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .num { font-variant-numeric: tabular-nums; }
+  .page { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+  /* switch between computer and phone width */
+  .view { display: flex; gap: 8px; }
+  .view button { min-height: 36px; padding: 0 14px; border-radius: var(--r); border: 1px solid rgba(246,240,225,.35); background: none; color: var(--ivory); font: 600 13px var(--text); cursor: pointer; }
+  .view button[aria-pressed="true"] { background: var(--ivory); color: var(--chestnut); border-color: var(--ivory); }
+  .frame { margin: 0 auto; width: 100%; transition: max-width .25s; }
+  .frame.phone { max-width: 390px; }
+
+  /* top: the sale's ID and the stage dots */
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .head b { font: 700 20px/1 var(--heading); }
+  .bar { height: 6px; border-radius: 99px; background: rgba(246,240,225,.2); overflow: hidden; margin-bottom: 14px; }
+  .bar i { display: block; height: 100%; background: #3fb37f; border-radius: 99px; transition: width .3s; }
+
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  .phone .body { grid-template-columns: minmax(0, 1fr); }
+  .phone .aside { order: -1; }
+  @media (max-width: 760px) { .body { grid-template-columns: minmax(0, 1fr); } .aside { order: -1; } }
+
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card h2 { margin: 0; font: 700 22px/1.1 var(--heading); }
+
+  /* stage 1: cart cards left, breakup right */
+  .cart { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .phone .cart { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  @media (max-width: 620px) { .cart { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .item { border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .chip { display: inline-flex; align-items: center; align-self: flex-start; min-height: 28px; padding: 0 10px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .name { margin: 0; font: 700 16px/1.3 var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat { margin: 0; font-size: 12px; opacity: .7; }
+  .photo { height: 84px; border-radius: 8px; background: var(--photo); display: grid; place-items: center; font: 700 22px var(--heading); opacity: .8; }
+  .rows { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .rows p { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; }
+  .rows b { font-size: 14px; }
+  .was { font-size: 11px; opacity: .65; text-decoration: line-through; text-align: right; margin: -2px 0 0; }
+
+  /* the price box on a card: the one thing typed in this stage */
+  .money { position: relative; display: block; }
+  .money::before { content: "₹"; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-weight: 600; font-size: 14px; }
+  .box { width: 100%; min-height: 40px; border: 0; border-radius: var(--r); background: #fffaf0; box-shadow: 0 1px 4px rgba(92,47,29,.18), 0 0 0 1px rgba(92,47,29,.06); color: var(--chestnut); font: 700 16px var(--heading); text-align: right; padding: 4px 10px 0 24px; font-variant-numeric: tabular-nums; }
+  .box:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 1px; }
+  .rows .money { width: 58%; }
+
+  .sums { display: flex; flex-direction: column; gap: 14px; }
+  .fig { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+  .fig b { font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .tot { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--edge); padding-top: 10px; font-size: 14px; font-weight: 600; }
+  .tot span:last-child { width: 60%; min-height: 54px; display: flex; align-items: center; justify-content: flex-end; padding: 4px 16px 0; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font: 700 24px/1 var(--heading); }
+
+  /* stage 2: the payment breakup, as today */
+  .breakup { display: flex; flex-direction: column; gap: 12px; max-width: 460px; }
+  .fig.strong { border-top: 1px solid var(--edge); padding-top: 8px; font-weight: 600; }
+  .fig.strong b { font-weight: 700; }
+  .fold { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 4px; border-radius: var(--r); vertical-align: middle; }
+  .left { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); padding: 8px 12px; }
+  .left span { font-size: 14px; font-weight: 600; }
+  .left b { font: 700 18px/1 var(--heading); padding-top: 3px; }
+
+  /* stage 3: the date */
+  .field { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
+  .field label { font-size: 14px; font-weight: 600; }
+  .date { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; border-radius: var(--r); background: #fffaf0; box-shadow: 0 1px 4px rgba(92,47,29,.18), 0 0 0 1px rgba(92,47,29,.06); font-size: 16px; font-weight: 600; }
+
+  /* Back / Next under the stage */
+  .actions { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .btn { min-height: 44px; padding: 0 20px; border-radius: var(--r); font: 700 16px var(--heading); cursor: pointer; padding-top: 3px; }
+  .ghost { background: none; border: 1px solid var(--edge); color: var(--chestnut); }
+  .main { background: var(--chestnut); border: 0; color: var(--ivory); margin-left: auto; }
+  .phone .actions { flex-direction: column-reverse; }
+  .phone .btn { width: 100%; }
+  @media (max-width: 640px) { .actions { flex-direction: column-reverse; } .btn { width: 100%; } }
+  .btn:focus-visible, .view button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+  .card .btn:focus-visible { outline-color: var(--chestnut); }
+
+  /* the summary: same lines as a sale */
+  .aside { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .aside h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .6; }
+  .sline { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .sline:last-child { border-bottom: 0; padding-bottom: 0; }
+  .prod { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 13px; }
+  .prod i { width: 32px; height: 32px; border-radius: 6px; background: var(--photo); display: grid; place-items: center; font: 700 12px var(--heading); font-style: normal; }
+  .prod span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod em { font-style: normal; opacity: .6; }
+  .prod b { font-weight: 600; }
+  .sval { font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+  .phone .aside .sline:not(.keep) { display: none; }
+
+  .stage { display: none; }
+  .stage.on { display: flex; }
+  @media (prefers-reduced-motion: reduce) { .frame, .bar i { transition: none; } }
+</style>
+
+<main class="page">
+  <h1 class="sr">Edit sale</h1>
+  <div class="view" role="group" aria-label="Width">
+    <button id="w-pc" type="button" aria-pressed="true">Computer</button>
+    <button id="w-ph" type="button" aria-pressed="false">Phone</button>
+  </div>
+
+  <div class="frame" id="frame">
+    <div class="head"><b class="num">SA26110012</b></div>
+    <div class="bar" aria-hidden="true"><i id="bar" style="width:33%"></i></div>
+
+    <div class="body">
+      <!-- the stages -->
+      <section class="card stage on" data-s="0" aria-label="Cart">
+        <h2>Cart</h2>
+        <div class="cart">
+          <div class="tiles">
+            <div class="item">
+              <span class="chip">1 ltr × 10</span>
+              <div><p class="name">Gold Drop Sunflower Oil</p><p class="cat">Oil | Sunflower</p></div>
+              <div class="photo">GD</div>
+              <div class="rows num">
+                <p><span>Price</span><span class="money"><input id="p1" class="box" value="1,280" inputmode="decimal" aria-label="Price"></span></p>
+                <p class="was">₹1,250</p>
+                <p><span>Quantity</span><b>20</b></p>
+              </div>
+            </div>
+            <div class="item">
+              <span class="chip">25 kg</span>
+              <div><p class="name">Toor Dal Premium</p><p class="cat">Pulses | Toor</p></div>
+              <div class="photo">TD</div>
+              <div class="rows num">
+                <p><span>Price</span><span class="money"><input id="p2" class="box" value="3,400" inputmode="decimal" aria-label="Price"></span></p>
+                <p><span>Quantity</span><b>4</b></p>
+              </div>
+            </div>
+          </div>
+          <div class="sums num">
+            <div class="fig"><span>Items</span><b>2</b></div>
+            <div class="fig"><span>Amount</span><b>₹39,200</b></div>
+            <div class="fig"><span>Discount</span><b>₹200</b></div>
+            <div class="fig"><span>Freight charges</span><b>₹500</b></div>
+            <div class="tot"><span>Total</span><span>₹39,500</span></div>
+          </div>
+        </div>
+        <div class="actions"><button class="btn main" type="button" data-go="1">Next</button></div>
+      </section>
+
+      <section class="card stage" data-s="1" aria-label="Payment">
+        <h2>Payment</h2>
+        <div class="breakup num">
+          <div class="fig"><span>Old due</span><b>₹6,000</b></div>
+          <div class="fig"><span>This bill</span><b>₹39,500</b></div>
+          <div class="fig strong"><span>Due</span><b>₹45,500</b></div>
+          <div class="fig"><span>Original sale received<span class="fold" aria-hidden="true">⌄</span></span><b>− ₹20,000</b></div>
+          <div class="left"><span>Due left</span><b>₹25,500</b></div>
+        </div>
+        <div class="actions"><button class="btn ghost" type="button" data-go="0">Back</button><button class="btn main" type="button" data-go="2">Next</button></div>
+      </section>
+
+      <section class="card stage" data-s="2" aria-label="Details">
+        <h2>Details</h2>
+        <div class="field">
+          <label for="d">Date</label>
+          <div class="date" id="d" tabindex="0"><span>18 Nov 2026</span><span aria-hidden="true">▾</span></div>
+        </div>
+        <div class="actions"><button class="btn ghost" type="button" data-go="1">Back</button><button class="btn main" type="button">Save changes</button></div>
+      </section>
+
+      <!-- the summary, same as a sale's -->
+      <aside class="aside num" aria-label="Summary">
+        <div class="sline keep">
+          <h3>Products</h3>
+          <div class="prod"><i>GD</i><span>Gold Drop Sunflower Oil 1 ltr × 10</span><em>×20</em><b>₹25,600</b></div>
+          <div class="prod"><i>TD</i><span>Toor Dal Premium 25 kg</span><em>×4</em><b>₹13,600</b></div>
+        </div>
+        <div class="sline"><h3>Customer</h3><div class="sval"><span>Sri Lakshmi Stores, Hiriyur</span></div></div>
+        <div class="sline"><h3>Payment</h3><div class="sval"><span>Credit</span><span>30 days</span></div></div>
+        <div class="sline"><h3>Date</h3><div class="sval"><span>18 Nov 2026</span></div></div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<script>
+  // Back / Next between the three stages, and the bar
+  const stages = [...document.querySelectorAll(".stage")];
+  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    const n = Number(b.dataset.go);
+    stages.forEach((s, i) => s.classList.toggle("on", i === n));
+    document.getElementById("bar").style.width = `${((n + 1) / 3) * 100}%`;
+  }));
+  // computer or phone width
+  const frame = document.getElementById("frame");
+  const pc = document.getElementById("w-pc"), ph = document.getElementById("w-ph");
+  const setW = (phone) => { frame.classList.toggle("phone", phone); pc.setAttribute("aria-pressed", String(!phone)); ph.setAttribute("aria-pressed", String(phone)); };
+  pc.addEventListener("click", () => setW(false));
+  ph.addEventListener("click", () => setW(true));
+</script>

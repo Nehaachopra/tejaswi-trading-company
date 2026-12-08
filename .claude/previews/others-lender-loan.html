@@ -1,0 +1,186 @@
+<title>Others lender loan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: the Others form's Debit/Credit card, a lender picked and its loan right under it
+   IDEA the real stage card, live: kind first, then the account list, then the loan
+   PICTURE the card itself
+   COLOUR chestnut page, ivory card, chestnut chips when on
+   TYPE Baloo Tamma 2 + Inter
+   LAYOUT one card; rows two to a line on a computer, one on a phone */
+:root{--ch:#5c2f1d;--iv:#f6f0e1;--faint:rgba(92,47,29,.25);--r:10px;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--ch);color:var(--iv);font:15px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.switch button{min-height:40px;border-radius:var(--r);border:1px solid rgba(246,240,225,.5);background:none;color:var(--iv);font:600 14px Inter,sans-serif;padding:0 14px;cursor:pointer}
+.switch button[aria-pressed=true]{background:var(--iv);color:var(--ch)}
+.card{background:var(--iv);color:var(--ch);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.title{font:700 22px/1.1 "Baloo Tamma 2",sans-serif;margin:0}
+.cap{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin:6px 0 0}
+.brow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:var(--r);border:1px solid rgba(92,47,29,.5);background:none;color:var(--ch);font:600 14px Inter,sans-serif;padding:0 14px;cursor:pointer;white-space:nowrap}
+.chip[aria-checked=true]{background:var(--ch);color:var(--iv);border-color:var(--ch)}
+.search{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:var(--r);box-shadow:0 0 5px var(--faint);background:var(--iv)}
+.search input{flex:1;border:0;background:none;font:500 16px Inter,sans-serif;color:var(--ch);outline:none}
+.list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px}
+.lrow{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:48px;padding:0 6px;border:0;border-bottom:1px solid rgba(92,47,29,.12);background:none;color:var(--ch);font:600 15px Inter,sans-serif;text-align:left;cursor:pointer}
+.lrow:hover{background:rgba(92,47,29,.06)}
+.lrow small{display:block;font-weight:500;font-size:12px;opacity:.75}
+.lrow .amt{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;white-space:nowrap}
+.add{grid-column:1/-1;margin-top:10px;justify-self:start;min-height:44px;border-radius:var(--r);border:0;background:var(--ch);color:var(--iv);font:600 14px Inter,sans-serif;padding:0 16px;cursor:pointer}
+.picked{background:var(--ch);color:var(--iv);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.picked b{font:700 17px "Baloo Tamma 2",sans-serif}
+.picked .sub{font-size:12px;opacity:.85}
+.picked .acts{display:flex;gap:4px;border-top:1px solid rgba(246,240,225,.2);padding-top:6px}
+.picked .acts button{min-height:36px;border:0;background:none;color:var(--iv);font:600 14px Inter,sans-serif;text-decoration:underline;text-underline-offset:2px;padding:0 10px;cursor:pointer}
+.tag{font-size:12px;border:1px solid rgba(246,240,225,.5);border-radius:6px;padding:1px 6px;margin-left:8px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px;align-items:start}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 62%;gap:12px;align-items:center;font-size:14px}
+.req{color:#b42318;margin-left:2px}
+.box{position:relative}
+.box input{width:100%;min-height:44px;border:0;border-radius:var(--r);background:var(--iv);box-shadow:0 0 5px var(--faint);color:var(--ch);font:500 16px Inter,sans-serif;padding:0 12px;font-variant-numeric:tabular-nums}
+.box.num input{text-align:right}
+.box.rupee input{padding-left:30px}
+.box.rupee::before{content:"₹";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:600}
+.box.pct input{padding-right:28px}
+.box.pct::after{content:"%";position:absolute;right:12px;top:50%;transform:translateY(-50%);font-weight:600}
+.box.up input{text-transform:uppercase}
+.fake{min-height:44px;border-radius:var(--r);box-shadow:0 0 5px var(--faint);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:500;color:rgba(92,47,29,.6)}
+.loan{display:flex;flex-direction:column;gap:12px;border-top:1px solid rgba(92,47,29,.15);padding-top:6px}
+.loanrow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:var(--r);box-shadow:0 0 5px var(--faint);background:var(--iv);color:var(--ch);border:0;font:600 15px Inter,sans-serif;text-align:left;cursor:pointer}
+.loanrow[aria-checked=true]{background:var(--ch);color:var(--iv)}
+.loanrow small{display:block;font-weight:500;font-size:12px;opacity:.8}
+.acc{display:flex;flex-direction:column;border-radius:var(--r);box-shadow:0 0 5px var(--faint);overflow:hidden}
+.acc button{min-height:44px;border:0;background:var(--iv);color:var(--ch);text-align:left;padding:0 12px;font:500 15px Inter,sans-serif;cursor:pointer;border-top:1px solid rgba(92,47,29,.1)}
+.acc button:first-child{border-top:0}
+.acc button.on{background:var(--ch);color:var(--iv)}
+.next{align-self:flex-end;min-height:44px;border:0;border-radius:var(--r);background:var(--ch);color:var(--iv);font:600 14px Inter,sans-serif;padding:0 22px}
+.hint{font-size:13px;opacity:.85;margin:0}
+@media(max-width:640px){.grid,.list{grid-template-columns:minmax(0,1fr)}.brow{grid-template-columns:minmax(0,1fr)}.next,.add{width:100%}.row{grid-template-columns:minmax(0,1fr) 60%}}
+</style>
+
+<div class="wrap">
+  <h1>Others: lender and its loan</h1>
+  <div class="switch" role="group" aria-label="Which side">
+    <button type="button" data-side="credit" aria-pressed="true">Credit: new loan</button>
+    <button type="button" data-side="debit" aria-pressed="false">Debit: settles a loan</button>
+  </div>
+  <div class="card" id="card"></div>
+  <p class="hint">Sample only. Tap through: pick a lender in the list to see the loan part under it; Change goes back to the list.</p>
+</div>
+
+<script>
+{
+  const card = document.getElementById("card");
+  const HEADS = ["Asset", "Liability", "Income", "Expense", "Profit", "Loss"];
+  const ENT = ["Party", "Transporter", "Landlord", "Lender"];
+  const LENDERS = [
+    { name: "State Bank Of India", branch: "Ludhiana Main" },
+    { name: "HDFC Bank", branch: "Model Town" },
+    { name: "Bajaj Finance", branch: "Ludhiana" },
+  ];
+  const LOANS = { "State Bank Of India": [
+    { acc: "SBI/TL/40921", left: "18,40,000", note: "Interest 9.25% monthly" },
+    { acc: "SBI/ML/77310", left: "62,15,500", note: "EMI ₹74,200 × 120" },
+  ], "HDFC Bank": [{ acc: "HDFC-CC-1182", left: "4,10,000", note: "EMI ₹21,450 × 24" }], "Bajaj Finance": [] };
+  const s = { side: "credit", head: "Liability", kind: "Entity", ent: "Lender", picked: null, way: "interest", freq: "Monthly", loan: null };
+
+  const chips = (label, items, on, key) => `<div class="brow"><span>${label}</span><div class="chips" role="radiogroup" aria-label="${label}">${items.map((i) => `<button type="button" class="chip" role="radio" data-k="${key}" data-v="${i}" aria-checked="${i === on}">${i}</button>`).join("")}</div></div>`;
+
+  // a dropdown as the form's accordion: every row while nothing's picked (or it's tapped open), then only the pick
+  const open = {};
+  const drop = (label, items, on, key) => {
+    const rows = on && !open[key] ? [on] : items;
+    return `<div class="row"><span>${label}<span class="req">*</span></span><div class="acc">${rows.map((i) => `<button type="button" class="${i === on ? "on" : ""}" data-k="${key}" data-v="${i}">${i}${on && !open[key] ? '<span style="float:right">▾</span>' : ""}</button>`).join("")}</div></div>`;
+  };
+
+  const terms = () => `
+    <div class="grid">
+      <label class="row"><span>Loan account number<span class="req">*</span></span><span class="box up"><input value="SBI/ML/81204"></span></label>
+    </div>
+    <div class="brow"><span>Loan type<span class="req">*</span></span><div class="chips" role="radiogroup" aria-label="Loan type">
+      <button type="button" class="chip" role="radio" data-k="way" data-v="interest" aria-checked="${s.way === "interest"}">Interest and repayments</button>
+      <button type="button" class="chip" role="radio" data-k="way" data-v="emi" aria-checked="${s.way === "emi"}">EMI</button></div></div>
+    ${s.way === "emi"
+      ? `<div class="grid">
+          <label class="row"><span>EMI amount<span class="req">*</span></span><span class="box num rupee"><input inputmode="decimal" value="74,200"></span></label>
+          <label class="row"><span>Number of EMIs<span class="req">*</span></span><span class="box num"><input inputmode="numeric" value="120"></span></label>
+        </div>`
+      : `<div class="grid">
+          <label class="row"><span>Interest rate<span class="req">*</span></span><span class="box num pct"><input inputmode="decimal" value="9.25"></span></label>
+          <div class="row"><span>Interest paid<span class="req">*</span></span><div class="chips">${["Monthly", "Quarterly"].map((f) => `<button type="button" class="chip" role="radio" data-k="freq" data-v="${f}" aria-checked="${s.freq === f}">${f}</button>`).join("")}</div></div>
+          <div class="row"><span>Due back by</span><span class="fake">Pick the date <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span></div>
+        </div>`}`;
+
+  // a loan from before the app, added right here: what's left on it and when it was taken, then its number and terms
+  const oldLoan = () => `
+    <div class="picked"><div><b>New loan</b></div><div class="acts"><button type="button" data-k="loan" data-v="">Change</button></div></div>
+    <div class="grid">
+      <label class="row"><span>Amount left<span class="req">*</span></span><span class="box num rupee"><input inputmode="decimal" value="9,80,000"></span></label>
+      <div class="row"><span>Taken on<span class="req">*</span></span><span class="fake">Pick the date <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span></div>
+    </div>
+    ${terms()}`;
+
+  // every loan with the lender: searched, tapped to settle; + New loan adds one from before the app
+  const settle = () => {
+    if (s.loan === "new") return oldLoan();
+    const all = LOANS[s.picked.name] || [];
+    const picked = s.loan === null || s.loan === "" ? null : all[s.loan];
+    if (picked)
+      return `<div class="picked"><div><b>${picked.acc}</b><div class="sub">${picked.note}</div></div>
+        <div class="acts" style="justify-content:space-between;align-items:center"><span class="amt">Left ₹${picked.left}</span><button type="button" data-k="loan" data-v="">Change</button></div></div>`;
+    return `<label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search loans" aria-label="Search loans"></label>
+      <div class="list">${all.map((l, i) => `<button type="button" class="lrow" data-k="loan" data-v="${i}"><span>${l.acc}<small>${l.note}</small></span><span class="amt">₹${l.left}</span></button>`).join("")}
+      ${all.length ? "" : `<p class="hint" style="grid-column:1/-1;opacity:.8;padding:8px 6px">No loans with this lender yet.</p>`}
+      <button type="button" class="add" data-k="loan" data-v="new">+ New loan</button></div>`;
+  };
+
+  const draw = () => {
+    const side = s.side === "credit" ? "Credit" : "Debit";
+    let html = `<p class="title">${side}</p>`;
+    if (!s.picked) {
+      html += chips("Type", HEADS, s.head, "head");
+      // Account type and Entity type: dropdowns side by side (all rows open until picked, then only the pick)
+      if (s.head === "Asset" || s.head === "Liability") {
+        html += `<div class="grid">${drop("Account type", ["Entity", "Not an entity"], s.kind, "kind")}${s.kind === "Entity" ? drop("Entity type", ENT, s.ent, "ent") : ""}</div>`;
+      }
+      html += `<p class="cap">Account</p>
+        <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search lenders" aria-label="Search lenders"></label>
+        <div class="list">${LENDERS.map((l, i) => `<button type="button" class="lrow" data-k="pick" data-v="${i}"><span>${l.name}<small>${l.branch}</small></span></button>`).join("")}
+        <button type="button" class="add">+ New lender</button></div>`;
+    } else {
+      html += `<p class="cap">Account</p>
+        <div class="picked"><div><b>${s.picked.name}</b><span class="tag">Lender</span><div class="sub">${s.picked.branch}</div></div>
+        <div class="acts"><button type="button">Edit</button><button type="button" data-k="change">Change</button></div></div>
+        <p class="cap">${s.side === "credit" ? "New loan" : "Which loan"}</p>
+        <div class="loan">${s.side === "credit" ? terms() : settle()}</div>`;
+    }
+    html += `<button type="button" class="next">Next</button>`;
+    card.innerHTML = html;
+  };
+
+  card.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-k]");
+    if (!b) return;
+    const k = b.dataset.k, v = b.dataset.v;
+    // a collapsed dropdown tapped: opens again; a row tapped in an open one: picked, closed
+    if ((k === "kind" || k === "ent") && s[k] === v && !open[k]) { open[k] = true; return draw(); }
+    if (k === "kind" || k === "ent") open[k] = false;
+    if (k === "kind" && v !== "Entity") s.ent = null;
+    if (k === "loan") s.loan = v === "" ? null : v;
+    else if (k === "pick") { s.picked = LENDERS[v]; s.loan = null; }
+    else if (k === "change") s.picked = null;
+    else s[k] = v;
+    draw();
+  });
+  document.querySelectorAll("[data-side]").forEach((b) => b.onclick = () => {
+    s.side = b.dataset.side; s.loan = null;
+    document.querySelectorAll("[data-side]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw();
+  });
+  draw();
+}
+</script>

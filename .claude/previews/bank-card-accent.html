@@ -1,0 +1,219 @@
+<title>One accent per card</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: four phone-width Amount cards side by side (wrapping), each the same filled-in payment, so only the
+     treatment changes. Single look on purpose: the app's own chestnut page and ivory cards. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --tint: rgba(92, 47, 29, 0.08);
+    --soft: rgba(92, 47, 29, 0.6);
+    --line: rgba(92, 47, 29, 0.25);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--chestnut);
+    color: var(--ivory);
+    font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+  header h1 { font-family: var(--head); font-size: 30px; line-height: 1.1; margin: 0 0 6px; text-wrap: balance; }
+  header p { margin: 0; max-width: 70ch; line-height: 1.55; opacity: 0.85; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+  .option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tag { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .tag b { font-family: var(--head); font-size: 20px; }
+  .tag span { font-size: 12px; opacity: 0.8; }
+  .why { font-size: 13px; line-height: 1.5; opacity: 0.9; margin: 0; min-height: 3em; }
+  .pick { align-self: flex-start; font-size: 12px; font-weight: 700; background: var(--green); color: #fff;
+          padding: 3px 8px; border-radius: 5px; }
+
+  /* the ivory card, as on the site */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px;
+          display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+  .h { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+  .lab { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+  .lab i { color: #b42318; font-style: normal; }
+  .field { min-height: 44px; border-radius: 5px; box-shadow: 0 0 5px 0 rgba(92, 47, 29, 0.4); display: flex;
+           align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; background: var(--ivory); }
+  .big { font-family: var(--head); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--head); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .filled { background: var(--chestnut); color: var(--ivory); box-shadow: none; }
+  .tinted { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--chestnut); }
+  .muted { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chev { width: 14px; height: 14px; flex: none; }
+  .bar { height: 10px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgba(6, 118, 71, 0.25); overflow: hidden; }
+  .bar div { height: 100%; width: 24%; background: var(--green); border-radius: 99px; }
+  .barrow { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-top: 6px;
+            font-variant-numeric: tabular-nums; }
+  .bank { border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .bank.tint { background: var(--tint); box-shadow: 0 0 5px 0 rgba(92, 47, 29, 0.25); }
+  .bank.plain { background: var(--ivory); box-shadow: 0 0 6px 0 rgba(92, 47, 29, 0.28); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .src b { display: block; font-size: 14px; }
+  .amt { width: 132px; flex: none; justify-content: flex-end; }
+  .check { width: 16px; height: 16px; flex: none; }
+  .next { min-height: 48px; border-radius: 5px; background: var(--chestnut); color: var(--ivory); display: grid;
+          place-items: center; font-family: var(--head); font-weight: 700; font-size: 17px; }
+  .next.quiet { background: transparent; color: var(--chestnut); box-shadow: inset 0 0 0 1.5px var(--chestnut); }
+  /* rounder fields: the same card with a larger corner on every input and dropdown */
+  .r8 .field { border-radius: 8px; }
+  .r12 .field { border-radius: 12px; }
+  .r12 .next, .r8 .next { border-radius: 8px; }
+  .r12 .next { border-radius: 12px; }
+  .r8 .bank { border-radius: 12px; }
+  .r12 .bank { border-radius: 16px; }
+  .rule { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px;
+          grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .rule li { background: rgba(246, 240, 225, 0.08); border-radius: 8px; padding: 12px 14px; line-height: 1.45;
+             font-size: 14px; }
+  .rule b { display: block; font-family: var(--head); font-size: 16px; margin-bottom: 2px; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <h1>One accent per card</h1>
+    <p>The same payment four ways: ₹2,10,000 to Kaveri Rice Traders, ₹50,000 of it from HDFC Bank by IMPS. Today
+      five things are filled chestnut, so nothing stands out. Each option below keeps the chestnut fill for fewer
+      things.</p>
+  </header>
+
+  <h2 style="font-family:var(--head);font-size:22px;margin:4px 0 0">Today, with rounder corners</h2>
+  <p style="margin:0;opacity:.85;max-width:70ch;line-height:1.5">The look you liked, with every input and dropdown at
+    5px (as now), 8px or 12px. The bank card and Next round to match.</p>
+  <div class="grid" id="radii"></div>
+
+  <h2 style="font-family:var(--head);font-size:22px;margin:16px 0 0">The four versions from before</h2>
+  <ul class="rule">
+    <li><b>Fill means "look here"</b>A solid chestnut fill is the loudest thing on an ivory card. Used once, the eye goes straight to it. Used five times, it goes nowhere.</li>
+    <li><b>A choice made is not an alert</b>A picked option (Bank, HDFC, IMPS) is settled. It can look like a normal field showing its value, with a tick or bold text, not a filled block.</li>
+    <li><b>Numbers earn size, not colour</b>Money can stand out by being big and bold. The button you press next is the other place a fill belongs.</li>
+  </ul>
+
+  <div class="grid">
+
+    <!-- today -->
+    <section class="option" id="today" aria-labelledby="o0">
+      <div class="tag"><b id="o0">Today</b><span>5 chestnut fills</span></div>
+      <p class="why">Amount, Paid from, HDFC row, bank amount and Paid by are all solid chestnut. They compete, and the tinted card adds a third background.</p>
+      <div class="card">
+        <span class="h">Amount</span>
+        <div><div class="lab">Amount <i>*</i></div><div class="field filled big">₹ 2,10,000</div></div>
+        <div><div class="lab">Paid from</div><div class="field filled"><b>Bank</b><svg class="chev"><use href="#chev"/></svg></div></div>
+        <div><div class="bar"><div></div></div><div class="barrow"><span>Payment ₹2,10,000</span><span>Paid ₹50,000</span></div></div>
+        <div class="bank tint">
+          <div class="lab" style="margin:0">Source</div>
+          <div class="row">
+            <span class="src"><b>HDFC Bank <span class="muted">••6789</span></b><span class="muted">₹1,75,000</span></span>
+            <div class="field filled num amt">₹ 50,000</div>
+          </div>
+          <div><div class="lab">Paid by <i>*</i></div><div class="field filled"><b>IMPS</b><svg class="chev"><use href="#chev"/></svg></div></div>
+          <div><div class="lab">IMPS reference no. (optional)</div><div class="field"></div></div>
+        </div>
+        <div class="next">Next →</div>
+      </div>
+    </section>
+
+    <!-- option A -->
+    <section class="option" aria-labelledby="o1">
+      <div class="tag"><b id="o1">A. Fill only the amounts</b><span>2 fills</span></div>
+      <p class="why">The money you typed stays chestnut. Every pick (Bank, HDFC, IMPS) becomes a plain ivory field showing its value. The bank card loses its tint and sits on ivory with a shadow.</p>
+      <span class="pick">Recommended</span>
+      <div class="card">
+        <span class="h">Amount</span>
+        <div><div class="lab">Amount <i>*</i></div><div class="field filled big">₹ 2,10,000</div></div>
+        <div><div class="lab">Paid from</div><div class="field"><b>Bank</b><svg class="chev"><use href="#chev"/></svg></div></div>
+        <div><div class="bar"><div></div></div><div class="barrow"><span>Payment ₹2,10,000</span><span>Paid ₹50,000</span></div></div>
+        <div class="bank plain">
+          <div class="lab" style="margin:0">Source</div>
+          <div class="row">
+            <span class="src"><b>HDFC Bank <span class="muted">••6789</span></b><span class="muted">₹1,75,000</span></span>
+            <div class="field filled num amt">₹ 50,000</div>
+          </div>
+          <div><div class="lab">Paid by <i>*</i></div><div class="field"><b>IMPS</b><svg class="chev"><use href="#chev"/></svg></div></div>
+          <div><div class="lab">IMPS reference no. (optional)</div><div class="field"></div></div>
+        </div>
+        <div class="next">Next →</div>
+      </div>
+    </section>
+
+    <!-- option B -->
+    <section class="option" aria-labelledby="o2">
+      <div class="tag"><b id="o2">B. Fill only Next</b><span>1 fill</span></div>
+      <p class="why">No field is filled. Amounts stand out by size alone, in big bold numbers. The only chestnut block is the button that moves you on.</p>
+      <div class="card">
+        <span class="h">Amount</span>
+        <div><div class="lab">Amount <i>*</i></div><div class="field big" style="font-size:26px;min-height:52px">₹ 2,10,000</div></div>
+        <div><div class="lab">Paid from</div><div class="field"><b>Bank</b><svg class="chev"><use href="#chev"/></svg></div></div>
+        <div><div class="bar"><div></div></div><div class="barrow"><span>Payment ₹2,10,000</span><span>Paid ₹50,000</span></div></div>
+        <div class="bank plain">
+          <div class="lab" style="margin:0">Source</div>
+          <div class="row">
+            <span class="src"><b>HDFC Bank <span class="muted">••6789</span></b><span class="muted">₹1,75,000</span></span>
+            <div class="field num amt" style="font-size:20px">₹ 50,000</div>
+          </div>
+          <div><div class="lab">Paid by <i>*</i></div><div class="field"><b>IMPS</b><svg class="chev"><use href="#chev"/></svg></div></div>
+          <div><div class="lab">IMPS reference no. (optional)</div><div class="field"></div></div>
+        </div>
+        <div class="next">Next →</div>
+      </div>
+    </section>
+
+    <!-- option C -->
+    <section class="option" aria-labelledby="o3">
+      <div class="tag"><b id="o3">C. Picks get a tick</b><span>2 fills + soft tint</span></div>
+      <p class="why">Like A, but each pick is marked as done: a light tint, a chestnut edge and a tick. Amounts stay filled. Calmer than today, a little busier than A.</p>
+      <div class="card">
+        <span class="h">Amount</span>
+        <div><div class="lab">Amount <i>*</i></div><div class="field filled big">₹ 2,10,000</div></div>
+        <div><div class="lab">Paid from</div><div class="field tinted"><b>Bank</b><svg class="check"><use href="#tick"/></svg></div></div>
+        <div><div class="bar"><div></div></div><div class="barrow"><span>Payment ₹2,10,000</span><span>Paid ₹50,000</span></div></div>
+        <div class="bank plain">
+          <div class="lab" style="margin:0">Source</div>
+          <div class="row">
+            <span class="src"><b>HDFC Bank <span class="muted">••6789</span></b><span class="muted">₹1,75,000</span></span>
+            <div class="field filled num amt">₹ 50,000</div>
+          </div>
+          <div><div class="lab">Paid by <i>*</i></div><div class="field tinted"><b>IMPS</b><svg class="check"><use href="#tick"/></svg></div></div>
+          <div><div class="lab">IMPS reference no. (optional)</div><div class="field"></div></div>
+        </div>
+        <div class="next">Next →</div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+  // the Today card copied three times, one per corner size, so the only thing that differs is the rounding
+  (function () {
+    const today = document.getElementById("today");
+    const radii = document.getElementById("radii");
+    if (!today || !radii) return;
+    [["5px", "", "As now"], ["8px", "r8", "Softer"], ["12px", "r12", "Round"]].forEach(([px, cls, word], i) => {
+      const copy = today.cloneNode(true);
+      copy.removeAttribute("id");
+      copy.setAttribute("aria-labelledby", "r" + i);
+      if (cls) copy.classList.add(cls);
+      const tag = copy.querySelector(".tag");
+      tag.innerHTML = '<b id="r' + i + '">' + px + ' corners</b><span>' + word + '</span>';
+      copy.querySelector(".why").remove();
+      radii.appendChild(copy);
+    });
+  })();
+</script>

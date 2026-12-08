@@ -1,0 +1,179 @@
+<title>Return cart groups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the return's Items card as the sale's Products card: the Items | Total row with the Returned button beside
+     it; under it two panels side by side, the sale's Cart (tiles, each with Return) and Returned (cart cards), the
+     button sliding between them. Shown twice on a phone: on the Cart, and slid to Returned */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --photo: #ede3d0;
+    --line: rgba(92, 47, 29, 0.15);
+    --edge: rgba(92, 47, 29, 0.35);
+    --soft: rgba(246, 240, 225, 0.75);
+    --danger: #b42318;
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 24px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .page { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  h2 { margin: 0; font: 700 22px/1.1 var(--heading); text-wrap: balance; }
+  .lead { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--soft); max-width: 62ch; }
+  .views { display: grid; grid-template-columns: repeat(2, minmax(0, 360px)); gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .views { grid-template-columns: minmax(0, 1fr); } }
+  .who { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--soft); margin: 0 0 6px; }
+
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  /* the top: Items | Total, and beside it the Returned button (or ‹ Cart while Returned shows) */
+  .top { display: flex; align-items: center; gap: 10px; }
+  .total { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); border-radius: var(--r); background: var(--chestnut); color: var(--ivory); }
+  .total p { margin: 0; display: flex; align-items: baseline; gap: 10px; padding: 10px; }
+  .total p + p { justify-content: space-between; border-left: 1px solid rgba(246, 240, 225, 0.25); }
+  .total span { font-size: 14px; font-weight: 600; }
+  .total b { font: 800 18px/1 var(--heading); white-space: nowrap; }
+  .slide { flex-shrink: 0; min-height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid rgba(92, 47, 29, 0.6); border-radius: var(--r); background: none; color: var(--chestnut); font: 600 14px var(--text); cursor: pointer; }
+  .slide:hover { border-color: var(--chestnut); }
+  .slide:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+  .slide .count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--chestnut); color: var(--ivory); display: grid; place-items: center; font-size: 12px; }
+
+  /* the two panels, side by side; the one not showing is out of reach */
+  .panes { overflow: hidden; margin: 0 -4px; }
+  .track { display: flex; width: 200%; transition: transform 0.3s ease-out; }
+  .track.slid { transform: translateX(-50%); }
+  .pane { width: 50%; min-width: 0; padding: 0 4px; display: flex; flex-direction: column; gap: 10px; }
+  .pane h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  @media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile, .item { border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .chip { display: inline-flex; align-items: center; align-self: flex-start; min-height: 28px; padding: 0 10px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .name { margin: 0; font: 700 16px/1.5 var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat { margin: -6px 0 0; font-size: 12px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .photo { height: 80px; border-radius: 8px; background: var(--photo); display: grid; place-items: center; font: 700 28px var(--heading); color: rgba(92, 47, 29, 0.55); }
+  /* a tile's pill: how many can still come back, on chestnut */
+  .pill { display: flex; align-items: baseline; justify-content: center; gap: 4px; border-radius: 8px; background: var(--chestnut); color: var(--ivory); padding: 4px 0; }
+  .pill b { font: 600 20px/1.2 var(--heading); }
+  .pill span { font-size: 12px; opacity: 0.7; }
+  .add { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid var(--edge); border-radius: var(--r); background: none; color: var(--chestnut); font: 600 12px var(--text); cursor: pointer; }
+  .add:hover { background: rgba(92, 47, 29, 0.06); }
+  .add:focus-visible, .tools button:focus-visible { outline: 2px solid var(--chestnut); }
+  .itop { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .tools { display: flex; }
+  .tools button { width: 32px; height: 32px; border: 0; border-radius: var(--r); background: none; color: var(--chestnut); display: grid; place-items: center; cursor: pointer; }
+  .tools button.bin { color: var(--danger); }
+  .rows { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .rows p { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .rows b { font-size: 14px; }
+  .empty { margin: 0; padding: 18px 0; text-align: center; font-size: 13px; opacity: 0.7; }
+  .note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--soft); }
+  svg { width: 16px; height: 16px; flex-shrink: 0; }
+</style>
+
+<div class="page">
+  <h2>Return items: Cart and Returned, as the sale's Products and Cart</h2>
+  <p class="lead">Like the sale: the first panel is the sale's Cart, a tile for each item still to come back with Return on it. The button beside Items | Total slides to Returned, the cart cards of what's coming back (Quantity, pen and bin), and ‹ Cart slides back.</p>
+
+  <div class="views">
+    <div><p class="who">Phone, on the Cart</p><section class="card" data-view="a"></section></div>
+    <div><p class="who">Phone, slid to Returned</p><section class="card" data-view="b"></section></div>
+  </div>
+  <p class="note">Tap Return on a tile to bring one back (in the app it opens the line card), the bin to take it off, and the button to slide. An item fully returned leaves the Cart; one partly returned stays there with what's left.</p>
+</div>
+
+<script>
+  const items = [
+    { id: "kks", chip: "26 kg", name: "Kks", cat: "Rice | Sona Masoori", rate: 1768, sold: 6, back: 2 },
+    { id: "ais", chip: "25 kg", name: "Aishwaya", cat: "Rice | Jeera", rate: 1900, sold: 3, back: 0 },
+    { id: "gem", chip: "1 ltr × 10", name: "Gemini", cat: "Oil | Sunflower Oil", rate: 476.19, sold: 2, back: 0 },
+  ];
+  const views = { a: false, b: true };
+  const rupees = (n) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const icon = {
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    bin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+    left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+  };
+
+  // a tile in the Cart: chip, name, photo, then how many were sold on chestnut, and Return
+  const tile = (it) => `
+    <article class="tile">
+      <span class="chip num">${it.chip}</span>
+      <p class="name">${it.name}</p>
+      <p class="cat">${it.cat}</p>
+      <div class="photo">${it.name[0]}</div>
+      <div class="pill num"><b>${it.sold}</b><span>sold</span></div>
+      <button type="button" class="add" data-add="${it.id}">${icon.undo} Return</button>
+    </article>`;
+  // a cart card in Returned, as the sale's: chip, pen and bin, name, photo, and how many come back
+  const item = (it) => `
+    <article class="item">
+      <div class="itop">
+        <span class="chip num">${it.chip}</span>
+        <span class="tools">
+          <button type="button" data-add="${it.id}" aria-label="Change ${it.name}">${icon.pen}</button>
+          <button type="button" class="bin" data-drop="${it.id}" aria-label="Take ${it.name} off the return">${icon.bin}</button>
+        </span>
+      </div>
+      <p class="name">${it.name}</p>
+      <p class="cat">${it.cat}</p>
+      <div class="photo">${it.name[0]}</div>
+      <div class="rows num">
+        <p><span>Quantity</span><b>${it.back}</b></p>
+      </div>
+    </article>`;
+
+  function render() {
+    const back = items.filter((i) => i.back > 0);
+    const left = items.filter((i) => i.back < i.sold);
+    const total = back.reduce((a, i) => a + i.rate * i.back, 0);
+    document.querySelectorAll("[data-view]").forEach((el) => {
+      const slid = views[el.dataset.view];
+      el.innerHTML = `
+        <div class="top">
+          <div class="total num"><p><span>Items</span><b>${back.length}</b></p><p><span>Total</span><b>${rupees(Math.round(total))}</b></p></div>
+          ${slid
+            ? `<button type="button" class="slide" data-slide>${icon.left} Cart</button>`
+            : `<button type="button" class="slide" data-slide>Returned <span class="count num">${back.length}</span>${icon.right}</button>`}
+        </div>
+        <div class="panes">
+          <div class="track${slid ? " slid" : ""}">
+            <div class="pane" ${slid ? "inert" : ""}>
+              <h3>Cart</h3>
+              ${left.length ? `<div class="grid">${left.map(tile).join("")}</div>` : `<p class="empty">Everything is coming back.</p>`}
+            </div>
+            <div class="pane" ${slid ? "" : "inert"}>
+              <h3>Returned</h3>
+              ${back.length ? `<div class="grid">${back.map(item).join("")}</div>` : `<p class="empty">Nothing yet. Tap Return on an item in the Cart.</p>`}
+            </div>
+          </div>
+        </div>`;
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const view = e.target.closest("[data-view]")?.dataset.view;
+    const add = e.target.closest("[data-add]");
+    const drop = e.target.closest("[data-drop]");
+    if (add) {
+      const it = items.find((i) => i.id === add.dataset.add);
+      it.back = Math.min(it.sold, it.back + 1);
+    }
+    if (drop) items.find((i) => i.id === drop.dataset.drop).back = 0;
+    if (e.target.closest("[data-slide]") && view) views[view] = !views[view];
+    if (add || drop || e.target.closest("[data-slide]")) render();
+  });
+  render();
+</script>

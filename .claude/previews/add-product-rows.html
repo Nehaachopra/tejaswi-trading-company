@@ -1,0 +1,143 @@
+<title>Add product rows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: two versions of the Add product drawer at its real desktop width, each field a row with its label on the
+     left and the input or accordion on the right. Single look on purpose: the app's chestnut and ivory. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --tint: rgba(92, 47, 29, 0.07);
+    --line: rgba(92, 47, 29, 0.15);
+    --muted: rgba(92, 47, 29, 0.6);
+    --shadow: rgba(92, 47, 29, 0.4);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .lede { margin: 6px 0 0; font-size: 14px; opacity: .85; max-width: 72ch; line-height: 1.5; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 400px)); gap: 32px; align-items: start; }
+  .option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .tag b { font-family: var(--head); font-size: 21px; }
+  .pick { font-size: 12px; font-weight: 700; background: var(--green); color: #fff; padding: 3px 8px; border-radius: 5px; }
+  .why { margin: 0; font-size: 13px; line-height: 1.5; opacity: .9; }
+
+  .sheet { background: var(--ivory); color: var(--chestnut); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 20px; border-bottom: 1px solid var(--line); }
+  .top .grow { flex: 1; min-width: 0; }
+  .x { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; flex: none; }
+  .x svg { width: 20px; height: 20px; }
+  .body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .foot { border-top: 1px solid var(--line); padding: 16px 20px; }
+  .save { width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: var(--chestnut); color: var(--ivory); font-family: var(--head); font-weight: 700; font-size: 18px; }
+  .h { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+  .part { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 18px; }
+
+  /* a field row: label left, field right */
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 62%; gap: 12px; align-items: start; font-size: 14px; }
+  .row > .k { min-height: 44px; display: flex; align-items: center; font-weight: 500; }
+  .row > .k .opt { font-weight: 400; opacity: .6; margin-left: 4px; font-size: 12px; }
+  .row > .v { min-width: 0; display: flex; justify-content: flex-end; }
+  .in { min-height: 44px; width: 100%; border-radius: 10px; box-shadow: 0 0 5px 0 var(--shadow); padding: 0 12px; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 500; min-width: 0; }
+  .in.r { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .in .rs { color: var(--muted); margin-right: auto; }
+  .in.dark { background: var(--chestnut); color: var(--ivory); }
+  .in.dark .rs { color: rgba(246,240,225,.7); }
+  .in.dd { justify-content: space-between; }
+  .in.dd svg { width: 16px; height: 16px; opacity: .6; }
+  /* option B: short values stay narrow, at the right end */
+  .narrow .in.s { width: 120px; }
+  .narrow .in.m { width: 150px; }
+  .narrow .acc.s { width: 120px; }
+
+  .acc { width: 100%; border-radius: 10px; overflow: hidden; font-size: 16px; font-weight: 500; }
+  .acc.open { box-shadow: 0 0 5px 0 var(--shadow); }
+  .arow { min-height: 44px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+  .arow.on { background: var(--chestnut); color: var(--ivory); }
+  .arow.add { border-top: 1px solid var(--line); justify-content: flex-start; }
+  .arow svg { width: 16px; height: 16px; flex: none; }
+
+  .photo { aspect-ratio: 4 / 3; max-width: 100%; border-radius: 10px; border: 1.5px dashed rgba(92,47,29,.35); background: var(--tint); display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+  .photo .cam { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .photo svg { width: 28px; height: 28px; }
+
+  .chips { display: flex; gap: 6px; align-items: center; }
+  .chip { flex: none; min-height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(92,47,29,.45); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+  .chip.on { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); }
+  .plus { flex: none; width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(92,47,29,.45); display: grid; place-items: center; }
+  .plus svg { width: 16px; height: 16px; }
+
+  .rows { display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .rows div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .rows span:last-child { font-size: 16px; font-weight: 600; }
+  .rows .tot { border-top: 1px solid rgba(92,47,29,.3); padding-top: 10px; }
+  .rows .tot span:first-child { font-weight: 700; }
+  .rows .tot span:last-child { font-family: var(--head); font-size: 20px; font-weight: 700; }
+</style>
+
+<div class="page">
+  <header>
+    <h1>Add product rows</h1>
+    <p class="lede">Each field as a row: the label on the left, the input or accordion on the right, as in the payment's bank cards. Drawn at the drawer's desktop width. Example: Aishwarya Sona Masoori, 25 kg at 5% GST.</p>
+  </header>
+  <div class="options" id="options"></div>
+</div>
+
+<script>
+  const ic = {
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  };
+  // a row: label left, field right
+  const row = (k, v) => `<div class="row"><span class="k">${k}</span><div class="v">${v}</div></div>`;
+  const inp = (val, cls = "") => `<span class="in ${cls}">${val}</span>`;
+  const picked = (v, cls = "") => `<div class="acc ${cls}"><div class="arow on">${v}${ic.down}</div></div>`;
+
+  const sheet = (narrow) => `<div class="sheet${narrow ? " narrow" : ""}">
+    <div class="top"><div class="grow chips"><span class="chip on">25 kg</span><span class="plus">${ic.plus}</span></div><span class="x">${ic.x}</span></div>
+    <div class="body">
+      <h3 class="h">Product details</h3>
+      <div class="photo"><span class="cam">${ic.cam}Add photo</span></div>
+      ${row("Category", picked("Rice"))}
+      ${row("Sub-category", `<div class="acc open"><div class="arow">Jeera</div><div class="arow">Sona Masoori</div><div class="arow add">${ic.plus}New sub-category</div></div>`)}
+      ${row("Brand", inp("Aishwarya"))}
+      ${row('Name<span class="opt">(optional)</span>', inp(""))}
+      ${row("HSN", inp("10063090", "m"))}
+      <h3 class="h part">Pack size</h3>
+      ${row("Pack unit", `<span class="in dd s">kg${ic.down}</span>`)}
+      ${row("Pack size", inp("25", "r s"))}
+      <h3 class="h part">Price details</h3>
+      ${row("GST %", picked("5%", "s"))}
+      ${row("Rate / kg", inp('<span class="rs">₹</span>47.62', "r m"))}
+      ${row("Price + GST", inp('<span class="rs">₹</span>1,250', "r m dark"))}
+      <div class="rows"><div><span>Price before GST</span><span>₹1,190.48</span></div><div><span>GST (5%)</span><span>+ ₹59.52</span></div><div class="tot"><span>Price + GST</span><span>₹1,250</span></div></div>
+    </div>
+    <div class="foot"><button class="save">Add product</button></div>
+  </div>`;
+
+  const options = [
+    { name: "A · Rows, fields fill the right", note: "Label left, field right; every field takes the right column (62%). Sub-category shown open, the rest picked.", html: sheet(false) },
+    { name: "B · Rows, short values narrow", pick: true, note: "The same rows, but short values stay narrow at the right end: pack unit, pack size and GST % small; HSN, rate and price medium. Brand, name and the category accordions keep the full right column.", html: sheet(true) },
+  ];
+  const root = document.getElementById("options");
+  for (const o of options) {
+    const sec = document.createElement("section");
+    sec.className = "option";
+    sec.innerHTML = `<div class="tag"><b>${o.name}</b>${o.pick ? '<span class="pick">Recommended</span>' : ""}</div><p class="why">${o.note}</p>${o.html}`;
+    root.appendChild(sec);
+  }
+</script>

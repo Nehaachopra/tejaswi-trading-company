@@ -71,7 +71,7 @@ export function PieLegend({
   });
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-col items-center gap-3 sm:flex-row w-full">
       {/* the pie: slices split by thin ivory gaps; a grey ring while loading or with no stock */}
       <svg viewBox="0 0 100 100" className="size-32 shrink-0" aria-hidden>
         {total === 0 ? (
@@ -107,7 +107,7 @@ export function PieLegend({
         <p className="flex-1 text-sm text-chestnut/70">{emptyText}</p>
       ) : (
         // the rows scroll; the Total row stays under them, after a line
-        <div className="flex max-h-32 min-w-0 flex-1 flex-col self-center text-sm">
+        <div className="flex max-h-32 min-w-0 flex-1 flex-col self-center text-sm w-full">
           <ul className="flex min-h-0 flex-col overflow-y-auto overscroll-contain">
             {rows.map((r) => (
               <li
@@ -124,7 +124,7 @@ export function PieLegend({
                   style={{ background: r.colour }}
                   aria-hidden
                 />
-                <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
+                <span className="min-w-0 flex-1 font-medium flex-wrap break-words">{r.name}</span>
                 <span className="tabular font-semibold">{indian(r.quantity)}</span>
                 <span className="tabular w-10 text-right text-xs text-chestnut/70">
                   {Math.round((r.quantity / total) * 100)}%

@@ -1,0 +1,118 @@
+<title>Paymeter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: the meter on the app's ivory card in its three states (part placed, all placed, nothing yet), each a
+     single stat (what's left) over one thin bar. Single look on purpose: the app's chestnut page. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --track: rgba(92, 47, 29, 0.1);
+    --muted: rgba(92, 47, 29, 0.6);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .lede { margin: 6px 0 0; font-size: 14px; opacity: .85; max-width: 70ch; line-height: 1.5; }
+  .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+  .state { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .state > span { font-size: 12px; font-weight: 600; opacity: .8; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; font-variant-numeric: tabular-nums; }
+  .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .stat .k { font-size: 13px; }
+  .stat .v { font-family: var(--head); font-weight: 700; font-size: 24px; line-height: 1; }
+  .stat .v.done { color: var(--green); font-size: 18px; display: flex; align-items: center; gap: 6px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+  .fill { height: 100%; border-radius: 3px; background: var(--chestnut); transition: width .3s; }
+  .fill.done { background: var(--green); }
+</style>
+
+<div class="page">
+  <header>
+    <h1>Paymeter</h1>
+    <p class="lede">One figure: what's still left to pay, out of To pay ₹67,500. The bar under it fills as cash and the bank accounts take their parts, and turns green with a tick once nothing is left.</p>
+  </header>
+
+  <div class="states">
+    <div class="state">
+      <span>Part placed</span>
+      <div class="card">
+        <div class="stat"><span class="k">Left to pay</span><span class="v">₹7,500</span></div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="67500" aria-valuenow="60000"><div class="fill" style="width:89%"></div></div>
+      </div>
+    </div>
+    <div class="state">
+      <span>All placed</span>
+      <div class="card">
+        <div class="stat"><span class="k">Left to pay</span><span class="v done"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Nothing</span></div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="67500" aria-valuenow="67500"><div class="fill done" style="width:100%"></div></div>
+      </div>
+    </div>
+    <div class="state">
+      <span>Nothing placed yet</span>
+      <div class="card">
+        <div class="stat"><span class="k">Left to pay</span><span class="v">₹67,500</span></div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="67500" aria-valuenow="0"><div class="fill" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sub">On a desktop</h2>
+  <p class="lede">The cards sit two to a row under the Breakdown heading. Two ways to place the meter there:</p>
+  <div class="desk-options">
+    <div class="state">
+      <span>A · Across both cards <b class="rec">Recommended</b></span>
+      <div class="card wide">
+        <div class="eyebrow">Breakdown</div>
+        <div class="stat"><span class="k">Left to pay</span><span class="v">₹7,500</span></div>
+        <div class="bar"><div class="fill" style="width:89%"></div></div>
+        <div class="cards">
+          <div class="acct"><div class="r"><span>Source</span><b>Cash</b></div><div class="r"><span>Amount</span><span class="amt">₹20,000</span></div></div>
+          <div class="acct"><div class="r"><span>Source</span><b>HDFC ••6789</b></div><div class="r"><span>Amount</span><span class="amt">₹40,000</span></div><div class="r"><span>Paid by</span><b>UPI</b></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="state">
+      <span>B · Beside the heading, half wide</span>
+      <div class="card wide">
+        <div class="headrow">
+          <div class="eyebrow">Breakdown</div>
+          <div class="mini">
+            <div class="stat"><span class="k">Left to pay</span><span class="v">₹7,500</span></div>
+            <div class="bar"><div class="fill" style="width:89%"></div></div>
+          </div>
+        </div>
+        <div class="cards">
+          <div class="acct"><div class="r"><span>Source</span><b>Cash</b></div><div class="r"><span>Amount</span><span class="amt">₹20,000</span></div></div>
+          <div class="acct"><div class="r"><span>Source</span><b>HDFC ••6789</b></div><div class="r"><span>Amount</span><span class="amt">₹40,000</span></div><div class="r"><span>Paid by</span><b>UPI</b></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  /* the desktop views: the Amount card's lower part, the meter above two bank cards side by side */
+  .sub { font-family: var(--head); font-size: 22px; margin: 12px 0 0; }
+  .desk-options { display: flex; flex-direction: column; gap: 20px; }
+  .wide { gap: 10px; overflow-x: auto; }
+  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; min-width: 520px; }
+  .acct { background: rgba(92, 47, 29, 0.06); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; box-shadow: 0 0 5px 0 rgba(92, 47, 29, 0.25); }
+  .acct .r { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; }
+  .amt { background: var(--chestnut); color: var(--ivory); border-radius: 10px; padding: 8px 12px; font-family: var(--head); font-weight: 700; width: 60%; text-align: right; }
+  .headrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; min-width: 520px; }
+  .mini { display: flex; flex-direction: column; gap: 6px; }
+  .mini .v { font-size: 20px; }
+  .rec { font-size: 11px; background: var(--green); color: #fff; padding: 2px 6px; border-radius: 5px; margin-left: 6px; }
+</style>

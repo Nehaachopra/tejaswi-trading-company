@@ -1,0 +1,82 @@
+<title>Order Item Cards</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the app's chestnut page, ivory product cards in a grid like the Products page; two options side by side */
+:root{--chestnut:#5a2a1a;--ivory:#fbf4e6;--muted:rgba(90,42,26,.6);--line:rgba(90,42,26,.15);--track:rgba(90,42,26,.12);--ok:#2f7d4f;
+--head:"Baloo Tamma 2",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:dark}
+body{background:var(--chestnut);color:var(--ivory);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h2.opt{font-family:var(--head);font-size:1.3rem;margin:0}
+p.note{margin:2px 0 0;opacity:.75;font-size:13px}
+.panel{background:var(--ivory);color:var(--chestnut);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0;background:#fffaf0}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chip{flex-shrink:0;min-height:32px;padding:0 10px;border-radius:10px;border:1px solid rgba(90,42,26,.5);background:none;color:var(--chestnut);font:inherit;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut);font-weight:600}
+.name{font-family:var(--head);font-weight:700;font-size:1rem;line-height:1.4;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:12px;opacity:.7;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo{aspect-ratio:1;max-width:100%;border-radius:12px;background:rgba(90,42,26,.06);display:grid;place-items:center;font-family:var(--head);font-size:2.2rem;font-weight:700;opacity:.8}
+.rows{display:flex;flex-direction:column;gap:2px;font-size:13px;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;gap:8px}
+.row span:first-child{opacity:.7}
+.row b{font-weight:700}
+.bar{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--chestnut);border-radius:99px}
+.left{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}
+.done{color:var(--ok)}
+.track{display:flex;align-items:center;gap:8px}
+.trackbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.trackbody .row{font-size:13px;font-variant-numeric:tabular-nums}
+.toggle.acc{width:100%;height:auto;min-height:44px;display:flex;justify-content:space-between;align-items:center;padding:0;border:0;border-radius:0;background:none;font:inherit}
+.toggle.acc span{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.6}
+.fold{display:flex;flex-direction:column}
+.fold .pills{padding-bottom:10px}
+.toggle{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--chestnut);cursor:pointer;display:grid;place-items:center;flex-shrink:0}
+.toggle svg{transition:transform .2s}.toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;background:var(--ivory)}
+.pill b{margin-left:6px}
+.packrow{display:flex;flex-direction:column;gap:5px;padding-top:8px;border-top:1px solid var(--line)}
+.packrow .top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.tag{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;border-radius:9px;background:var(--chestnut);color:var(--ivory);font-size:12px;font-weight:600}
+@media(prefers-reduced-motion:reduce){.toggle svg{transition:none}}
+</style>
+
+<div class="wrap">
+  <div>
+    <h2 class="opt">A · Pack chips pick, one tracker</h2>
+    <p class="note">One card per product. Chips are only the pack sizes in this order; tap one to see its quantity, what's left, and its sales.</p>
+  </div>
+  <section class="panel"><h3 class="eyebrow">Items</h3><ul class="grid" id="a" style="list-style:none;margin:0;padding:0"></ul></section>
+
+  <div>
+    <h2 class="opt">B · Every pack size listed</h2>
+    <p class="note">Same card top (chips switch the photo). Below, each ordered pack size gets its own row with quantity, left and bar, so nothing is behind a tap.</p>
+  </div>
+  <section class="panel"><h3 class="eyebrow">Items</h3><ul class="grid" id="b" style="list-style:none;margin:0;padding:0"></ul></section>
+</div>
+
+<script>
+// example order: products with the pack sizes ordered, quantity and how many moved, and the sales that moved them
+const items=[
+ {brand:"India Gate",name:"Classic",cat:"Rice",sub:"Basmati",packs:[{p:"25 kg",q:40,m:25,moves:[["10 Nov, Tue",15],["12 Nov, Thu",10]]},{p:"10 kg",q:20,m:20,moves:[["10 Nov, Tue",20]]}]},
+ {brand:"Daawat",name:"Rozana",cat:"Rice",sub:"Basmati",packs:[{p:"5 kg",q:60,m:0,moves:[]}]},
+ {brand:"Sona",name:"Masoori",cat:"Rice",sub:"Raw rice",packs:[{p:"26 kg",q:30,m:12,moves:[["12 Nov, Thu",12]]},{p:"50 kg",q:10,m:0,moves:[]}]},
+];
+const ini=s=>s.split(" ").map(w=>w[0]).join("").slice(0,2);
+const chev='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
+const tracker=(k,open)=>{const left=k.q-k.m;return `<div class="track"><div class="trackbody"><div class="row"><span>Remaining</span><b class="${left?"":"done"}">${left}</b></div><div class="bar"><i style="width:${k.m/k.q*100}%"></i></div></div></div><div class="fold"><button class="toggle acc" aria-expanded="${open}"><span>History</span>${chev}</button>${open?`<div class="pills">${k.moves.length?k.moves.map(m=>`<span class="pill">${m[0]}<b>${m[1]}</b></span>`).join(""):'<span style="font-size:12px;opacity:.7">Nothing sent yet</span>'}</div>`:""}</div>`};
+const cardTop=(it,sel)=>`<div class="chips">${it.packs.map((k,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===sel}">${k.p}</button>`).join("")}</div><p class="name">${it.brand} ${it.name}</p><p class="sub">${it.cat} | ${it.sub}</p><div class="photo">${ini(it.brand)}</div>`;
+function cardA(it){const li=document.createElement("li");li.className="card";let sel=0,open=false;
+ const draw=()=>{const k=it.packs[sel];li.innerHTML=cardTop(it,sel)+tracker(k,open);
+  li.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{sel=+b.dataset.i;draw()});li.querySelector(".toggle").onclick=()=>{open=!open;draw()}};draw();return li}
+function cardB(it){const li=document.createElement("li");li.className="card";let sel=0;const open=new Set();
+ const draw=()=>{li.innerHTML=cardTop(it,sel)+it.packs.map((k,i)=>`<div class="packrow"><div class="top"><span class="tag">${k.p}</span></div>${tracker(k,open.has(i))}</div>`).join("");
+  li.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{sel=+b.dataset.i;draw()});li.querySelectorAll(".toggle").forEach((b,i)=>b.onclick=()=>{open.has(i)?open.delete(i):open.add(i);draw()})};draw();return li}
+items.forEach(it=>{document.getElementById("a").append(cardA(it));document.getElementById("b").append(cardB(it))});
+</script>

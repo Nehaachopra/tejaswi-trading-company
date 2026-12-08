@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Others edit confirm</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: the confirm popup an Others edit shows on the Amount card's Next
+   IDEA the app's own ConfirmDialog (as deposit edit), one per stage, old → new
+   PICTURE the popup over a dimmed Amount card
+   COLOUR chestnut page, ivory popup, red Yes
+   TYPE Baloo Tamma 2 + Inter */
+:root{--ch:#5c2f1d;--iv:#f6f0e1;--red:#b42318;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ch);color:var(--iv);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:14px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.switch{display:flex;flex-wrap:wrap;gap:8px}
+.switch button{min-height:40px;border-radius:10px;border:1px solid rgba(246,240,225,.5);background:none;color:var(--iv);font:600 14px Inter,sans-serif;padding:0 14px;cursor:pointer}
+.switch button[aria-pressed=true]{background:var(--iv);color:var(--ch)}
+.stage{position:relative;min-height:440px;border-radius:16px;overflow:hidden}
+.card{background:var(--iv);color:var(--ch);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;min-height:440px}
+.card .t{font:700 22px/1.1 "Baloo Tamma 2",sans-serif;margin:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,50%);gap:12px;align-items:center;font-size:14px}
+.amt{min-height:48px;border-radius:10px;background:var(--ch);color:var(--iv);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font:700 20px "Baloo Tamma 2",sans-serif}
+.next{align-self:flex-end;margin-top:auto;min-height:44px;border:0;border-radius:10px;background:var(--ch);color:var(--iv);font:600 14px Inter,sans-serif;padding:0 22px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+.pop{width:100%;max-width:384px;background:var(--iv);color:var(--ch);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:20px}
+.pop h2{margin:0;font:700 24px/1.15 "Baloo Tamma 2",sans-serif}
+.body{margin-top:4px;font-size:14px;color:rgba(92,47,29,.8);display:flex;flex-direction:column;gap:6px}
+.ch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 16px;font-variant-numeric:tabular-nums}
+.ch s{opacity:.6}
+.ch .acc{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btns button{min-height:48px;border-radius:10px;padding:8px 16px;cursor:pointer;line-height:1.2}
+.no{border:1px solid rgba(92,47,29,.6);background:none;color:var(--ch);font:500 15px Inter,sans-serif}
+.yes{border:0;background:var(--red);color:var(--iv);font:700 18px "Baloo Tamma 2",sans-serif}
+.hint{font-size:13px;opacity:.85;margin:0}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.next{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Others edit: confirm the change</h1>
+  <div class="switch" role="group" aria-label="What changed">
+    <button type="button" data-v="debit" aria-pressed="true">Debit card's Next</button>
+    <button type="button" data-v="credit" aria-pressed="false">Credit card's Next</button>
+    <button type="button" data-v="amount" aria-pressed="false">Amount card's Next</button>
+  </div>
+  <div class="stage">
+    <div class="card" aria-hidden="true">
+      <p class="t" id="ct"></p>
+      <div class="row" id="cr"></div>
+      <button class="next" tabindex="-1">Next</button>
+    </div>
+    <div class="scrim">
+      <section class="pop" role="alertdialog" aria-labelledby="pt" aria-describedby="pb">
+        <div>
+          <h2 id="pt"></h2>
+          <div class="body" id="pb"></div>
+        </div>
+        <div class="btns">
+          <button type="button" class="no">Go back</button>
+          <button type="button" class="yes">Yes, save</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="hint">Sample only. Each stage asks on its own Next, only when its value changed; the same popup deposit edit uses.</p>
+</div>
+<script>
+{
+  // each stage: its card, and the popup its Next shows when that one value changed
+  const S = {
+    debit: { card: "Debit", row: `<span>Account</span><span class="amt" style="font:600 15px Inter,sans-serif">Suresh &amp; Co</span>`, title: "Change debit account?",
+      body: `<span class="ch"><span>Debit</span><span class="acc"><s>Ramesh Traders</s><b>Suresh &amp; Co</b></span></span>` },
+    credit: { card: "Credit", row: `<span>Account</span><span class="amt" style="font:600 15px Inter,sans-serif">Office rent payable</span>`, title: "Change credit account?",
+      body: `<span class="ch"><span>Credit</span><span class="acc"><s>Freight payable</s><b>Office rent payable</b></span></span>` },
+    amount: { card: "Amount", row: `<span>Amount *</span><span class="amt"><span>₹</span><span>1,20,000.00</span></span>`, title: "Change amount?",
+      body: `<span class="ch"><span>Amount</span><span><s>₹1,50,000</s> <b>₹1,20,000</b></span></span>` },
+  };
+  const btns = document.querySelectorAll(".switch button");
+  const show = (v) => {
+    document.getElementById("ct").textContent = S[v].card;
+    document.getElementById("cr").innerHTML = S[v].row;
+    document.getElementById("pt").textContent = S[v].title;
+    document.getElementById("pb").innerHTML = S[v].body;
+    btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  };
+  btns.forEach((b) => b.addEventListener("click", () => show(b.dataset.v)));
+  show("debit");
+}
+</script>
+</body>
+</html>

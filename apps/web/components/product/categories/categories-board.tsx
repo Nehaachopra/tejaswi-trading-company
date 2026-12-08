@@ -4,7 +4,7 @@ import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FilterSwitchRow, ListBar } from "~/components/ui/list-bar";
+import { FilterToggle, ListBar } from "~/components/ui/list-bar";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { useCategories } from "~/providers/categories";
@@ -51,11 +51,8 @@ export function CategoriesBoard() {
       <ListBar
         count={shown ? shown.length : null}
         countLabel={t("countLabel", { count: shown?.length ?? 0 })}
-        setCount={showInactive ? 1 : 0}
-        onClear={() => setShowInactive(false)}
-        showLabel={t("showCount", { count: shown?.length ?? 0 })}
         filters={
-          <FilterSwitchRow label={t("showInactive")} on={showInactive} onFlip={setShowInactive} />
+          <FilterToggle label={t("showInactive")} on={showInactive} onFlip={setShowInactive} />
         }
         search={{ label: t("search"), value: search, onChange: setSearch }}
       />

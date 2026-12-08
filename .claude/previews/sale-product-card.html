@@ -1,0 +1,338 @@
+<title>Sale Products Card</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the sale's Products card at phone width on the chestnut page. Top: "In the cart" (a table like the order's);
+   below: the products, filtered, each tile with pack chips, name, photo, then price and available under the photo and
+   Add. Add opens the product card over the dimmed page; Add to cart puts it in the table */
+:root{--chestnut:#5a2a1a;--ivory:#fbf4e6;--line:rgba(90,42,26,.15);--danger:#b3261e;--ok:#2f7d4f;
+--display:"Baloo Tamma 2",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#3b1b10;color:var(--ivory);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px;display:flex;justify-content:center}
+button{font:inherit}
+.tab{font-variant-numeric:tabular-nums}
+
+/* the step's card */
+.step{width:390px;max-width:100%;background:var(--ivory);color:var(--chestnut);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:16px}
+.h{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin:0}
+.empty{border:1px dashed rgba(90,42,26,.35);border-radius:12px;padding:24px 0;text-align:center;font-size:14px;opacity:.8;margin:0}
+.rule{border-top:1px solid var(--line)}
+
+/* the cart table (phone layout of the order's table) */
+.tw{max-height:22rem;overflow-y:auto;border:1px solid var(--line);border-radius:12px;scrollbar-width:none}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:14px}
+th{position:sticky;top:0;z-index:1;background:#ede3d0;padding:8px 6px;text-align:left;font-size:12px;font-weight:600;color:rgba(90,42,26,.7);white-space:nowrap}
+th:first-child{padding-left:10px}
+th.r,td.r{text-align:right}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle;white-space:nowrap}
+td.f{font-weight:700}
+.prow td{background:rgba(90,42,26,.04);border-bottom-color:rgba(90,42,26,.08);padding:8px 10px}
+.prod{display:flex;align-items:center;gap:12px;min-width:0}
+.thumb{width:44px;height:44px;flex-shrink:0;border-radius:8px;background:rgba(90,42,26,.07);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:1.1rem;opacity:.85}
+.pn{font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.5;margin:0}
+.pc{font-size:12px;opacity:.7;margin:0}
+.line{cursor:pointer}.line td:first-child{padding-left:10px}
+.pchip{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:10px;background:var(--chestnut);color:var(--ivory);font-size:12px;font-weight:600;border:0;cursor:pointer}
+.bin{display:grid;place-items:center;width:32px;height:32px;margin-left:auto;border:0;border-radius:10px;background:none;color:var(--danger);cursor:pointer}
+.bin:hover{background:rgba(179,38,30,.08)}
+tfoot td{position:sticky;bottom:0;background:var(--chestnut);color:var(--ivory);border:0;padding:10px}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:6px;background:var(--ivory);color:var(--chestnut);font-size:12px;font-weight:600;margin-left:8px}
+.gt{font-family:var(--display);font-size:1.15rem;font-weight:800;text-align:right}
+@keyframes arrive{from{opacity:0;transform:translateY(6px);background:rgba(47,125,79,.15)}to{opacity:1;transform:none}}
+.arrive{animation:arrive .4s ease-out}
+
+/* filters */
+.filters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:-6px}
+.fil{flex-shrink:0;min-height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:12px;border:1px solid rgba(90,42,26,.35);background:none;color:var(--chestnut);font-size:13px;cursor:pointer}
+
+/* product tiles */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;list-style:none;margin:0;padding:0}
+.tile{min-width:0;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chip{flex-shrink:0;min-height:30px;padding:0 10px;border-radius:10px;border:1px solid rgba(90,42,26,.5);background:none;color:var(--chestnut);font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut);font-weight:600}
+.tn{font-family:var(--display);font-weight:700;font-size:1rem;line-height:1.5;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc{font-size:12px;opacity:.7;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.img{aspect-ratio:1;border-radius:12px;background:rgba(90,42,26,.07);display:grid;place-items:center;font-family:var(--display);font-size:2.2rem;font-weight:700;opacity:.85}
+/* under the photo: price + GST, then available, one under the other (name left, figure right) */
+.figs{display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
+.figs div{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.figs small{font-size:11px;opacity:.65}
+.figs b{font-size:14px}
+.add{margin-top:auto;min-height:36px;width:100%;border-radius:12px;border:1px solid rgba(90,42,26,.35);background:none;color:var(--chestnut);font-size:12px;font-weight:600;cursor:pointer}
+.add:hover{background:rgba(90,42,26,.06)}
+
+/* the product card, over the dimmed page */
+.dim{position:fixed;inset:0;background:rgba(20,8,4,.65);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:24px 16px 48px;z-index:20}
+.dim[hidden]{display:none}
+.card{margin:auto 0;width:360px;max-width:100%;background:var(--ivory);color:var(--chestnut);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.x{align-self:flex-end;margin:-8px -8px -6px 0;width:40px;height:40px;display:grid;place-items:center;border-radius:10px;font-size:18px;opacity:.8;border:0;background:none;color:inherit;cursor:pointer}
+.photo{aspect-ratio:1;width:160px;align-self:center;border-radius:12px;background:rgba(90,42,26,.07);display:grid;place-items:center;font-family:var(--display);font-size:2.6rem;font-weight:700;opacity:.85}
+.nm{font-family:var(--display);font-weight:700;font-size:1.1rem;line-height:1.3;margin:0}
+.sub{font-size:12px;opacity:.7;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;min-height:40px;font-variant-numeric:tabular-nums}
+.row b{font-size:15px}
+.box{display:flex;align-items:center;gap:6px;width:150px;min-height:44px;border-radius:12px;padding:0 12px;background:var(--chestnut);color:var(--ivory);box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.box input{all:unset;flex:1;min-width:0;text-align:right;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.box span{opacity:.7}
+.off{color:var(--ok);font-weight:700}
+.group{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px}
+.qcol{display:flex;flex-direction:column;gap:6px}.qcol.end{align-items:flex-end}
+.qfig{min-height:44px;display:flex;align-items:center;font-size:16px;font-variant-numeric:tabular-nums}
+.req{color:var(--danger);margin-left:2px}
+.qty{display:flex;align-items:center;justify-content:space-between;background:var(--chestnut);color:var(--ivory);border-radius:12px;min-height:44px;width:132px;font-weight:700;font-size:16px}
+.qty button{all:unset;width:38px;height:44px;display:grid;place-items:center;cursor:pointer;font-size:18px}
+.qty input{all:unset;width:40px;text-align:center;font-variant-numeric:tabular-nums}
+/* the meter, as on a payment's Paid from: the label and a big figure, then a thin bar with a gold sack on the end of
+   what's filled; done: green with a tick and "All placed"; over: red, bar full */
+.meter{display:flex;flex-direction:column;gap:10px;margin:18px 0 24px;font-variant-numeric:tabular-nums}
+.mtop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}
+.mfig{font-family:var(--display);font-size:1.5rem;font-weight:700;line-height:1}
+.mfig.done{display:flex;align-items:center;gap:6px;font-size:1.125rem;color:var(--ok)}
+.meter.over .mtop{color:var(--danger)}
+.track2{position:relative;padding:6px 0}
+.bar{height:6px;border-radius:99px;background:rgba(90,42,26,.1);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--chestnut);transition:width .3s}
+.meter.done .bar i{background:var(--ok)}.meter.over .bar i{background:var(--danger)}
+.sack{position:absolute;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:32px;height:32px;transition:left .3s}
+/* an open jute rice sack, as in the photo: woven tan body with corner ears, a rolled rim, white rice heaped on top;
+   it sits on the bar */
+.sack svg{width:32px;height:32px;margin-top:-16px;filter:drop-shadow(0 1px 1.5px rgba(60,25,10,.4))}
+.sk-body{fill:url(#jute);stroke:var(--chestnut);stroke-width:.9;stroke-linejoin:round}
+.sk-rim{fill:#b88d58;stroke:var(--chestnut);stroke-width:.9;stroke-linejoin:round}
+.sk-rice{fill:#fffdf6;stroke:var(--chestnut);stroke-width:.9}
+.sk-grain{fill:none;stroke:#cfc8b6;stroke-width:.9;stroke-linecap:round}
+.gods{display:flex;flex-direction:column;margin-top:4px}
+.ghead,.god{display:grid;grid-template-columns:minmax(0,1fr) 56px 120px;gap:10px;align-items:center;font-variant-numeric:tabular-nums}
+.ghead{font-size:12px;font-weight:600;opacity:.6;padding:0 2px}
+.ghead span:nth-child(2),.god .gh{text-align:right}
+.god{min-height:46px;padding:0 2px;border-top:1px solid var(--line);cursor:pointer}
+.god .gn,.god .gh{font-weight:600;font-size:14px}
+/* each godown's − / + box, as Quantity's but smaller: soft shadow, chestnut once it has a number */
+.gstep{display:flex;align-items:center;justify-content:space-between;width:120px;min-height:40px;border-radius:10px;box-shadow:0 0 5px 0 rgba(90,42,26,.4);font-weight:700}
+.gstep button{all:unset;width:34px;height:40px;display:grid;place-items:center;cursor:pointer;font-size:17px}
+.gstep button:disabled{opacity:.35;cursor:not-allowed}
+.gstep input{all:unset;width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.god[aria-pressed=true] .gstep{background:var(--chestnut);color:var(--ivory)}
+.god[disabled]{opacity:.4;cursor:not-allowed}
+.bad{color:var(--danger)}.good{color:var(--ok)}
+.was{text-decoration:line-through;opacity:.55;font-size:13px}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px}
+.total b{font-family:var(--display);font-size:1.6rem;font-weight:800}
+.save{min-height:50px;border-radius:12px;border:0;background:var(--chestnut);color:var(--ivory);font-family:var(--display);font-size:1.1rem;font-weight:700;cursor:pointer}
+.save:disabled{opacity:.4;cursor:not-allowed}
+.remove{min-height:44px;border-radius:12px;border:1px solid rgba(179,38,30,.4);background:none;color:var(--danger);font-weight:600;cursor:pointer}
+.fold summary{list-style:none;cursor:pointer;font-weight:600}
+.fold summary::-webkit-details-marker{display:none}
+.sumr{display:flex;align-items:center;gap:10px}
+.chev{transition:transform .2s;font-size:13px;opacity:.75}
+.fold[open] .chev{transform:rotate(180deg)}
+/* the two panels: a track twice the card's width that slides left; the box takes the shown panel's height */
+.slider{overflow:hidden;margin:0 -16px;transition:height .3s}
+.track{display:flex;width:200%;align-items:flex-start;transition:transform .3s ease}
+.slider.price .track{transform:translateX(-50%)}
+.pane{width:50%;padding:0 16px;display:flex;flex-direction:column;gap:12px}
+.go{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;cursor:pointer;font-weight:600;border-top:1px solid var(--line);padding-top:10px;min-height:50px;font-size:14px}
+.back{justify-content:flex-start}
+.arrow{display:grid;place-items:center;width:24px;height:32px;font-size:22px;line-height:1}
+@media(prefers-reduced-motion:reduce){.track,.slider{transition:none}.arrive{animation:none}.bar i,.chev{transition:none}}
+</style>
+
+<div class="step">
+  <!-- in the cart: the packs added so far, or where to add them from -->
+  <section style="display:flex;flex-direction:column;gap:8px">
+    <p class="h">In the cart</p>
+    <div id="cart"></div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- the products: heading, filters, then every pack size not in the cart -->
+  <p class="h">Products</p>
+  <div class="filters"><button class="fil">All categories ▾</button><button class="fil">All sub-categories ▾</button></div>
+  <ul class="grid" id="grid"></ul>
+</div>
+
+<!-- the product card, opened by Add (or a cart row) -->
+<div class="dim" id="dim" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="cnm">
+    <button class="x" id="close" aria-label="Close">✕</button>
+    <div class="chips" id="cpk"></div>
+    <div><p class="nm" id="cnm"></p><p class="sub" id="ccat"></p></div>
+    <div class="photo" id="cph" aria-hidden="true"></div>
+
+    <!-- two panels side by side: the other details (shown first) and the price details on the right; the arrow beside
+         Price + GST slides the card left to the price details, the back arrow slides it back -->
+    <div class="slider" id="slider">
+     <div class="track" id="track">
+     <div class="pane" id="pmain">
+    <!-- Price + GST (or the new price beside the struck-through saved one), with the arrow to the price details -->
+    <button class="group row go" id="toPrice" aria-label="Price details"><span>Price + GST</span><span class="sumr"><b id="list"></b><span class="arrow" aria-hidden="true">›</span></span></button>
+
+    <!-- quantity: available on the left, quantity on the right -->
+    <div class="group">
+      <div class="row"><span>Available</span><b id="avail"></b></div>
+      <div class="row"><span>Quantity<span class="req">*</span></span><span class="qty"><button id="minus" aria-label="Less">−</button><input id="q" inputmode="numeric" aria-label="Quantity"><button id="plus" aria-label="More">+</button></span></div>
+    </div>
+
+    <!-- Godowns, with the arrow to the godown rows -->
+    <button class="group row go" id="toGods" aria-label="Godowns"><span>Godowns</span><span class="arrow" aria-hidden="true">›</span></button>
+     </div>
+     <!-- the right panel: the price details or the godowns, whichever arrow was tapped -->
+     <div class="pane" id="pside" inert>
+     <!-- the price details: back arrow, then Price, GST, Price + GST, New price and Discount -->
+     <div class="sub-pane" id="sprice">
+      <button class="group row go back" data-back aria-label="Back"><span class="sumr"><span class="arrow" aria-hidden="true">‹</span><span>Price details</span></span></button>
+      <div class="row"><span>Price</span><b id="before"></b></div>
+      <div class="row"><span>GST (5%)</span><b id="gst"></b></div>
+      <div class="row"><span>Price + GST</span><b id="pg"></b></div>
+      <div class="row"><span>New price</span><label class="box"><span>₹</span><input id="newp" inputmode="decimal" aria-label="New price"></label></div>
+      <div class="row"><span>Discount</span><span id="off" class="off"></span></div>
+     </div>
+     <!-- the godowns: back arrow, the bar with what's left, then a row each -->
+     <div class="sub-pane" id="sgod" hidden>
+      <button class="group row go back" data-back aria-label="Back"><span class="sumr"><span class="arrow" aria-hidden="true">‹</span><span>Godowns</span></span></button>
+      <!-- the meter as in a payment's Paid from: "Left to place" and the figure over a thin bar, a sack riding its end -->
+      <div class="meter" id="meter">
+        <div class="mtop"><span id="mlabel">Left to place</span><span id="gsum" class="mfig"></span></div>
+        <div class="track2"><div class="bar" role="progressbar" aria-label="Left to place" aria-valuemin="0" aria-valuemax="100" id="gbarw"><i id="gbar"></i></div>
+          <span class="sack" id="sack" aria-hidden="true"><svg viewBox="0 0 32 32"><defs><pattern id="jute" width="2.4" height="2.4" patternUnits="userSpaceOnUse"><rect width="2.4" height="2.4" fill="#c49a64"/><rect width="1.2" height="1.2" fill="#a97f4c"/><rect x="1.2" y="1.2" width="1.2" height="1.2" fill="#b58b56"/></pattern></defs><path class="sk-body" d="M6 12C5 18 3.4 24 2.5 29.2L6.5 28Q16 30.2 25.5 28L29.5 29.2C28.6 24 27 18 26 12Z"/><path class="sk-rice" d="M6.8 10Q8.6 3.2 16 3.2T25.2 10Q16 7.6 6.8 10Z"/><path class="sk-grain" d="M11 7.2l1.2-.4M14.6 5.6l1.2.2M18.4 6.6l1.1.4M13 8.2l1 .1M20.6 8.4l.9.3"/><path class="sk-rim" d="M4.8 9.2Q16 6.4 27.2 9.2L27.6 13.4Q16 10.6 4.4 13.4Z"/></svg></span>
+        </div>
+      </div>
+      <div class="ghead"><span>Godown</span><span>Available</span><span style="text-align:right">Quantity</span></div>
+      <div class="gods" id="gods"></div>
+     </div>
+     </div>
+     </div>
+    </div>
+
+    <div class="total"><span>Total</span><b id="tot"></b></div>
+    <button class="save" id="save">Add to cart</button>
+    <button class="remove" id="remove" hidden>Remove from cart</button>
+  </div>
+</div>
+
+<script>
+// example products: each with pack sizes, a saved price (GST included) and what each godown holds
+const products=[
+ {k:"ig",name:"India Gate Classic",cat:"Rice | Basmati",ini:"IG",packs:[
+  {id:"ig25",p:"25 kg",price:1942.5,gods:[{n:"01",h:12},{n:"02",h:4},{n:"Station",h:0}]},
+  {id:"ig10",p:"10 kg",price:820,gods:[{n:"01",h:30},{n:"02",h:0},{n:"Station",h:6}]},
+  {id:"ig5",p:"5 kg",price:420,gods:[{n:"01",h:8},{n:"02",h:5},{n:"Station",h:0}]}]},
+ {k:"sm",name:"Sona Masoori Gold",cat:"Rice | Raw",ini:"SM",packs:[
+  {id:"sm26",p:"26 kg",price:1480,gods:[{n:"01",h:40},{n:"02",h:22},{n:"Station",h:10}]},
+  {id:"sm10",p:"10 kg",price:590,gods:[{n:"01",h:14},{n:"02",h:0},{n:"Station",h:0}]}]},
+ {k:"kl",name:"Kolam Royal",cat:"Rice | Steam",ini:"KR",packs:[
+  {id:"kl25",p:"25 kg",price:1325,gods:[{n:"01",h:9},{n:"02",h:3},{n:"Station",h:2}]}]},
+ {k:"bp",name:"Brown Pearl",cat:"Rice | Brown",ini:"BP",packs:[
+  {id:"bp5",p:"5 kg",price:510,gods:[{n:"01",h:0},{n:"02",h:7},{n:"Station",h:0}]},
+  {id:"bp1",p:"1 kg",price:115,gods:[{n:"01",h:25},{n:"02",h:0},{n:"Station",h:0}]}]},
+];
+const r=(n)=>"₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const held=(p)=>p.gods.reduce((a,g)=>a+g.h,0);
+const $=(id)=>document.getElementById(id);
+const find=(id)=>{for(const g of products){const p=g.packs.find(x=>x.id===id);if(p)return{g,p};}};
+// the cart, in the order added: {id, newp, q, take}
+let cart=[],justAdded=null;
+// the tile's picked pack size, per product
+const picked={};
+
+// ---- in the cart: the table, by product, total in chestnut at the bottom
+function drawCart(){
+ const el=$("cart");
+ if(!cart.length){el.innerHTML='<p class="empty">Add from below</p>';return;}
+ const by=new Map();cart.forEach(l=>{const{g,p}=find(l.id);if(!by.has(g.k))by.set(g.k,{g,rows:[]});by.get(g.k).rows.push({l,p});});
+ let total=0,body="";
+ by.forEach(({g,rows})=>{
+  body+=`<tr class="prow"><td colspan="4"><span class="prod"><span class="thumb">${g.ini}</span><span style="min-width:0"><p class="pn">${g.name}</p><p class="pc">${g.cat}</p></span></span></td></tr>`;
+  rows.forEach(({l,p})=>{const price=l.newp??p.price;total+=price*l.q;
+   body+=`<tr class="line${l.id===justAdded?" arrive":""}" data-id="${l.id}"><td><button class="pchip" data-id="${l.id}">${p.p}</button></td><td class="r f">${r(price)}</td><td class="r f">${l.q}</td><td style="width:0;padding-right:4px"><button class="bin" data-bin="${l.id}" aria-label="Remove ${g.name} ${p.p}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`;});
+ });
+ el.innerHTML=`<div class="tw"><table><thead><tr><th>Pack</th><th class="r">Price + GST</th><th class="r">Quantity</th><th style="width:0"></th></tr></thead><tbody>${body}</tbody><tfoot><tr><td colspan="2" style="font-size:14px;font-weight:600">Total<span class="cnt">${cart.length}</span></td><td class="gt">${r(total)}</td><td></td></tr></tfoot></table></div>`;
+ el.querySelectorAll(".line").forEach(tr=>tr.onclick=(e)=>{if(e.target.closest(".bin"))return;openCard(tr.dataset.id);});
+ el.querySelectorAll(".bin").forEach(b=>b.onclick=()=>{cart=cart.filter(l=>l.id!==b.dataset.bin);justAdded=null;drawAll();});
+ justAdded=null;
+}
+
+// ---- products: every pack size not in the cart, with stock
+function drawGrid(){
+ const inCart=new Set(cart.map(l=>l.id));
+ const list=products.map(g=>({g,packs:g.packs.filter(p=>!inCart.has(p.id)&&held(p)>0)})).filter(x=>x.packs.length);
+ if(!list.length){$("grid").innerHTML='<p class="empty" style="grid-column:1/-1">Everything is in the cart</p>';return;}
+ $("grid").innerHTML=list.map(({g,packs})=>{
+  const p=packs.find(x=>x.id===picked[g.k])||packs[0];picked[g.k]=p.id;
+  return `<li class="tile"><div class="chips">${packs.map(x=>`<button class="chip" aria-pressed="${x.id===p.id}" data-g="${g.k}" data-p="${x.id}">${x.p}</button>`).join("")}</div>
+   <div style="min-width:0"><p class="tn">${g.name}</p><p class="tc">${g.cat}</p></div>
+   <div class="img" aria-hidden="true">${g.ini}</div>
+   <div class="figs"><div><small>Price + GST</small><b>${r(p.price)}</b></div><div><small>Available</small><b>${held(p)}</b></div></div>
+   <button class="add" data-add="${p.id}">+ Add</button></li>`;}).join("");
+ document.querySelectorAll("#grid .chip").forEach(b=>b.onclick=()=>{picked[b.dataset.g]=b.dataset.p;drawGrid();});
+ document.querySelectorAll("#grid .add").forEach(b=>b.onclick=()=>openCard(b.dataset.add));
+}
+function drawAll(){drawCart();drawGrid();}
+
+// ---- the product card: a draft of one pack size's line
+let d=null;
+function openCard(id){
+ const saved=cart.find(l=>l.id===id);
+ d=saved?{...saved,take:{...saved.take},editing:true}:{id,newp:null,q:0,take:{},editing:false};
+ $("dim").hidden=false;document.body.style.overflow="hidden";$("slider").classList.remove("price");$("pside").inert=true;$("pmain").inert=false;drawCard();
+}
+function closeCard(){$("dim").hidden=true;document.body.style.overflow="";d=null;}
+// the godown holding the most is filled first, then the next, until the quantity is covered
+function drawCard(){
+ const{g,p}=find(d.id),price=d.newp??p.price;
+ // a pack chip for this pack size only
+ $("cpk").innerHTML=`<button class="chip" aria-pressed="true">${p.p}</button>`;
+ $("cnm").textContent=g.name+" "+p.p;$("ccat").textContent=g.cat;$("cph").textContent=g.ini;
+ $("pg").textContent=r(p.price);
+ const b=Math.round(p.price/1.05*100)/100;$("before").textContent=r(b);$("gst").textContent=r(Math.round((p.price-b)*100)/100);
+ $("list").innerHTML=d.newp!=null&&d.newp!==p.price?`<span class="was">${r(p.price)}</span> ${r(d.newp)}`:r(p.price);
+ const ni=$("newp");if(document.activeElement!==ni)ni.value=d.newp==null?"":d.newp;ni.placeholder=p.price.toFixed(2);
+ $("off").textContent=r(Math.max(0,Math.round((p.price-price)*100)/100));
+ $("avail").textContent=held(p);
+ const qi=$("q");if(document.activeElement!==qi)qi.value=d.q||"";qi.placeholder="0";
+ $("gods").innerHTML=p.gods.map(x=>`<div class="god" role="button" tabindex="${x.h?0:-1}" aria-pressed="${(d.take[x.n]||0)>0}" ${x.h?"":"disabled"} data-n="${x.n}"><span class="gn">${x.n}</span><span class="gh">${x.h}</span><span class="gstep"><button data-s="-1" aria-label="Less from ${x.n}" ${(d.take[x.n]||0)>0?"":"disabled"}>−</button><input inputmode="numeric" aria-label="From godown ${x.n}" value="${d.take[x.n]||""}" placeholder="0" ${x.h?"":"disabled"}><button data-s="1" aria-label="More from ${x.n}" ${(d.take[x.n]||0)<x.h?"":"disabled"}>+</button></span></div>`).join("");
+ document.querySelectorAll(".god").forEach(el=>{const x=p.gods.find(y=>y.n===el.dataset.n),inp=el.querySelector("input");
+  // a tap on the row only puts the cursor in its box; nothing is filled for you
+  el.onclick=(e)=>{if(e.target!==inp&&x.h)inp.focus();};
+  // − / +: one less or more, never below 0 or above what the godown holds
+  el.querySelectorAll("[data-s]").forEach(b=>b.onclick=(e)=>{e.stopPropagation();const v=Math.max(0,Math.min(x.h,(d.take[x.n]||0)+ +b.dataset.s));if(v)d.take[x.n]=v;else delete d.take[x.n];drawCard();});
+  inp.oninput=()=>{const v=Math.min(x.h,parseInt(inp.value.replace(/\D/g,""))||0);if(v)d.take[x.n]=v;else delete d.take[x.n];inp.value=v||"";drawStatus();};});
+ $("save").textContent=d.editing?"Save":"Add to cart";$("remove").hidden=!d.editing;
+  drawStatus();$("tot").textContent=r(price*d.q);fit();
+}
+// slide between the two panels; the box takes the shown one's height, the hidden one can't be tabbed into
+// side: "sprice" or "sgod" to slide to that panel, null to slide back
+let from=null;
+function slide(side){const s=$("slider");
+ if(side){$("sprice").hidden=side!=="sprice";$("sgod").hidden=side!=="sgod";from=side==="sprice"?"toPrice":"toGods";}
+ s.classList.toggle("price",!!side);$("pside").inert=!side;$("pmain").inert=!!side;fit();
+ setTimeout(()=>(side?$(side).querySelector("[data-back]"):$(from)).focus({preventScroll:true}),300);}
+function fit(){const s=$("slider");s.style.height=$(s.classList.contains("price")?"pside":"pmain").offsetHeight+"px";}
+$("toPrice").onclick=()=>slide("sprice");
+$("toGods").onclick=()=>slide("sgod");
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>slide(null));
+function drawStatus(){const sum=Object.values(d.take).reduce((a,c)=>a+c,0),left=d.q-sum;
+ const fill=d.q?Math.min(100,sum/d.q*100):0;
+ $("gbar").style.width=fill+"%";$("gbarw").setAttribute("aria-valuenow",Math.round(fill));
+ $("sack").style.left=`clamp(10px, ${fill}%, calc(100% - 10px))`;
+ const gs=$("gsum"),m=$("meter");m.classList.toggle("done",left===0&&d.q>0);m.classList.toggle("over",left<0);
+ if(left===0&&d.q>0){gs.className="mfig done";gs.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>All placed';}
+ else{gs.className="mfig";gs.textContent=left;}
+ $("save").disabled=left!==0||d.q<1;
+ document.querySelectorAll(".god").forEach(el=>el.setAttribute("aria-pressed",(d.take[el.dataset.n]||0)>0));}
+$("newp").oninput=(e)=>{const v=parseFloat(e.target.value);d.newp=isNaN(v)?null:v;drawCard();};
+$("q").oninput=(e)=>{d.q=Math.min(held(find(d.id).p),parseInt(e.target.value.replace(/\D/g,""))||0);drawCard();};
+$("minus").onclick=()=>{d.q=Math.max(0,d.q-1);drawCard();};
+$("plus").onclick=()=>{d.q=Math.min(held(find(d.id).p),d.q+1);drawCard();};
+// Add to cart (or Save): into the table, the row rises in
+$("save").onclick=()=>{const line={id:d.id,newp:d.newp,q:d.q,take:d.take};const i=cart.findIndex(l=>l.id===d.id);if(i>=0)cart[i]=line;else cart.push(line);justAdded=d.id;closeCard();drawAll();};
+$("remove").onclick=()=>{cart=cart.filter(l=>l.id!==d.id);closeCard();drawAll();};
+// ✕, a tap on the dim area or Escape closes it unchanged
+$("close").onclick=closeCard;
+$("dim").onclick=(e)=>{if(e.target.id==="dim")closeCard();};
+addEventListener("keydown",(e)=>{if(e.key==="Escape"&&d)closeCard();});
+drawAll();
+</script>

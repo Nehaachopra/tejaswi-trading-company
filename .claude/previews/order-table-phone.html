@@ -1,0 +1,74 @@
+<title>Order Table Phone</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: three phone frames (390px wide, as on a phone) side by side, each an ivory step card holding the item table */
+:root{--chestnut:#5a2a1a;--ivory:#fbf4e6;--head:#ede3d0;--line:rgba(90,42,26,.15);--faint:rgba(90,42,26,.08);--danger:#b3261e;
+--display:"Baloo Tamma 2",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:dark}
+body{background:var(--chestnut);color:var(--ivory);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.opt{display:flex;flex-direction:column;gap:8px;width:390px;max-width:100%}
+.opt h2{font-family:var(--display);font-size:1.2rem;margin:0}
+.opt p{margin:0;font-size:13px;opacity:.75;min-height:3.2em}
+.phone{width:390px;max-width:100%;background:var(--chestnut);border-radius:22px;border:1px solid rgba(251,244,230,.25);padding:16px}
+.card{background:var(--ivory);color:var(--chestnut);border-radius:14px;padding:14px}
+.box{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+th{background:var(--head);font-size:12px;font-weight:600;color:rgba(90,42,26,.7);text-align:left;padding:8px 6px;white-space:nowrap}
+th:first-child,td.first{padding-left:10px}
+th.r,td.r{text-align:right}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle;font-size:14px}
+td.under{border-bottom-color:var(--faint)}
+td.det{border-right:1px solid var(--line);vertical-align:top}
+.ph{display:grid;place-items:center;border-radius:9px;background:rgba(90,42,26,.07);font-family:var(--display);font-weight:700;flex-shrink:0}
+.nm{font-family:var(--display);font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc{font-size:12px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;min-height:26px;padding:0 9px;border-radius:9px;background:var(--chestnut);color:var(--ivory);font-size:12px;font-weight:600;white-space:nowrap}
+.b{font-weight:700;white-space:nowrap}
+.bin{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:var(--danger);margin-left:auto}
+.foot td{background:var(--chestnut);color:var(--ivory);border:0;padding:10px}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:6px;background:var(--ivory);color:var(--chestnut);font-size:12px;font-weight:600;margin-left:8px}
+.tot{font-family:var(--display);font-size:1.1rem;font-weight:800;text-align:right;white-space:nowrap}
+.mut{font-size:12px;opacity:.65;white-space:nowrap}
+.stack{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.stackr{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.rowd{display:flex;gap:10px;align-items:center;min-width:0}
+</style>
+
+<div class="wrap">
+  <section class="opt">
+    <h2>Details on top, rest below</h2>
+    <p>Each product's name, category and sub-category on a row across the table; its pack sizes under it in four columns with room to spare.</p>
+    <div class="phone"><div class="card"><div class="box"><table id="e"></table></div></div></div>
+  </section>
+  <section class="opt">
+    <h2>Now, without the photo</h2>
+    <p>Same five columns. Details are just the name, category and sub-category, so the column is narrower and the figures get the room.</p>
+    <div class="phone"><div class="card"><div class="box"><table id="d"></table></div></div></div>
+  </section>
+  <section class="opt">
+    <h2>Now, with the photo (for comparison)</h2>
+    <p>Five columns as built: details, pack, price + GST, quantity, bin.</p>
+    <div class="phone"><div class="card"><div class="box"><table id="c"></table></div></div></div>
+  </section>
+</div>
+
+<script>
+// example items: a long brand name, several pack sizes, big figures, to show the squeeze
+const items=[
+ {brand:"India Gate Classic",cat:"Rice",sub:"Basmati",ini:"IG",packs:[{p:"25 kg",price:"₹2,450.00",qty:"1,200",total:"₹29,40,000"},{p:"10 kg",price:"₹1,050.00",qty:"40",total:"₹42,000"}]},
+ {brand:"Sri Lakshmi Venkateshwara",cat:"Rice",sub:"Raw rice",ini:"SL",packs:[{p:"26 kg",price:"₹1,325.50",qty:"60",total:"₹79,530"}]},
+];
+const bin='<span class="bin" aria-label="Remove"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></span>';
+const foot=(span)=>`<tr class="foot"><td colspan="${span}"><b>Total</b><span class="cnt">3</span></td><td class="tot" colspan="2">₹30,61,530</td></tr>`;
+
+// details on top: a row across the table for each product, then its pack sizes
+document.getElementById("e").innerHTML=`<thead><tr><th>Pack</th><th class="r">Price + GST</th><th class="r">Qty</th><th></th></tr></thead><tbody>${items.map(it=>`<tr><td colspan="4" class="first" style="background:rgba(90,42,26,.04);border-bottom-color:var(--faint)"><div class="nm" style="font-size:15px">${it.brand}</div><div style="display:flex;gap:6px;align-items:baseline;min-width:0"><span class="ct">${it.cat}</span><span class="sc">· ${it.sub}</span></div></td></tr>`+it.packs.map((k,i)=>`<tr><td class="first ${i<it.packs.length-1?"under":""}"><span class="chip">${k.p}</span></td><td class="r b ${i<it.packs.length-1?"under":""}">${k.price}</td><td class="r b ${i<it.packs.length-1?"under":""}">${k.qty}</td><td class="${i<it.packs.length-1?"under":""}" style="width:0;padding-right:4px">${bin}</td></tr>`).join("")).join("")}</tbody><tfoot>${foot(2)}</tfoot>`;
+
+// now, without the photo: the details are only words
+document.getElementById("d").innerHTML=`<thead><tr><th>Details</th><th>Pack</th><th class="r">Price + GST</th><th class="r">Qty</th><th></th></tr></thead><tbody>${items.map(it=>it.packs.map((k,i)=>`<tr>${i===0?`<td class="det first" rowspan="${it.packs.length}" style="max-width:112px"><div style="min-width:0;width:100%"><div class="nm" style="font-size:14px">${it.brand}</div><div class="ct">${it.cat}</div><div class="sc">${it.sub}</div></div></td>`:""}<td class="${i<it.packs.length-1?"under":""}"><span class="chip">${k.p}</span></td><td class="r b ${i<it.packs.length-1?"under":""}">${k.price}</td><td class="r b ${i<it.packs.length-1?"under":""}">${k.qty}</td><td class="${i<it.packs.length-1?"under":""}" style="width:0;padding-right:4px">${bin}</td></tr>`).join("")).join("")}</tbody><tfoot>${foot(3)}</tfoot>`;
+
+// C: as built now
+document.getElementById("c").innerHTML=`<thead><tr><th>Details</th><th>Pack</th><th class="r">Price + GST</th><th class="r">Qty</th><th></th></tr></thead><tbody>${items.map(it=>it.packs.map((k,i)=>`<tr>${i===0?`<td class="det first" rowspan="${it.packs.length}" style="max-width:128px"><div class="stack"><span class="ph" style="width:40px;height:40px;font-size:14px">${it.ini}</span><div style="min-width:0;width:100%"><div class="nm" style="font-size:14px">${it.brand}</div><div class="ct">${it.cat}</div><div class="sc">${it.sub}</div></div></div></td>`:""}<td class="${i<it.packs.length-1?"under":""}"><span class="chip">${k.p}</span></td><td class="r b ${i<it.packs.length-1?"under":""}">${k.price}</td><td class="r b ${i<it.packs.length-1?"under":""}">${k.qty}</td><td class="${i<it.packs.length-1?"under":""}" style="width:0;padding-right:4px">${bin}</td></tr>`).join("")).join("")}</tbody><tfoot>${foot(3)}</tfoot>`;
+</script>

@@ -1,0 +1,131 @@
+<title>Product card options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: one row per option, each the same two products as tiles on the app's chestnut page, two to a row as on a
+     phone. Constant in all: the pack-size chips on top. Single look on purpose: the app's chestnut and ivory. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --tint: rgba(92, 47, 29, 0.07);
+    --line: rgba(92, 47, 29, 0.15);
+    --muted: rgba(92, 47, 29, 0.65);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .lede { margin: 6px 0 0; font-size: 14px; opacity: .85; max-width: 70ch; line-height: 1.5; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; align-items: start; }
+  .option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .tag b { font-family: var(--head); font-size: 21px; }
+  .pick { font-size: 12px; font-weight: 700; background: var(--green); color: #fff; padding: 3px 8px; border-radius: 5px; }
+  .why { margin: 0; font-size: 13px; line-height: 1.5; opacity: .9; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { background: var(--ivory); color: var(--chestnut); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .chip { flex: none; min-height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(92,47,29,.45); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+  .chip.on { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); }
+  .name { font-family: var(--head); font-weight: 700; font-size: 16px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .img { aspect-ratio: 1; border-radius: 10px; background: var(--tint); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 34px; color: rgba(92,47,29,.6); }
+  .img.wide { aspect-ratio: 4 / 3; }
+  .img.small { width: 64px; height: 64px; aspect-ratio: auto; font-size: 20px; flex: none; }
+  .price { font-family: var(--head); font-weight: 700; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .price.big { font-size: 26px; }
+  .per { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+  .arrow { width: 18px; height: 18px; flex: none; opacity: .6; }
+  .side { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .band { background: var(--tint); border-radius: 10px; padding: 8px 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  /* option E: the chestnut price band under the photo, then the facts as rows */
+  .cband { background: var(--chestnut); color: var(--ivory); border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .facts { display: flex; flex-direction: column; }
+  .fact { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 5px 0; border-top: 1px solid var(--line); min-width: 0; }
+  .fact:first-child { border-top: 0; }
+  .fact span { color: var(--muted); flex: none; }
+  .fact b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; min-width: 0; }
+  .inactive .cband { background: var(--ivory); color: var(--chestnut); }
+  .inactive .fact { border-color: rgba(246,240,225,.2); }
+  .inactive .fact span { color: rgba(246,240,225,.7); }
+  .inactive { background: transparent; color: var(--ivory); border: 1px dashed rgba(246,240,225,.6); }
+  .inactive .chip { border-color: rgba(246,240,225,.5); }
+  .inactive .chip.on { background: var(--ivory); color: var(--chestnut); }
+  .inactive .sub, .inactive .per { color: rgba(246,240,225,.7); }
+  .inactive .img { background: rgba(246,240,225,.08); color: rgba(246,240,225,.6); }
+  .inactive .band { background: rgba(246,240,225,.08); }
+</style>
+
+<div class="page">
+  <header>
+    <h1>Product card options</h1>
+    <p class="lede">The same two products in each, two to a row as on a phone; the second is inactive. Every version keeps the pack-size chips on top; tapping a chip switches the photo and price to that pack.</p>
+  </header>
+
+  <div class="options" id="options"></div>
+</div>
+
+<script>
+  // the two products and one card builder per option; the chips are the same in all
+  const arrow = '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  const products = [
+    { name: "India Gate Classic", sub: "Rice | Basmati", ini: "IG", packs: [["1 kg", 160], ["5 kg", 760], ["25 kg", 3650]], on: 1, active: true },
+    { name: "Sona Masoori Gold", sub: "Rice | Sona Masoori", ini: "SM", packs: [["10 kg", 620], ["26 kg", 1540]], on: 0, active: false },
+  ];
+  const rs = (n) => "₹" + n.toLocaleString("en-IN");
+  const chips = (p) => `<div class="chips">${p.packs.map(([s], i) => `<span class="chip${i === p.on ? " on" : ""}">${s}</span>`).join("")}</div>`;
+  const perKg = (p) => { const [s, v] = p.packs[p.on]; return `${rs(Math.round(v / parseFloat(s)))} / kg`; };
+  const price = (p) => rs(p.packs[p.on][1]);
+
+  const options = [
+    {
+      name: "A · Today", note: "Name and category, a square photo, then the price with the arrow. The photo takes most of the card.",
+      card: (p) => `${chips(p)}<div><div class="name">${p.name}</div><div class="sub">${p.sub}</div></div><div class="img">${p.ini}</div><div class="row"><span class="price">${price(p)}</span>${arrow}</div>`,
+    },
+    {
+      name: "A2 · Today, more room under the category", pick: true, note: "The same card as today, with more space between the category line and the photo, so the name and category read as their own block.",
+      card: (p) => `${chips(p)}<div style="padding-bottom:8px"><div class="name">${p.name}</div><div class="sub">${p.sub}</div></div><div class="img">${p.ini}</div><div class="row"><span class="price">${price(p)}</span>${arrow}</div>`,
+    },
+    {
+      name: "B · Price first", pick: true, note: "The price for the picked pack right under the chips, in a tinted band with its price per kg; then the name and a shorter photo. What staff look for first sits highest.",
+      card: (p) => `${chips(p)}<div class="band"><span class="price big">${price(p)}</span><span class="per">${perKg(p)}</span></div><div><div class="name">${p.name}</div><div class="sub">${p.sub}</div></div><div class="img wide">${p.ini}</div>`,
+    },
+    {
+      name: "C · Compact", note: "A small photo beside the name, category and price; no big image. Twice as many products fit on a screen.",
+      card: (p) => `${chips(p)}<div class="side"><div class="img small">${p.ini}</div><div class="col"><div class="name">${p.name}</div><div class="sub">${p.sub}</div><div class="row"><span class="price">${price(p)}</span>${arrow}</div></div></div>`,
+    },
+    {
+      name: "D · Photo with price on it", note: "A wide photo under the chips, the name and price on one line below it, the category under. Feels like a shop shelf.",
+      card: (p) => `${chips(p)}<div class="img wide">${p.ini}</div><div class="row"><span class="name">${p.name}</span><span class="price">${price(p)}</span></div><div class="sub">${p.sub}</div>`,
+    },
+    {
+      name: "E · Chestnut price band", pick: true, note: "Your idea: the photo, then the price in a chestnut band under it, then Category, Sub-category and Brand each as a row (name left, value right).",
+      card: (p) => `${chips(p)}<div class="img">${p.ini}</div><div class="cband"><span class="price">${price(p)}</span>${arrow}</div><div class="facts"><div class="fact"><span>Category</span><b>${p.sub.split(" | ")[0]}</b></div><div class="fact"><span>Sub-category</span><b>${p.sub.split(" | ")[1]}</b></div><div class="fact"><span>Brand</span><b>${p.name}</b></div></div>`,
+    },
+  ];
+  // only one Recommended: A2
+  options.forEach((o) => { if (!o.name.startsWith("A2")) o.pick = false; });
+  // A and A2 first, side by side to compare
+  options.splice(2, 0);
+
+  const root = document.getElementById("options");
+  for (const o of options) {
+    const sec = document.createElement("section");
+    sec.className = "option";
+    sec.innerHTML = `<div class="tag"><b>${o.name}</b>${o.pick ? '<span class="pick">Recommended</span>' : ""}</div><p class="why">${o.note}</p>
+      <div class="grid">${products.map((p) => `<div class="tile${p.active ? "" : " inactive"}">${o.card(p)}</div>`).join("")}</div>`;
+    root.appendChild(sec);
+  }
+</script>

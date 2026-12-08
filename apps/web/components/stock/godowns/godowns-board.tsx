@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FilterPickRow, FilterSwitchRow, ListBar } from "~/components/ui/list-bar";
+import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
 import { ADD_BUTTON, PAGE, QUIET_BUTTON } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { cn } from "~/lib/utils";
@@ -78,36 +78,36 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
   }
 
   return (
-    <main className={`${PAGE} pb-16`}>
+    <main className={`${PAGE} pb-16 flex flex-col gap-3`}>
       {/* the page's name, for screen readers only */}
       <h1 className="sr-only">{t("title")}</h1>
 
       {/* the insights with the actions beside them (under them on a phone), in History's narrower column, centred */}
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:flex-row">
+      <div className="mx-auto flex w-full flex-col gap-3 sm:flex-row">
         {/* the insights across every godown, a phone's width on every screen */}
         {!held.loadFailed && (
-          <div className="sm:w-[26.25rem] sm:shrink-0">
+          <div className="sm:w-[30rem] sm:shrink-0">
             <StockInsights stock={cards} loading={held.loading} />
           </div>
         )}
 
         {/* + Add godown (admin), then Stock count (ivory too), then See moves, each on its own line; one column beside
             the insights from sm (the insights keep their own height) */}
-        <div className="flex flex-col gap-2 sm:flex-1">
+        <div className="flex flex-row gap-3 items-start flex-wrap flex-1">
           {isAdmin && (
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className={cn(ADD_BUTTON, "sm:w-full")}
+              className={cn(ADD_BUTTON)}
             >
               <Plus className="size-5" aria-hidden /> {t("add")}
             </button>
           )}
           {/* Stock count under + Add godown, ivory as it is; See moves under it */}
-          <Link href="/stock/count" className={cn(ADD_BUTTON, "sm:w-full")}>
+          <Link href="/stock/count" className={cn(ADD_BUTTON)}>
             <ClipboardCheck className="size-5" aria-hidden /> {t("stockCount")}
           </Link>
-          <Link href="/stock/moves" className={cn(QUIET_BUTTON, "sm:w-full")}>
+          <Link href="/stock/moves" className={cn(QUIET_BUTTON)}>
             <History className="size-4" aria-hidden /> {t("seeMoves")}
           </Link>
         </div>
@@ -118,15 +118,9 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
       <ListBar
         count={held.loading ? null : shown.length}
         countLabel={t("countLabel", { count: shown.length })}
-        setCount={(godownPick ? 1 : 0) + (showInactive ? 1 : 0)}
-        onClear={() => {
-          setGodownPick(null);
-          setShowInactive(false);
-        }}
-        showLabel={t("showCount", { count: shown.length })}
         filters={
           <>
-            <FilterPickRow
+            <FilterPick
               label={t("godown")}
               allLabel={t("allGodowns")}
               value={godownPick}
@@ -134,7 +128,7 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
               onPick={setGodownPick}
             />
             {isAdmin && (
-              <FilterSwitchRow
+              <FilterToggle
                 label={t("showInactive")}
                 on={showInactive}
                 onFlip={() => toggleInactive()}
@@ -160,7 +154,7 @@ export function GodownsBoard({ isAdmin }: { isAdmin: boolean }) {
         <p className="mt-16 text-center text-ivory/70">{t("noMatch")}</p>
       ) : (
         // the godown tiles, in the same narrower column as History's list; a search leaves the godowns holding a match
-        <ul className="mx-auto mt-4 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
+        <ul className="mx-auto grid w-full gap-3 sm:grid-cols-3">
           {shown.map(({ g, isActive }) => (
             <GodownTile key={g.godownId} godown={g} isActive={isActive} />
           ))}

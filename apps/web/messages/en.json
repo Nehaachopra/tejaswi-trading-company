@@ -173,8 +173,7 @@
         "notEmpty": "Only a category without products can be deleted. Deactivate it instead.",
         "takenInactive": "{name} already exists but is inactive."
       },
-      "countLabel": "{count, plural, one {Category} other {Categories}}",
-      "showCount": "Show {count, plural, one {# category} other {# categories}}"
+      "countLabel": "{count, plural, one {Category} other {Categories}}"
     },
     "subCategories": {
       "active": "Active",
@@ -328,8 +327,7 @@
       "belowCostTitle": "Sell below cost?",
       "belowCostBody": "{price} is below what a pack costs ({cost}). Save this price anyway?",
       "saveAnyway": "Save anyway",
-      "countLabel": "{count, plural, one {Product} other {Products}}",
-      "showCount": "Show {count, plural, one {# product} other {# products}}"
+      "countLabel": "{count, plural, one {Product} other {Products}}"
     }
   },
   "settings": {
@@ -424,12 +422,12 @@
       "search": "Search items",
       "items": "{count, plural, one {item} other {items}}",
       "itemsLabel": "Items",
+      "quantityLabel": "Quantity",
       "quantity": "quantity",
       "noMatch": "No items match your search.",
       "stockCount": "Stock count",
       "beingCountedBy": "Being counted by {person}",
-      "countLabel": "{count, plural, one {Godown} other {Godowns}}",
-      "showCount": "Show {count, plural, one {# godown} other {# godowns}}"
+      "countLabel": "{count, plural, one {Godown} other {Godowns}}"
     },
     "form": {
       "addTitle": "Add godown",
@@ -643,8 +641,7 @@
           "office": "Office",
           "search": "Search godowns",
           "noMatch": "No godown matches.",
-          "countLabel": "{count, plural, one {Godown} other {Godowns}}",
-          "showCount": "Show {count, plural, one {# godown} other {# godowns}}"
+          "countLabel": "{count, plural, one {Godown} other {Godowns}}"
         }
       },
       "partial": "some godowns not counted",
@@ -1225,10 +1222,7 @@
       "body": "What you have entered will be lost.",
       "stay": "Complete transaction",
       "discard": "Leave"
-    },
-    "filter": "Filter",
-    "clearFilters": "Clear",
-    "filtersSet": "{count, plural, one {# filter set} other {# filters set}}"
+    }
   },
   "transactions": {
     "hub": {
@@ -3283,7 +3277,6 @@
       "saleOrders": "Sale orders",
       "purchaseOrders": "Purchase orders",
       "countLabel": "{count, plural, one {Order} other {Orders}}",
-      "showCount": "Show {count, plural, one {# order} other {# orders}}",
       "search": "Search orders"
     },
     "page": {

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lender and loan, one card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the real Others side card, so the merged pick is judged in place
+   IDEA: a picked lender and its loan read as one card, as Payment's Loan repaid does
+   PICTURE: the entry card on ivory; the picked card chestnut, links under it
+   COLOUR and TYPE: TTC chestnut + ivory; Baloo Tamma 2 + Inter
+   LAYOUT: tabs pick the case; one column, rows stack on phone */
+:root{--ch:#5c2f1d;--iv:#f6f0e1}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:620px;margin:auto;padding:clamp(16px,4vw,40px) 12px;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(246,240,225,.4);background:none;color:var(--iv);font:600 14px Inter;cursor:pointer}
+.tabs button.on{background:var(--iv);color:var(--ch)}
+.card{background:var(--iv);color:var(--ch);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.6}
+.picked{background:var(--ch);color:var(--iv);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:flex-start}
+.picked .main{flex:1;display:flex;flex-direction:column;gap:1px}
+.picked b{font:700 17px "Baloo Tamma 2",sans-serif}
+.picked .chip{margin-left:8px;border:1px solid rgba(246,240,225,.4);border-radius:8px;padding:0 6px;font:500 12px Inter;vertical-align:2px}
+.picked .ln{font-size:12px;opacity:.8}
+.picked .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.links{display:flex;gap:16px;justify-content:flex-end;font-size:14px;font-weight:600}
+.links a{color:var(--ch);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:1px solid rgba(92,47,29,.2);cursor:pointer;text-align:left;background:none;border-top:0;border-left:0;border-right:0;color:var(--ch);font:inherit}
+.row:hover{background:rgba(92,47,29,.05)}
+.row small{display:block;font-size:12px;opacity:.7}
+.new{grid-column:1/-1;justify-self:center;margin-top:10px;min-height:40px;padding:0 16px;border-radius:10px;border:1px dashed var(--ch);background:none;color:var(--ch);font:600 14px Inter}
+.note{font-size:13px;opacity:.85}
+@media(max-width:520px){.list{grid-template-columns:1fr}}
+</style></head><body>
+<main class="wrap">
+ <div class="tabs" id="tabs"></div>
+ <div class="card" id="card"></div>
+ <p class="note" id="note"></p>
+</main>
+<script>
+{
+let tab=0,pickedLoan=false;
+const links=l=>`<div class="links">${l.map(x=>`<a ${x[1]?`data-a="${x[1]}"`:''}>${x[0]}</a>`).join('')}</div>`;
+const lenderTop=`<b>Canara Bank<span class="chip">Liability</span></b>`;
+const branch=`<span class="ln">Mysuru Main</span>`;
+const views=[
+ // credited, new loan
+ ()=>`<span class="lbl">Credit</span>
+  <div class="picked"><span class="main">${lenderTop}
+   <span class="ln">CB/TL/4521</span>${branch}<span class="ln">11.5% a year, monthly</span></span></div>
+  ${links([['Edit terms'],['Edit'],['Change']])}`,
+ // debited
+ ()=> pickedLoan
+ ? `<span class="lbl">Debit</span>
+  <div class="picked"><span class="main">${lenderTop}
+   <span class="ln">CB/TL/4521</span>${branch}<span class="ln">11.5% a year, monthly</span></span><span class="amt">₹4,20,000</span></div>
+  ${links([['Edit terms'],['Edit'],['Change','unpick']])}`
+ : `<span class="lbl">Debit</span>
+  <div class="picked"><span class="main">${lenderTop}${branch}</span></div>
+  ${links([['Edit'],['Change']])}
+  <span class="lbl">Which loan</span>
+  <div class="list">
+   <button class="row" data-a="pick"><span><b>CB/TL/4521</b><small>11.5% monthly</small></span><span>₹4,20,000</span></button>
+   <button class="row" data-a="pick"><span><b>CB/TL/7730</b><small>EMI ₹18,500</small></span><span>₹2,05,000</span></button>
+   <button class="new">+ New loan</button>
+  </div>`,
+];
+const notes=['A lender credited (a new loan): one card, under the name its loan account, branch and interest once Loan terms are saved. No amount on the right: the entry\'s amount is the loan.',
+ 'A lender debited: tap a loan to see it fold into the lender\'s card with what\'s left on the right; Change goes back to the loans.'];
+function draw(){
+ document.getElementById('tabs').innerHTML=['Credited (new loan)','Debited (repaid)'].map((t,i)=>`<button class="${i===tab?'on':''}" data-t="${i}">${t}</button>`).join('');
+ document.getElementById('card').innerHTML=views[tab]();
+ document.getElementById('note').textContent=notes[tab];
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-t]');if(b){tab=+b.dataset.t;pickedLoan=false;draw();return}
+ const a=e.target.closest('[data-a]');if(!a)return;
+ if(a.dataset.a==='pick'){pickedLoan=true;draw()}
+ if(a.dataset.a==='unpick'){pickedLoan=false;draw()}
+});
+draw();
+}
+</script>
+</body></html>

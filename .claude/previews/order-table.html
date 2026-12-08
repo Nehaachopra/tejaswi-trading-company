@@ -1,0 +1,148 @@
+<title>Order Items Table</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the items on the order as a table inside the Products card (wide screen, with the summary beside it), and
+     the same table on a phone, scrolling sideways with the product column held in place */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --tinted: #ede3d0;
+    --photo: rgba(92, 47, 29, 0.08);
+    --ink-soft: rgba(92, 47, 29, 0.65);
+    --ink-line: rgba(92, 47, 29, 0.15);
+    --danger: #B42318;
+    --rule: rgba(246, 240, 225, 0.24);
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 30px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; max-width: 72ch; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-bottom: 8px; }
+  .deskw { overflow-x: auto; }
+  .desk { min-width: 960px; border: 1px solid var(--rule); border-radius: 14px; padding: 20px; display: grid; grid-template-columns: minmax(0,1fr) 250px; gap: 20px; align-items: start; }
+  .phone { width: 100%; max-width: 380px; }
+  .pscreen { border: 1px solid var(--rule); border-radius: 18px; padding: 12px; display: grid; gap: 10px; }
+  .sbar { background: var(--ivory); color: var(--chestnut); border-radius: var(--r); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 13px; }
+  .sbar b { font-family: var(--head); font-size: 17px; }
+
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 18px; display: grid; gap: 12px; }
+  .back { font-size: 13px; font-weight: 600; }
+  .oh { display: flex; align-items: center; gap: 8px; }
+  .oh span { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .oh b { background: var(--chestnut); color: var(--ivory); border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1; }
+  .sum h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .sum .total { font-family: var(--head); font-weight: 700; font-size: 24px; }
+  .sitem { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+  .sph { width: 30px; height: 30px; border-radius: 6px; background: var(--photo); display: grid; place-items: center; font-family: var(--head); font-weight: 700; color: rgba(92,47,29,.55); }
+  .next { height: 46px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 16px; }
+
+  /* the table */
+  .tw { overflow-x: auto; border: 1px solid var(--ink-line); border-radius: 12px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 11px; font-weight: 600; color: var(--ink-soft); padding: 9px 10px; background: var(--tinted); white-space: nowrap; border-bottom: 1px solid var(--ink-line); }
+  th.num { text-align: right; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--ink-line); vertical-align: middle; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+  .sq { width: 40px; height: 40px; border-radius: 8px; background: var(--photo); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 17px; color: rgba(92,47,29,.5); flex: none; }
+  .sq.img { background: linear-gradient(160deg, #3561d6, #1a3f9e); color: rgba(255,255,255,.75); }
+  .nm { font-family: var(--head); font-weight: 700; font-size: 15px; line-height: 1.2; }
+  .ct { font-size: 11px; color: var(--ink-soft); }
+  .chip { display: inline-flex; min-height: 26px; padding: 0 8px; align-items: center; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; }
+  .box { min-height: 36px; min-width: 92px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); padding: 0 10px; display: flex; align-items: center; gap: 4px; background: var(--ivory); font-weight: 700; font-size: 15px; }
+  .box .rs { opacity: .55; font-weight: 400; font-size: 13px; margin-right: auto; }
+  .box.dark { background: var(--chestnut); color: var(--ivory); }
+  .box.ph { color: rgba(92,47,29,.35); font-weight: 400; }
+  .box.dark.ph { color: rgba(246,240,225,.45); }
+  .step { min-height: 36px; min-width: 116px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; justify-content: space-between; }
+  .step span { width: 34px; text-align: center; font-size: 17px; opacity: .85; }
+  .step b { font-size: 15px; }
+  /* a group: its category | sub-category on a tinted row with how many items; a brand's cell spans its pack sizes */
+  tr.grp td { background: var(--tinted); padding: 6px 10px; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--ink-line); }
+  tr.grp td span { margin-right: 8px; }
+  tr.grp td b { background: var(--chestnut); color: var(--ivory); border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+  tr.inner td:not(.brand) { border-bottom: 1px dashed rgba(92,47,29,.12); }
+  td.brand { vertical-align: top; padding-top: 12px; border-right: 1px solid var(--ink-line); }
+  .pscreen td.brand { position: sticky; left: 0; background: var(--ivory); z-index: 1; }
+  .x { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; color: var(--ink-soft); }
+  /* phone: the product column stays put while the rest scrolls */
+  .pscreen td:first-child, .pscreen th:first-child { position: sticky; left: 0; background: var(--ivory); z-index: 1; box-shadow: 1px 0 0 var(--ink-line); }
+  .pscreen th:first-child { background: var(--tinted); }
+  .pscreen .who { min-width: 130px; }
+  .hint { font-size: 12px; color: var(--ink-soft); }
+
+  /* the products below, unchanged */
+  .h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .fbar { display: flex; gap: 6px; }
+  .fdd { height: 38px; display: inline-flex; align-items: center; padding: 0 11px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .pscreen .grid { grid-template-columns: 1fr 1fr; }
+  .rest { display: grid; gap: 6px; }
+  .add { height: 32px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.35); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .rt { border: 1px solid var(--ink-line); border-radius: var(--r); padding: 12px; display: grid; gap: 7px; }
+  .ph2 { aspect-ratio: 1; border-radius: var(--r); background: var(--photo); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 26px; color: rgba(92,47,29,.5); }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Items on the order as a table</h1>
+    <p>Each product's details once (photo, brand, category | sub-category), with a row for each of its pack sizes beside it: Pack, Rate / unit, Price (before GST), Price + GST and Quantity, and ✕ to take it off. Typing any price box fills the other two. Figures are examples.</p>
+  </header>
+  <div><div class="label">Wide screen</div><div class="deskw"><div class="desk" id="desk"></div></div></div>
+  <div class="phone"><div class="label">Phone: the table scrolls sideways, the product column stays</div><div class="pscreen" id="phone"></div></div>
+</div>
+
+<script>
+  // the items, grouped: category | sub-category, then each brand once with its pack sizes under it
+  const groups = [
+    { cat: "Rice | Jeera", brands: [
+      { name: "Aishwarya", ini: "A", packs: [
+        { pack: "25 kg", rate: "60", price: "1,500", gst: "1,500", qty: "40" },
+        { pack: "26 kg", rate: "68", price: "1,768", gst: "1,768", qty: "1,200" },
+        { pack: "50 kg", rate: "", price: "", gst: "", qty: "1" },
+      ] },
+      { name: "Kks", ini: "K", packs: [{ pack: "26 kg", rate: "68", price: "1,768", gst: "1,768", qty: "10" }] },
+    ] },
+    { cat: "Oil | Oil", brands: [
+      { name: "Gemini", ini: "G", packs: [{ pack: "5 l", rate: "315", price: "1,575", gst: "1,575", qty: "12" }] },
+    ] },
+  ];
+  const money = (v, dark) => `<span class="box${dark ? " dark" : ""}${v ? "" : " ph"}"><span class="rs">₹</span>${v}</span>`;
+  const cells = (p) => `
+      <td><span class="chip">${p.pack}</span></td>
+      <td>${money(p.rate)}</td>
+      <td>${money(p.price)}</td>
+      <td>${money(p.gst, true)}</td>
+      <td><span class="step"><span>−</span><b>${p.qty}</b><span>+</span></span></td>
+      <td><span class="x" title="Remove">✕</span></td>`;
+  // a brand: its photo and name once, spanning its pack sizes' rows
+  // a product: its details once (photo, brand, category | sub-category), spanning a row per pack size
+  const brandRows = (b, cat) => b.packs.map((p, k) => `<tr class="${k === b.packs.length - 1 ? "last" : "inner"}">
+      ${k === 0 ? `<td rowspan="${b.packs.length}" class="brand"><div class="who"><span class="sq">${b.ini}</span><div><div class="nm">${b.name}</div><div class="ct">${cat}</div></div></div></td>` : ""}${cells(p)}</tr>`).join("");
+  const groupRows = (g) => g.brands.map((b) => brandRows(b, g.cat)).join("");
+  const table = `<div class="tw"><table>
+      <thead><tr><th>Details</th><th>Pack</th><th>Rate / unit</th><th>Price</th><th>Price + GST</th><th>Quantity</th><th></th></tr></thead>
+      <tbody>${groups.map(groupRows).join("")}</tbody></table></div>`;
+  const rest = (chips, name, cat, ini) => `<div class="rest"><span class="add">+ Add</span><div class="rt"><div>${chips}</div><div class="nm">${name}</div><div class="ct">${cat}</div><div class="ph2">${ini}</div></div></div>`;
+  const products = `<div class="h2">Products</div><div class="fbar"><span class="fdd">All categories ▾</span><span class="fdd">All sub-categories ▾</span></div>
+    <div class="grid">${rest('<span class="chip">50 kg</span>', "Aishwarya", "Rice | Jeera", "A")}${rest('<span class="chip">26 kg</span>', "Kks", "Rice | Sona Masoori", "K")}${rest('<span class="chip">1 kg</span>', "Madhur", "Sugar | Sugar", "M")}</div>`;
+  const card = `<div class="card"><span class="back">← Back</span><div class="oh"><span>On the order</span><b>5</b></div>${table}${products}<div class="next">Next →</div></div>`;
+  const summary = `<div class="card sum"><h3>Summary</h3><span class="total">₹ 22,18,180</span>
+    <div class="sitem"><span class="sph">A</span><span>Aishwarya 25 kg</span><b>40</b></div>
+    <div class="sitem"><span class="sph">A</span><span>Aishwarya 26 kg</span><b>1,200</b></div>
+    <div class="sitem"><span class="sph">A</span><span>Aishwarya 50 kg</span><b>1</b></div>
+    <div class="sitem"><span class="sph">K</span><span>Kks 26 kg</span><b>10</b></div>
+    <div class="sitem"><span class="sph">G</span><span>Gemini 5 l</span><b>12</b></div></div>`;
+  document.getElementById("desk").innerHTML = card + summary;
+  document.getElementById("phone").innerHTML = `<div class="sbar"><span>Summary</span><b>₹ 22,18,180 ▾</b></div>` + card;
+</script>

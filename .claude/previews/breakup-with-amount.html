@@ -1,0 +1,97 @@
+<title>Breakup with amount</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+  /* layout: two phone-width copies of the payment's Amount card, one per way of placing the amount's box in the breakup */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --line: rgba(92, 47, 29, 0.16);
+    --strong: rgba(92, 47, 29, 0.3);
+    --tint: rgba(92, 47, 29, 0.06);
+    --soft: rgba(92, 47, 29, 0.6);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
+  .opt { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .opt > h2 { font: 700 18px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .opt > p { font-size: 12px; color: var(--ivory); opacity: 0.8; margin: 0; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+  .sec { display: flex; flex-direction: column; gap: 10px; }
+  .sec + .sec { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+  .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .num { font-variant-numeric: tabular-nums; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; min-width: 0; }
+  .kv b { font-weight: 600; }
+  .kv.total { border-top: 1px solid var(--strong); padding-top: 10px; font-weight: 700; }
+  .kv.total b { font: 700 18px/1 var(--heading); }
+  .req { color: #b42318; }
+  .amount {
+    border-radius: 10px; min-height: 44px; display: flex; align-items: center; padding: 0 12px; min-width: 0;
+    font: 700 24px/1 var(--heading); box-shadow: 0 0 5px rgba(92, 47, 29, 0.4);
+    background: linear-gradient(to right, var(--success) 20%, transparent 55%);
+  }
+  .amount span { padding-top: 4px; background: linear-gradient(to right, var(--ivory) 30%, var(--chestnut) 42%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .amount.narrow { width: 58%; flex: none; }
+  .stack { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .left { font-size: 12px; font-weight: 600; text-align: right; }
+  .fold {
+    background: var(--tint); border-radius: 10px; box-shadow: 0 0 5px var(--line); padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 600;
+  }
+  .fold .a { font: 700 20px/1 var(--heading); padding-top: 3px; }
+</style>
+
+<div class="row">
+  <div class="opt">
+    <h2>A. Amount's box inside its row</h2>
+    <p>Every line reads label left, figure right; the amount's figure is the box you type in.</p>
+    <div class="card">
+      <div class="sec">
+        <span class="eyebrow">Breakup</span>
+        <div class="kv num"><span>Due</span><b>₹1,20,000</b></div>
+        <div class="kv num"><span>Amount<span class="req"> *</span></span><div class="amount narrow"><span>₹50,000</span></div></div>
+        <span class="left num">Left ₹31,500</span>
+        <div class="kv num"><span>TDS 0.1%</span><b>₹50</b></div>
+        <div class="kv num"><span>GST (reverse charge)</span><b>₹0</b></div>
+        <div class="kv total num"><span>Total</span><b>₹50,050</b></div>
+      </div>
+      <div class="sec">
+        <span class="eyebrow">Breakdown</span>
+        <div class="fold"><span>HDFC Bank ••4821</span><span class="a num">₹18,500</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>B. Amount's box full width</h2>
+    <p>Due on top as a line; the amount keeps its wide box (the fill is easier to see); the rest as lines.</p>
+    <div class="card">
+      <div class="sec">
+        <span class="eyebrow">Breakup</span>
+        <div class="kv num"><span>Due</span><b>₹1,20,000</b></div>
+        <div class="stack">
+          <span>Amount<span class="req"> *</span></span>
+          <div class="amount num"><span>₹50,000</span></div>
+          <span class="left num">Left ₹31,500</span>
+        </div>
+        <div class="kv num"><span>TDS 0.1%</span><b>₹50</b></div>
+        <div class="kv num"><span>GST (reverse charge)</span><b>₹0</b></div>
+        <div class="kv total num"><span>Total</span><b>₹50,050</b></div>
+      </div>
+      <div class="sec">
+        <span class="eyebrow">Breakdown</span>
+        <div class="fold"><span>HDFC Bank ••4821</span><span class="a num">₹18,500</span></div>
+      </div>
+    </div>
+  </div>
+</div>

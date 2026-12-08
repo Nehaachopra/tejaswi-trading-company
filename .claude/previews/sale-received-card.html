@@ -1,0 +1,229 @@
+<title>Sale Received Card</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the sale's Received card (cash only, after Customer) in the receipt's Amount card structure: on the left the
+   due rows, the amount box and the tinted Receipt group; on the right the Received towards fold; under a line the
+   account cards, full width. Three buyers to switch between on top */
+:root{--chestnut:#5a2a1a;--ivory:#fbf4e6;--page:#5c2e1e;--line:rgba(90,42,26,.15);--tint:rgba(90,42,26,.07);--danger:#b3261e;--ok:#2f7d4f;--amber:#9a5b00;
+--display:"Baloo Tamma 2",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ivory);font-family:var(--body);padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit}
+p{margin:0}
+.wrap{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+/* the buyer switch: plain chips on chestnut, ivory fill for the one shown */
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(251,244,230,.45);background:none;font-size:13px;font-weight:600;cursor:pointer}
+.who button[aria-pressed=true]{background:var(--ivory);color:var(--chestnut);border-color:var(--ivory)}
+.who button:focus-visible,.card button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.card{background:var(--ivory);color:var(--chestnut);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.backl{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;align-self:flex-start;min-height:28px}
+.h{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.next{min-height:48px;border:0;border-radius:12px;background:var(--chestnut);color:var(--ivory);font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%}
+.rule{border-top:1px solid var(--line)}
+/* the picked customer, small, so the card says whose dues these are */
+.cust{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}
+.cust b{font-weight:700}.cust small{font-size:12px;opacity:.7}
+/* two columns on a wide card (as the receipt): left the rows, right the fold */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 48px;align-items:start}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* a value row: name left, figure right */
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;min-height:28px;font-variant-numeric:tabular-nums}
+.vrow b{font-weight:600;font-size:15px;white-space:nowrap}
+.vrow.sum{border-top:1px solid rgba(90,42,26,.3);padding-top:8px}
+.vrow.sum b{font-size:16px;font-weight:700}
+/* a field row: name left, box right at 60% (receipt's row) */
+.frow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;font-size:14px}
+.frow>label{display:flex;align-items:center;min-height:48px;min-width:0}
+.frow>.box{width:60%;flex-shrink:0}
+.under{margin-left:auto;width:60%;font-size:12px}
+.under.bad{color:var(--danger)}.under.warn{color:var(--amber)}
+.req{color:var(--danger);margin-left:2px}
+/* the amount's box: large, bold, chestnut once filled */
+.ab{position:relative;display:block}
+.ab>span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:17px;pointer-events:none}
+.ab input{width:100%;min-height:48px;border:0;border-radius:12px;padding:0 14px 0 40px;background:transparent;color:var(--chestnut);font-family:var(--display);font-size:1.25rem;font-weight:700;text-align:right;outline:none;font-variant-numeric:tabular-nums;box-shadow:0 0 5px 0 rgba(90,42,26,.4)}
+.ab input:focus{box-shadow:0 0 5px 0 rgba(90,42,26,.8)}
+.ab input::placeholder{color:rgba(90,42,26,.35)}
+.ab.filled input{background:var(--chestnut);color:var(--ivory);caret-color:var(--ivory);box-shadow:none}.ab.filled>span{color:var(--ivory);z-index:1}
+.cbox{min-height:48px;border-radius:12px;background:var(--chestnut);color:var(--ivory);display:flex;align-items:center;justify-content:flex-end;padding:0 14px;font-family:var(--display);font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+/* the tinted Receipt group */
+.grp{border-radius:12px;background:var(--tint);padding:10px 12px;display:flex;flex-direction:column;gap:4px;margin:0 -12px}
+.grp .tot{border-top:1px solid rgba(90,42,26,.3);padding-top:6px;margin-top:2px}
+.grp .tot b{font-family:var(--display);font-size:1.1rem;font-weight:700}
+.tds{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.sw{all:unset;cursor:pointer;width:38px;height:22px;border-radius:99px;background:rgba(90,42,26,.25);position:relative;transition:background .2s;flex-shrink:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:99px;background:var(--ivory);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--chestnut)}.sw[aria-checked=true]::after{transform:translateX(16px)}
+.rate{font-size:12px;font-weight:600}
+.note{font-size:12px;opacity:.7;line-height:1.45}
+/* PAN: a plain field row, its box short */
+.txt{width:100%;min-height:44px;border:0;border-radius:12px;padding:0 12px;background:transparent;color:var(--chestnut);font-size:15px;outline:none;box-shadow:0 0 5px 0 rgba(90,42,26,.4);text-transform:uppercase;font-variant-numeric:tabular-nums}
+.txt:focus{box-shadow:0 0 5px 0 rgba(90,42,26,.8)}
+.txt::placeholder{color:rgba(90,42,26,.35)}
+.frow.pan>label{min-height:44px}
+/* the fold: Received towards */
+.fold{border-radius:12px;background:var(--tint);padding:2px 12px;margin:0 -12px}
+.fold>button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;font-variant-numeric:tabular-nums}
+.fold .fr{display:flex;align-items:center;gap:8px}.fold .fr b{font-family:var(--display);font-size:1.1rem}
+.chev{transition:transform .2s}.fold.open .chev{transform:rotate(180deg)}
+.fold .fb{display:none;padding:0 0 10px;flex-direction:column;font-size:14px;font-variant-numeric:tabular-nums}.fold.open .fb{display:flex}
+.flow{display:grid;grid-template-columns:28px minmax(0,1fr)}
+.flow svg{width:28px;height:68px;overflow:visible}
+.flow path{fill:none;stroke:rgba(90,42,26,.55);stroke-width:1.5;stroke-linecap:round}
+.parts{display:flex;flex-direction:column;gap:2px;padding-top:4px}
+.parts .vrow,.fb>.vrow{min-height:32px}
+.fb .big{font-family:var(--display);font-size:1.1rem;font-weight:700}
+.fb .left{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+/* Breakdown: the meter, then a card per place */
+.meter{display:flex;flex-direction:column;gap:8px;max-width:300px}
+.mt{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.mt b{font-family:var(--display);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums}
+.mt b.done{color:var(--ok);font-size:1.1rem}
+.trk{position:relative;padding:6px 0}
+.trk .b{height:6px;border-radius:99px;background:rgba(90,42,26,.1);overflow:hidden}.trk .b i{display:block;height:100%;background:var(--chestnut);transition:width .3s}
+.trk .b i.done{background:var(--ok)}
+.coin{position:absolute;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:99px;border:2px solid #d97706;background:#fcd34d;color:#78350f;display:grid;place-items:center;font-size:10px;font-weight:800;box-shadow:0 1px 3px rgba(90,42,26,.5);transition:left .3s}
+.acards{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.acard{width:calc(50% - 6px);background:var(--tint);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) 62%;gap:6px 12px;align-items:start;font-size:14px}
+.arow>label{display:flex;align-items:center;min-height:44px}
+.arow>:nth-child(n+3){grid-column-start:2}
+.arow .ab input{min-height:44px;font-size:1.15rem}
+.acc{display:flex;flex-direction:column;border-radius:12px;box-shadow:0 0 5px 0 rgba(90,42,26,.4);overflow:hidden;background:var(--ivory)}
+.accrow{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 12px;font-size:14px}
+.accrow+.accrow{border-top:1px solid var(--line)}
+.accrow small{display:block;font-size:11px;opacity:.6}
+.accrow[aria-pressed=true]{background:var(--chestnut);color:var(--ivory)}
+.warn{font-size:12px;color:var(--amber);margin:0}
+.addon{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;border-radius:12px;border:1px solid var(--chestnut);background:var(--ivory);font-size:14px;font-weight:600;cursor:pointer;align-self:flex-start}
+.empty{font-size:13px;opacity:.7}
+@media(max-width:699px){
+ .two{grid-template-columns:minmax(0,1fr)}
+ .acard{width:100%}
+ .addon{width:100%}
+ .who button{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <div class="who" role="group" aria-label="Buyer shown" id="who"></div>
+  <div class="card" id="card"></div>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const round=(n)=>Math.round(n*100)/100;
+const r=(n)=>"₹ "+n.toLocaleString("en-IN",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const ICON={
+ back:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+ next:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+ chev:'<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+ plus:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+};
+// the bill from the cards before; the three buyers: a walk-in, a customer owing nothing, a customer with an old due
+const BILL=15952.5,RATE=0.1;
+const WHO={walkin:{n:"Walk-in",old:0,party:false},clear:{n:"Customer, no old due",old:0,party:true,sn:"SVT",name:"Sri Vinayaka Traders"},owes:{n:"Customer with old due",old:42000,party:true,sn:"RSM",name:"Raghavendra Stores"}};
+const PLACES=[{k:"cash",n:"Cash"},{k:"bob",n:"Bank of Baroda",l:"3430"},{k:"hdfc",n:"HDFC Bank",l:"6789"}];
+const blank=()=>[{place:null,amt:0,mode:null}];
+const S={who:"owes",amt:0,tds:false,pan:"",fold:true,cut:false,cards:blank()};
+
+// what's worked out: the amount handed over, the TDS they kept back, what the two settle, and where it goes (the old
+// due first, then this bill)
+function sums(){
+ const w=WHO[S.who],due=round(w.old+BILL),tdsOn=w.party&&S.tds;
+ // with an old due the amount is typed; without one it's the bill (less the TDS they kept)
+ const value=w.old>0?S.amt:tdsOn?round(BILL/(1+RATE/100)):BILL;
+ const tds=tdsOn?(w.old>0?round(value*RATE/100):round(BILL-value)):0;
+ const total=round(value+tds);
+ const toOld=Math.min(total,w.old),toBill=round(total-toOld);
+ return{w,due,value,tds,total,toOld,toBill,left:round(due-total),max:tdsOn?Math.floor(due/(1+RATE/100)*100)/100:due,short:w.old>0&&value>0&&total<BILL};
+}
+
+function draw(){
+ $("who").innerHTML=Object.entries(WHO).map(([k,w])=>`<button data-who="${k}" aria-pressed="${S.who===k}">${w.n}</button>`).join("");
+ const x=sums(),w=x.w;
+ let h=`<button class="backl">${ICON.back} Back</button><span class="h">Received</span>`;
+ if(w.party)h+=`<div class="cust"><span><b>${w.sn}</b> ${w.name}</span><small>Customer</small></div>`;
+ h+=`<div class="two"><div class="col">`;
+ // the due rows: with an old due, what makes it up and the due itself; otherwise just the bill
+ if(w.old>0){
+  h+=`<div class="vrow"><span>Old due</span><b>${r(w.old)}</b></div>
+  <div class="vrow"><span>This bill</span><b>${r(BILL)}</b></div>
+  <div class="vrow sum"><span>Due</span><b>${r(x.due)}</b></div>
+  <div class="frow"><label for="amt">Amount received<span class="req">*</span></label><span class="box"><span class="ab ${S.amt?"filled":""}"><span>₹</span><input id="amt" inputmode="decimal" placeholder="0" value="${S.amt?S.amt.toLocaleString("en-IN"):""}"></span></span></div>`;
+  if(S.cut)h+=`<p class="under warn">Only ${r(x.max)} can be received.</p>`;
+  else if(x.short)h+=`<p class="under bad">A cash sale takes at least this bill, ${r(BILL)}.</p>`;
+ }else{
+  h+=`<div class="vrow"><span>This bill</span><b>${r(BILL)}</b></div>
+  <div class="frow"><label>Amount received</label><span class="box"><span class="cbox">${r(x.value)}</span></span></div>`;
+ }
+ // the Receipt group, for a customer: what came in, the TDS they deducted (its switch in the row), the total
+ if(w.party&&x.value>0){
+  h+=`<div class="grp"><span class="h">Receipt</span>
+   <div class="vrow"><span>Amount received</span><b>${r(x.value)}</b></div>
+   <div class="vrow"><span class="tds"><span id="tdsl">TDS deducted</span><button class="sw" id="tds" role="switch" aria-checked="${S.tds}" aria-labelledby="tdsl"></button>${S.tds?`<span class="rate">${RATE}%</span>`:""}</span><b>${r(x.tds)}</b></div>
+   <div class="vrow tot"><span>Total</span><b>${r(x.total)}</b></div></div>`;
+  // TDS on: the law's note, and the PAN it's deducted against (asked only when the customer has none saved)
+  if(S.tds)h+=`<p class="note">A buyer takes 0.1% TDS under section 194Q. It is claimed back from the government.</p>
+   <div class="frow pan"><label for="pan">PAN<span class="req">*</span></label><span class="box"><input class="txt" id="pan" maxlength="10" placeholder="ABCDE1234F" autocapitalize="characters" value="${S.pan}"></span></div>`;
+ }
+ h+=`</div><div class="col">`;
+ // Received towards, for a customer with an old due: the old due first, then this bill, and what's left due
+ if(w.old>0&&x.value>0){
+  h+=`<div class="fold ${S.fold?"open":""}"><button id="fold" aria-expanded="${S.fold}"><span class="h">Received towards</span><span class="fr">${S.fold?"":`<b>${r(x.total)}</b>`}${ICON.chev}</span></button>
+   <div class="fb">
+    <div class="vrow"><span>Receipt</span><span class="big">${r(x.total)}</span></div>
+    <div class="flow"><svg viewBox="0 0 28 68" aria-hidden="true"><path d="M8 0 V 12 Q 8 20, 16 20 H 26"/><path d="M8 0 V 46 Q 8 54, 16 54 H 26"/></svg>
+     <div class="parts"><div class="vrow"><span>Old due</span><b>${r(x.toOld)}</b></div><div class="vrow"><span>This bill</span><b>${r(x.toBill)}</b></div></div></div>
+    <div class="vrow left"><span>Left due</span><b>${r(x.left)}</b></div>
+   </div></div>`;
+ }
+ h+=`</div></div>`;
+ // where it came into: the meter and a card for each place, once there's an amount
+ if(x.value>0){
+  const given=round(S.cards.reduce((a,c)=>a+(c.amt||0),0)),left=Math.max(0,round(x.value-given)),done=left===0,fill=Math.min(100,given/x.value*100);
+  h+=`<div class="rule"></div><span class="h">Breakdown</span>
+  <div class="meter"><div class="mt"><span>Left to receive</span>${done?`<b class="done">✓ Nothing</b>`:`<b>${r(left)}</b>`}</div>
+   <div class="trk"><div class="b"><i class="${done?"done":""}" style="width:${fill}%"></i></div><span class="coin" style="left:clamp(10px,${fill}%,calc(100% - 10px))">₹</span></div></div>
+  <div class="acards">`;
+  S.cards.forEach((c,i)=>{
+   const pl=PLACES.find(p=>p.k===c.place),taken=S.cards.filter((o,j)=>j!==i&&o.place).map(o=>o.place);
+   h+=`<div class="acard"><div class="arow"><label>Account</label><div class="acc">${PLACES.filter(p=>!taken.includes(p.k)&&(!c.place||p.k===c.place)).map(p=>`<button class="accrow" data-place="${i}:${p.k}" aria-pressed="${c.place===p.k}"><span>${p.n}${p.l?`<small>••${p.l}</small>`:""}</span>${c.place===p.k?ICON.chev:""}</button>`).join("")}</div></div>`;
+   if(pl){
+    h+=`<div class="arow"><label for="a${i}">Amount into this account</label><span class="ab ${c.amt?"filled":""}"><span>₹</span><input id="a${i}" data-amt="${i}" inputmode="decimal" placeholder="0" value="${c.amt?c.amt.toLocaleString("en-IN"):""}"></span>${c.cut?`<p class="warn">Only ${r(round(left+c.amt))} is left to receive.</p>`:""}</div>`;
+    if(pl.k!=="cash"&&c.amt>0)h+=`<div class="arow"><label>Received by<span class="req">*</span></label><div class="acc">${["UPI","IMPS","NEFT / RTGS","Cheque"].filter(m=>!c.mode||c.mode===m).map(m=>`<button class="accrow" data-modeof="${i}:${m}" aria-pressed="${c.mode===m}"><span>${m}</span>${c.mode===m?ICON.chev:""}</button>`).join("")}</div></div>`;
+   }
+   h+=`</div>`;
+  });
+  h+=`</div>`;
+  const last=S.cards[S.cards.length-1];
+  if(!done&&last.place&&last.amt>0&&S.cards.length<PLACES.length)h+=`<button class="addon" id="another">${ICON.plus} Another account</button>`;
+ }
+ h+=`<button class="next">Next ${ICON.next}</button>`;
+ $("card").innerHTML=h;
+ bind();
+}
+
+function refocus(sel){const e=document.querySelector(sel);if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}}
+function bind(){
+ document.querySelectorAll("[data-who]").forEach(b=>b.onclick=()=>{Object.assign(S,{who:b.dataset.who,amt:0,tds:false,pan:"",cut:false,cards:blank()});draw();});
+ const amt=$("amt");
+ if(amt)amt.oninput=()=>{let n=parseFloat(amt.value.replace(/[^\d.]/g,""))||0;const max=sums().max;S.cut=n>max;if(S.cut)n=max;S.amt=n;S.cards=blank();draw();refocus("#amt");};
+ const tds=$("tds");
+ if(tds)tds.onclick=()=>{S.tds=!S.tds;S.cut=false;const max=sums().max;if(S.amt>max)S.amt=max;S.cards=blank();draw();};
+ const pan=$("pan");
+ if(pan)pan.oninput=()=>{S.pan=pan.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);pan.value=S.pan;};
+ const fold=$("fold");
+ if(fold)fold.onclick=()=>{S.fold=!S.fold;draw();};
+ const card=(v)=>S.cards[+v];
+ document.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.place.split(":"),c=card(i);if(c.place===k)c.place=null;else Object.assign(c,{place:k,amt:0,mode:null});draw();refocus(`[data-amt="${i}"]`);});
+ document.querySelectorAll("[data-amt]").forEach(el=>el.oninput=()=>{const c=card(el.dataset.amt),others=S.cards.reduce((a,o)=>o===c?a:a+(o.amt||0),0),room=round(sums().value-others);let n=parseFloat(el.value.replace(/[^\d.]/g,""))||0;c.cut=n>room;if(c.cut)n=room;c.amt=n;draw();refocus(`[data-amt="${el.dataset.amt}"]`);});
+ document.querySelectorAll("[data-modeof]").forEach(b=>b.onclick=()=>{const[i,m]=b.dataset.modeof.split(":"),c=card(i);c.mode=c.mode===m?null:m;draw();});
+ const an=$("another");
+ if(an)an.onclick=()=>{S.cards.push({place:null,amt:0,mode:null});draw();};
+}
+draw();
+</script>

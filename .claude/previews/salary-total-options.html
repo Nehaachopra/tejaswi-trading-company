@@ -1,0 +1,138 @@
+<title>Salary Total Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: three phone-width mockups side by side (stacked on a phone) of the bottom of the salary Employee stage:
+     the Total, what cash + bank hold, and how far short. Each shown twice: short, and enough */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --line: rgba(92, 47, 29, 0.15);
+    --tint: rgba(92, 47, 29, 0.05);
+    --muted: rgba(92, 47, 29, 0.65);
+    --danger: #b42318;
+    --danger-tint: rgba(180, 35, 24, 0.08);
+    --success: #067647;
+    --track: rgba(92, 47, 29, 0.12);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .views { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 360px)); gap: 32px; justify-content: center; align-items: start; }
+  @media (max-width: 1160px) { .views { grid-template-columns: minmax(0, 380px); } }
+  .opt { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .who { margin: 0; font: 700 20px/1.2 var(--heading); }
+  .who small { display: block; font: 500 13px/1.4 var(--text); color: rgba(246,240,225,.75); margin-top: 2px; }
+  .tag { margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,240,225,.7); }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* an employee row above, as context (faded) */
+  .emp { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: rgba(92,47,29,.08); opacity: .7; }
+  .emp b { font-weight: 600; }
+
+  /* a stage row: name left, value 55% at the right */
+  .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .row > span:first-child { flex: 1; min-width: 0; font-size: 14px; }
+  .row .val { width: 55%; flex-shrink: 0; text-align: right; }
+  .box { display: flex; align-items: center; justify-content: flex-end; min-height: 52px; padding: 4px 14px 0; border-radius: 10px; background: var(--chestnut); color: var(--ivory); font: 700 24px/1 var(--heading); }
+  .fig { padding-right: 14px; font-size: 16px; font-weight: 600; }
+  .lbl-strong { font-weight: 600; }
+  .msg { margin-left: auto; width: 55%; display: flex; gap: 6px; align-items: flex-start; font-size: 13px; font-weight: 500; color: var(--danger); }
+  .msg svg { flex-shrink: 0; margin-top: 2px; }
+  .ok { color: var(--success); }
+
+  /* B: the meter */
+  .meter { display: flex; flex-direction: column; gap: 6px; }
+  .bar { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; background: var(--chestnut); }
+  .bar i.full { background: var(--success); }
+  .bar em { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--danger) 0 4px, rgba(180,35,24,.55) 4px 8px); }
+  .ends { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+  .ends b { font-weight: 600; }
+
+  /* C: the breakup box */
+  .bk { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: var(--tint); }
+  .f { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+  .f b { font-size: 16px; font-weight: 600; }
+  .left { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--chestnut); color: var(--ivory); }
+  .left.short { background: var(--danger); }
+  .left span { font-size: 14px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+  .left b { font: 700 18px/1 var(--heading); }
+  .pick { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--ivory); color: var(--chestnut); margin-left: 8px; vertical-align: middle; }
+</style>
+
+<div class="views">
+
+  <!-- A -->
+  <section class="opt">
+    <h2 class="who">A · Payment rows <span class="pick">Suggested</span><small>As the payment's Amount stage: Total in the chestnut box, Cash + bank as a row, a red line when short</small></h2>
+    <p class="tag">Short</p>
+    <div class="card num">
+      <div class="emp"><b>Ravi</b><span>₹15,000</span></div>
+      <div class="row"><span class="lbl-strong">Total</span><span class="val box">₹45,000</span></div>
+      <div class="row"><span>Cash + bank</span><span class="val fig">₹38,500</span></div>
+      <p class="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Short by ₹6,500. Untick someone or pay fewer months.</p>
+    </div>
+    <p class="tag">Enough</p>
+    <div class="card num">
+      <div class="row"><span class="lbl-strong">Total</span><span class="val box">₹30,000</span></div>
+      <div class="row"><span>Cash + bank</span><span class="val fig">₹38,500</span></div>
+      <div class="row"><span>Left after</span><span class="val fig">₹8,500</span></div>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="opt">
+    <h2 class="who">B · Meter<small>Total in the chestnut box, then a bar of what cash + bank can cover; the short part striped red</small></h2>
+    <p class="tag">Short</p>
+    <div class="card num">
+      <div class="emp"><b>Ravi</b><span>₹15,000</span></div>
+      <div class="row"><span class="lbl-strong">Total</span><span class="val box">₹45,000</span></div>
+      <div class="meter">
+        <div class="bar"><i style="width:85.6%"></i><em style="width:14.4%"></em></div>
+        <div class="ends"><span>Cash + bank <b>₹38,500</b></span><span style="color:var(--danger)">Short by <b>₹6,500</b></span></div>
+      </div>
+    </div>
+    <p class="tag">Enough</p>
+    <div class="card num">
+      <div class="row"><span class="lbl-strong">Total</span><span class="val box">₹30,000</span></div>
+      <div class="meter">
+        <div class="bar"><i class="full" style="width:100%"></i></div>
+        <div class="ends"><span>Cash + bank <b>₹38,500</b></span><span class="ok">Left after <b>₹8,500</b></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="opt">
+    <h2 class="who">C · Breakup box<small>Total in the chestnut box, then a tinted box working it out: Cash + bank, less the Total, what's left (red when short)</small></h2>
+    <p class="tag">Short</p>
+    <div class="card num">
+      <div class="emp"><b>Ravi</b><span>₹15,000</span></div>
+      <div class="row"><span class="lbl-strong">Total</span><span class="val box">₹45,000</span></div>
+      <div class="bk">
+        <div class="f"><span>Cash + bank</span><b>₹38,500</b></div>
+        <div class="f"><span>Total</span><b>− ₹45,000</b></div>
+        <div class="left short"><span>Short by <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></span><b>₹6,500</b></div>
+      </div>
+    </div>
+    <p class="tag">Enough</p>
+    <div class="card num">
+      <div class="row"><span class="lbl-strong">Total</span><span class="val box">₹30,000</span></div>
+      <div class="bk">
+        <div class="f"><span>Cash + bank</span><b>₹38,500</b></div>
+        <div class="f"><span>Total</span><b>− ₹30,000</b></div>
+        <div class="left"><span>Left after</span><b>₹8,500</b></div>
+      </div>
+    </div>
+  </section>
+
+</div>

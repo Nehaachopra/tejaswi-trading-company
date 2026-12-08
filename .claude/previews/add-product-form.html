@@ -1,0 +1,235 @@
+<title>Add product form</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: three versions of the Add product drawer side by side (stacked on a phone), each an ivory sheet as in
+     the app, on the app's chestnut page. Single look on purpose: the app's chestnut and ivory. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --tint: rgba(92, 47, 29, 0.07);
+    --line: rgba(92, 47, 29, 0.15);
+    --muted: rgba(92, 47, 29, 0.6);
+    --shadow: rgba(92, 47, 29, 0.4);
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .lede { margin: 6px 0 0; font-size: 14px; opacity: .85; max-width: 72ch; line-height: 1.5; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 420px)); gap: 28px; align-items: start; }
+  /* GST % accordion, as Paid from */
+  .acc { border-radius: 10px; overflow: hidden; font-size: 16px; font-weight: 500; }
+  .acc.open { box-shadow: 0 0 5px 0 var(--shadow); }
+  .arow { min-height: 48px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .arow.on { background: var(--chestnut); color: var(--ivory); }
+  .arow svg { width: 16px; height: 16px; }
+  .option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .tag b { font-family: var(--head); font-size: 21px; }
+  .pick { font-size: 12px; font-weight: 700; background: var(--green); color: #fff; padding: 3px 8px; border-radius: 5px; }
+  .why { margin: 0; font-size: 13px; line-height: 1.5; opacity: .9; }
+
+  /* the sheet */
+  .sheet { background: var(--ivory); color: var(--chestnut); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 20px; border-bottom: 1px solid var(--line); }
+  .top .grow { flex: 1; min-width: 0; }
+  .title { font-family: var(--head); font-weight: 700; font-size: 19px; }
+  .x { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; flex: none; }
+  .x svg { width: 20px; height: 20px; }
+  .body { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .foot { border-top: 1px solid var(--line); padding: 16px 20px; }
+  .save { width: 100%; min-height: 48px; border: 0; border-radius: 10px; background: var(--chestnut); color: var(--ivory); font-family: var(--head); font-weight: 700; font-size: 18px; }
+  .twin { display: flex; gap: 10px; }
+  .twin .ghost { flex: 0 0 34%; min-height: 48px; border-radius: 10px; border: 1.5px solid var(--chestnut); background: transparent; color: var(--chestnut); font-family: var(--head); font-weight: 700; font-size: 18px; }
+
+  /* headings and the line between parts, as in Edit details */
+  .h { margin: 0 0 -4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+  .part { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 18px; }
+
+  /* fields: payment-style labels, no border, a soft shadow */
+  .f { display: flex; flex-direction: column; gap: 10px; font-size: 12px; font-weight: 600; min-width: 0; }
+  .f .opt { font-weight: 400; opacity: .6; }
+  .in { min-height: 44px; border-radius: 10px; box-shadow: 0 0 5px 0 var(--shadow); padding: 0 12px; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 500; min-width: 0; }
+  .in.r { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .in .ph { color: var(--muted); font-weight: 400; }
+  .in .rs { color: var(--muted); margin-right: auto; }
+  .in.dd { justify-content: space-between; }
+  .in.dd svg { width: 16px; height: 16px; opacity: .6; flex: none; }
+  .in.dark { background: var(--chestnut); color: var(--ivory); }
+  .in.dark .rs { color: rgba(246,240,225,.7); }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .g12 { display: grid; grid-template-columns: 120px 1fr; gap: 14px; }
+
+  /* photo */
+  .photo { aspect-ratio: 4 / 3; max-width: 100%; border-radius: 10px; background: var(--tint); display: grid; place-items: center; color: var(--muted); font-size: 13px; position: relative; }
+  .photo .cam { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .photo svg { width: 28px; height: 28px; }
+  .photo.sq { aspect-ratio: 1; }
+
+  /* chips */
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; align-items: center; }
+  .chip { flex: none; min-height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(92,47,29,.45); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+  .chip.on { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); }
+  .chip.new { border-style: dashed; color: var(--muted); }
+  .plus { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--chestnut); color: var(--ivory); display: grid; place-items: center; }
+  .plus svg { width: 16px; height: 16px; }
+
+  /* read-only rows, as the payment breakup */
+  .rows { display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .rows div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .rows span:last-child { font-size: 16px; font-weight: 600; }
+  .rows .tot { border-top: 1px solid rgba(92,47,29,.3); padding-top: 10px; }
+  .rows .tot span:first-child { font-weight: 700; }
+  .rows .tot span:last-child { font-family: var(--head); font-size: 20px; font-weight: 700; }
+
+  /* option B: one card per pack size */
+  .pcard { border-radius: 10px; box-shadow: 0 0 5px 0 rgba(92,47,29,.25); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .pcard .ph2 { display: flex; justify-content: space-between; align-items: center; }
+  .pcard .ph2 b { font-family: var(--head); font-size: 17px; }
+  .bin { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: #b42318; }
+  .bin svg { width: 16px; height: 16px; }
+  .addpack { min-height: 44px; border-radius: 10px; border: 1.5px dashed rgba(92,47,29,.5); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .addpack svg { width: 16px; height: 16px; }
+
+  /* option C: the step bar */
+  .steps { display: flex; gap: 6px; }
+  .steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+  .steps i.on { background: var(--chestnut); }
+  .faded { opacity: .45; }
+</style>
+
+<div class="page">
+  <header>
+    <h1>Add product form</h1>
+    <p class="lede">Version A with your changes, shown on the 25 kg chip and on New. Example: Aishwarya Sona Masoori, 25 kg at 0% GST.</p>
+  </header>
+  <div class="options" id="options"></div>
+</div>
+
+<script>
+  // icons
+  const ic = {
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    bin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+  };
+
+  // building blocks
+  const field = (label, inner, cls = "") => `<label class="f">${label}<span class="in ${cls}">${inner}</span></label>`;
+  const dd = (label, value) => field(label, `<span>${value}</span>${ic.down}`, "dd");
+  const text = (label, value) => field(label, value ? `<span>${value}</span>` : '<span class="ph"></span>');
+  const photo = (sq) => `<div class="photo${sq ? " sq" : ""}"><span class="cam">${ic.cam}Add photo</span></div>`;
+  const x = `<span class="x">${ic.x}</span>`;
+  const rows = `<div class="rows"><div><span>Price before GST</span><span>₹1,250</span></div><div><span>GST 0%</span><span>₹0</span></div><div class="tot"><span>Price + GST</span><span>₹1,250</span></div></div>`;
+
+  // the shared product details, as in Edit details
+  const details = `
+    <h3 class="h">Product details</h3>
+    ${photo()}
+    ${dd("Category", "Rice")}
+    ${dd("Sub-category", "Sona Masoori")}
+    ${text("Brand", "Aishwarya")}
+    ${field('<span>Name <span class="opt">(optional)</span></span>', '<span class="ph"></span>')}
+    ${text("HSN", "10063090")}`;
+
+  // one pack size: unit and size
+  const packFields = `
+    <div class="g12">${dd("Pack unit", "kg")}${field("Pack size", "25", "r")}</div>`;
+  const packFieldsNew = `
+    <div class="g12">${dd("Pack unit", "kg")}${field("Pack size", "", "r")}</div>`;
+
+  // its price: GST %, then rate and price as on the price change card (either fills in the other), then the split
+  // GST % as an accordion, as Paid from: every rate open as a row until one is picked, then collapsed to it with ▾
+  const SLABS = ["0%", "5%", "18%", "40%"];
+  const gstAcc = (pick) => `<div class="f">GST %${
+    pick
+      ? `<div class="acc"><div class="arow on">${pick}${ic.down}</div></div>`
+      : `<div class="acc open">${SLABS.map((s) => `<div class="arow">${s}</div>`).join("")}</div>`
+  }</div>`;
+  const priceFields = (isNew) => isNew
+    ? `${gstAcc(null)}
+      <div class="g2">${field("Rate / kg", '<span class="rs">₹</span>', "r")}${field("Price + GST", '<span class="rs">₹</span>', "r dark")}</div>
+      <div class="rows"><div><span>Price before GST</span><span>—</span></div><div><span>GST</span><span>—</span></div><div class="tot"><span>Price + GST</span><span>—</span></div></div>`
+    : `${gstAcc("0%")}
+      <div class="g2">${field("Rate / kg", '<span class="rs">₹</span>50', "r")}${field("Price + GST", '<span class="rs">₹</span>1,250', "r dark")}</div>
+      <div class="rows"><div><span>Price before GST</span><span>₹1,250</span></div><div><span>GST 0%</span><span>₹0</span></div><div class="tot"><span>Price + GST</span><span>₹1,250</span></div></div>`;
+
+  // the drawer, on the 25 kg chip or on New
+  const sheetA = (isNew) => `<div class="sheet">
+        <div class="top"><div class="grow chips"><span class="chip${isNew ? "" : " on"}">25 kg</span><span class="chip new${isNew ? " on" : ""}">New</span><span class="plus">${ic.plus}</span></div>${x}</div>
+        <div class="body">
+          ${details}
+          <h3 class="h part">Pack size</h3>
+          ${isNew ? packFieldsNew : packFields}
+          <h3 class="h part">Price details</h3>
+          ${priceFields(isNew)}
+        </div>
+        <div class="foot"><button class="save">Add product</button></div>
+      </div>`;
+  const options = [
+    {
+      name: "On 25 kg",
+      note: "GST % picked: the accordion is collapsed to 0%, filled, with ▾. A tap opens every rate again.",
+      html: sheetA(false),
+    },
+    {
+      name: "On New",
+      note: "Category, Sub-category, Brand, Name, HSN and the photo stay as typed. Pack size and Price details start empty; nothing is copied from 25 kg. GST % shows every rate open until one is picked.",
+      html: sheetA(true),
+    },
+  ];
+  const unused = [
+    {
+      name: "B · Every pack size as a card",
+      note: "Product details as in A, then each pack size as its own card with its fields, a bin to remove it, and + Add pack size under the last one. Every pack size is visible at once, so the drawer gets long with three or more.",
+      html: `<div class="sheet">
+        <div class="top"><div class="grow title">Add product</div>${x}</div>
+        <div class="body">
+          ${details}
+          <h3 class="h part">Pack sizes</h3>
+          <div class="pcard"><div class="ph2"><b>25 kg</b><span class="bin">${ic.bin}</span></div>${packFields}</div>
+          <div class="pcard faded"><div class="ph2"><b>New pack size</b><span class="bin">${ic.bin}</span></div>
+            <div class="g12">${dd("Pack unit", "kg")}${field("Pack size", '<span class="ph">–</span>', "r")}</div></div>
+          <div class="addpack">${ic.plus}Add pack size</div>
+        </div>
+        <div class="foot"><button class="save">Add product</button></div>
+      </div>`,
+    },
+    {
+      name: "C · Two cards, Back / Next",
+      note: "As the transaction forms: card 1 is the product (photo, category, sub-category, brand, name); Next opens card 2, the pack sizes with chips on top, laid out as in A. Shown here: card 2.",
+      html: `<div class="sheet">
+        <div class="top"><div class="grow title">Add product</div>${x}</div>
+        <div class="body">
+          <div class="steps"><i class="on"></i><i class="on"></i></div>
+          <div class="chips"><span class="chip on">25 kg</span><span class="chip new">New</span><span class="plus">${ic.plus}</span></div>
+          ${packFields}
+          <h3 class="h part">Price details</h3>
+          ${rows}
+        </div>
+        <div class="foot"><div class="twin"><button class="ghost">Back</button><button class="save">Add product</button></div></div>
+      </div>`,
+    },
+  ];
+
+  const root = document.getElementById("options");
+  for (const o of options) {
+    const sec = document.createElement("section");
+    sec.className = "option";
+    sec.innerHTML = `<div class="tag"><b>${o.name}</b>${o.pick ? '<span class="pick">Recommended</span>' : ""}</div><p class="why">${o.note}</p>${o.html}`;
+    root.appendChild(sec);
+  }
+</script>

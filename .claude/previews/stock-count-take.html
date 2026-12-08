@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock count: counting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a working app screen, plain and exact, the TTC look
+IDEA: the Stock page's godown cards, turned into a tally sheet: same header, status where Edit was, a count box per pack size
+PICTURE: the counting page at phone width, Main godown open; beside it the Cancel count popup
+COLOUR and TYPE: chestnut page, ivory cards; green only for Counted, red only for a missing count; Baloo Tamma 2 heads, Inter the rest
+LAYOUT: page and popup side by side, one column on a phone
+*/
+:root{color-scheme:light dark;--ch:#5c2f1d;--iv:#f6f0e1;--ok:#2f7d4a;--bad:#b3261e;--r:10px;--mut:rgba(92,47,29,.7)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ch);color:var(--iv);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.h{font-family:"Baloo Tamma 2",Inter,sans-serif;font-weight:700}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-size:28px;line-height:1.1;margin:0 0 6px}
+.lead{margin:0 0 20px;opacity:.8;font-size:15px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:32px;align-items:start}
+.cap{font-size:14px;opacity:.85;margin:0 0 8px}
+.phone{max-width:390px;display:flex;flex-direction:column;gap:12px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.card{background:var(--iv);color:var(--ch);border-radius:var(--r);padding:14px}
+.prog{display:flex;flex-direction:column;gap:8px}
+.pt{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:10px;border-radius:99px;background:rgba(92,47,29,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ch);border-radius:99px}
+
+/* godown card: the Stock page's header; items only, status where Edit sits */
+.gd{background:var(--iv);color:var(--ch);border-radius:var(--r);overflow:hidden}
+.gh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:12px 12px 12px 16px;cursor:pointer}
+.gh .n{font-size:20px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.nt{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tag{font-size:12px;font-weight:600;border-radius:var(--r);padding:2px 8px;border:1px solid currentColor;white-space:nowrap}
+.st{justify-self:end;font-size:14px;font-weight:600;border-radius:var(--r);padding:6px 12px;border:1px solid rgba(92,47,29,.5)}
+.st.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.arw{width:36px;height:36px;display:grid;place-items:center;justify-self:end;transition:transform .2s}
+.gd.open .arw{transform:rotate(180deg)}
+.gb{display:none;border-top:1px solid rgba(92,47,29,.15);padding:12px;flex-direction:column;gap:10px}
+.gd.open .gb{display:flex}
+
+/* a product as the Add godown form shows it: image and name, then pack size | count table */
+.pr{display:flex;flex-direction:column;gap:10px;border:1px solid rgba(92,47,29,.2);border-radius:var(--r);padding:12px}
+.face{display:flex;align-items:center;gap:12px}
+.img{width:64px;height:64px;flex:none;display:grid;place-items:center;border-radius:var(--r);background:rgba(92,47,29,.08);font-family:"Baloo Tamma 2";font-weight:700;font-size:20px}
+.nm{font-size:16px;line-height:24px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat{font-size:12px;opacity:.7;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{font-size:12px;font-weight:500;color:var(--mut);padding-bottom:6px;border-bottom:1px solid rgba(92,47,29,.15)}
+th:first-child,td:first-child{text-align:left}th:last-child,td:last-child{text-align:right}
+td{padding:6px 0;border-bottom:1px solid rgba(92,47,29,.1)}
+tr:last-child td{border-bottom:0}
+tr.red td:first-child{color:var(--bad);font-weight:600}
+.ctl{display:inline-flex;align-items:center;gap:6px}
+.pm{width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r);border:1px solid rgba(92,47,29,.4);background:none;color:var(--ch);cursor:pointer}
+.in{width:72px;min-height:40px;border:0;border-radius:var(--r);box-shadow:0 0 0 1px rgba(92,47,29,.08),0 2px 8px rgba(92,47,29,.12);padding:0 8px;font:600 16px Inter;text-align:center;background:#fff;color:var(--ch);font-variant-numeric:tabular-nums}
+.in.red{box-shadow:0 0 0 2px var(--bad)}
+.in::placeholder{color:rgba(92,47,29,.35)}
+
+/* a product as the Stock page's godown card shows it: pack size chips on one line, then image, name; Counted where Move was */
+.pc{display:flex;flex-direction:column;gap:10px;border:1px solid rgba(92,47,29,.2);border-radius:var(--r);padding:10px}
+.packs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.pk{flex:none;min-height:32px;padding:0 10px;border-radius:var(--r);border:1px solid rgba(92,47,29,.5);background:none;color:var(--ch);font:12px Inter;cursor:pointer}
+.pk.on{background:var(--ch);border-color:var(--ch);color:var(--iv);font-weight:600}
+.pk.miss{border-color:var(--bad);color:var(--bad);font-weight:600}
+.pk.on.miss{background:var(--bad);color:#fff}
+.pc .face{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
+.pc .img{width:80px;height:80px;font-size:24px}
+.step{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.step .lb{font-size:14px;color:var(--mut)}
+.pc.red .lb{color:var(--bad);font-weight:600}
+.pc .pm{width:44px;height:44px}.pc .in{width:84px;min-height:44px;font-size:18px}
+
+/* other products: the Add godown form's filters */
+.sec{font-size:15px;margin:6px 0 0;font-weight:600}
+.filt{display:flex;flex-wrap:wrap;gap:8px}
+.dd{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:var(--r);background:#fff;box-shadow:0 0 0 1px rgba(92,47,29,.08),0 2px 8px rgba(92,47,29,.12);font-size:14px;font-weight:500}
+.dd svg{width:16px;height:16px}
+
+.btn{min-height:48px;width:100%;border:0;border-radius:var(--r);font:600 16px Inter;cursor:pointer}
+.dark{background:var(--ch);color:var(--iv)}
+.quiet{min-height:40px;padding:0 14px;border-radius:var(--r);border:1px solid rgba(246,240,225,.6);background:none;color:var(--iv);font:500 14px Inter;align-self:flex-start}
+.err{font-size:13px;color:var(--bad);margin:-4px 0 0}
+
+/* popup */
+.pop{max-width:390px;background:var(--iv);color:var(--ch);border-radius:var(--r);overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 20px 8px}
+.ph .t{font-size:22px;line-height:1.2}
+.x{width:36px;height:36px;display:grid;place-items:center;flex:none}
+.pb{padding:4px 20px 18px;display:flex;flex-direction:column;gap:14px}
+.pair{display:flex;gap:8px;flex-direction:column}
+.ghost{background:none;border:1px solid rgba(92,47,29,.5);color:var(--ch)}
+@media(min-width:420px){.pair{flex-direction:row}.pair .btn{flex:1}}
+.foot{font-size:12px;opacity:.75;margin:24px 0 0;max-width:70ch}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Counting stock</h1>
+  <p class="lead">Godown cards as on the Stock page: items only (no quantity, it's a blind count), the status where Edit was. Open a godown to count. Each product exactly as the Stock page's godown card shows it, pack sizes side by side; the Counted row replaces Move and counts the picked pack size. The app quantity on the right is left out (blind count). + Product above Submit opens the Add godown form's product list for anything the app didn't expect there. Try the boxes and Submit.</p>
+  <div class="grid">
+
+    <section>
+      <p class="cap">/stock/count/take (phone width)</p>
+      <div class="phone">
+        <div class="card prog">
+          <div class="pt"><span>Today's count</span><span><b>1</b> of 3 godowns</span></div>
+          <div class="bar"><i style="width:33%"></i></div>
+        </div>
+
+        <!-- open: being counted -->
+        <div class="gd open">
+          <div class="gh">
+            <div class="nt"><p class="n h">Main godown</p><span class="tag">Main</span></div>
+            <span class="arw"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+            <span style="font-size:14px"><b>3</b> items</span>
+            <span class="st">Counting</span>
+          </div>
+          <div class="gb">
+            <div id="expected" style="display:flex;flex-direction:column;gap:10px"></div>
+            <button class="btn ghost">+ Product</button>
+            <button class="btn dark" id="submit">Submit</button>
+            <p class="err" id="err" hidden></p>
+          </div>
+        </div>
+
+        <!-- submitted -->
+        <div class="gd">
+          <div class="gh">
+            <div class="nt"><p class="n h">Hebbal</p></div>
+            <span class="arw"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+            <span style="font-size:14px"><b>2</b> items</span>
+            <span class="st ok">Counted</span>
+          </div>
+        </div>
+
+        <!-- not begun -->
+        <div class="gd">
+          <div class="gh">
+            <div class="nt"><p class="n h">Office</p><span class="tag">Office</span></div>
+            <span class="arw"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+            <span style="font-size:14px"><b>1</b> item</span>
+            <span class="st">Not counted</span>
+          </div>
+        </div>
+
+        <button class="quiet">Cancel count</button>
+      </div>
+    </section>
+
+    <section>
+      <p class="cap">+ Product tapped</p>
+      <div class="pop">
+        <header class="ph"><span class="t h">Add product</span><span class="x"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></header>
+        <div class="pb" style="gap:12px">
+          <div class="filt"><span class="dd">All categories <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="dd">All sub-categories <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></div>
+          <div id="others" style="display:flex;flex-direction:column;gap:10px"></div>
+          <button class="btn dark">Add</button>
+        </div>
+      </div>
+      <p class="cap" style="margin-top:8px">The Add godown form's product list: products not already in this godown. Pack sizes given a count join the godown's list on Add.</p>
+    </section>
+
+    <section>
+      <p class="cap">Cancel count tapped</p>
+      <div class="pop">
+        <header class="ph"><span class="t h">Do you want to cancel?</span><span class="x"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></header>
+        <div class="pb">
+          <p style="margin:0;font-size:15px">All of today's count will get wiped.</p>
+          <div class="pair"><button class="btn ghost">Keep counting</button><button class="btn dark" style="background:var(--bad)">Wipe out</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="foot">Sample products.</p>
+</main>
+<script>
+{
+// products the app expects in Main godown, then every other product; counts: null = empty
+const expected=[
+  {br:"India Gate Classic",cat:"Rice | Basmati",ini:"IG",packs:[["25 kg",38],["10 kg",null],["5 kg",12],["1 kg",null]]},
+  {br:"Fortune",cat:"Oil | Sunflower",ini:"FO",packs:[["1 ltr × 10",null],["5 ltr",4]]},
+];
+const others=[
+  {br:"Tata Sampann",cat:"Dal | Moong",ini:"TS",packs:[["1 kg",null],["500 g",null]]},
+  {br:"Surf Excel Easy Wash",cat:"Detergent | Powder",ini:"SE",packs:[["1 kg",null]]},
+];
+let tried=false;
+const minus='<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',plus='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+
+// one product: image and name, then its pack sizes with a count box each (red only for expected ones left empty)
+const card=(p,k,must)=>`<div class="pr">
+  <div class="face"><div class="img">${p.ini}</div><div style="min-width:0"><p class="nm h">${p.br}</p><p class="cat">${p.cat}</p></div></div>
+  <table><thead><tr><th>Pack size</th><th>Counted</th></tr></thead><tbody>
+  ${p.packs.map(([pk,q],j)=>{const red=must&&tried&&q===null;return `<tr class="${red?'red':''}"><td>${pk}</td><td><span class="ctl">
+    <button class="pm" data-k="${k}" data-j="${j}" data-d="-1" aria-label="One less">${minus}</button>
+    <input class="in ${red?'red':''}" inputmode="numeric" placeholder="0" data-k="${k}" data-j="${j}" value="${q??''}" aria-label="Counted ${p.br} ${pk}">
+    <button class="pm" data-k="${k}" data-j="${j}" data-d="1" aria-label="One more">${plus}</button></span></td></tr>`}).join('')}
+  </tbody></table></div>`;
+const sel={};
+const packCard=(p,k)=>{const j=sel[k]??0,q=p.packs[j][1],red=tried&&q===null;return `<div class="pc ${red?'red':''}">
+  <div class="packs">${p.packs.map(([pk,x],i)=>`<button class="pk ${i===j?'on':''} ${tried&&x===null?'miss':''}" data-k="${k}" data-sel="${i}">${pk}</button>`).join('')}</div>
+  <div class="face"><div class="img">${p.ini}</div><div style="min-width:0"><p class="nm h">${p.br}</p><p class="cat">${p.cat}</p></div></div>
+  <div class="step"><span class="lb">Counted</span><span class="ctl">
+    <button class="pm" data-k="${k}" data-j="${j}" data-d="-1" aria-label="One less">${minus}</button>
+    <input class="in ${red?'red':''}" inputmode="numeric" data-k="${k}" data-j="${j}" value="${q??''}" aria-label="Counted ${p.br} ${p.packs[j][0]}">
+    <button class="pm" data-k="${k}" data-j="${j}" data-d="1" aria-label="One more">${plus}</button></span></div></div>`};
+const all=[...expected.map(p=>[p,true]),...others.map(p=>[p,false])];
+const draw=()=>{
+  document.getElementById('expected').innerHTML=expected.map((p,i)=>packCard(p,i)).join('');
+  document.getElementById('others').innerHTML=others.map((p,i)=>card(p,expected.length+i,false)).join('');
+  const left=expected.reduce((n,p)=>n+p.packs.filter(x=>x[1]===null).length,0),err=document.getElementById('err');
+  err.hidden=!(tried&&left);
+  err.textContent=`Count ${left} more pack size${left>1?'s':''} before submitting.`;
+};
+const at=el=>all[el.dataset.k][0].packs[el.dataset.j];
+
+// − / + step from empty to 0, never below 0
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.pk[data-sel]');if(c){sel[c.dataset.k]=+c.dataset.sel;draw();return;}
+  const b=e.target.closest('.pm');if(!b)return;
+  const x=at(b);x[1]=Math.min(99999,Math.max(0,(x[1]??0)+(x[1]===null&&+b.dataset.d<0?0:+b.dataset.d)));draw();
+});
+// typing: digits only, five at most
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t.matches('.in'))return;
+  t.value=t.value.replace(/\D/g,'').slice(0,5);at(t)[1]=t.value===''?null:+t.value;
+  if(tried){const pos=t.selectionStart;draw();const n=document.querySelector(`.in[data-k="${t.dataset.k}"][data-j="${t.dataset.j}"]`);n.focus();n.setSelectionRange(pos,pos);}
+});
+document.getElementById('submit').addEventListener('click',()=>{tried=true;draw();});
+document.querySelectorAll('.gh').forEach(h=>h.addEventListener('click',e=>{if(!e.target.closest('.gb'))h.parentElement.classList.toggle('open')}));
+draw();
+}
+</script>
+</body>
+</html>

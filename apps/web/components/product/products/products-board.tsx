@@ -4,7 +4,7 @@ import { CircleAlert, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { FilterPickRow, FilterSwitchRow, ListBar } from "~/components/ui/list-bar";
+import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
 import { ADD_BUTTON, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { packLabel, titleCase } from "~/lib/format";
@@ -113,16 +113,9 @@ export function ProductsBoard() {
         <ListBar
           count={shown ? shown.length : null}
           countLabel={t("countLabel", { count: shown?.length ?? 0 })}
-          setCount={(categoryId ? 1 : 0) + (subCategoryId ? 1 : 0) + (showInactive ? 1 : 0)}
-          onClear={() => {
-            setCategoryId(null);
-            setSubCategoryId(null);
-            setShowInactive(false);
-          }}
-          showLabel={t("showCount", { count: shown?.length ?? 0 })}
           filters={
             <>
-              <FilterPickRow
+              <FilterPick
                 label={t("category")}
                 allLabel={t("allCategories")}
                 value={categoryId}
@@ -137,7 +130,7 @@ export function ProductsBoard() {
               />
               {/* its sub-categories, once a category with some is picked */}
               {subs.length > 0 && (
-                <FilterPickRow
+                <FilterPick
                   label={t("subCategory")}
                   allLabel={t("allSubCategories")}
                   value={subCategoryId}
@@ -145,7 +138,7 @@ export function ProductsBoard() {
                   onPick={setSubCategoryId}
                 />
               )}
-              <FilterSwitchRow
+              <FilterToggle
                 label={t("showInactive")}
                 on={showInactive}
                 onFlip={setShowInactive}
@@ -175,7 +168,7 @@ export function ProductsBoard() {
           </p>
         ) : (
           // the cards on one ivory card, as a godown's products sit in its card
-          <ul className="on-ivory mt-4 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 rounded-control bg-ivory p-3 text-chestnut">
+          <ul className="on-ivory mt-4 grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3">
             {shown!.map((group) => (
               <ProductTile
                 key={group.key}

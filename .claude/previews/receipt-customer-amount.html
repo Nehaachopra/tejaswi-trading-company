@@ -1,0 +1,146 @@
+<title>Receipt amount stage</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: the customer receipt's Amount stage, laid out as a payment's due stage
+   IDEA the real Amount card, live as the amount is typed and TDS flipped
+   PICTURE the card: rows with arrows on the left, their breakups on the right, Left to receive and a card below
+   COLOUR chestnut page, ivory card, chestnut fill for the closing figures
+   TYPE Baloo Tamma 2 figures + Inter
+   LAYOUT option switch on top; card two columns on a computer, one on a phone */
+:root{--ch:#5c2f1d;--iv:#f6f0e1;--ok:#067647;--line:rgba(92,47,29,.15);--soft:rgba(92,47,29,.6);--tint:rgba(92,47,29,.04);--faint:rgba(92,47,29,.25);--r:10px;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--ch);color:var(--iv);font:15px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:900px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.switch button{min-height:44px;border-radius:var(--r);border:1px solid rgba(246,240,225,.4);background:none;color:var(--iv);font:600 14px Inter,sans-serif;cursor:pointer;padding:4px 8px}
+.switch button[aria-pressed=true]{background:var(--iv);color:var(--ch);border-color:var(--iv)}
+.hint{font-size:14px;opacity:.85;margin:0}
+.card{background:var(--iv);color:var(--ch);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 40px;align-items:start}
+.left,.right{display:flex;flex-direction:column;gap:10px}
+.line{display:flex;align-items:center;gap:8px}
+.line .l{flex:1;font-size:14px;min-height:44px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.line .v{width:55%;flex-shrink:0}
+.line .s{width:40px;height:40px;flex-shrink:0;display:grid;place-items:center}
+.fig{display:block;text-align:right;padding-right:14px;font:700 17px/1 "Baloo Tamma 2",sans-serif;padding-top:3px;font-variant-numeric:tabular-nums}
+.arrow{width:36px;height:36px;border-radius:var(--r);display:grid;place-items:center;color:var(--ch)}
+.field{position:relative}
+.field span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font:700 18px "Baloo Tamma 2",sans-serif;padding-top:3px;pointer-events:none}
+.field input{width:100%;min-height:52px;border:0;border-radius:var(--r);background:var(--iv);box-shadow:0 0 5px var(--faint);color:var(--ch);font:700 20px "Baloo Tamma 2",sans-serif;padding:4px 14px 0 38px;text-align:right}
+.field.on input{background:var(--ch);color:var(--iv);box-shadow:none;caret-color:var(--iv)}
+.field.on span{color:var(--iv)}
+.fixed{min-height:56px;border-radius:var(--r);background:var(--ch);color:var(--iv);display:flex;align-items:center;justify-content:flex-end;padding:4px 16px 0;font:700 24px/1 "Baloo Tamma 2",sans-serif;font-variant-numeric:tabular-nums}
+.sw{width:40px;height:24px;border-radius:99px;background:var(--faint);border:0;position:relative;cursor:pointer;flex-shrink:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--ch)}
+.sw[aria-checked=true]::after{left:19px}
+.rate{font-size:12px;font-weight:600}
+.cap{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin:0}
+.box{background:var(--tint);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:10px}
+.f{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.f b{font-size:16px;white-space:nowrap}
+.close{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ch);color:var(--iv);border-radius:var(--r);padding:8px 12px;font-size:14px;font-weight:600}
+.close b{font:700 18px/1 "Baloo Tamma 2",sans-serif;padding-top:3px;white-space:nowrap}
+.meter{height:8px;border-radius:99px;background:var(--faint);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ch)}
+.below{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.half{width:calc(50% - 20px)}
+.acct{border-radius:var(--r);box-shadow:0 0 5px var(--faint);padding:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.acct small{display:block;opacity:.7}
+.note{font-size:13px;opacity:.85;margin:0}
+@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.half{width:100%}}
+</style>
+
+<div class="wrap">
+  <h1>Receipt from customer: Amount stage</h1>
+  <div class="card" id="card"></div>
+  <p class="hint">Sample: Sri Ganesh Stores owes ₹1,20,000; TDS under 194Q at 0.1%. Type in the box and flip TDS in the To receive breakup to try it. On a phone the breakups slide in from the arrows, as in payment.</p>
+</div>
+
+<script>
+{
+  const due = 120000, RATE = 0.1;
+  let opt = "B", typed = "50000", tds = true;
+  const hints = {
+    A: "Type the money that came in. TDS they deducted is added on top, and the two together come off the due.",
+    B: "Same as payment's Repay: type how much of the due it settles. TDS comes off it, and To receive is what comes into cash or the bank.",
+  };
+  const r = (n) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const card = document.getElementById("card");
+  const arrow = '<span class="arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg></span>';
+  const line = (l, v, s = "") => `<div class="line"><span class="l">${l}</span><span class="v">${v}</span><span class="s">${s}</span></div>`;
+
+  const draw = () => {
+    const n = Number(typed.replace(/,/g, "")) || 0;
+    // A: typed = came in; settles = came in + TDS. B: typed = settles; came in = settles − TDS
+    const settles = opt === "A" ? (tds ? Math.round(n / (1 - RATE / 100) * 100) / 100 : n) : n;
+    const tdsAmt = tds ? Math.round((settles - (opt === "A" ? n : settles - Math.round(settles * RATE) / 100)) * 100) / 100 : 0;
+    const tdsB = tds ? Math.round(settles * RATE) / 100 : 0;
+    const tdsShown = opt === "A" ? tdsAmt : tdsB;
+    const cameIn = opt === "A" ? n : Math.round((settles - tdsB) * 100) / 100;
+    const over = settles > due;
+    const leftAmt = over ? Math.round((settles - due) * 100) / 100 : Math.round((due - settles) * 100) / 100;
+    const leftLabel = over ? "Advance left" : "Due left";
+    const typedLabel = "Receive";
+    const secondLabel = opt === "A" ? "Settles" : "To receive";
+    const secondFig = opt === "A" ? settles : cameIn;
+    const tdsRow = line(`<span id="tdsl">TDS deducted</span><button type="button" class="sw" role="switch" aria-checked="${tds}" aria-labelledby="tdsl" id="tds"></button>${tds ? `<span class="rate">${RATE}%</span>` : ""}`, `<span class="fig">${tds ? r(tdsShown) : "—"}</span>`);
+
+    const dueBox = `<div class="box">
+        <div class="f"><span>Due</span><b>${r(due)}</b></div>
+        <div class="f"><span>Received</span><b>− ${r(settles)}</b></div>
+        <div class="close"><span>${leftLabel}</span><b>${r(leftAmt)}</b></div>
+      </div>`;
+    const secondBox = opt === "A"
+      ? `<div class="box">
+          <div class="f"><span>Came in</span><b>${r(cameIn)}</b></div>
+          <div class="f"><span>TDS deducted</span><b>+ ${r(tdsShown)}</b></div>
+          <div class="close"><span>Settles</span><b>${r(settles)}</b></div>
+        </div>`
+      : `<div class="box">
+          <div class="f"><span>Receive</span><b>${r(settles)}</b></div>
+          <div class="f"><span class="l" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="tdsl">TDS deducted</span><button type="button" class="sw" role="switch" aria-checked="${tds}" aria-labelledby="tdsl" id="tds"></button>${tds ? `<span class="rate">${RATE}%</span>` : ""}</span><b>− ${r(tdsShown)}</b></div>
+          <div class="close"><span>To receive</span><b>${r(cameIn)}</b></div>
+        </div>`;
+
+    card.innerHTML = `
+      <div class="stage">
+        <div class="left">
+          ${line(`<b>${leftLabel}</b>`, `<span class="fig">${r(leftAmt)}</span>`, arrow)}
+          ${line(`${typedLabel}<span style="color:#b42318">*</span>`, `<span class="field ${n > 0 ? "on" : ""}"><span>₹</span><input id="amt" inputmode="decimal" value="${n ? n.toLocaleString("en-IN") : ""}" placeholder="0" aria-label="${typedLabel}"></span>`)}
+          ${n > 0 ? line(`<b>${secondLabel}</b>`, `<span class="fixed">${r(secondFig)}</span>`, arrow) : ""}
+        </div>
+        <div class="right">
+          <p class="cap">Due part</p>${dueBox}
+          ${n > 0 ? `<p class="cap">To receive breakup</p>${secondBox}` : ""}
+        </div>
+      </div>
+      ${n > 0 ? `<div class="half">${line("Left to receive", `<span class="fig">${r(cameIn)}</span>`)}<div class="meter"><i style="width:0%"></i></div></div>
+      <div class="below">
+        <div class="acct"><span>Pick where it came in<small>Cash or a bank account</small></span><b>${r(cameIn)}</b></div>
+      </div>` : ""}`;
+
+    const amt = document.getElementById("amt");
+    amt.oninput = () => {
+      const pos = amt.value.length - amt.selectionStart;
+      typed = amt.value.replace(/[^\d.]/g, "").slice(0, 10);
+      draw();
+      const a = document.getElementById("amt");
+      a.focus();
+      const p = Math.max(0, a.value.length - pos);
+      a.setSelectionRange(p, p);
+    };
+    const sw = document.getElementById("tds");
+    if (sw) sw.onclick = () => { tds = !tds; draw(); };
+  };
+
+  document.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => {
+    opt = b.dataset.opt;
+    document.querySelectorAll("[data-opt]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw();
+  });
+  draw();
+}
+</script>

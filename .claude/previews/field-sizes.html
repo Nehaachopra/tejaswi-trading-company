@@ -1,0 +1,127 @@
+<title>Field sizes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: one row per option; each row shows input, dropdown (closed + open) and accordion (open + collapsed)
+     side by side on the app's ivory card, so heights, font sizes and padding can be compared at a glance. */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --shadow: rgba(92, 47, 29, 0.4);
+    --hover: rgba(92, 47, 29, 0.06);
+    --danger: #b42318;
+    --green: #067647;
+    --head: "Baloo Tamma 2", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body);
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .option { display: flex; flex-direction: column; gap: 10px; }
+  .tag { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+  .tag b { font-family: var(--head); font-size: 22px; }
+  .tag span { font-size: 13px; opacity: .85; }
+  .pick { font-size: 12px; font-weight: 700; background: var(--green); color: #fff; padding: 3px 8px; border-radius: 5px; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px;
+          display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .lab { font-size: 12px; font-weight: 600; }
+  .gap { height: 10px; }
+
+  /* every control reads its sizes from these per-option variables */
+  .ctl { border-radius: 10px; box-shadow: 0 0 5px 0 var(--shadow); background: var(--ivory); color: var(--chestnut);
+         font-family: var(--body); width: 100%; }
+  input.ctl { border: 0; outline: none; height: var(--h1); padding: 0 var(--px); font-size: var(--fs); font-weight: var(--fw-input); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: var(--py) var(--px);
+         min-height: var(--h1); font-size: var(--fs); font-weight: var(--fw-name); text-align: left; }
+  .row.two { min-height: var(--h2); }
+  .nm { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+  .nm small { font-size: var(--fs-sub); font-weight: 400; opacity: .65; font-variant-numeric: tabular-nums; }
+  .hint { font-size: var(--fs-hint); font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .chev { width: 16px; height: 16px; flex-shrink: 0; }
+  .panel { padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .panel .row { border-radius: 8px; }
+  .on { background: var(--chestnut); color: var(--ivory); }
+  .acc { overflow: hidden; }
+  .acc .row + .row { border-top: 1px solid rgba(92, 47, 29, .1); }
+  .acc .row.on + .row, .acc .row + .row.on { border-top-color: transparent; }
+  .muted { opacity: .4; }
+
+  /* today: each control has its own numbers */
+  .today input.ctl { height: 44px; font-size: 16px; font-weight: 400; padding: 0 12px; }
+  .today .dd .row { font-size: 14px; font-weight: 500; min-height: 44px; padding: 10px 12px; }
+  .today .dd .hint { font-size: 18px; font-family: var(--head); font-weight: 700; }
+  .today .acc .row { font-size: 16px; font-weight: 600; min-height: 48px; padding: 6px 12px; }
+  .today .acc .row.closed { min-height: 56px; }
+  .today .nm small { font-size: 12px; }
+  .today .acc .hint { font-size: 14px; font-weight: 500; }
+
+  .A { --h1: 44px; --h2: 52px; --px: 12px; --py: 6px; --fs: 16px; --fs-sub: 12px; --fs-hint: 14px; --fw-input: 400; --fw-name: 500; }
+  .B { --h1: 48px; --h2: 56px; --px: 14px; --py: 8px; --fs: 16px; --fs-sub: 13px; --fs-hint: 15px; --fw-input: 500; --fw-name: 500; }
+  .C { --h1: 44px; --h2: 52px; --px: 12px; --py: 6px; --fs: 16px; --fs-sub: 12px; --fs-hint: 14px; --fw-input: 600; --fw-name: 600; }
+</style>
+
+<div class="page">
+  <h1>Field sizes</h1>
+</div>
+
+<template id="set">
+  <div class="col">
+    <span class="lab">Input</span>
+    <input class="ctl" value="Ramesh Traders" aria-label="Party name">
+    <div class="gap"></div>
+    <span class="lab">Input, empty</span>
+    <input class="ctl" placeholder="Amount" aria-label="Amount">
+  </div>
+  <div class="col dd">
+    <span class="lab">Dropdown, closed</span>
+    <div class="ctl row two"><span class="nm">Canara Bank<small>•• 4521</small></span><span class="hint">₹1,20,000</span>CHEV</div>
+    <div class="gap"></div>
+    <span class="lab">Dropdown, open</span>
+    <div class="ctl panel">
+      <div class="row two on"><span class="nm">Canara Bank<small>•• 4521</small></span><span class="hint">₹1,20,000</span></div>
+      <div class="row two"><span class="nm">SBI Current<small>•• 0087</small></span><span class="hint">₹45,300</span></div>
+      <div class="row two muted"><span class="nm">HDFC OD<small>•• 3310</small></span><span class="hint">₹0</span></div>
+      <div class="row"><span class="nm">Other ledger</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <span class="lab">Accordion, open</span>
+    <div class="ctl acc">
+      <div class="row"><span class="nm">Cash</span><span class="hint">₹18,450</span></div>
+      <div class="row on"><span class="nm">Bank</span><span class="hint">₹1,65,300</span></div>
+      <div class="row"><span class="nm">Cash + Bank</span><span class="hint">₹1,83,750</span></div>
+    </div>
+    <div class="gap"></div>
+    <span class="lab">Accordion, collapsed (two lines)</span>
+    <div class="ctl acc"><div class="row two closed on"><span class="nm">Canara Bank<small>•• 4521</small></span>CHEV</div></div>
+  </div>
+</template>
+
+<script>
+  // each option: the same three controls, sized from its own variables
+  const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const opts = [
+    ["today", "Today", "input 16 regular · dropdown 14 · accordion 16 bold, 48–56px · balance in two styles", false],
+    ["A", "A · 44px, 16px", "one-line 44 · two-line 52 · names medium · second line 12 · balance 14", true],
+    ["B", "B · 48px, 16px", "one-line 48 · two-line 56 · roomier padding · second line 13 · balance 15", false],
+    ["C", "C · 44px, 16px bold", "like A but every value semibold, input too", false],
+  ];
+  const page = document.querySelector(".page");
+  const tpl = document.getElementById("set").innerHTML.replaceAll("CHEV", chev);
+  opts.forEach(([cls, name, note, rec], i) => {
+    const sec = document.createElement("section");
+    sec.className = "option";
+    sec.innerHTML = `<div class="tag"><b>${name}</b>${rec ? '<span class="pick">Recommended</span>' : ""}<span>${note}</span></div>
+      <div class="card ${cls}">${tpl.replace(/aria-label="(\w+)/g, `id="${cls}-$1" aria-label="$1`)}</div>`;
+    page.appendChild(sec);
+  });
+</script>

@@ -1,0 +1,82 @@
+<title>Cancelled sale invoice</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: three options side by side (stacked on a phone), each the sale's invoice page on the chestnut page */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --paper: #ffffff;
+    --ink: #2b1a12;
+    --danger: #b42318;
+    --danger-tint: #fdecea;
+    --line: rgba(43, 26, 18, 0.18);
+    --soft: rgba(43, 26, 18, 0.6);
+    --ivory-line: rgba(246, 240, 225, 0.4);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    --r: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: #3d1f13; color: var(--ivory); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; }
+  .opt { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .opt > h2 { font: 700 19px/1.1 var(--heading); margin: 0; }
+  .opt > p { margin: 0; font-size: 13px; opacity: 0.8; line-height: 1.45; }
+  .frame { background: var(--chestnut); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* the buttons: Back and Download stay; WhatsApp and Cancel are gone once cancelled */
+  .btns { display: flex; gap: 8px; }
+  .btn { flex: 1; min-height: 40px; border-radius: var(--r); border: 1px solid var(--ivory-line); color: var(--ivory); display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+
+  /* the note: what happened, when, by whom, why */
+  .note { background: var(--danger-tint); color: var(--danger); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .note b { font-size: 15px; }
+  .note span { font-size: 13px; color: #7a1a12; }
+
+  /* the invoice, as paper */
+  .paper { position: relative; background: var(--paper); color: var(--ink); border-radius: 6px; padding: 14px; font-size: 11px; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+  .paper h3 { margin: 0; font: 700 16px/1.1 var(--heading); }
+  .paper .row { display: flex; justify-content: space-between; gap: 10px; }
+  .paper .muted { color: var(--soft); }
+  .paper table { width: 100%; border-collapse: collapse; }
+  .paper th, .paper td { border: 1px solid var(--line); padding: 4px 5px; text-align: left; }
+  .paper th { font-weight: 600; background: rgba(43,26,18,0.05); }
+  .paper td.r, .paper th.r { text-align: right; }
+  .paper .total { font: 700 14px/1 var(--heading); }
+  /* the stamp: a faded red CANCELLED across the paper */
+  .stamp { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .stamp span { transform: rotate(-24deg); border: 4px solid var(--danger); color: var(--danger); opacity: 0.35; font: 700 46px/1 var(--heading); padding: 8px 16px 2px; border-radius: 8px; letter-spacing: 0.06em; }
+</style>
+
+<div class="wrap" id="wrap"></div>
+
+<script>
+  // the invoice, as it was issued
+  const paper = (stamp) => `<div class="paper">
+    <div class="row"><div><h3>Tejaswi Trading Company</h3><div class="muted">GSTIN 29ABCDE1234F1Z5</div></div><div style="text-align:right"><b>Tax invoice</b><div class="num">SA26110002</div><div class="muted">14 Nov 2026</div></div></div>
+    <div><span class="muted">Billed to</span><br><b>Aishwarya Traders</b><br>Main Road, Davanagere - 577001</div>
+    <table class="num"><tr><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>
+      <tr><td>Sona Masoori rice 25 kg</td><td class="r">2</td><td class="r">1,250</td><td class="r">2,500</td></tr>
+      <tr><td>Rice bran oil 1 ltr × 10</td><td class="r">1</td><td class="r">476</td><td class="r">500</td></tr></table>
+    <div class="row"><span class="muted">Three thousand rupees only</span><span class="total num">₹3,000</span></div>
+    ${stamp ? `<div class="stamp"><span>CANCELLED</span></div>` : ""}
+  </div>`;
+  const note = `<div class="note"><b>Cancelled</b><span>14 Nov 2026, 12:12 pm by Admin</span><span>Reason: Test sale, undone</span></div>`;
+  const btns = `<div class="btns"><span class="btn">‹ History</span><span class="btn">Download</span></div>`;
+
+  const opts = [
+    ["A. Note above the invoice", "A red note above says when, by whom and why. The invoice below stays exactly as issued.", btns + note + paper(false)],
+    ["B. Stamp on the invoice", "A faded CANCELLED stamp across the invoice itself, and on its PDF. No note, so the reason isn't shown.", btns + paper(true)],
+    ["C. Both", "The note with the reason above, and the stamp on the invoice and its PDF.", btns + note + paper(true)],
+  ];
+  document.getElementById("wrap").innerHTML = opts.map(([h, p, body]) =>
+    `<section class="opt"><h2>${h}</h2><p>${p}</p><div class="frame">${body}</div></section>`).join("");
+</script>

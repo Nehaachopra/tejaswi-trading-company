@@ -1,0 +1,157 @@
+<title>Sale from order</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* layout: the sale's Products card at phone width, opened from a sale order, in two ways of showing the ordered products:
+     A as the tiles the card already uses, B as rows; both work (Add, Show other products) */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --line: rgba(92, 47, 29, 0.15);
+    --mid: rgba(92, 47, 29, 0.35);
+    --tint: rgba(92, 47, 29, 0.06);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .grid { display: flex; flex-wrap: wrap; gap: 28px 24px; justify-content: center; align-items: flex-start; }
+  .opt { width: 100%; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .opt > h2 { font: 700 18px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; margin: 0; }
+  .rule { border-top: 1px solid var(--line); }
+  .num { font-variant-numeric: tabular-nums; }
+  .empty { border: 1px dashed var(--mid); border-radius: 10px; padding: 22px 8px; text-align: center; font-size: 14px; opacity: 0.8; margin: 0; }
+  .quiet { text-align: center; font-size: 14px; opacity: 0.7; margin: 0; padding: 14px 0; }
+
+  /* the cart, as the sale's table */
+  .cart { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  .cart .r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 10px; border-top: 1px solid var(--line); }
+  .cart .r:first-child { border-top: 0; }
+  .cart .foot { background: var(--chestnut); color: var(--ivory); display: flex; justify-content: space-between; padding: 9px 10px; font-weight: 600; }
+  .nm { font: 700 15px/1.25 var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pk { display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border-radius: 8px; background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+  /* the tiles, as the Products card's: pack size on top, name, photo, price and Add */
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+  .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .photo { aspect-ratio: 4 / 3; border-radius: 8px; background: var(--tint); display: grid; place-items: center; font: 700 30px/1 var(--heading); opacity: 0.75; }
+  .kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .kv b { font-weight: 600; font-size: 13px; }
+  .buy { display: flex; gap: 6px; align-items: center; }
+  .price { flex: 1; min-width: 0; text-align: center; background: var(--chestnut); color: var(--ivory); border-radius: 8px; padding: 5px 4px 2px; font: 600 18px/1.2 var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .add { min-height: 36px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--mid); background: none; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .add:hover, .more:hover { background: var(--tint); }
+  .more { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--mid); background: none; font-size: 14px; font-weight: 600; }
+  button:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 2px; }
+
+  /* B: the ordered products as rows */
+  .rows { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .rows .r { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px; border-top: 1px solid var(--line); }
+  .rows .r:first-child { border-top: 0; }
+  .rows .facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px; }
+  .rows .facts span { display: flex; flex-direction: column; gap: 2px; }
+  .rows .facts b { font-size: 14px; font-weight: 600; }
+  .filters { display: flex; gap: 8px; }
+  .filter { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--mid); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+</style>
+
+<div class="grid">
+  <div class="opt"><h2>A. Ordered products as tiles</h2><div class="card" id="a"></div></div>
+  <div class="opt"><h2>B. Ordered products as rows</h2><div class="card" id="b"></div></div>
+</div>
+
+<script>
+  // the sale order's items, and the other products that can be sold
+  const ordered = [
+    { id: "ig25", name: "India Gate Classic", sub: "Rice | Basmati", pack: "25 kg", price: 1942.5, qty: 20, left: 12 },
+    { id: "sm26", name: "Sona Masoori", sub: "Rice | Raw rice", pack: "26 kg", price: 1260, qty: 10, left: 10 },
+    { id: "td1", name: "Toor Dal", sub: "Pulses | Dal", pack: "1 kg", price: 168, qty: 50, left: 50 },
+  ];
+  const others = [
+    { id: "kb25", name: "Kolam Rice", sub: "Rice | Raw rice", pack: "25 kg", price: 1150 },
+    { id: "sf15", name: "Sunflower Oil", sub: "Oil | Refined", pack: "15 ltr", price: 2310 },
+    { id: "md1", name: "Moong Dal", sub: "Pulses | Dal", pack: "1 kg", price: 142 },
+    { id: "sg50", name: "Sugar", sub: "Sugar | White", pack: "50 kg", price: 2205 },
+  ];
+  const rupees = (n) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const initials = (name) => name.split(" ").map((w) => w[0]).slice(0, 2).join("");
+
+  function mount(root, asRows) {
+    const state = { cart: [], showOthers: false };
+    const inCart = (p) => state.cart.includes(p.id);
+
+    // a product tile, as the Products card's; an ordered one also says what was ordered and what's left
+    const tile = (p, fromOrder) => `
+      <li class="tile">
+        <span><span class="pk">${p.pack}</span></span>
+        <div><div class="nm">${p.name}</div><div class="sub">${p.sub}</div></div>
+        <div class="photo" aria-hidden="true">${initials(p.name)}</div>
+        ${fromOrder ? `<div class="kv num"><span>Left to dispatch</span><span>of ${p.qty}</span></div>` : ""}
+        <div class="buy"><div class="price num">${fromOrder ? p.left : rupees(p.price)}</div><button class="add" data-add="${p.id}">+ Add</button></div>
+      </li>`;
+
+    // an ordered product as a row: name and pack size, then ordered, left and price side by side
+    const row = (p) => `
+      <div class="r">
+        <div style="min-width:0"><div class="nm">${p.name}</div><div class="sub">${p.sub}</div></div>
+        <span class="pk">${p.pack}</span>
+        <div class="facts num">
+          <span>Ordered<b>${p.qty}</b></span><span>Left to dispatch<b>${p.left}</b></span><span>Price + GST<b>${rupees(p.price)}</b></span>
+        </div>
+        <button class="add" style="grid-column:1/-1" data-add="${p.id}">+ Add</button>
+      </div>`;
+
+    function draw() {
+      const all = [...ordered, ...others];
+      const cart = all.filter(inCart);
+      const fromOrder = ordered.filter((p) => !inCart(p));
+      const rest = others.filter((p) => !inCart(p));
+      root.innerHTML = `
+        <div class="sec">
+          <p class="eyebrow">In the cart</p>
+          ${cart.length === 0 ? `<p class="empty">Add products from below.</p>` : `
+            <div class="cart num">
+              ${cart.map((p) => `<div class="r"><div style="min-width:0"><div class="nm">${p.name}</div><div class="sub">${p.sub}</div></div><span class="pk">${p.pack}</span><b>${rupees(p.price)}</b></div>`).join("")}
+              <div class="foot"><span>Total ${cart.length}</span><span>${rupees(cart.reduce((a, p) => a + p.price, 0))}</span></div>
+            </div>`}
+        </div>
+        <div class="rule"></div>
+        <div class="sec">
+          <p class="eyebrow">From order</p>
+          ${fromOrder.length === 0 ? `<p class="quiet">Every ordered product is in the cart.</p>`
+            : asRows ? `<div class="rows">${fromOrder.map(row).join("")}</div>` : `<ul class="tiles">${fromOrder.map((p) => tile(p, true)).join("")}</ul>`}
+          ${state.showOthers ? "" : `<button class="more" data-more>Show other products</button>`}
+        </div>
+        ${state.showOthers ? `
+          <div class="rule"></div>
+          <div class="sec">
+            <p class="eyebrow">Products</p>
+            <div class="filters"><span class="filter">All categories ▾</span><span class="filter">All sub-categories ▾</span></div>
+            ${rest.length === 0 ? `<p class="quiet">Every product here is in the cart.</p>` : `<ul class="tiles">${rest.map((p) => tile(p, false)).join("")}</ul>`}
+          </div>` : ""}`;
+    }
+
+    // Add puts it in the cart (in the app it opens the product card first); Show other products opens the rest
+    root.addEventListener("click", (e) => {
+      const add = e.target.closest("[data-add]");
+      if (add) state.cart.push(add.dataset.add);
+      else if (e.target.closest("[data-more]")) state.showOthers = true;
+      else return;
+      draw();
+    });
+    draw();
+  }
+  mount(document.getElementById("a"), false);
+  mount(document.getElementById("b"), true);
+</script>

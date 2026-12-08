@@ -1,0 +1,136 @@
+<title>Pack Chips More Options</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: four product cards side by side (two across on a phone), each the Products page card with one way of
+     saying "more pack sizes this way"; every row really scrolls */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --ivory-dim: #ece3cf;
+    --rule: rgba(246, 240, 225, 0.24);
+    --ink-soft: rgba(92, 47, 29, 0.6);
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  button { font: inherit; cursor: pointer; color: inherit; background: none; border: 0; padding: 0; }
+  button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 22px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px 16px; align-items: start; }
+  .opt { display: grid; gap: 8px; min-width: 0; }
+  .opt h2 { font-family: var(--head); font-size: 18px; margin: 0; line-height: 1.2; }
+  .opt p { margin: 0; font-size: 13px; opacity: .75; }
+
+  /* the product card, as on the Products page */
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 14px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+  .top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .rowbox { position: relative; flex: 1; min-width: 0; }
+  .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-behavior: smooth; padding: 2px 1px; }
+  .row::-webkit-scrollbar { display: none; }
+  .chip { flex: none; min-height: 32px; padding: 0 10px; border: 1px solid rgba(92, 47, 29, .5); border-radius: var(--r); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); font-weight: 600; }
+  .plus { flex: none; width: 36px; height: 36px; border-radius: var(--r); display: grid; place-items: center; font-size: 22px; line-height: 1; }
+  .plus:hover { background: rgba(92, 47, 29, .08); }
+  .name { font-family: var(--head); font-weight: 700; font-size: 16px; line-height: 1.5; }
+  .sub { font-size: 12px; opacity: .7; margin-top: -8px; }
+  .photo { aspect-ratio: 4 / 3; border-radius: var(--r); background: var(--ivory-dim); display: grid; place-items: center; font-family: var(--head); font-weight: 800; font-size: 34px; color: var(--ink-soft); }
+
+  /* today: only a soft fade at the edge */
+  .fade .row { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r2, 0px)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r2, 0px)), transparent); }
+
+  /* a highlight over the right end while more pack sizes are hidden there; taps pass through to the chips */
+  .glow { position: absolute; top: 0; bottom: 0; right: -1px; pointer-events: none; border-radius: 0 var(--r) var(--r) 0; transition: opacity .2s; }
+  .glow[hidden] { display: block !important; opacity: 0; }
+  /* A: a small chestnut shade */
+  .a .glow { width: 24px; background: linear-gradient(to right, rgba(92, 47, 29, .32), transparent); }
+  /* B: the same, deeper */
+  .b .glow { width: 24px; background: linear-gradient(to right, rgba(92, 47, 29, .55), transparent); }
+  /* C: a small gold glow */
+  .c .glow { width: 24px; background: linear-gradient(to right, rgba(214, 158, 46, .7), transparent); }
+  @media (prefers-reduced-motion: reduce) { .row { scroll-behavior: auto; } }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>More pack sizes this way</h1>
+    <p>The Products page card, with six pack sizes. The highlight on the right end shows while more sizes are hidden there, and goes once you reach the last one.</p>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+  const PACKS = ["1 kg", "5 kg", "10 kg", "25 kg", "26 kg", "50 kg"];
+  const OPTIONS = [
+    { key: "now", name: "Today", note: "Only a thin fade at the edge." },
+    { key: "a", name: "A. Soft", note: "A small chestnut gradient at the right end, strong on its left and fading out to the right." },
+    { key: "b", name: "B. Deeper", note: "The same small gradient, deeper." },
+    { key: "c", name: "C. Gold", note: "A small gold gradient, strong on its left and fading out to the right." },
+  ];
+
+  const grid = document.getElementById("grid");
+  for (const o of OPTIONS) {
+    const opt = document.createElement("div");
+    opt.className = "opt";
+    opt.innerHTML = `
+      <h2>${o.name}</h2>
+      <div class="card">
+        <div class="top">
+          <div class="rowbox fade ${o.key}">
+            <div class="row" role="group" aria-label="Pack sizes">
+              ${PACKS.map((p, i) => `<button type="button" class="chip" aria-pressed="${i === 0}">${p}</button>`).join("")}
+            </div>
+            ${o.key === "now" ? "" : `<div class="glow" hidden></div>`}
+          </div>
+          <button type="button" class="plus" aria-label="Add pack size">+</button>
+        </div>
+        <div class="name">Sona Masoori Rice</div>
+        <div class="sub">Rice | Tejaswi</div>
+        <div class="photo">SM</div>
+      </div>
+      <p>${o.note}</p>`;
+    grid.appendChild(opt);
+
+    const box = opt.querySelector(".rowbox");
+    const row = opt.querySelector(".row");
+    const chips = [...row.children];
+    // what's out of sight on each side, and each hint brought up to date
+    const measure = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      const left = row.scrollLeft > 1;
+      const right = row.scrollLeft < max - 1;
+      box.style.setProperty("--l", left ? "16px" : "0px");
+      // the highlight stands in for the thin fade on the right
+      box.style.setProperty("--r2", right && o.key === "now" ? "16px" : "0px");
+      const glow = opt.querySelector(".glow");
+      if (glow) glow.hidden = !right;
+    };
+
+    row.addEventListener("scroll", measure);
+    new ResizeObserver(measure).observe(row);
+    // a vertical wheel scrolls the row sideways, as in the app
+    row.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = row.scrollWidth - row.clientWidth;
+      const next = Math.min(max, Math.max(0, row.scrollLeft + e.deltaY));
+      if (next === row.scrollLeft) return;
+      e.preventDefault();
+      row.scrollTo({ left: next, behavior: "instant" });
+    }, { passive: false });
+    for (const chip of chips)
+      chip.addEventListener("click", () => {
+        chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+        chip.scrollIntoView({ inline: "center", block: "nearest" });
+      });
+    measure();
+  }
+</script>

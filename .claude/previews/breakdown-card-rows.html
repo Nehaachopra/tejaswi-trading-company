@@ -1,0 +1,101 @@
+<title>Breakdown card rows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+  /* layout: the payment's Breakdown at phone width, its bank card laid out like the Amount rows above it:
+     every line its name on the left, its value or box on the right */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --success: #067647;
+    --line: rgba(92, 47, 29, 0.16);
+    --strong: rgba(92, 47, 29, 0.3);
+    --tint: rgba(92, 47, 29, 0.06);
+    --soft: rgba(92, 47, 29, 0.6);
+    --shadow: rgba(92, 47, 29, 0.35);
+    --danger: #b42318;
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; }
+  .opt { width: 100%; max-width: 372px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .opt > h2 { font: 700 18px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .opt > p { font-size: 12px; color: var(--ivory); opacity: 0.8; margin: 0; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* a bank card */
+  .bank { background: var(--tint); border-radius: 10px; box-shadow: 0 0 5px var(--line); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; min-width: 0; }
+  .kv > span:first-child { flex: none; }
+  .kv b { font-weight: 600; font-size: 16px; }
+  .req { color: var(--danger); }
+  .muted { color: var(--soft); font-size: 12px; }
+
+  /* the boxes on the right: all the same width, so their left edges line up */
+  .box {
+    width: 62%; flex: none; min-height: 44px; border-radius: 10px; background: var(--ivory); box-shadow: 0 0 5px var(--shadow);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; font-size: 15px; font-weight: 600; min-width: 0;
+  }
+  .box .two { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .box .two small { font-weight: 400; font-size: 11px; opacity: 0.6; }
+  .box.amount { background: var(--chestnut); color: var(--ivory); font: 700 20px/1 var(--heading); box-shadow: 0 4px 12px rgba(92, 47, 29, 0.4); }
+  .box.amount span { padding-top: 3px; }
+  .box.empty { color: var(--soft); font-weight: 400; }
+  .chev { width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); flex: none; margin-top: -4px; }
+  .foot { display: flex; justify-content: flex-end; gap: 14px; font-size: 12px; font-weight: 600; }
+  .foot .bin { color: var(--danger); }
+
+  /* folded: one line */
+  .fold { background: var(--tint); border-radius: 10px; box-shadow: 0 0 5px var(--line); padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; }
+  .fold .a { font: 700 20px/1 var(--heading); padding-top: 3px; display: flex; align-items: center; gap: 10px; }
+  .add { min-height: 44px; border-radius: 10px; border: 1.5px dashed var(--soft); display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+</style>
+
+<div class="row">
+  <div class="opt">
+    <h2>A card open</h2>
+    <p>The same rows as Amount above it: name on the left, value or box on the right. All the boxes are one width, so they line up.</p>
+    <div class="card">
+      <span class="eyebrow">Breakdown</span>
+      <div class="bank">
+        <div class="kv"><span>Source<span class="req"> *</span></span>
+          <div class="box"><span class="two"><span>HDFC Bank</span><small class="num">••6789</small></span><span class="chev"></span></div>
+        </div>
+        <div class="kv num"><span>Balance</span><b>₹1,75,000</b></div>
+        <div class="kv"><span>Amount<span class="req"> *</span></span>
+          <div class="box amount num"><span>₹18,500</span></div>
+        </div>
+        <div class="kv"><span>Paid by<span class="req"> *</span></span>
+          <div class="box"><span>UPI</span><span class="chev"></span></div>
+        </div>
+        <div class="kv"><span>Supplier UPI ID</span>
+          <div class="box"><span>kaveri@okhdfc</span></div>
+        </div>
+        <div class="kv"><span>UTR <span class="muted">(optional)</span></span>
+          <div class="box empty num"><span>12 digits</span></div>
+        </div>
+        <div class="foot"><span class="bin">Remove</span><span>Fold ▴</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>Cards folded</h2>
+    <p>Folded cards stay as they are now: the place on the left, its amount beside the arrow.</p>
+    <div class="card">
+      <span class="eyebrow">Breakdown</span>
+      <div class="fold"><span>HDFC Bank <span class="muted num">••6789</span></span><span class="a num">₹18,500 <span class="chev"></span></span></div>
+      <div class="fold"><span>Cash</span><span class="a num">₹1,500 <span class="chev"></span></span></div>
+      <div class="add">+ Another account</div>
+    </div>
+  </div>
+</div>

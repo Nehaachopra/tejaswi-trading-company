@@ -17,8 +17,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DateInput } from "~/components/ui/date-input";
-import { fieldClass } from "~/components/ui/card-form";
-import { FilterPickRow, ListBar } from "~/components/ui/list-bar";
+import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { titleCase } from "~/lib/format";
@@ -28,7 +27,6 @@ import { cn } from "~/lib/utils";
 import { usePurchaseOrders, useSaleOrders } from "~/providers/orders";
 
 import { indiaDay } from "../account/balance";
-import { fieldRow } from "../transaction/shared/form-basics";
 
 type Kind = "purchase" | "sale";
 type Status = "pending" | "completed" | "cancelled";
@@ -36,6 +34,10 @@ type Range = "today" | "week" | "month" | "lastMonth" | "custom";
 
 const STATUSES: Status[] = ["pending", "completed", "cancelled"];
 const RANGES: Range[] = ["today", "week", "month", "lastMonth", "custom"];
+
+// a picked day in the bar: see-through with a soft ivory edge, like the search beside it
+const DATE_BOX =
+  "min-h-9 w-36 shrink-0 rounded-control border border-ivory/40 bg-transparent px-3 text-sm text-ivory outline-none placeholder:text-ivory/60 focus:border-ivory";
 
 // each status's colour, for its dot and word
 const STATUS_TONE: Record<Status, string> = {
@@ -149,10 +151,10 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
     );
 
   return (
-    <main className={`${PAGE} pb-16`}>
+    <main className={`${PAGE} pb-16 flex flex-col gap-3 justify-stretch items-stretch`}>
       <h1 className="sr-only">{tl(kind === "sale" ? "saleOrders" : "purchaseOrders")}</h1>
       {/* back to Orders' two tiles, starting where the filters start */}
-      <div className="mx-auto mb-2 w-full max-w-2xl">
+      <div className="w-full">
         <Link
           href="/order"
           className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium"
@@ -161,63 +163,53 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
         </Link>
       </div>
 
-      {/* how many orders are listed, then Filter (status, the days ordered with From and To for picked days, the town,
-          in a popup) and the search */}
+      {/* how many orders are listed, then the filters (status, the days ordered with From and To for picked days, the
+          town) and the search */}
       <ListBar
         count={list.loading ? null : shown.length}
         countLabel={tl("countLabel", { count: shown.length })}
-        setCount={(status ? 1 : 0) + (range ? 1 : 0) + (town ? 1 : 0)}
-        onClear={() => {
-          setStatus(null);
-          setRange(null);
-          setPicked({ from: "", to: "" });
-          setTown(null);
-        }}
-        showLabel={tl("showCount", { count: shown.length })}
         filters={
           <>
-            <FilterPickRow
+            <FilterPick
               label={tl("status")}
               allLabel={tl("allStatus")}
               value={status}
               options={STATUSES.map((s) => ({ key: s, label: tl(`statuses.${s}`) }))}
               onPick={setStatus}
             />
-            <FilterPickRow
+            <FilterPick
               label={tl("date")}
               allLabel={tl("allDates")}
               value={range}
               options={RANGES.map((r) => ({ key: r, label: tl(`ranges.${r}`) }))}
               onPick={setRange}
             />
-            {/* two days picked: From and To, each its own row */}
+            {/* two days picked: From and To beside the date filter, see-through like the search */}
             {range === "custom" && (
               <>
-                <div className={fieldRow}>
-                  <span>{tl("from")}</span>
-                  <DateInput
-                    value={picked.from}
-                    max={picked.to || undefined}
-                    onChange={(from) => setPicked((p) => ({ ...p, from }))}
-                    calendarLabel={tl("from")}
-                    className={cn("min-h-11 w-full px-3 text-base", fieldClass(false))}
-                  />
-                </div>
-                <div className={fieldRow}>
-                  <span>{tl("to")}</span>
-                  <DateInput
-                    value={picked.to}
-                    min={picked.from || undefined}
-                    onChange={(to) => setPicked((p) => ({ ...p, to }))}
-                    calendarLabel={tl("to")}
-                    className={cn("min-h-11 w-full px-3 text-base", fieldClass(false))}
-                  />
-                </div>
+                <DateInput
+                  value={picked.from}
+                  max={picked.to || undefined}
+                  onChange={(from) => setPicked((p) => ({ ...p, from }))}
+                  placeholder={tl("from")}
+                  aria-label={tl("from")}
+                  calendarLabel={tl("from")}
+                  className={DATE_BOX}
+                />
+                <DateInput
+                  value={picked.to}
+                  min={picked.from || undefined}
+                  onChange={(to) => setPicked((p) => ({ ...p, to }))}
+                  placeholder={tl("to")}
+                  aria-label={tl("to")}
+                  calendarLabel={tl("to")}
+                  className={DATE_BOX}
+                />
               </>
             )}
             {/* the town of who it's with, once there's more than one */}
             {towns.length > 1 && (
-              <FilterPickRow
+              <FilterPick
                 label={tl("town")}
                 allLabel={tl("allTowns")}
                 value={town}
@@ -231,7 +223,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
       />
 
       {/* the list: as wide as History's */}
-      <div className="mx-auto w-full max-w-2xl">
+      <div className="mx-auto w-full">
         {list.loading ? (
           <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
             <Spinner /> {tl("loading")}
@@ -243,7 +235,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
         ) : shown.length === 0 ? (
           <p className="mt-16 text-center text-ivory/70">{tl("empty")}</p>
         ) : (
-          <ul className={cn("mt-3 grid gap-3 sm:grid-cols-2", list.stale && "opacity-60")}>
+          <ul className={cn("grid gap-3 sm:grid-cols-3", list.stale && "opacity-60")}>
             {shown.map((o) => (
               // the whole card opens the order (its link stretched over it); Record arrival or dispatch sits above that
               <li

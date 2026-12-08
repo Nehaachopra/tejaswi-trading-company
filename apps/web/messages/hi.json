@@ -173,8 +173,7 @@
         "notEmpty": "केवल बिना उत्पादों वाली श्रेणी हटाई जा सकती है। इसके बजाय इसे निष्क्रिय करें।",
         "takenInactive": "{name} पहले से मौजूद है, पर निष्क्रिय है।"
       },
-      "countLabel": "{count, plural, one {श्रेणी} other {श्रेणियाँ}}",
-      "showCount": "{count} {count, plural, one {श्रेणी} other {श्रेणियाँ}} दिखाएँ"
+      "countLabel": "{count, plural, one {श्रेणी} other {श्रेणियाँ}}"
     },
     "subCategories": {
       "active": "सक्रिय",
@@ -328,8 +327,7 @@
       "belowCostTitle": "लागत से कम पर बेचें?",
       "belowCostBody": "{price} एक पैक की लागत ({cost}) से कम है। फिर भी यह दाम सेव करें?",
       "saveAnyway": "फिर भी सेव करें",
-      "countLabel": "उत्पाद",
-      "showCount": "{count} उत्पाद दिखाएँ"
+      "countLabel": "उत्पाद"
     }
   },
   "settings": {
@@ -424,12 +422,12 @@
       "search": "आइटम खोजें",
       "items": "{count, plural, one {आइटम} other {आइटम}}",
       "itemsLabel": "आइटम",
+      "quantityLabel": "मात्रा",
       "quantity": "मात्रा",
       "noMatch": "आपकी खोज से कोई आइटम नहीं मिला।",
       "stockCount": "स्टॉक गिनती",
       "beingCountedBy": "{person} गिन रहे हैं",
-      "countLabel": "गोदाम",
-      "showCount": "{count} गोदाम दिखाएँ"
+      "countLabel": "गोदाम"
     },
     "form": {
       "addTitle": "गोदाम जोड़ें",
@@ -643,8 +641,7 @@
           "office": "ऑफ़िस",
           "search": "गोदाम खोजें",
           "noMatch": "कोई गोदाम नहीं मिला।",
-          "countLabel": "गोदाम",
-          "showCount": "{count} गोदाम दिखाएँ"
+          "countLabel": "गोदाम"
         }
       },
       "partial": "कुछ गोदाम नहीं गिने गए",
@@ -1225,10 +1222,7 @@
       "body": "आपने जो भरा है वह मिट जाएगा।",
       "stay": "लेन-देन पूरा करें",
       "discard": "छोड़ें"
-    },
-    "filter": "फ़िल्टर",
-    "clearFilters": "हटाएँ",
-    "filtersSet": "{count} फ़िल्टर लगे हैं"
+    }
   },
   "transactions": {
     "hub": {
@@ -3282,7 +3276,6 @@
       "saleOrders": "बिक्री पट्टियाँ",
       "purchaseOrders": "खरीद पट्टियाँ",
       "countLabel": "ऑर्डर",
-      "showCount": "{count} ऑर्डर दिखाएँ",
       "search": "ऑर्डर खोजें"
     },
     "page": {

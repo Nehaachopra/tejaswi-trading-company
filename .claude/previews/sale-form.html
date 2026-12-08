@@ -1,0 +1,212 @@
+<title>Sale Form Cards</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the app's chestnut page; each of the five cards shown at phone width side by side (wrapping), as one at a
+   time with Back / Next would show it; a summary bar on top as on the order form */
+:root{--chestnut:#5a2a1a;--ivory:#fbf4e6;--head:#ede3d0;--line:rgba(90,42,26,.15);--faint:rgba(90,42,26,.06);--danger:#b3261e;--ok:#2f7d4f;
+--display:"Baloo Tamma 2",system-ui,sans-serif;--body:Inter,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--chestnut);color:var(--ivory);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.top{max-width:1240px;margin:0 auto 18px;display:flex;flex-direction:column;gap:6px}
+.top h1{font-family:var(--display);font-size:1.5rem;margin:0}
+.top p{margin:0;opacity:.75;font-size:13px;max-width:70ch}
+.wrap{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1240px;margin:0 auto}
+.col{width:380px;max-width:100%;display:flex;flex-direction:column;gap:8px}
+.tag{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.bar{display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(251,244,230,.3);border-radius:12px;padding:8px 12px;font-size:13px}
+.bar b{font-family:var(--display);font-size:1.05rem}
+.card{background:var(--ivory);color:var(--chestnut);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-family:var(--display);font-size:1.25rem;margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(90,42,26,.45);background:none;color:var(--chestnut);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut);font-weight:600}
+.chip.sm{min-height:30px;font-size:12px;padding:0 10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.row .l{opacity:.75}
+.field{background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(60,25,10,.06),0 2px 8px rgba(60,25,10,.08);min-height:42px;display:flex;align-items:center;padding:0 12px;font-size:15px;min-width:0}
+.field.w{width:60%}
+.field.n{width:110px;justify-content:flex-end;font-weight:700;font-variant-numeric:tabular-nums}
+.ph{opacity:.4}
+.btnrow{display:flex;gap:8px}
+.btn{flex:1;min-height:46px;border-radius:12px;border:1px solid rgba(90,42,26,.4);background:none;color:var(--chestnut);font:inherit;font-weight:600;font-size:15px}
+.btn.main{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut);font-family:var(--display);font-size:1.05rem}
+.sec{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-top:2px}
+.tabl{border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tabl .p{padding:8px 10px;background:var(--faint);display:flex;gap:10px;align-items:center}
+.sq{width:40px;height:40px;border-radius:9px;background:rgba(90,42,26,.08);display:grid;place-items:center;font-family:var(--display);font-weight:700;flex-shrink:0}
+.nm{font-family:var(--display);font-weight:700;font-size:15px;line-height:1.2}
+.sub{font-size:12px;opacity:.7}
+.tr{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.pk{display:inline-flex;align-items:center;min-height:26px;padding:0 9px;border-radius:9px;background:var(--chestnut);color:var(--ivory);font-size:12px;font-weight:600}
+.gd{font-size:11.5px;opacity:.7}
+.foot{background:var(--chestnut);color:var(--ivory);display:flex;justify-content:space-between;padding:9px 10px;font-weight:600}
+.foot b{font-family:var(--display);font-size:1.05rem}
+.split{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.gchips{display:flex;gap:6px;flex-wrap:wrap}
+.gchip{border:1px solid rgba(90,42,26,.4);border-radius:10px;padding:6px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:1px;min-width:86px;background:none;color:var(--chestnut);font-family:inherit;text-align:left;cursor:pointer}
+.gchip b{font-size:14px}
+.gchip[aria-pressed=true]{background:var(--chestnut);color:var(--ivory);border-color:var(--chestnut)}
+.qty{display:flex;align-items:center;justify-content:space-between;background:var(--chestnut);color:var(--ivory);border-radius:10px;min-height:38px;width:112px;font-weight:700}
+.qty span{width:30px;text-align:center;opacity:.8}
+.prog{height:6px;border-radius:99px;background:rgba(90,42,26,.12);overflow:hidden}.prog i{display:block;height:100%;background:var(--chestnut)}
+.note{font-size:12px;opacity:.7}
+.ok{color:var(--ok);font-weight:600}
+.acc{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.acc .h{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;font-weight:600}
+.acc .b{padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--chestnut);display:inline-block;margin-right:8px;vertical-align:-3px}
+.dot.on{background:var(--chestnut);box-shadow:inset 0 0 0 3px var(--ivory)}
+.addr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;display:flex;flex-direction:column;gap:2px}
+.addr.on{border-color:var(--chestnut);box-shadow:inset 0 0 0 1px var(--chestnut)}
+.addr .t{font-weight:600}
+.tot{display:flex;flex-direction:column;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.tot .big{border-top:1px solid var(--line);padding-top:8px;font-weight:700}
+.tot .big b{font-family:var(--display);font-size:1.3rem}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.sw{width:36px;height:20px;border-radius:99px;background:var(--chestnut);position:relative}.sw::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--ivory)}
+</style>
+
+<div class="top">
+  <h1>Sale, card by card</h1>
+  <p>The five cards at phone width. Products and Amount are the order form's cards; the new parts are the godown split on the line card, the Cash or credit card, and the Customer card's two shapes. Tap the chips to switch.</p>
+</div>
+
+<div class="wrap">
+  <!-- 1 Products -->
+  <section class="col">
+    <span class="tag">1 · Products</span>
+    <div class="bar"><span>Summary · 2 items</span><b>₹9,450.00</b></div>
+    <div class="card">
+      <h2>Products</h2>
+      <div class="tabl">
+        <div class="p"><span class="sq">IG</span><span><div class="nm">India Gate Classic</div><div class="sub">Rice | Basmati</div></span></div>
+        <div class="tr"><span class="pk">25 kg</span><span class="gd">01 · 3, 02 · 2</span><b>₹1,850.00</b><b>5</b></div>
+        <div class="p"><span class="sq">SM</span><span><div class="nm">Sona Masoori</div><div class="sub">Rice | Raw rice</div></span></div>
+        <div class="tr"><span class="pk">26 kg</span><span class="gd">01 · 1</span><b>₹1,200.00</b><b>1</b></div>
+        <div class="foot"><span>Total <span style="opacity:.8">2</span></span><b>₹10,450.00</b></div>
+      </div>
+      <p class="note">Each pack size's row also shows which godowns it leaves from. Below the table: the product cards to add from, as on the order form.</p>
+    </div>
+    <span class="tag" style="margin-top:6px">Line card (tap a pack size)</span>
+    <div class="card">
+      <div class="row"><span class="nm" style="font-size:16px">India Gate Classic 25 kg</span><span style="opacity:.6">✕</span></div>
+      <div class="row"><span>Price + GST</span><span class="field n">₹1,942.50</span></div>
+      <div class="row"><span>Quantity</span><span class="qty"><span>−</span>5<span>+</span></span></div>
+      <div class="split">
+        <div class="row" style="font-size:13px"><span class="sec" style="margin:0">From godowns</span><span id="gsum">5 of 5</span></div>
+        <div class="prog"><i id="gbar" style="width:100%"></i></div>
+        <div class="gchips" id="gchips"></div>
+        <p class="note" id="gnote">Tap a godown to take packs from it. The one holding the most is picked first; the quantity moves to the next as you add.</p>
+      </div>
+      <div class="row" style="border-top:1px solid var(--line);padding-top:10px"><span>Total</span><b style="font-family:var(--display);font-size:1.4rem">₹9,712.50</b></div>
+      <button class="btn main">Save</button>
+    </div>
+  </section>
+
+  <!-- 2 Amount -->
+  <section class="col">
+    <span class="tag">2 · Amount</span>
+    <div class="card">
+      <h2>Amount</h2>
+      <div class="tot">
+        <div class="row"><span class="l">Price before GST</span><b>₹9,950.00</b></div>
+        <div class="row"><span class="l">Discount</span><span class="field n">₹ 0</span></div>
+        <div class="row"><span class="l">Total GST</span><b>₹500.00</b></div>
+        <div class="row big"><span>Price after GST</span><b>₹10,450.00</b></div>
+      </div>
+      <p class="note">As on the order form.</p>
+      <div class="btnrow"><button class="btn">Back</button><button class="btn main">Next</button></div>
+    </div>
+  </section>
+
+  <!-- 3 Cash or credit -->
+  <section class="col">
+    <span class="tag">3 · Cash or credit</span>
+    <div class="card">
+      <h2>Cash or credit</h2>
+      <div class="chips" id="kind"><button class="chip" aria-pressed="true" data-k="cash">Cash</button><button class="chip" aria-pressed="false" data-k="credit">Credit</button></div>
+      <div id="cashpart">
+        <p class="sec">Received into</p>
+        <div class="acc">
+          <div class="h"><span><span class="dot on"></span>Cash</span><span class="field n" style="width:120px">₹4,450.00</span></div>
+        </div>
+        <div class="acc" style="margin-top:8px">
+          <div class="h"><span><span class="dot on"></span>SBI ••5678</span><span class="field n" style="width:120px">₹6,000.00</span></div>
+          <div class="b">
+            <div class="chips"><button class="chip sm" aria-pressed="true">UPI</button><button class="chip sm">IMPS</button><button class="chip sm">NEFT / RTGS</button><button class="chip sm">Cheque</button></div>
+            <div class="row"><span>Reference</span><span class="field w"><span class="ph">12 digits (optional)</span></span></div>
+          </div>
+        </div>
+        <p class="note" style="margin-top:8px">The receipt's cards: Cash, each bank account, or both; amounts must add up to <b>₹10,450.00</b>. <span class="ok">✓ Adds up</span></p>
+      </div>
+      <div id="creditpart" hidden>
+        <div class="row"><span>Credit period</span><span class="field n">15 days</span></div>
+        <p class="note">The customer owes all of it; it shows in Dues, due after the credit period (optional).</p>
+      </div>
+      <div class="btnrow"><button class="btn">Back</button><button class="btn main">Next</button></div>
+    </div>
+  </section>
+
+  <!-- 4 Customer -->
+  <section class="col">
+    <span class="tag">4 · Customer <span id="ctag">(cash sale)</span></span>
+    <div class="card" id="custcash">
+      <h2>Customer</h2>
+      <p class="sec">Personal details (optional)</p>
+      <div class="row"><span>Full name</span><span class="field w"><span class="ph">Optional</span></span></div>
+      <div class="row"><span>Phone</span><span class="field w"><span style="opacity:.6;margin-right:6px">+91</span><span class="ph">Optional</span></span></div>
+      <p class="sec">Address</p>
+      <div class="row"><span>Address</span><span class="field w">VMP Compound, Main Road</span></div>
+      <div class="row"><span>Town</span><span class="field w">Hiriyur</span></div>
+      <div class="row"><span>PIN</span><span class="field w">577598</span></div>
+      <div class="row"><span>District · State</span><span style="opacity:.75">Chitradurga, Karnataka</span></div>
+      <p class="note">Starts at our place of business; change it if the goods go elsewhere. GST follows it.</p>
+      <div class="btnrow"><button class="btn">Back</button><button class="btn main">Next</button></div>
+    </div>
+    <div class="card" id="custcredit" hidden>
+      <h2>Customer</h2>
+      <div class="field" style="justify-content:space-between"><span>Bhagyalakshmi Kirana</span><span style="opacity:.6;font-size:13px">Change</span></div>
+      <p class="sec">Bill to</p>
+      <div class="addr on"><span class="t">Shop · default</span><span>Main Road, Hiriyur 577598</span><span class="sub">GSTIN 29ABCDE1234F1Z5</span></div>
+      <p class="sec">Ship to</p>
+      <div class="toggle"><span class="sw"></span> Same as bill to</div>
+      <div class="addr" style="opacity:.55"><span class="t">Godown</span><span>Station Road, Chitradurga 577501</span></div>
+      <p class="note">Turn off "Same as bill to" to pick another of their addresses or type one.</p>
+      <div class="btnrow"><button class="btn">Back</button><button class="btn main">Next</button></div>
+    </div>
+  </section>
+
+  <!-- 5 Details -->
+  <section class="col">
+    <span class="tag">5 · Details</span>
+    <div class="card">
+      <h2>Details</h2>
+      <div class="row"><span>Date</span><span class="field w">14 November 2026, Sat</span></div>
+      <div class="row"><span>Vehicle number</span><span class="field w"><span class="ph">KA16AB1234 (optional)</span></span></div>
+      <div class="row"><span>Remarks</span><span class="field w"><span class="ph">Optional</span></span></div>
+      <button class="btn main" style="min-height:54px;display:flex;justify-content:center;gap:10px;align-items:center">Save sale <span>₹10,450.00</span></button>
+      <div class="btnrow"><button class="btn">Back</button></div>
+    </div>
+    <span class="tag" style="margin-top:6px">After saving</span>
+    <div class="card">
+      <div class="row"><span class="nm" style="font-size:17px">Sale saved</span><span class="ok">✓</span></div>
+      <div class="row"><span class="l">Number</span><b>SA26110004 <span style="opacity:.6;font-weight:500">⧉</span></b></div>
+      <div class="row"><span class="l">Cash in hand</span><b>₹48,200.00</b></div>
+      <div class="row"><span class="l">SBI ••5678</span><b>₹1,26,000.00</b></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// the godown chips on the line card: tap to take packs from a godown; the split always adds up to the quantity
+const gd=[{n:"01",h:12,t:3},{n:"02",h:4,t:2},{n:"Station",h:0,t:0}];
+const draw=()=>{const box=document.getElementById("gchips");box.innerHTML=gd.map((g,i)=>`<button class="gchip" aria-pressed="${g.t>0}" ${g.h===0?'disabled style="opacity:.4"':""} data-i="${i}"><span>Godown ${g.n} · has ${g.h}</span><b>${g.t>0?"Takes "+g.t:"—"}</b></button>`).join("");
+ const s=gd.reduce((a,g)=>a+g.t,0);document.getElementById("gsum").textContent=`${s} of 5`;document.getElementById("gbar").style.width=`${s/5*100}%`;
+ box.querySelectorAll(".gchip").forEach(b=>b.onclick=()=>{const g=gd[+b.dataset.i];if(g.h===0)return;g.t=g.t>0?0:Math.min(g.h,5-gd.reduce((a,x)=>a+x.t,0));draw();});};
+draw();
+// Cash / Credit: the money cards or the credit period; the Customer card follows
+document.querySelectorAll("#kind .chip").forEach(b=>b.onclick=()=>{const k=b.dataset.k;document.querySelectorAll("#kind .chip").forEach(c=>c.setAttribute("aria-pressed",c===b));
+ document.getElementById("cashpart").hidden=k!=="cash";document.getElementById("creditpart").hidden=k!=="credit";
+ document.getElementById("custcash").hidden=k!=="cash";document.getElementById("custcredit").hidden=k!=="credit";document.getElementById("ctag").textContent=k==="cash"?"(cash sale)":"(credit sale)";});
+</script>

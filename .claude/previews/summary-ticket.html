@@ -1,0 +1,125 @@
+<title>Summary ticket</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the summary card as a ticket coming out of a slot: a dark slot line on top with the ticket's top in its
+     shadow, square corners, wide zigzag teeth at the bottom */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --photo: #ede3d0;
+    --line: rgba(92, 47, 29, 0.15);
+    --slot: #2e160d;
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    /* each tooth: its width and how far it hangs */
+    --tooth-w: 28px;
+    --tooth-h: 10px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .wrap { max-width: 320px; margin: 0 auto; }
+
+  /* the slot the ticket comes out of: a dark line, a little wider than the ticket */
+  .slot { position: relative; z-index: 2; height: 8px; margin: 0 -8px; border-radius: 99px; background: var(--slot); box-shadow: inset 0 2px 3px rgba(0,0,0,.6), 0 1px 0 rgba(246,240,225,.12); }
+
+  /* the ticket: square, tucked under the slot, its top in the slot's shadow */
+  .ticket { position: relative; margin-top: -4px; background: var(--ivory); color: var(--chestnut); padding: 20px 16px 14px; display: flex; flex-direction: column; gap: 12px; filter: drop-shadow(0 8px 12px rgba(0,0,0,.28)); margin-bottom: var(--tooth-h); }
+  .ticket::before { content: ""; position: absolute; inset: 0 0 auto; height: 18px; background: linear-gradient(rgba(46,22,13,.35), rgba(46,22,13,0)); pointer-events: none; }
+  /* wide zigzag teeth hanging down */
+  .ticket::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--tooth-h); background: conic-gradient(from -54.46deg at bottom, var(--ivory) 108.92deg, transparent 0) 0 0 / var(--tooth-w) 100% repeat-x; }
+
+  .label { margin: 0 0 -6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+  .total { margin: 0; font: 800 32px/1 var(--heading); font-variant-numeric: tabular-nums; padding-top: 4px; }
+  dl { margin: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+  dl > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dl > div:last-child { border-bottom: 0; }
+  dt { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+  dd { margin: 0; font-weight: 600; font-size: 14px; }
+  .prod { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 13px; margin-top: 4px; }
+  .prod i { width: 32px; height: 32px; border-radius: 6px; background: var(--photo); display: grid; place-items: center; font: 700 12px var(--heading); font-style: normal; }
+  .prod span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod em { font-style: normal; font-weight: 400; opacity: .6; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* the two views side by side (stacked on a phone): the computer's card, and the phone's bar */
+  .views { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 40px; justify-content: center; align-items: start; }
+  @media (max-width: 720px) { .views { grid-template-columns: minmax(0, 320px); } }
+  .who { margin: 0 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,240,225,.7); }
+
+  /* the phone's bar: closed, only Summary and the total with ⌄; a tap opens the lines under it */
+  .bar { padding: 14px 16px 12px; gap: 0; }
+  .bar button { all: unset; box-sizing: border-box; width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+  .bar button:focus-visible { outline: 2px solid var(--chestnut); outline-offset: 4px; }
+  .bar .label { margin: 0; }
+  .bar .amt { display: flex; align-items: center; gap: 10px; font: 800 20px/1 var(--heading); font-variant-numeric: tabular-nums; padding-top: 3px; }
+  .bar .chev { transition: transform .2s; font-size: 14px; }
+  .bar[data-open="true"] .chev { transform: rotate(180deg); }
+  .bar dl { margin-top: 10px; }
+  @media (prefers-reduced-motion: reduce) { .bar .chev { transition: none; } }
+</style>
+
+<main class="views">
+  <h1 class="sr">Summary ticket</h1>
+  <section>
+  <p class="who">Phone: closed (tap to open)</p>
+  <div class="slot" aria-hidden="true"></div>
+  <div class="ticket bar" id="bar" data-open="false">
+    <button type="button" id="bar-toggle" aria-expanded="false">
+      <span class="label">Summary</span>
+      <span class="amt">₹39,500 <span class="chev" aria-hidden="true">▾</span></span>
+    </button>
+    <dl id="bar-lines" hidden>
+      <div><dt>Type</dt><dd>Edit sale</dd></div>
+      <div><dt>Products</dt><dd>
+        <div class="prod num"><i>GD</i><span>Gold Drop Sunflower Oil 1 ltr × 10</span><em>×20</em><span>₹25,600</span></div>
+        <div class="prod num"><i>TD</i><span>Toor Dal Premium 25 kg</span><em>×4</em><span>₹13,600</span></div>
+      </dd></div>
+      <div><dt>Cash or credit</dt><dd>Credit</dd></div>
+      <div><dt>Customer</dt><dd>Sri Lakshmi Stores</dd></div>
+      <div><dt>Due left</dt><dd class="num">₹25,500</dd></div>
+      <div><dt>Date</dt><dd>18 Nov 2026</dd></div>
+    </dl>
+  </div>
+  </section>
+
+  <section>
+  <p class="who">Computer</p>
+  <div class="slot" aria-hidden="true"></div>
+  <div class="ticket">
+    <p class="label">Summary</p>
+    <p class="total">₹39,500</p>
+    <dl>
+      <div><dt>Type</dt><dd>Edit sale</dd></div>
+      <div><dt>Products</dt><dd>
+        <div class="prod num"><i>GD</i><span>Gold Drop Sunflower Oil 1 ltr × 10</span><em>×20</em><span>₹25,600</span></div>
+        <div class="prod num"><i>TD</i><span>Toor Dal Premium 25 kg</span><em>×4</em><span>₹13,600</span></div>
+      </dd></div>
+      <div><dt>Cash or credit</dt><dd>Credit</dd></div>
+      <div><dt>Customer</dt><dd>Sri Lakshmi Stores</dd></div>
+      <div><dt>Due left</dt><dd class="num">₹25,500</dd></div>
+      <div><dt>Date</dt><dd>18 Nov 2026</dd></div>
+    </dl>
+  </div>
+  </section>
+</main>
+
+<script>
+  // the phone bar opens and closes
+  const bar = document.getElementById("bar");
+  const toggle = document.getElementById("bar-toggle");
+  const lines = document.getElementById("bar-lines");
+  toggle.addEventListener("click", () => {
+    const open = bar.dataset.open !== "true";
+    bar.dataset.open = String(open);
+    toggle.setAttribute("aria-expanded", String(open));
+    lines.hidden = !open;
+  });
+</script>

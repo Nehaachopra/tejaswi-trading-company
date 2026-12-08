@@ -1,0 +1,112 @@
+<title>Order Card Photo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the order's item card as it is now, beside the same card with one change: a small square photo beside the
+     brand and category | sub-category instead of the photo box. Three across, as on a wide screen */
+  :root {
+    --chestnut: #5C2F1D;
+    --ivory: #F6F0E1;
+    --tinted: #ede3d0;
+    --photo: rgba(92, 47, 29, 0.07);
+    --ink-soft: rgba(92, 47, 29, 0.65);
+    --ink-line: rgba(92, 47, 29, 0.15);
+    --danger: #B42318;
+    --rule: rgba(246, 240, 225, 0.24);
+    --head: "Baloo Tamma 2", "Baloo 2", Georgia, serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r: 10px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 28px; }
+  h1 { font-family: var(--head); font-size: 30px; margin: 0; line-height: 1.1; }
+  .intro p { margin: 6px 0 0; opacity: .75; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 24px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-bottom: 8px; }
+  .label b { background: var(--ivory); color: var(--chestnut); border-radius: 6px; padding: 1px 6px; margin-left: 6px; letter-spacing: 0; text-transform: none; }
+
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 18px; display: grid; gap: 10px; }
+  .oh { display: flex; align-items: center; gap: 8px; }
+  .oh span { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .oh b { background: var(--chestnut); color: var(--ivory); border-radius: 6px; padding: 2px 6px; font-size: 12px; line-height: 1; }
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+
+  .it { display: grid; gap: 6px; }
+  .rm { height: 34px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.35); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .ic { background: var(--tinted); border: 1px solid var(--ink-line); border-radius: var(--r); padding: 14px; display: grid; gap: 11px; }
+  .chip { justify-self: start; min-height: 28px; padding: 0 9px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; }
+  .nm { font-family: var(--head); font-weight: 700; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph { height: 90px; border-radius: var(--r); background: var(--photo); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 26px; color: rgba(92,47,29,.5); }
+  .ph.img { background: linear-gradient(160deg, #3561d6, #1a3f9e); color: rgba(255,255,255,.75); }
+  /* the change: a small square photo beside the name */
+  .who { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .sq { width: 44px; height: 44px; border-radius: 8px; background: var(--photo); display: grid; place-items: center; font-family: var(--head); font-weight: 700; font-size: 18px; color: rgba(92,47,29,.5); }
+  .sq.img { background: linear-gradient(160deg, #3561d6, #1a3f9e); color: rgba(255,255,255,.75); }
+
+  .two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 8px; row-gap: 6px; }
+  .lab { font-size: 12px; height: 20px; display: flex; align-items: center; white-space: nowrap; }
+  .star { color: var(--danger); margin-left: 1px; }
+  .box { min-height: 40px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 16px; background: var(--ivory); }
+  .box .rs { opacity: .55; font-size: 14px; }
+  .box.dark { background: var(--chestnut); color: var(--ivory); font-weight: 700; }
+  .q { display: grid; gap: 6px; }
+  .step { min-height: 40px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .step span { width: 38px; text-align: center; font-size: 18px; opacity: .8; }
+  .step b { font-size: 16px; }
+  /* the proposed card: GST % and rate in two equal halves; slimmer boxes; GST % shown, not typed */
+  .two.even { grid-template-columns: 1fr 1fr; }
+  .box.slim, .step.slim { min-height: 34px; }
+  .box.ro { box-shadow: none; background: transparent; border: 1px dashed rgba(92,47,29,.3); justify-content: flex-end; font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Order card photo</h1>
+    <p>The card on the order as it is now, and the proposed card: a small square photo beside the brand; GST % (from the product, shown only) on the left and Rate on the right; Price + GST below them; slimmer boxes.</p>
+  </header>
+  <div class="pair">
+    <div><div class="label">Now</div><div class="card" id="now"></div></div>
+    <div><div class="label">Proposed<b>Small photo, GST % and rate, then price</b></div><div class="card" id="new"></div></div>
+  </div>
+</div>
+
+<script>
+  const items = [
+    { pack: "25 kg", name: "Aishwarya", cat: "Rice | Jeera", ini: "A", rate: "60", price: "1,500", label: "Price", gst: "0%", img: false },
+    { pack: "26 kg", name: "Aishwarya", cat: "Rice | Jeera", ini: "", rate: "", price: "", label: "Price + GST", gst: "5%", img: true },
+    { pack: "5 l", name: "Gemini", cat: "Oil | Oil", ini: "G", rate: "", price: "", label: "Price + GST", gst: "5%", unit: "l", img: false },
+  ];
+  const fields = (i) => `
+    <div class="two">
+      <span class="lab">Rate / ${i.unit || "kg"}</span><span class="lab">${i.label}<span class="star">*</span>&nbsp;▾</span>
+      <span class="box"><span class="rs">₹</span>${i.rate}</span><span class="box dark"><span class="rs">₹</span>${i.price}</span>
+    </div>
+    <div class="q"><span class="lab">Quantity<span class="star">*</span></span><span class="step"><span>−</span><b>1</b><span>+</span></span></div>`;
+  // the proposed card's figures: GST % (from the product, shown only) on the left and the rate on the right, then the
+  // price under them across the card; slimmer boxes
+  const fields2 = (i) => `
+    <div class="two even">
+      <span class="lab">GST %</span><span class="lab">Rate / ${i.unit || "kg"}</span>
+      <span class="box slim ro">${i.gst}</span><span class="box slim"><span class="rs">₹</span>${i.rate}</span>
+    </div>
+    <div class="q"><span class="lab">${i.label}<span class="star">*</span>&nbsp;▾</span><span class="box slim dark"><span class="rs">₹</span>${i.price}</span></div>
+    <div class="q"><span class="lab">Quantity<span class="star">*</span></span><span class="step slim"><span>−</span><b>1</b><span>+</span></span></div>`;
+  const now = (i) => `<div class="it"><span class="rm">✕ Remove</span><div class="ic">
+      <span class="chip">${i.pack}</span>
+      <div><div class="nm">${i.name}</div><div class="ct">${i.cat}</div></div>
+      <div class="ph${i.img ? " img" : ""}">${i.ini}</div>${fields(i)}</div></div>`;
+  const next = (i) => `<div class="it"><span class="rm">✕ Remove</span><div class="ic">
+      <span class="chip">${i.pack}</span>
+      <div class="who"><span class="sq${i.img ? " img" : ""}">${i.ini}</span><div style="min-width:0"><div class="nm">${i.name}</div><div class="ct">${i.cat}</div></div></div>
+      ${fields2(i)}</div></div>`;
+  const head = '<div class="oh"><span>On the order</span><b>3</b></div>';
+  document.getElementById("now").innerHTML = head + `<div class="row">${items.map(now).join("")}</div>`;
+  document.getElementById("new").innerHTML = head + `<div class="row">${items.map(next).join("")}</div>`;
+</script>

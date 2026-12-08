@@ -1,0 +1,151 @@
+<title>Payment amount breakup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700&family=Inter:wght@400;600;700&display=swap">
+<style>
+  /* layout: phone-width copies of the payment's Amount card; first how it is now, then the same new breakup for each kind of payment */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --danger: #b42318;
+    --line: rgba(92, 47, 29, 0.15);
+    --strong: rgba(92, 47, 29, 0.3);
+    --tint: rgba(92, 47, 29, 0.06);
+    --shadow: rgba(92, 47, 29, 0.25);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  body {
+    background: var(--chestnut); color: var(--chestnut); font-family: var(--text);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .grid { display: flex; flex-wrap: wrap; gap: 28px 24px; justify-content: center; align-items: flex-start; }
+  .opt { width: 100%; max-width: 360px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .opt > h2 { font: 700 18px/1.2 var(--heading); color: var(--ivory); margin: 0; }
+  .opt.old { opacity: 0.75; }
+  .card { background: var(--ivory); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* supporting details: on top, room under them */
+  .support { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  /* the breakup: every line label left, figure right */
+  .breakup { display: flex; flex-direction: column; gap: 10px; }
+  .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; min-width: 0; min-height: 44px; }
+  .kv > b { font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .kv.pay { border-top: 1px solid var(--strong); padding-top: 10px; }
+  .kv.pay > span:first-child { font-weight: 700; }
+  .req { color: var(--danger); }
+  .hint { display: block; font-size: 12px; opacity: 0.7; }
+
+  /* a box you type in: no border, soft shadow all round */
+  .box {
+    width: 60%; flex: none; min-height: 48px; border-radius: 10px; box-shadow: 0 0 5px var(--shadow);
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; box-sizing: border-box;
+    font: 700 20px/1 var(--heading); padding-top: 3px; position: relative;
+  }
+  .box::before { content: "₹"; position: absolute; left: 14px; font: 600 18px/1 var(--text); top: 50%; transform: translateY(-50%); }
+  .box.small { min-height: 44px; font: 400 16px/1 var(--text); padding-top: 0; }
+  .box.small::before { content: none; }
+  /* To pay: what leaves cash or the bank */
+  .topay {
+    width: 60%; flex: none; min-height: 48px; border-radius: 10px; background: var(--chestnut); color: var(--ivory);
+    display: flex; align-items: center; justify-content: flex-end; padding: 3px 14px 0; box-sizing: border-box;
+    font: 700 20px/1 var(--heading);
+  }
+  /* rent: total rent a month, opens to the godowns */
+  .rentbox {
+    border-radius: 10px; box-shadow: 0 0 5px var(--shadow); padding: 0 12px; min-height: 48px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 600;
+  }
+  .chev { width: 8px; height: 8px; border-right: 2px solid var(--chestnut); border-bottom: 2px solid var(--chestnut); transform: rotate(45deg); margin: -4px 2px 0 8px; display: inline-block; }
+  /* folded groups under the breakup */
+  .fold {
+    margin-top: 14px; background: var(--tint); border-radius: 10px; padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 600;
+  }
+  .fold b { font: 700 18px/1 var(--heading); padding-top: 3px; }
+
+  /* how it is now: the tinted Payment box with its heading */
+  .oldgroup { margin: 10px -12px 0; background: var(--tint); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .oldgroup h3 { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .oldgroup .kv { min-height: 32px; }
+</style>
+
+<div class="grid">
+  <!-- how it is now: Bill amount twice, Payment heading on a tinted box -->
+  <div class="opt old">
+    <h2>Now</h2>
+    <div class="card">
+      <div class="kv num"><span>Due</span><b>₹1,20,000</b></div>
+      <div class="kv num"><span>Bill amount<span class="req"> *</span></span><div class="box">50,000</div></div>
+      <div class="oldgroup">
+        <h3>Payment</h3>
+        <div class="kv num"><span>Bill amount</span><b>₹50,000</b></div>
+        <div class="kv num"><span>TDS 0.1%</span><b>− ₹50</b></div>
+        <div class="kv pay num"><span>To pay</span><div class="topay">₹49,950</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- supplier: Due on top; the bill's box is the breakup's first line -->
+  <div class="opt">
+    <h2>Supplier</h2>
+    <div class="card">
+      <div class="support">
+        <div class="kv num"><span>Due</span><b>₹1,20,000</b></div>
+      </div>
+      <div class="breakup">
+        <div class="kv num"><span>Bill amount<span class="req"> *</span></span><div class="box">50,000</div></div>
+        <div class="kv num"><span>TDS 0.1%</span><b>− ₹50</b></div>
+        <div class="kv pay num"><span>To pay</span><div class="topay">₹49,950</div></div>
+      </div>
+      <div class="fold num"><span>Paid towards</span><b>₹49,950</b></div>
+    </div>
+  </div>
+
+  <!-- rent: total rent a month and the months on top; the bill is worked out, so no box -->
+  <div class="opt">
+    <h2>Rent</h2>
+    <div class="card">
+      <div class="support">
+        <div class="kv num"><span>Due</span><b>₹80,000</b></div>
+        <div class="rentbox num"><span>Total rent per month</span><span>₹40,000<i class="chev"></i></span></div>
+        <div class="kv num"><span>Months<span class="req"> *</span></span><div class="box small">2</div></div>
+      </div>
+      <div class="breakup">
+        <div class="kv num"><span>Bill amount</span><b>₹80,000</b></div>
+        <div class="kv num"><span>TDS 10%</span><b>− ₹8,000</b></div>
+        <div class="kv pay num"><span>To pay</span><div class="topay">₹72,000</div></div>
+      </div>
+      <div class="fold num"><span>Total cost</span><b>₹94,400</b></div>
+    </div>
+  </div>
+
+  <!-- an expense with no TDS: the same two lines, nothing in between -->
+  <div class="opt">
+    <h2>Expense, no TDS</h2>
+    <div class="card">
+      <div class="breakup">
+        <div class="kv num"><span>Amount<span class="req"> *</span></span><div class="box">12,500</div></div>
+        <div class="kv pay num"><span>To pay / Total</span><div class="topay">₹12,500</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- an expense with TDS and no PAN: PAN is a supporting detail, on top -->
+  <div class="opt">
+    <h2>Expense, PAN missing</h2>
+    <div class="card">
+      <div class="support">
+        <div class="kv"><span>PAN</span><div class="box small" style="opacity:.55">ABCDE1234F</div></div>
+      </div>
+      <div class="breakup">
+        <div class="kv num"><span>Bill amount<span class="req"> *</span></span><div class="box">60,000</div></div>
+        <div class="kv num"><span>TDS 20%<span class="hint">10% with a PAN</span></span><b>− ₹12,000</b></div>
+        <div class="kv pay num"><span>To pay</span><div class="topay">₹48,000</div></div>
+      </div>
+    </div>
+  </div>
+</div>

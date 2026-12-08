@@ -1,0 +1,97 @@
+<title>Returns Log Split Row</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* layout: the sale page's Returns part as a two-column table (Return | Replacement), each cell its own link:
+     the return's cell opens its credit note, the replacement's cell its invoice; shown wide and at phone width */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --line: rgba(92, 47, 29, 0.15);
+    --muted: rgba(92, 47, 29, 0.65);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .views { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 360px); gap: 40px; justify-content: center; align-items: start; }
+  @media (max-width: 1060px) { .views { grid-template-columns: minmax(0, 640px); } }
+  .who { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,240,225,.75); }
+  .h { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(246,240,225,.7); }
+
+  /* the table on its ivory card */
+  .wrap { background: var(--ivory); color: var(--chestnut); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 16px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 0; vertical-align: top; border-top: 1px solid var(--line); }
+  tr:first-child td { border-top: 0; }
+  td + td, th + th { border-left: 1px solid var(--line); }
+  a { color: inherit; text-decoration: none; }
+  .cell { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; min-height: 64px; height: 100%; transition: background .15s; }
+  .cell:hover { background: rgba(92,47,29,.05); }
+  .cell:focus-visible { outline: 2px solid var(--chestnut); outline-offset: -2px; }
+  .left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .id { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .date { font-size: 12px; color: var(--muted); }
+  .right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .amt { font: 700 17px/1 var(--heading); }
+  .chev { color: rgba(92,47,29,.5); font-size: 20px; line-height: 1; }
+  .copy { width: 20px; height: 20px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 12px; color: var(--muted); }
+  .none { display: flex; align-items: center; padding: 12px 16px; min-height: 64px; color: rgba(92,47,29,.4); font-weight: 600; }
+
+  /* phone width: the amount goes under the ID, so both columns fit */
+  .phone .cell { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; }
+  .phone .right { width: 100%; justify-content: space-between; }
+  .phone th { padding: 10px 12px 8px; }
+  .phone .id { font-size: 14px; }
+  .phone .none { padding: 10px 12px; }
+</style>
+
+<div class="views">
+  <section>
+    <p class="who">Wide screen</p>
+    <h3 class="h">Returns</h3>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Return</th><th>Replacement</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><a class="cell" href="#"><span class="left"><span class="id num"># SR26110003 <span class="copy">⧉</span></span><span class="date num">22 Nov 2026</span></span><span class="right"><span class="amt num">₹ 4,000</span><span class="chev">›</span></span></a></td>
+            <td><span class="none">–</span></td>
+          </tr>
+          <tr>
+            <td><a class="cell" href="#"><span class="left"><span class="id num"># SR26110004 <span class="copy">⧉</span></span><span class="date num">26 Nov 2026</span></span><span class="right"><span class="amt num">₹ 6,000</span><span class="chev">›</span></span></a></td>
+            <td><a class="cell" href="#"><span class="left"><span class="id num"># SA26110018 <span class="copy">⧉</span></span><span class="date num">26 Nov 2026</span></span><span class="right"><span class="amt num">₹ 6,000</span><span class="chev">›</span></span></a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="phone">
+    <p class="who">Phone</p>
+    <h3 class="h">Returns</h3>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>Return</th><th>Replacement</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><a class="cell" href="#"><span class="left"><span class="id num"># SR26110003</span><span class="date num">22 Nov 2026</span></span><span class="right"><span class="amt num">₹ 4,000</span><span class="chev">›</span></span></a></td>
+            <td><span class="none">–</span></td>
+          </tr>
+          <tr>
+            <td><a class="cell" href="#"><span class="left"><span class="id num"># SR26110004</span><span class="date num">26 Nov 2026</span></span><span class="right"><span class="amt num">₹ 6,000</span><span class="chev">›</span></span></a></td>
+            <td><a class="cell" href="#"><span class="left"><span class="id num"># SA26110018</span><span class="date num">26 Nov 2026</span></span><span class="right"><span class="amt num">₹ 6,000</span><span class="chev">›</span></span></a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

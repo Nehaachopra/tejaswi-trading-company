@@ -1,130 +1,78 @@
 "use client";
 
-import { SlidersHorizontal } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useId, useState, type ReactNode } from "react";
+import { ChartColumn, ChartLine, SlidersHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
 
+import { FilterMenu } from "~/components/ui/filter-menu";
 import { FilterSearch } from "~/components/ui/filter-search";
-import { FILTER_BAR } from "~/components/ui/page-styles";
-import { Sheet } from "~/components/ui/sheet";
-import { Switch } from "~/components/ui/switch";
+import { FILTER_BAR, FILTER_TRIGGER } from "~/components/ui/page-styles";
+import { cn } from "~/lib/utils";
 
-import { PickMenu } from "../stock/pick-menu";
-import { fieldRow } from "../transaction/shared/form-basics";
-
-// a list page's bar, under the header while the list scrolls (Stock, Orders, Categories, Products): how many are listed
-// on the left, a big number with its word; Filter and the search on the right. Filter opens every filter in one popup
-// (a row each, label left, box right) with Clear and Show N; once any is set, how many shows on it in an ivory badge (the button itself stays as it is)
+// a list page's bar, under the header while the list scrolls (Stock, Orders, Categories, Products), in two rows: how
+// many are listed (a big number with its word, or a few figures side by side), then every filter and the search. Each
+// row stays one line and slides sideways when it runs out of room
 export function ListBar({
   count,
   countLabel,
   filters,
-  setCount = 0,
-  onClear,
-  showLabel,
   search,
+  stats,
 }: {
+  // in place of the count: a few figures side by side, each a big number with its word (a godown's Items and Quantity)
+  stats?: { value: number | null; label: string }[];
   // how many are listed now (after the filters and search); null while loading
   count: number | null;
   // the word after it, in the right number ("Product" / "Products")
   countLabel: string;
-  // the popup's rows (FilterPickRow, FilterSwitchRow); none: no Filter button
+  // the second row's filters (FilterPick, FilterToggle)
   filters?: ReactNode;
-  // how many filters are set
-  setCount?: number;
-  onClear?: () => void;
-  // the popup's closing button ("Show 9 products")
-  showLabel?: string;
   search?: { label: string; value: string; onChange: (v: string) => void; maxLength?: number };
 }) {
-  const t = useTranslations("common");
-  const [open, setOpen] = useState(false);
-
   return (
-    <div className={`mt-3 ${FILTER_BAR}`}>
-      <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
-        {/* the count: the number large, its word beside it */}
-        <p className="flex shrink-0 items-baseline gap-1.5" aria-live="polite">
-          <span className="tabular font-heading text-3xl font-bold leading-none">
-            {count == null ? "–" : count.toLocaleString("en-IN")}
-          </span>
-          <span className="text-sm font-semibold text-ivory/80">{countLabel}</span>
-        </p>
-
-        {/* Filter (an ivory badge with how many once any is set), then the search filling the rest */}
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-          {filters && (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              aria-haspopup="dialog"
-              className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-control border border-ivory/40 px-3 text-sm font-medium transition-colors hover:border-ivory/70"
+    <div className={FILTER_BAR}>
+      <div className="mx-auto flex w-full flex-col gap-3">
+        {/* first row: a chart icon, then the count (or the figures given), its word then the number large */}
+        <div className="flex flex-nowrap items-center gap-3 overflow-x-auto scrollbar-none" aria-live="polite">
+          <ChartLine className="size-4 shrink-0 text-ivory/70" aria-hidden />
+          {(stats ?? [{ value: count, label: countLabel }]).map((s) => (
+            <p
+              key={s.label}
+              // a thin upright line before every figure after the first
+              className="flex shrink-0 items-baseline gap-2 [&+&]:border-l [&+&]:border-ivory/30 [&+&]:pl-4"
             >
-              <SlidersHorizontal className="size-4" aria-hidden />
-              {t("filter")}
-              {setCount > 0 && (
-                <span className="tabular grid min-w-5 place-items-center rounded-[6px] bg-ivory px-1 text-xs font-semibold text-chestnut">
-                  <span className="sr-only">{t("filtersSet", { count: setCount })}</span>
-                  <span aria-hidden>{setCount}</span>
-                </span>
-              )}
-            </button>
-          )}
-          {search && (
-            <FilterSearch
-              label={search.label}
-              value={search.value}
-              onChange={search.onChange}
-              maxLength={search.maxLength}
-              className="min-h-10 min-w-0 sm:max-w-64"
-            />
-          )}
+              <span className="text-md text-ivory/80">{s.label}</span>
+              
+              <span className="tabular font-heading text-2xl font-bold leading-none">
+                {s.value == null ? "–" : s.value.toLocaleString("en-IN")}
+              </span>
+              
+            </p>
+          ))}
         </div>
-      </div>
 
-      {/* every filter in one popup: the rows, then Clear and Show N */}
-      {filters && (
-        <Sheet
-          popup
-          open={open}
-          title={t("filter")}
-          closeLabel={t("close")}
-          onClose={() => setOpen(false)}
-        >
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+        {/* second row: a filter icon, every filter, then the search (16rem wide); always one row, sliding sideways when it runs out of room */}
+        {(filters || search) && (
+          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
+            <SlidersHorizontal className="size-4 shrink-0 text-ivory/70" aria-hidden />
             {filters}
+            {search && (
+              <FilterSearch
+                label={search.label}
+                value={search.value}
+                onChange={search.onChange}
+                maxLength={search.maxLength}
+                className="min-h-9 w-64 min-w-64 shrink-0 flex-none"
+              />
+            )}
           </div>
-          <footer className="flex shrink-0 flex-col gap-2 border-t border-chestnut/15 px-5 py-4 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClear}
-              className="min-h-12 w-full rounded-control border border-chestnut/50 px-5 font-semibold hover:bg-chestnut/[0.06] sm:w-auto"
-            >
-              {t("clearFilters")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="min-h-12 w-full rounded-control bg-chestnut px-6 font-heading text-lg font-bold text-ivory sm:w-auto"
-            >
-              {showLabel}
-            </button>
-          </footer>
-        </Sheet>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
-// one filter in the popup as a dropdown: "All …" first, then each choice; the list opens under it
-export function FilterPickRow<K extends string>({
-  label,
-  allLabel,
-  value,
-  options,
-  onPick,
-  disabled,
-}: {
+// one filter in the bar as a dropdown: "All …" first, then each choice; ivory once set
+export function FilterPick<K extends string>(props: {
   label: string;
   allLabel: string;
   value: K | null;
@@ -132,29 +80,11 @@ export function FilterPickRow<K extends string>({
   onPick: (key: K | null) => void;
   disabled?: boolean;
 }) {
-  const picked = options.find((o) => o.key === value);
-  return (
-    <div className={fieldRow}>
-      <span>{label}</span>
-      <PickMenu<K | null>
-        label={label}
-        current={picked ? picked.label : allLabel}
-        options={[
-          { id: null, name: allLabel },
-          ...options.map((o) => ({ id: o.key, name: o.label })),
-        ]}
-        picked={value}
-        onPick={onPick}
-        disabled={disabled}
-        matchWidth
-        inFlow
-      />
-    </div>
-  );
+  return <FilterMenu {...props} />;
 }
 
-// one filter in the popup as a switch (Show inactive)
-export function FilterSwitchRow({
+// one filter in the bar that's on or off (Show inactive): a chip, ivory while on
+export function FilterToggle({
   label,
   on,
   onFlip,
@@ -163,13 +93,18 @@ export function FilterSwitchRow({
   on: boolean;
   onFlip: (on: boolean) => void;
 }) {
-  const id = useId();
   return (
-    <div className={fieldRow}>
-      <span id={id}>{label}</span>
-      <span className="flex min-h-11 items-center">
-        <Switch on={on} onFlip={onFlip} labelledBy={id} />
-      </span>
-    </div>
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => onFlip(!on)}
+      className={cn(
+        FILTER_TRIGGER,
+        "flex shrink-0 items-center rounded-control border border-ivory/40 font-medium transition-colors hover:border-ivory/70",
+        on && "border-ivory bg-ivory text-chestnut",
+      )}
+    >
+      {label}
+    </button>
   );
 }

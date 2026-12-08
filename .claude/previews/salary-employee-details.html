@@ -1,0 +1,114 @@
+<title>Salary voucher: employee details</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* three ways to show the employee's other details under their name, in the salary voucher's table (Sl, Employee,
+     Transaction ID, Amount); the same row in each, only the Employee cell differs */
+  :root {
+    --chestnut: #5c2f1d;
+    --ivory: #f6f0e1;
+    --line: rgba(92, 47, 29, 0.4);
+    --muted: rgba(92, 47, 29, 0.7);
+    --heading: "Baloo Tamma 2", "Trebuchet MS", sans-serif;
+    --text: Inter, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--text);
+    padding-block: 32px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .views { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+  .who { margin: 0 0 4px; font: 700 20px/1.2 var(--heading); }
+  .who small { display: block; font: 500 13px/1.4 var(--text); color: rgba(246,240,225,.75); margin-top: 2px; }
+  .doc { background: var(--ivory); color: var(--chestnut); border-radius: 12px; padding: 14px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th, td { border-right: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th:last-child, td:last-child { border-right: 0; text-align: right; width: 9rem; }
+  thead th { border-bottom: 1px solid var(--line); font-weight: 600; }
+  .sl { width: 3rem; }
+  .id { font-weight: 700; white-space: nowrap; }
+  .name { font-weight: 600; }
+  .sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+  .sub + .sub { margin-top: 1px; }
+  .ico { display: inline-flex; align-items: center; gap: 5px; }
+  .room td { height: 44px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+</style>
+
+<div class="views">
+
+  <!-- A: as Paid to shows a party: the address, then the phone -->
+  <section>
+    <p class="who">A · Address and phone<small>As Paid to shows a supplier: the address on one line, the phone under it</small></p>
+    <div class="doc">
+      <table>
+        <thead><tr><th class="sl">Sl</th><th>Employee</th><th>Transaction ID</th><th>Amount (₹)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>
+              <span class="name">Lakshmi Devi</span>
+              <span class="sub">12, 3rd Cross, Gandhinagar, Ballari - 583101</span>
+              <span class="sub">+91 98450 12345</span>
+            </td>
+            <td class="id">PA26110014</td>
+            <td>28,000.00</td>
+          </tr>
+          <tr class="room"><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- B: their work details: phone, joined, monthly salary -->
+  <section>
+    <p class="who">B · Phone, joining date and monthly salary<small>What they are to us, not where they live</small></p>
+    <div class="doc">
+      <table>
+        <thead><tr><th class="sl">Sl</th><th>Employee</th><th>Transaction ID</th><th>Amount (₹)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>
+              <span class="name">Lakshmi Devi</span>
+              <span class="sub">+91 98450 12345</span>
+              <span class="sub">Joined 1 April 2024</span>
+              <span class="sub">Monthly salary ₹14,000</span>
+            </td>
+            <td class="id">PA26110014</td>
+            <td>28,000.00</td>
+          </tr>
+          <tr class="room"><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- C: everything: address, phone, then joined and monthly salary side by side -->
+  <section>
+    <p class="who">C · All of it<small>Address, phone, then joined and monthly salary on one line</small></p>
+    <div class="doc">
+      <table>
+        <thead><tr><th class="sl">Sl</th><th>Employee</th><th>Transaction ID</th><th>Amount (₹)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>
+              <span class="name">Lakshmi Devi</span>
+              <span class="sub">12, 3rd Cross, Gandhinagar, Ballari - 583101</span>
+              <span class="sub">+91 98450 12345</span>
+              <span class="sub pair"><span>Joined 1 April 2024</span><span>Monthly salary ₹14,000</span></span>
+            </td>
+            <td class="id">PA26110014</td>
+            <td>28,000.00</td>
+          </tr>
+          <tr class="room"><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>

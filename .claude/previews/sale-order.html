@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sale Order</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  /* tokens: the TTC chestnut + ivory palette (one theme, as the app) */
+  :root {
+    --chestnut: #5C2F1D; --ivory: #F6F0E1; --line: rgba(92,47,29,.15); --rule: rgba(246,240,225,.24); --danger: #B42318;
+    --head: "Baloo Tamma 2", Georgia, serif; --body: "Inter", system-ui, sans-serif; --r: 10px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chestnut: #5C2F1D; } }
+  :root[data-theme="dark"] { --chestnut: #5C2F1D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--chestnut); color: var(--ivory); font-family: var(--body); font-size: 14px; padding: 28px 16px 64px; }
+  .wrap { max-width: 1260px; margin: 0 auto; display: grid; gap: 22px; }
+  h1 { font-family: var(--head); font-size: 28px; margin: 0; }
+  .opts { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .opt { width: 100%; max-width: 390px; display: grid; gap: 8px; }
+  .opt h2 { font-family: var(--head); font-size: 20px; margin: 0; }
+  .muted { font-size: 13px; opacity: .8; margin: 0; }
+  .screen { border: 1px solid var(--rule); border-radius: 22px; padding: 12px; display: grid; gap: 10px; }
+  .card { background: var(--ivory); color: var(--chestnut); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+  .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; font-weight: 600; }
+  .chips { display: flex; gap: 8px; }
+  .chip { min-height: 44px; padding: 0 18px; border-radius: var(--r); border: 1px solid rgba(92,47,29,.5); background: none; color: inherit; font: 600 14px var(--body); }
+  .chip.on { background: var(--chestnut); color: var(--ivory); border-color: var(--chestnut); }
+  .search { min-height: 44px; border-radius: var(--r); box-shadow: 0 0 5px rgba(92,47,29,.4); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .pick { border-bottom: 1px solid var(--line); padding: 10px 2px; display: grid; gap: 1px; }
+  .pick b { font-family: var(--head); font-size: 16px; }
+  .pick span { font-size: 12px; opacity: .7; }
+  .newbtn { min-height: 44px; border: 1px solid var(--chestnut); border-radius: var(--r); background: var(--ivory); color: var(--chestnut); font: 600 14px var(--body); width: 100%; }
+  .rows { display: grid; gap: 12px; }
+  .row { display: grid; grid-template-columns: minmax(0,1fr) 62%; gap: 12px; align-items: center; }
+  .star { color: var(--danger); }
+  .field { min-height: 44px; border-radius: var(--r); background: var(--ivory); box-shadow: 0 0 5px rgba(92,47,29,.4); display: flex; align-items: center; padding: 0 12px; font-size: 16px; gap: 6px; }
+  .field.dark { background: var(--chestnut); color: var(--ivory); box-shadow: none; }
+  .field .pre { opacity: .6; font-size: 14px; }
+  .field .num { margin-left: auto; font-weight: 700; }
+  .main { min-height: 48px; border: 0; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font: 700 18px var(--head); width: 100%; }
+  .packchip { display: inline-flex; min-height: 32px; align-items: center; padding: 0 10px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); font-size: 12px; font-weight: 600; width: fit-content; }
+  .photo { height: 110px; border-radius: var(--r); background: rgba(92,47,29,.06); display: grid; place-items: center; font-family: var(--head); font-size: 36px; font-weight: 700; opacity: .9; }
+  .free { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 10px; border-radius: var(--r); background: rgba(92,47,29,.06); }
+  .warn { color: var(--danger); font-size: 12px; }
+  .step { display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-radius: var(--r); background: var(--chestnut); color: var(--ivory); padding: 0 10px; font-weight: 700; font-size: 16px; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; }
+  .total b { font-family: var(--head); font-size: 22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sale order: what's different from a purchase order</h1>
+  <div class="opts">
+
+    <div class="opt">
+      <h2>1. Type, then Customer</h2>
+      <div class="screen">
+        <div class="card">
+          <span class="eyebrow">Type</span>
+          <div class="chips"><button class="chip">Purchase</button><button class="chip on">Sale</button></div>
+        </div>
+        <div class="card">
+          <span class="eyebrow">Customer</span>
+          <div class="search">🔍 <span style="opacity:.6">Search customer</span></div>
+          <div class="pick"><b>RKT</b><span>Ravi Kirana Traders</span><span>Mysuru</span></div>
+          <div class="pick"><b>Sri Lakshmi Stores</b><span>Mandya</span></div>
+          <button class="newbtn">+ New customer</button>
+          <div class="rows">
+            <div class="row"><span>Full name<span class="star">*</span></span><span class="field">Suresh</span></div>
+            <div class="row"><span>Phone (optional)</span><span class="field"><span class="pre">+91</span>98450 12345</span></div>
+          </div>
+          <button class="main">Next →</button>
+        </div>
+      </div>
+      <p class="muted">Picking a customer moves on by itself. + New customer asks only a name and an optional phone, kept on the order. They become a customer, with an address and ledger, only if the sale turns out to be on credit.</p>
+    </div>
+
+    <div class="opt">
+      <h2>2. Line card: price filled in, available quantity shown</h2>
+      <div class="screen">
+        <div class="card">
+          <span class="packchip">25 kg</span>
+          <div><b style="font-family:var(--head);font-size:16px">Aishwarya</b><div style="font-size:12px;opacity:.7">Rice | Jeera</div></div>
+          <div class="photo">A</div>
+          <div class="rows">
+            <div class="row"><span>Rate / kg</span><span class="field"><span class="pre">₹</span><span class="num">56</span></span></div>
+            <div class="row"><span>Price</span><span class="field"><span class="pre">₹</span><span class="num">1,333.33</span></span></div>
+            <div class="row"><span>Price + GST<span class="star">*</span></span><span class="field dark"><span class="pre">₹</span><span class="num">1,400</span></span></div>
+          </div>
+          <div class="rows" style="margin-top:12px">
+            <div class="row"><span>Available quantity</span><span style="text-align:right;font-weight:700;font-size:16px;padding-right:2px">37</span></div>
+            <div class="row"><span>Quantity<span class="star">*</span></span><span class="step"><span>−</span>37<span>+</span></span></div>
+            <div class="row"><span></span><span class="warn">Only 37 are free to order.</span></div>
+          </div>
+          <div class="total"><span>Total</span><b>₹ 51,800</b></div>
+          <button class="main">Add to order</button>
+        </div>
+      </div>
+      <p class="muted">The prices start from the pack's saved price on the Products page, and you can change them for this order. Available quantity, a row above Quantity like the others, is stock not already held for other orders. Quantity stops there and shows the message.</p>
+    </div>
+
+    <div class="opt">
+      <h2>3. The rest, as in a purchase order</h2>
+      <div class="screen">
+        <div class="card">
+          <p class="muted" style="opacity:1">These stay the same as in a purchase order:</p>
+          <ul style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:13px">
+            <li>Product tiles: they show only what has stock free.</li>
+            <li>The order table, desktop and phone.</li>
+            <li>The Amount card, with its discount.</li>
+            <li>Details: expected date and remarks.</li>
+            <li>The saved order: SO26110001 with Copy and View order, then <b>Share order to customer</b>. It asks for and keeps the number if it's missing.</li>
+            <li>The order document. It's titled <b>Sale Order</b> and addressed "To: Suresh", with no address for a name-only customer.</li>
+            <li>The customer's no-login link.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="muted">Saving holds the quantities back from stock. Cancelling the order (admin) gives them back.</p>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
