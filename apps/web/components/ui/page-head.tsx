@@ -33,7 +33,7 @@ export function PageHead({
   const left = !!insights || !!progress;
   const share = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
   return (
-    <div className="on-ivory flex flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut">
+    <div className="on-ivory flex flex-col gap-4 rounded-control bg-ivory p-4 text-chestnut">
       {/* the name row, when there's a name */}
       {name && (
       <div className="flex flex-wrap items-center gap-3">

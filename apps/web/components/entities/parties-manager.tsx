@@ -2,7 +2,8 @@
 
 import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
 import { PageHead } from "~/components/ui/page-head";
@@ -117,6 +118,27 @@ export function PartiesManager() {
       : setOpen({ id: p.id, type: kindOf(p.types), kind: editKindOf(p.types, p.borrower) });
   const popupKind = open?.kind ?? null;
 
+  // a bank account to open in its group's popup
+  const [bankOpen, setBankOpen] = useState<string | null>(null);
+  // /entities?edit=<party or bank account id> (Edit details on a party's ledger page): that party's edit popup opens once the list is in
+  // (an inactive one's too), then the address goes back to /entities
+  const params = useSearchParams();
+  const router = useRouter();
+  const editId = params.get("edit");
+  useEffect(() => {
+    if (!editId || list.loading || banks.loading) return;
+    const found = all.find((p) => p.id === editId);
+    const bank = banks.banks.find((b) => b.id === editId);
+    if (!found && !bank && !showInactive) {
+      setShowInactive(true);
+      return;
+    }
+    if (found) edit(found);
+    else if (bank) setBankOpen(bank.id);
+    router.replace("/entities", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, list.loading, banks.loading, all.length, banks.banks.length, showInactive]);
+
   // mark a party inactive (only with nothing owed either way and no pending orders) or active again
   async function toggleActive(id: string, shortName: string, makeActive: boolean) {
     try {
@@ -188,7 +210,7 @@ export function PartiesManager() {
             g.type === "lender" ? (
               <LenderGroup key={g.type} people={g.parties} lenders={lendersShown} onEditPerson={edit} />
             ) : g.type === "bank" ? (
-              <BankAccountsGroup key={g.type} banks={banksShown} />
+              <BankAccountsGroup key={g.type} banks={banksShown} editId={bankOpen} />
             ) : (
               <section key={g.type} aria-label={g.name}>
                 <GroupHead name={g.name} add={addOf(g.type)} />

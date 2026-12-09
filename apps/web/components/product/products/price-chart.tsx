@@ -16,7 +16,7 @@ const AXIS = 30;
 
 // a figure on the ₹ scale: whole rupees, or with paise when the range is too narrow to tell them apart
 const axisFigure = (v: number, range: number) =>
-  `₹${v.toLocaleString("en-IN", { maximumFractionDigits: range < 3 ? 2 : 0 })}`;
+  `${v < 0 ? "−" : ""}₹${Math.abs(v).toLocaleString("en-IN", { maximumFractionDigits: range < 3 ? 2 : 0 })}`;
 
 // a smooth line through the points that never overshoots them (monotone cubic, Fritsch–Carlson),
 // so a price that only went up never dips on the way
@@ -71,7 +71,10 @@ export function HistoryChart({
   empty,
   summary,
   yAxis = false,
+  start = false,
 }: {
+  // on the left of its space (a page head's insights), not centred
+  start?: boolean;
   // a ₹ scale on the left (three figures with faint lines across), to gauge the prices against
   yAxis?: boolean;
   pending: boolean;
@@ -88,7 +91,7 @@ export function HistoryChart({
 
   if (pending) {
     return (
-      <div className="mx-auto grid h-20 w-full max-w-[268px] place-items-center text-chestnut/70">
+      <div className={`${start ? "" : "mx-auto "}grid h-20 w-full max-w-[268px] place-items-center text-chestnut/70`}>
         <Spinner />
       </div>
     );
@@ -110,10 +113,13 @@ export function HistoryChart({
   // the scales: one price alone sits in the middle; prices get a little room above and below
   const values = pts.map((p) => p.value);
   const pad = (Math.max(...values) - Math.min(...values)) * 0.15 || Math.max(...values) * 0.1 || 1;
-  const lo = Math.max(0, Math.min(...values) - pad);
+  // never below nothing, unless a figure is (a balance the other way), so every point stays inside the drawing
+  const lo = Math.min(...values) < 0 ? Math.min(...values) - pad : Math.max(0, Math.min(...values) - pad);
   const hi = Math.max(...values) + pad;
   // with the ₹ scale, the line starts after its figures
-  const left = yAxis ? AXIS : PAD.left;
+  // (wide enough for its longest figure, about 3.9 units a character at its size, so none pokes out on the left)
+  const longest = Math.max(...[lo, (lo + hi) / 2, hi].map((v) => axisFigure(v, hi - lo).length));
+  const left = yAxis ? Math.max(AXIS, Math.ceil(longest * 3.9) + 4) : PAD.left;
   const x = (i: number) =>
     pts.length === 1
       ? (left + W - PAD.right) / 2
@@ -134,7 +140,7 @@ export function HistoryChart({
   // never wider than on the price card (300px less its padding): the drawing scales with its width, so a wider
   // card would blow up the dates and points; centred when there's more room
   return (
-    <figure className="relative mx-auto w-full max-w-[268px]">
+    <figure className={`relative ${start ? "" : "mx-auto "}w-full max-w-[268px]`}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full overflow-visible"

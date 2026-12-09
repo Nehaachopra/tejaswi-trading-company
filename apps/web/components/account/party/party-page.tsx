@@ -1,89 +1,28 @@
 "use client";
 
-import { ArrowLeft, CircleAlert } from "lucide-react";
+import { ArrowLeft, CircleAlert, MapPin, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 
-import { PAGE } from "~/components/ui/page-styles";
+import { PageHead } from "~/components/ui/page-head";
+import { HEAD_TAG, MAIN_ON_IVORY, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { titleCase } from "~/lib/format";
 import { useParty } from "~/providers/accounts";
-import type { RouterOutputs } from "@repo/trpc/client";
 
-import { DetailRows, DetailsCard, DetailsEdit } from "../details-card";
-import { LedgerStatement } from "../ledger-statement";
+import { BalanceTrend } from "../balance-trend";
+import { LedgerSection } from "../ledger-section";
 import { kindOf, PARTY_KINDS, partyLabel, type PartyType } from "./party-kinds";
-import { PartyEdit } from "./party-sheet";
 
-// a party's details as its card opens to: each detail (the full name first), then its addresses
-function PartyDetails({ party: p }: { party: RouterOutputs["accounts"]["party"]["get"] }) {
-  const t = useTranslations("accounts.party");
-  const tf = useTranslations("accounts.party.form");
-  const rows = [
-    { label: t("details.name"), value: p.name },
-    // what it is to us, every type it has
-    {
-      label: t("details.type"),
-      value: p.types.length ? p.types.map((r) => tf(`types.${r}`)).join(", ") : tf("types.none"),
-    },
-    {
-      label: t("details.phone"),
-      value: p.phone ? `${p.countryCode} ${p.phone}` : "—",
-      number: true,
-    },
-    { label: t("details.email"), value: p.email ?? "—" },
-    { label: t("details.pan"), value: p.pan ?? "—", number: true },
-  ];
-
-  return (
-    <>
-      <DetailRows rows={rows} />
-
-      {/* its addresses, the default first */}
-      {p.addresses.length > 0 && (
-        <ul className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-          {[...p.addresses]
-            .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
-            .map((a) => (
-              <li key={a.id} className="rounded-control border border-chestnut/20 p-3 text-sm">
-                <p className="mb-1 flex items-center gap-2 text-xs text-chestnut/70">
-                  <span className="truncate">{a.label ?? tf(`uses.${a.addressType}`)}</span>
-                  {a.isDefault && (
-                    <span className="shrink-0 rounded-control bg-chestnut px-1.5 py-0.5 text-[0.7rem] font-medium text-ivory">
-                      {tf("isDefault")}
-                    </span>
-                  )}
-                </p>
-                <p className="break-words">
-                  {[a.addressLine1, a.addressLine2, a.landmark].filter(Boolean).join(", ")}
-                </p>
-                <p className="break-words">
-                  {a.city}, {a.district}, {a.state} {a.postalCode}
-                </p>
-                {a.gstin && (
-                  <p className="tabular mt-2 inline-flex rounded-control bg-chestnut px-2 py-0.5 text-xs font-semibold tracking-wide text-ivory">
-                    GSTIN {a.gstin}
-                  </p>
-                )}
-              </li>
-            ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-// a party's page in Accounts, admin only: its details (opening to its addresses, with Edit below them), its insights,
-// then its ledger. Parties are added and made inactive in Parties
+// a party's page in Accounts, admin only. The head (as a ledger group's): its name with Inactive, the full name under a
+// short one, phone and town; its balance over the last 5 days as a line; Edit details, which opens its edit form in
+// Entities. Then the list bar: how many transactions, a month and a search over number and remarks; then its ledger
 export function PartyPage({ partyId, type }: { partyId: string; type: PartyType }) {
   const t = useTranslations("accounts.party");
-  const tf = useTranslations("accounts.party.form");
+  const th = useTranslations("accounts.party.ledgerHead");
   const read = useParty(partyId);
-  // its details being changed, in the card
-  const [editing, setEditing] = useState(false);
   const list = read.party ? kindOf(read.party.types) : type;
   const kind = PARTY_KINDS[list];
-
   return (
     <main className={`${PAGE} pb-16`}>
       {/* back to its list */}
@@ -106,81 +45,41 @@ export function PartyPage({ partyId, type }: { partyId: string; type: PartyType 
       ) : (
         (() => {
           const p = read.party;
-          // how it deals with us; a supplier's settling time is how long we take to pay it
-          const insights = [
-            {
-              label: t("insights.transactions"),
-              value: p.insights.transactions.toLocaleString("en-IN"),
-            },
-            {
-              label: t("insights.pendingOrders"),
-              value: p.insights.pendingOrders.toLocaleString("en-IN"),
-            },
-            {
-              label: t(
-                kindOf(p.types) === "supplier" ? "insights.paymentTime" : "insights.collectionTime",
-              ),
-              value:
-                p.insights.averageDays === null
-                  ? "—"
-                  : t("insights.days", { count: p.insights.averageDays }),
-            },
-            { label: t("insights.perMonth"), value: p.insights.perMonth.toLocaleString("en-IN") },
-          ];
-
+          const town = p.addresses.find((a) => a.isDefault)?.city ?? p.addresses[0]?.city ?? null;
           return (
-            <div className="mt-2 flex flex-col gap-4">
-              {/* the details: short name, opening to each detail (the full name first) and its addresses, with Edit below
-                  them; the form opens right in the card, the same one as in a receipt */}
-              <DetailsCard
-                title={partyLabel(p)}
-                openLabel={t("showDetails")}
-                tags={
-                  !p.isActive && (
-                    <span className="shrink-0 rounded-control border border-current px-2 py-0.5 text-xs">
-                      {t("inactive")}
-                    </span>
-                  )
-                }
-              >
-                {editing ? (
-                  <div className="p-4">
-                    <PartyEdit
-                      rows
-                      photo
-                      partyId={p.id}
-                      onCancel={() => setEditing(false)}
-                      onSaved={() => setEditing(false)}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <PartyDetails party={p} />
-                    <DetailsEdit label={t("edit")} onClick={() => setEditing(true)} />
-                  </>
-                )}
-              </DetailsCard>
-
-              {/* insights: how it deals with us, always in view under the details */}
-              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {insights.map((i) => (
-                  <div
-                    key={i.label}
-                    className="on-ivory rounded-control bg-ivory p-3 text-chestnut"
-                  >
-                    <dt className="text-xs text-chestnut/70">{i.label}</dt>
-                    <dd className="tabular mt-1 font-heading text-2xl font-bold">{i.value}</dd>
-                  </div>
-                ))}
-              </dl>
-
-              {/* its ledger */}
-              <LedgerStatement
-                ledgerId={p.ledgerId}
+            <div className="mt-1 flex flex-col gap-3">
+              {/* the head: name and details, the 5-day balance line, Edit details */}
+              <PageHead
                 name={partyLabel(p)}
-                head={kind.head}
-                balance={p.balance}
+                tags={!p.isActive && <span className={HEAD_TAG}>{t("inactive")}</span>}
+                details={
+                  <span className="-mt-2 flex flex-col gap-0.5">
+                    {p.shortName && <span className="truncate text-sm">{titleCase(p.name.toLowerCase())}</span>}
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-70">
+                      {p.phone && (
+                        <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
+                          <Phone className="size-3" aria-hidden /> +91 {p.phone}
+                        </span>
+                      )}
+                      {town && (
+                        <span className="inline-flex min-w-0 items-center gap-1">
+                          <MapPin className="size-3 shrink-0" aria-hidden />
+                          <span className="truncate">{titleCase(town)}</span>
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                }
+                insights={<BalanceTrend ledgerId={p.ledgerId} usual={kind.head === "asset" ? "debit" : "credit"} />}
+                actions={
+                  <Link href={`/entities?edit=${p.id}`} className={MAIN_ON_IVORY}>
+                    <Pencil className="size-4" aria-hidden /> {th("edit")}
+                  </Link>
+                }
               />
+
+              {/* the list bar, then its ledger */}
+              <LedgerSection ledgerId={p.ledgerId} name={partyLabel(p)} head={kind.head} balance={p.balance} />
             </div>
           );
         })()

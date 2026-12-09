@@ -1,12 +1,12 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { toast } from "~/components/ui/toast";
 import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useLedgerStatement } from "~/providers/accounts";
@@ -26,7 +26,7 @@ import { SignedAmount } from "./signed-amount";
 type Line = RouterOutputs["accounts"]["ledger"]["statement"]["lines"][number];
 
 // the last 12 months in India, newest first, as "2026-11"
-function lastMonths() {
+export function lastMonths() {
   const [y, m] = indiaDay(new Date()).split("-").map(Number) as [number, number];
   return Array.from({ length: 12 }, (_, i) => {
     const at = y * 12 + (m - 1) - i;
@@ -40,9 +40,33 @@ const monthAfter = (month: string) => {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 };
 
+// what a statement is read with: every entry, or one month's, and a search over number and remarks
+export const statementInput = (ledgerId: string, month: string | null, search = "") => ({
+  ledgerId,
+  from: month ? startOfIndiaDay(`${month}-01`) : null,
+  // up to the last moment of that month
+  to: month ? new Date(startOfIndiaDay(`${monthAfter(month)}-01`).getTime() - 1) : null,
+  types: [],
+  minAmount: null,
+  maxAmount: null,
+  search,
+});
+
+// "October 2026", for a month as "2026-10"
+export function useMonthName() {
+  const format = useFormatter();
+  return (month: string) =>
+    format.dateTime(new Date(`${month}-15T12:00:00+05:30`), { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+}
+
 // a month's heading: a solid tint (so rows scrolling under it don't show through), stuck to the top of the entries
 const monthBar =
   "sticky top-0 z-10 bg-[color-mix(in_srgb,var(--color-ivory)_90%,var(--color-chestnut))] px-4 py-1.5 text-xs font-semibold";
+
+// a party's page: the column headings stuck right under the list bar, on a solid ivory so entries don't show through
+// (the ledger's name above them, stuck first; its height in --ledger-head-h)
+const stuckHead = "sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-20 rounded-t-control bg-ivory";
+const stuck = "sticky top-[calc(4rem+var(--list-bar-h,6rem)+var(--ledger-head-h,0px))] z-20 bg-ivory";
 
 // the columns of one side from 768px: day, particulars, amount; and of a phone line: day, particulars, debit, credit
 const sideCols = "grid grid-cols-[2.5rem_minmax(0,1fr)_7rem] items-center gap-3 px-4";
@@ -74,6 +98,7 @@ type Row = {
   number: string | null;
   amount: number;
   opens: boolean;
+  transactionId?: string;
   contras?: Line["contras"];
 };
 
@@ -103,14 +128,20 @@ function byMonth<T extends { at: Date | null }>(rows: T[]) {
 // Balance c/d); on phones a line per entry with its Debit or Credit amount in its own column. Long particulars
 // end in "…" with the full text on hover. Filters (a search over number and remarks, an amount range, a
 // custom date range) show only the matching entries, each side with the total of what's shown instead of b/f and
-// c/d. Tapping an entry will open its transaction in History (coming with it)
+// c/d. Tapping an entry opens its transaction in History
 export function LedgerStatement({
   ledgerId,
   name,
   head,
   balance,
   menu,
+  filter,
+  details,
 }: {
+  // under the name (a bank account's number and type)
+  details?: React.ReactNode;
+  // the month and search set by the page's list bar (a party's page): then the header holds only the ledger's name
+  filter?: { month: string | null; search: string };
   ledgerId: string;
   name: string;
   // the head it sits under, which signs its balance
@@ -123,19 +154,22 @@ export function LedgerStatement({
   const nameOf = useLedgerName();
   const tt = useTranslations("accounts.types");
   const format = useFormatter();
-  // a month picked from the dropdown, or every entry (null)
-  const [month, setMonth] = useState<string | null>(null);
+  // a month picked from the dropdown, or every entry (null); the page's own when it sets them
+  const [picked, setMonth] = useState<string | null>(null);
+  const month = filter ? filter.month : picked;
 
-  const read = useLedgerStatement({
-    ledgerId,
-    from: month ? startOfIndiaDay(`${month}-01`) : null,
-    // up to the last moment of that month
-    to: month ? new Date(startOfIndiaDay(`${monthAfter(month)}-01`).getTime() - 1) : null,
-    types: [],
-    minAmount: null,
-    maxAmount: null,
-    search: "",
-  });
+  // the header's height, so the column headings stick right under it on a party's page
+  const headRef = useRef<HTMLElement>(null);
+  const [headHeight, setHeadHeight] = useState(0);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el || !filter) return;
+    const note = new ResizeObserver(() => setHeadHeight(el.offsetHeight));
+    note.observe(el);
+    return () => note.disconnect();
+  }, [filter]);
+
+  const read = useLedgerStatement(statementInput(ledgerId, month, filter?.search ?? ""));
   const narrowed = read.statement?.narrowed ?? null;
 
   // "October 2026" over each month's entries, which show only their day
@@ -147,7 +181,9 @@ export function LedgerStatement({
     });
   const what = (l: Line) =>
     `${tt(l.type as Parameters<typeof tt>[0])}${l.isReversal ? ` (${t("reversal")})` : ""}`;
-  const open = () => toast.info(t("comingSoon"));
+  // tapping an entry opens its transaction in History
+  const router = useRouter();
+  const open = (transactionId: string) => router.push(`/history/${transactionId}`);
 
   // every entry as a row; an opening balance reads as Balance b/f
   const rows = (read.statement?.lines ?? []).map((l) => {
@@ -160,6 +196,7 @@ export function LedgerStatement({
       number: opening ? null : l.assignedId,
       amount: l.amount,
       opens: !opening,
+      transactionId: l.transactionId,
       contras: l.contras,
     };
   });
@@ -223,9 +260,10 @@ export function LedgerStatement({
 
   // the other side of an entry: each ledger (a party by its short name, then its full name), and how much when there's
   // more than one (one is the entry's own amount)
-  const contraLines = (contras: Line["contras"] = []) =>
-    contras.map((c) => (
-      <span key={c.name} className="tabular flex min-w-0 justify-between gap-2 text-sm">
+  // (`bare`: without the amounts, which a phone line puts in its amount column)
+  const contraLines = (contras: Line["contras"] = [], bare = false) =>
+    contras.map((c, i) => (
+      <span key={`${c.name}-${i}`} className="tabular flex min-w-0 justify-between gap-2 text-sm">
         {c.partyName && titleCase(c.partyName) !== nameOf(c) ? (
           <span className="flex min-w-0 gap-1.5">
             <span className="shrink-0 font-semibold">{nameOf(c)}</span>
@@ -236,7 +274,7 @@ export function LedgerStatement({
         ) : (
           <span className="truncate">{nameOf(c)}</span>
         )}
-        {contras.length > 1 && <span className="shrink-0">{rupees(c.amount)}</span>}
+        {!bare && contras.length > 1 && <span className="shrink-0">{rupees(c.amount)}</span>}
       </span>
     ));
 
@@ -255,11 +293,27 @@ export function LedgerStatement({
 
   return (
     // as tall as the screen allows below the header and the back link (and above the phone's bottom bar)
-    <section className="on-ivory flex max-h-[calc(100dvh-14rem)] min-h-80 flex-col overflow-hidden rounded-control bg-ivory text-chestnut lg:max-h-[calc(100dvh-10.75rem)]">
+    // (on a party's page, under its list bar: as tall as its entries, scrolling with the page, the column headings stuck
+    // under the list bar)
+    <section
+      className={cn(
+        "on-ivory flex flex-col rounded-control bg-ivory text-chestnut",
+        filter
+          ? "min-h-0"
+          : "max-h-[calc(100dvh-14rem)] min-h-80 overflow-hidden lg:max-h-[calc(100dvh-10.75rem)]",
+      )}
+      style={filter ? ({ "--ledger-head-h": `${headHeight}px` } as React.CSSProperties) : undefined}
+    >
       {/* "Cash ledger" with today's balance beside it, then the quick ranges */}
-      <header className="flex shrink-0 flex-col gap-3 border-b border-chestnut/15 p-4 md:flex-row md:items-center md:gap-4">
+      <header
+        ref={headRef}
+        className={cn(
+          "flex shrink-0 flex-col gap-3 border-b border-chestnut/15 p-4 md:flex-row md:items-center md:gap-4",
+          filter && stuckHead,
+        )}
+      >
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-5 sm:p-3">
+          <div className={cn("flex min-w-0 items-center gap-5", !filter && "sm:p-3")}>
             {/* every ledger's name starts each word with a capital (a short name in capitals stays as it is) */}
             <h2
               className="min-w-0 truncate font-heading text-xl font-bold md:text-2xl"
@@ -267,15 +321,18 @@ export function LedgerStatement({
             >
               {t("titleOf", { name: titleCase(name) })}
             </h2>
-            <SignedAmount
-              balance={balance.today}
-              head={head}
-              badge
-              className="shrink-0 font-heading text-base font-bold md:px-3 md:py-1 md:text-xl"
-            />
+            {!filter && (
+              <SignedAmount
+                balance={balance.today}
+                head={head}
+                badge
+                className="shrink-0 font-heading text-base font-bold md:px-3 md:py-1 md:text-xl"
+              />
+            )}
             {menu && <div className="ml-auto shrink-0 md:ml-0">{menu}</div>}
           </div>
-          {balance.postDated && (
+          {details}
+          {!filter && balance.postDated && (
             <p className="tabular mt-1 text-sm text-chestnut/70">
               {t("postDated", { amount: postDatedText(balance.postDated, head) })}
             </p>
@@ -283,6 +340,7 @@ export function LedgerStatement({
         </div>
         {/* every entry, or one month from the dropdown: on a phone two equal halves across the card under the name; from
             768px on the right. The month list opens from the button's right edge, so it stays inside the card */}
+        {!filter && (
         <div className="grid grid-cols-2 gap-1.5 md:ml-auto md:flex">
           <button
             type="button"
@@ -326,6 +384,7 @@ export function LedgerStatement({
             </Menu>
           </div>
         </div>
+        )}
       </header>
 
       {read.loading ? (
@@ -344,6 +403,7 @@ export function LedgerStatement({
               className={cn(
                 phoneCols,
                 "shrink-0 border-b border-chestnut/15 py-2 text-xs text-chestnut/70",
+                filter && stuck,
               )}
             >
               <span className="text-center">{t("day")}</span>
@@ -351,7 +411,7 @@ export function LedgerStatement({
               <span className="flex justify-end">{sideLabel("debit")}</span>
               <span className="flex justify-end">{sideLabel("credit")}</span>
             </div>
-            <ol className="min-h-0 flex-1 divide-y divide-chestnut/10 overflow-y-auto">
+            <ol className={cn("min-h-0 flex-1 divide-y divide-chestnut/10", !filter && "overflow-y-auto")}>
               {!narrowed && read.statement.broughtForward.amount !== 0 && (
                 <li
                   className={cn(
@@ -376,13 +436,13 @@ export function LedgerStatement({
               )}
               {byMonth(rows).map((run) => (
                 <li key={run.key}>
-                  {run.month && <p className={monthBar}>{monthName(run.month)}</p>}
+                  {run.month && <p className={cn(monthBar, filter && "static")}>{monthName(run.month)}</p>}
                   <ol className="divide-y divide-chestnut/10">
                     {run.rows.map((item) => (
                       <li key={item.key}>
                         <button
                           type="button"
-                          onClick={item.opens ? open : undefined}
+                          onClick={item.opens ? () => open(item.transactionId) : undefined}
                           className={cn(
                             phoneCols,
                             "w-full items-end py-2.5 text-left",
@@ -394,8 +454,8 @@ export function LedgerStatement({
                             {indiaParts(item.at).day}
                           </span>
                           {/* its number, then the other side of it; the amount on the last line, under Debit or Credit. A debit
-                              entry is shaded */}
-                          <span className="flex min-w-0 flex-col gap-0.5">
+                              entry is shaded. It starts level with the day, even when the amount column runs longer */}
+                          <span className="flex min-w-0 flex-col gap-0.5 self-start">
                             <span
                               className={cn(
                                 "tabular min-w-0 truncate",
@@ -407,17 +467,38 @@ export function LedgerStatement({
                             >
                               {item.number ?? item.what}
                             </span>
-                            {item.contras?.length ? contraLines(item.contras) : null}
+                            {item.contras?.length ? contraLines(item.contras, true) : null}
                           </span>
-                          <span
-                            className={cn(
-                              "tabular text-right text-sm",
-                              item.opens && "font-semibold",
-                              item.side === "credit" && "col-start-4",
-                            )}
-                          >
-                            {figure(item.amount)}
-                          </span>
+                          {/* the amount; with more than one account on the other side, each one's part first (level with
+                              its name, under a gap as tall as the number), then the amount under a line */}
+                          {(item.contras?.length ?? 0) > 1 ? (
+                            <span
+                              className={cn(
+                                "tabular flex flex-col items-end gap-0.5 self-start text-right text-sm",
+                                item.side === "credit" && "col-start-4",
+                              )}
+                            >
+                              <span aria-hidden className="h-4" />
+                              {item.contras!.map((c, i) => (
+                                <span key={`${c.name}-${i}`} className="text-chestnut/70">
+                                  {figure(c.amount)}
+                                </span>
+                              ))}
+                              <span className="mt-0.5 border-t border-chestnut/30 pt-0.5 font-semibold">
+                                {figure(item.amount)}
+                              </span>
+                            </span>
+                          ) : (
+                            <span
+                              className={cn(
+                                "tabular text-right text-sm",
+                                item.opens && "font-semibold",
+                                item.side === "credit" && "col-start-4",
+                              )}
+                            >
+                              {figure(item.amount)}
+                            </span>
+                          )}
                         </button>
                       </li>
                     ))}
@@ -455,7 +536,12 @@ export function LedgerStatement({
           {/* from 768px: Debit on the left, Credit on the right; the headings and totals stay put, the two
               sides scroll together between them */}
           <div className="hidden min-h-0 flex-1 flex-col md:flex">
-            <div className="grid shrink-0 grid-cols-2 divide-x divide-chestnut/15 border-b border-chestnut/15 overflow-y-hidden [scrollbar-gutter:stable]">
+            <div
+              className={cn(
+                "grid shrink-0 grid-cols-2 divide-x divide-chestnut/15 border-b border-chestnut/15",
+                filter ? stuck : "overflow-y-hidden [scrollbar-gutter:stable]",
+              )}
+            >
               {(["debit", "credit"] as const).map((side) => (
                 <div key={side}>
                   <h3 className="border-b border-chestnut/10 px-4 py-4 text-left font-heading text-base font-bold">
@@ -470,19 +556,24 @@ export function LedgerStatement({
               ))}
             </div>
 
-            <div className="grid min-h-0 flex-1 grid-cols-2 items-start divide-x divide-chestnut/15 overflow-y-auto [scrollbar-gutter:stable]">
+            <div
+              className={cn(
+                "grid min-h-0 flex-1 grid-cols-2 items-start divide-x divide-chestnut/15",
+                !filter && "overflow-y-auto [scrollbar-gutter:stable]",
+              )}
+            >
               {(["debit", "credit"] as const).map((side) => (
                 <ol key={side} className="min-h-full divide-y divide-chestnut/10">
                   {byMonth(sides[side]).map((run) => (
                     <li key={run.key}>
-                      {run.month && <p className={monthBar}>{monthName(run.month)}</p>}
+                      {run.month && <p className={cn(monthBar, filter && "static")}>{monthName(run.month)}</p>}
                       <ol className="divide-y divide-chestnut/10">
                         {run.rows.map((r) => (
                           <li key={r.key}>
                             {/* the balance carried down stands out: a tint, in bold */}
                             <button
                               type="button"
-                              onClick={r.opens ? open : undefined}
+                              onClick={r.opens && r.transactionId ? () => open(r.transactionId!) : undefined}
                               className={cn(
                                 sideCols,
                                 "w-full py-2.5 text-left",

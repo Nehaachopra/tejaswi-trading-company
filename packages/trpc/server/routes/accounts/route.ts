@@ -7,6 +7,9 @@ import {
   openingSheetModel,
   pickLedgersInputModel,
   pickedLedgerModel,
+  groupTrendInputModel,
+  groupTrendModel,
+  ledgerTrendInputModel,
   overviewModel,
   saveOpeningInputModel,
   setLedgerActiveInputModel,
@@ -360,6 +363,18 @@ export const accountsRouter = router({
     .input(z.void())
     .output(overviewModel)
     .query(() => accountsService.overview()),
+
+  // a ledger group's balance at the close of each of its last few days, for its page's line
+  groupTrend: adminProcedure
+    .input(groupTrendInputModel)
+    .output(groupTrendModel)
+    .query(({ input }) => accountsService.groupTrend(input)),
+
+  // one ledger's balance at the close of each of its last few days, for its page's line
+  ledgerTrend: adminProcedure
+    .input(ledgerTrendInputModel)
+    .output(groupTrendModel)
+    .query(({ input }) => accountsService.ledgerTrend(input)),
 
   bank: bankRouter,
   party: partyRouter,

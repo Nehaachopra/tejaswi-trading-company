@@ -703,7 +703,7 @@
       "cr": "Cr",
       "reversal": "रद्द",
       "comingSoon": "लेन-देन खोलना जल्द आ रहा है, हिस्ट्री के साथ।",
-      "titleOf": "{name} खाता बही",
+      "titleOf": "{name} खाता",
       "postDated": "{amount} आगे की तारीख का",
       "balanceCd": "शेष c/d",
       "amount": "राशि",
@@ -723,6 +723,12 @@
       }
     },
     "bank": {
+      "accountPie": {
+        "pieLabel": "खाते के अनुसार बैलेंस",
+        "pieTotal": "कुल बैलेंस",
+        "pieEmpty": "अभी कोई बैलेंस नहीं",
+        "more": "और"
+      },
       "title": "बैंक खाते",
       "add": "बैंक खाता जोड़ें",
       "showInactive": "निष्क्रिय दिखाएँ",
@@ -836,6 +842,33 @@
       "addFirst": "बैंक खातों में पहला जोड़ें"
     },
     "overview": {
+      "listBar": {
+        "countLabel": "खाते",
+        "combined": "बैलेंस",
+        "groupsTitle": "लेजर समूह",
+        "ledgersTitle": "लेजर",
+        "accounts": "खाते",
+        "open": "{name} खोलें",
+        "showInactive": "निष्क्रिय भी दिखाएँ",
+        "balance": "बैलेंस",
+        "allBalances": "सभी बैलेंस",
+        "ranges": {
+          "zero": "शून्य",
+          "small": "₹10,000 तक",
+          "mid": "₹10,000 से ₹1,00,000",
+          "large": "₹1,00,000 से ऊपर",
+          "custom": "सीमा चुनें"
+        },
+        "min": "से ₹",
+        "max": "तक ₹"
+      },
+      "assetInsights": {
+        "pieLabel": "प्रकार के अनुसार संपत्ति",
+        "pieTotal": "कुल संपत्ति",
+        "pieEmpty": "अभी कोई संपत्ति नहीं",
+        "more": "और",
+        "otherLedgers": "अन्य लेजर"
+      },
       "title": "खाते",
       "loading": "खाते लोड हो रहे हैं",
       "loadError": "खाते लोड नहीं हुए। कनेक्शन जाँचें और फिर से कोशिश करें।",
@@ -913,6 +946,23 @@
       "stockExcess": "स्टॉक अधिक"
     },
     "party": {
+      "ledgerHead": {
+        "search": "नंबर या टिप्पणी से खोजें",
+        "title": "हर महीने के अंत का बैलेंस",
+        "empty": "अभी दिखाने को कोई बैलेंस नहीं।",
+        "summary": "आज का बैलेंस: {amount}",
+        "edit": "विवरण बदलें",
+        "transactions": "लेन-देन",
+        "month": "महीना",
+        "allMonths": "सभी महीने"
+      },
+      "cityPie": {
+        "pieLabel": "शहर के अनुसार बैलेंस",
+        "pieTotal": "कुल बैलेंस",
+        "pieEmpty": "अभी कोई बैलेंस नहीं",
+        "noTown": "शहर नहीं",
+        "more": "और"
+      },
       "titles": {
         "customer": "ग्राहक",
         "supplier": "सप्लायर",

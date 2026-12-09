@@ -154,6 +154,20 @@ export const overviewModel = z.object({
 
 export type OverviewModel = z.infer<typeof overviewModel>;
 
+// a ledger group's balance at the close of each of its last few days (today last), for a group page's line
+export const groupTrendInputModel = z.object({ master: z.string().min(1).max(40), days: z.number().int().min(2).max(31).default(5) });
+
+export type GroupTrendInputModel = z.input<typeof groupTrendInputModel>;
+
+// one ledger's balance at the end of each of its last few months (this month's: today), for its page's line
+export const ledgerTrendInputModel = z.object({ ledgerId: idModel, months: z.number().int().min(2).max(24).default(6) });
+
+export type LedgerTrendInputModel = z.input<typeof ledgerTrendInputModel>;
+
+export const groupTrendModel = z.array(z.object({ day: z.string(), balance: balanceModel }));
+
+export type GroupTrendModel = z.infer<typeof groupTrendModel>;
+
 // the sub-groups with no list of their own elsewhere in /account (bank accounts and parties have theirs): bank loans,
 // rent payable to landlords, employees
 export const GROUP_PAGES = ["lenders", "personalLenders", "agents", "rentPayable", "employees", "gstPayable"] as const;
@@ -184,14 +198,16 @@ export const ledgerNameModel = z
   .max(150)
   .refine((n) => !isBankName(n), { message: "A bank can't be a plain ledger." });
 
-// a ledger the admin adds under a head; its opening balance is set on the Opening balances page
+// a ledger the admin adds under a head; its opening balance is set on the Opening balances page. Never under Asset:
+// every asset comes with details of its own (a bank account, a party, a fixed asset), made where those are asked
 export const createLedgerInputModel = z
   .object({
     head: customHeadModel,
     name: ledgerNameModel,
     tdsType: tdsTypeModel.nullable().default(null),
   })
-  .refine((l) => l.tdsType === null || l.head === "expense", { message: "Only an expense head carries TDS.", path: ["tdsType"] });
+  .refine((l) => l.tdsType === null || l.head === "expense", { message: "Only an expense head carries TDS.", path: ["tdsType"] })
+  .refine((l) => l.head !== "asset", { message: "An asset is added where its details are asked, not as a plain ledger.", path: ["head"] });
 
 export type CreateLedgerInputModel = z.input<typeof createLedgerInputModel>;
 

@@ -52,6 +52,11 @@ import {
   type GroupLedgerModel,
   GST_PAYABLE_KEYS,
   fitsJournal,
+  type GroupTrendInputModel,
+  groupTrendInputModel,
+  type GroupTrendModel,
+  type LedgerTrendInputModel,
+  ledgerTrendInputModel,
 } from "./model";
 import { GROUPS, type GroupType, LEDGERS, type LedgerKey, MASTERS, type MasterKey } from "./structure";
 
@@ -187,6 +192,64 @@ export default class AccountsService {
         return [r.id, { today: asBalance(total - postDated), postDated: postDated === 0 ? null : asBalance(postDated) }];
       }),
     );
+  }
+
+  // a ledger group's balance at the close of each of its last `days` days, today last: every ledger in it (inactive ones
+  // too), its balance now less what was posted after that day (post-dated entries included)
+  async groupTrend(rawInput: GroupTrendInputModel): Promise<GroupTrendModel> {
+    const { master, days } = groupTrendInputModel.parse(rawInput);
+    const key = master as MasterKey;
+    if (!MASTERS[key]) throw new TRPCError({ code: "NOT_FOUND", message: "Ledger group not found." });
+    const { group, name } = MASTERS[key];
+    const ledgers = await db
+      .select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType })
+      .from(ledgersTable)
+      .innerJoin(ledgerMastersTable, eq(ledgerMastersTable.id, ledgersTable.ledgerMasterId))
+      .innerJoin(ledgerGroupsTable, eq(ledgerGroupsTable.id, ledgerMastersTable.ledgerGroupId))
+      .where(and(eq(ledgerGroupsTable.type, group), eq(ledgerMastersTable.name, name)));
+    const tomorrow = tomorrowInIndia().getTime();
+    return this.trendOf(ledgers, Array.from({ length: days }, (_, i) => new Date(tomorrow - (days - 1 - i) * 24 * 60 * 60 * 1000)));
+  }
+
+  // one ledger's balance at the end of each of its last `months` months, this month's as of today (last)
+  async ledgerTrend(rawInput: LedgerTrendInputModel): Promise<GroupTrendModel> {
+    const { ledgerId, months } = ledgerTrendInputModel.parse(rawInput);
+    const ledgers = await db
+      .select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType })
+      .from(ledgersTable)
+      .where(eq(ledgersTable.id, ledgerId));
+    if (ledgers.length === 0) throw notFound();
+    // each month's close: the start of the month after it, in India (this month's: tomorrow's start)
+    const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).split("-").map(Number) as [number, number];
+    const closes = Array.from({ length: months }, (_, i) => {
+      if (i === months - 1) return tomorrowInIndia();
+      const at = y * 12 + (m - 1) - (months - 1 - i) + 1;
+      return new Date(`${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}-01T00:00:00+05:30`);
+    });
+    return this.trendOf(ledgers, closes);
+  }
+
+  // the balance of some ledgers together at each close (the start of the day after): their balance now less what was
+  // posted from then on (post-dated entries included); each read as the day before its close
+  private async trendOf(ledgers: { id: string; balance: string; balanceType: "debit" | "credit" }[], closes: Date[]) {
+    const now = ledgers.reduce((sum, l) => sum + (l.balanceType === "debit" ? 1 : -1) * toPaise(l.balance), 0);
+    const dayMs = 24 * 60 * 60 * 1000;
+    const ids = ledgers.map((l) => l.id);
+    // what was posted at or after each close, signed (debit adds)
+    const after = await Promise.all(
+      closes.map(async (close) => {
+        if (ids.length === 0) return 0;
+        const [row] = await db
+          .select({ sum: sql<string>`coalesce(sum(case when ${ledgerEntriesTable.transactionType} = 'debit' then ${ledgerEntriesTable.amount} else -${ledgerEntriesTable.amount} end), 0)` })
+          .from(ledgerEntriesTable)
+          .where(and(inArray(ledgerEntriesTable.ledgerId, ids), gte(ledgerEntriesTable.dateTime, close)));
+        return toPaise(row!.sum);
+      }),
+    );
+    return closes.map((close, i) => ({
+      day: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(close.getTime() - dayMs)),
+      balance: asBalance(now - after[i]!),
+    }));
   }
 
   // the ledgers that have entries from anything besides their opening balance (then it can't change)

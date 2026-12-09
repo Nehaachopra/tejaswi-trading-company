@@ -42,8 +42,8 @@ export function useLedger(id: string) {
 }
 
 // a ledger's entries for the filters given; the ones just shown stay while new filters load
-export function useLedgerStatement(input: In["ledger"]["statement"]) {
-  const q = trpc.accounts.ledger.statement.useQuery(input, { placeholderData: (previous) => previous });
+export function useLedgerStatement(input: In["ledger"]["statement"], enabled = true) {
+  const q = trpc.accounts.ledger.statement.useQuery(input, { enabled, placeholderData: (previous) => previous });
   return { statement: q.data, ...state(q) };
 }
 
@@ -136,6 +136,12 @@ export function useParties(filters: In["party"]["list"]) {
 }
 
 // one party
+// one ledger's balance at the close of each of its last 5 days, today last
+export function useLedgerTrend(ledgerId: string | null) {
+  const q = trpc.accounts.ledgerTrend.useQuery({ ledgerId: ledgerId ?? "" }, { enabled: !!ledgerId });
+  return { trend: q.data, ...state(q) };
+}
+
 export function useParty(id: string, enabled = true) {
   const q = trpc.accounts.party.get.useQuery({ id }, { enabled });
   return { party: q.data, ...stateOfOne(q) };

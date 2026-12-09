@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useBankName } from "~/lib/bank-names";
 import type { useBanks } from "~/providers/accounts";
@@ -13,11 +13,15 @@ type Bank = ReturnType<typeof useBanks>["banks"][number];
 
 // the Bank accounts group: our own accounts, + Add bank account beside its heading, a tile per account (the bank, then
 // its last digits and type); tapping one opens its edit popup
-export function BankAccountsGroup({ banks }: { banks: Bank[] }) {
+// (`editId`: an account to open at once, from Edit details on its ledger page)
+export function BankAccountsGroup({ banks, editId = null }: { banks: Bank[]; editId?: string | null }) {
   const tb = useTranslations("accounts.bank");
   const bankName = useBankName();
   // the popup: a new account, or the one being edited
   const [open, setOpen] = useState<string | "new" | null>(null);
+  useEffect(() => {
+    if (editId) setOpen(editId);
+  }, [editId]);
 
   return (
     <section aria-label={tb("title")}>

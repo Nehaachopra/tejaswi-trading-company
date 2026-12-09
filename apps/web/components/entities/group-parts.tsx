@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils";
 
 // tiles two to a row on large screens; on the ivory card a group's tiles sit on
 export const TILE_GRID = "grid gap-3 lg:grid-cols-2";
-export const GROUP_CARD = `on-ivory rounded-control bg-ivory p-3 text-chestnut ${TILE_GRID}`;
+export const GROUP_CARD = `on-ivory rounded-control ${TILE_GRID}`;
 
 // a group's name, as Products' category: stuck under the filters while its tiles scroll (a chestnut edge on top and
 // sides hides the card scrolling under it), with its + Add on the right
@@ -55,8 +55,7 @@ export function EntityTile({
   return (
     <li
       className={cn(
-        "flex flex-col gap-2.5 rounded-control border p-3 pl-4",
-        active ? "border-chestnut/20" : "border-dashed border-chestnut/50 opacity-70",
+        "flex flex-col gap-2.5 rounded-control border p-3 pl-4 bg-ivory text-chestnut"
       )}
     >
       <div className="min-w-0">

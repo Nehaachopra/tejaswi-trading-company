@@ -1,31 +1,31 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, CircleAlert, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { FILTER_TRIGGER, PAGE } from "~/components/ui/page-styles";
-import { Menu, MenuItem } from "~/components/ui/menu";
+import { PAGE } from "~/components/ui/page-styles";
+import { AmountRangeFilter, type AmountRange, inAmount } from "~/components/ui/amount-range-filter";
+import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
+import { PageHead } from "~/components/ui/page-head";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { titleCase } from "~/lib/format";
-import { cn } from "~/lib/utils";
 import { useParties } from "~/providers/accounts";
 
-import { chip } from "../../product/row-styles";
 import { postDatedText } from "../balance";
-import { GroupHeader, GroupSearch } from "../group-header";
 import { SignedAmount } from "../signed-amount";
+import { CityPie } from "./city-pie";
+import { PartyAccountTile } from "./party-account-tile";
 import { PARTY_KINDS, partyLabel, type PartyType } from "./party-kinds";
-import { AccountCard, CARD_GRID, CARD_LINE, CardTag } from "../account-card";
 
-// /account/debtor, /account/creditor and /account/debtor-creditor, admin only: the ledgers of one kind of party.
-// A search over short name, name and phone, then a place filter and Show inactive (all staying under the header),
-// then a card per party (short name, phone and city on the left, its balance signed by its head on the right)
+// /account/debtor, /account/creditor, /account/debtor-creditor and /account/parties, admin only: the ledgers of one kind
+// of party. The head (as Asset's): the group's name and its balance by town; the list bar: how many and their balance
+// together, then Show inactive, a balance range, the place and a search over short name, name and phone; then a card
+// per party (short name, phone and city on the left, its balance signed by its head on the right)
 // opening its page. Parties are added where they belong, not here: in Parties, or while making a transaction
 export function PartiesBoard({ type }: { type: PartyType }) {
   const t = useTranslations("accounts.party");
-  const tf = useTranslations("accounts.party.form");
   const th = useTranslations("accounts.overview.heads");
   const kind = PARTY_KINDS[type];
   const [showInactive, setShowInactive] = useState(false);
@@ -45,7 +45,19 @@ export function PartiesBoard({ type }: { type: PartyType }) {
   const cities = [
     ...new Set((list.parties ?? []).map((p) => p.city).filter((c): c is string => !!c)),
   ].sort((a, b) => a.localeCompare(b));
-  const shown = (list.parties ?? []).filter((p) => city === null || p.city === city);
+  const tb = useTranslations("accounts.overview.listBar");
+  // the balance range
+  const [range, setRange] = useState<AmountRange | null>(null);
+  const [picked, setPicked] = useState({ min: "", max: "" });
+  const shown = (list.parties ?? []).filter(
+    (p) => (city === null || p.city === city) && inAmount(p.balance.today.amount, range, picked),
+  );
+  // a balance the usual way for this group adds (what customers owe us, what we owe suppliers); the other way takes off
+  const usual = kind.head === "asset" ? "debit" : "credit";
+  const combined =
+    Math.round(
+      shown.reduce((sum, p) => sum + (p.balance.today.side === usual ? 1 : -1) * p.balance.today.amount, 0) * 100,
+    ) / 100;
 
   return (
     <main className={`${PAGE} pb-16`}>
@@ -57,46 +69,58 @@ export function PartiesBoard({ type }: { type: PartyType }) {
         <ArrowLeft className="size-4" aria-hidden /> {th(kind.head)}
       </Link>
 
-      {/* the group's name and total on the left; the search, the place filter and Show inactive on the right */}
-      <GroupHeader title={t(`titles.${type}`)} head={kind.head} master={kind.master}>
-        <GroupSearch value={typed} onChange={setTyped} label={t("search")} maxLength={150} />
-        <Menu
-          label={t("place")}
-          surface="chestnut"
-          align="left"
-          boxed
-          triggerClassName={FILTER_TRIGGER}
-          trigger={
+      {/* the head on an ivory card, as Asset's: the group's name, then its balance by town */}
+      <div className="mt-1">
+        <PageHead
+          name={t(`titles.${type}`)}
+          insights={!list.loadFailed && <CityPie parties={list.parties ?? []} usual={usual} loading={list.loading} />}
+        />
+
+      </div>
+
+        {/* how many accounts are listed and their balance together, then Show inactive, the balance range, the place
+            and the search */}
+        <div className="mt-3" />
+        <ListBar
+          stats={[
+            { value: list.loading ? null : shown.length, label: tb("countLabel") },
+            {
+              value: list.loading ? null : Math.abs(combined),
+              label: tb("combined"),
+              prefix: combined < 0 ? "−₹" : "₹",
+            },
+          ]}
+          filters={
             <>
-              <span className="truncate">{city ?? t("allPlaces")}</span>
-              <ChevronDown className="size-4 shrink-0" aria-hidden />
+              <FilterToggle label={tb("showInactive")} on={showInactive} onFlip={setShowInactive} />
+              <AmountRangeFilter
+                label={tb("balance")}
+                allLabel={tb("allBalances")}
+                rangeLabels={{
+                  zero: tb("ranges.zero"),
+                  small: tb("ranges.small"),
+                  mid: tb("ranges.mid"),
+                  large: tb("ranges.large"),
+                  custom: tb("ranges.custom"),
+                }}
+                minLabel={tb("min")}
+                maxLabel={tb("max")}
+                range={range}
+                onRange={setRange}
+                picked={picked}
+                onPicked={setPicked}
+              />
+              <FilterPick
+                label={t("place")}
+                allLabel={t("allPlaces")}
+                value={city}
+                options={cities.map((c) => ({ key: c, label: titleCase(c) }))}
+                onPick={setCity}
+              />
             </>
           }
-        >
-          {(close) =>
-            [null, ...cities].map((c) => (
-              <MenuItem
-                key={c ?? "all"}
-                selected={city === c}
-                onClick={() => {
-                  setCity(c);
-                  close();
-                }}
-              >
-                <span className="truncate">{c ?? t("allPlaces")}</span>
-              </MenuItem>
-            ))
-          }
-        </Menu>
-        <button
-          type="button"
-          aria-pressed={showInactive}
-          onClick={() => setShowInactive((v) => !v)}
-          className={chip(showInactive)}
-        >
-          {t("showInactive")}
-        </button>
-      </GroupHeader>
+          search={{ label: t("search"), value: typed, onChange: setTyped, maxLength: 150 }}
+        />
 
       {/* the parties */}
       {list.loading ? (
@@ -110,7 +134,7 @@ export function PartiesBoard({ type }: { type: PartyType }) {
       ) : shown.length === 0 ? (
         // none yet: they're added in Entities → Parties
         <p className="mt-16 text-center text-ivory/70">
-          {search || city ? (
+          {search || city || range ? (
             t("noMatch")
           ) : (
             <>
@@ -125,53 +149,25 @@ export function PartiesBoard({ type }: { type: PartyType }) {
           )}
         </p>
       ) : (
-        <ul className={cn("mt-2", CARD_GRID)}>
+        // a tile per party, as a ledger group's on Asset
+        <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((p) => (
-            <li key={p.id} className="min-w-0">
-              {/* the shared card: the name (with inactive), the full name under a short one, the phone and town with
-                  their icons; the balance and the arrow that opens it on the right */}
-              <AccountCard
-                href={`${kind.path}/${p.id}`}
-                name={partyLabel(p)}
-                inactive={!p.isActive}
-                tags={!p.isActive && <CardTag strong>{t("inactive")}</CardTag>}
-                lines={
-                  <>
-                    {p.shortName && (
-                      <span className="block truncate text-sm" title={p.name}>
-                        {titleCase(p.name.toLowerCase())}
-                      </span>
-                    )}
-                    <span className={CARD_LINE}>
-                      {p.phone && (
-                        <span className="tabular flex items-center gap-1">
-                          <Phone className="size-3.5" aria-hidden /> +91 {p.phone}
-                        </span>
-                      )}
-                      {p.city && (
-                        <span className="flex min-w-0 items-center gap-1">
-                          <MapPin className="size-3.5 shrink-0" aria-hidden />
-                          <span className="truncate">{titleCase(p.city)}</span>
-                        </span>
-                      )}
-                      {!p.phone && !p.city && "—"}
-                    </span>
-                  </>
-                }
-                amount={
-                  <SignedAmount
-                    balance={p.balance.today}
-                    head={kind.head}
-                    className="font-heading text-xl font-bold leading-7"
-                  />
-                }
-                postDated={
-                  p.balance.postDated
-                    ? t("postDated", { amount: postDatedText(p.balance.postDated, kind.head) })
-                    : null
-                }
-              />
-            </li>
+            <PartyAccountTile
+              key={p.id}
+              label={partyLabel(p)}
+              name={p.name}
+              shortName={p.shortName}
+              phone={p.phone}
+              city={p.city}
+              active={p.isActive}
+              href={`${kind.path}/${p.id}`}
+              amount={<SignedAmount balance={p.balance.today} head={kind.head} className="tabular font-semibold" />}
+              postDated={
+                p.balance.postDated
+                  ? t("postDated", { amount: postDatedText(p.balance.postDated, kind.head) })
+                  : null
+              }
+            />
           ))}
         </ul>
       )}

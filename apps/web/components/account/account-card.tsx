@@ -19,7 +19,10 @@ export function AccountCard({
   postDated,
   inactive = false,
   oneLine = false,
+  plainName = false,
 }: {
+  // the name as a ledger group tile's (Asset's Ledgers section): body font, base size, bold
+  plainName?: boolean;
   // a ledger's card: one line, the name on the left, its balance and the arrow on the right (a post-dated part, if any,
   // under the name)
   oneLine?: boolean;
@@ -46,7 +49,10 @@ export function AccountCard({
     <>
       <span className="min-w-0 flex-1 py-1.5">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-heading text-xl font-bold leading-7" title={title}>
+          <span
+            className={cn("truncate font-bold", plainName ? "text-base" : "font-heading text-xl leading-7")}
+            title={title}
+          >
             {name}
           </span>
           {tags}

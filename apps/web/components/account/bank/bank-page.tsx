@@ -1,30 +1,28 @@
 "use client";
 
-import { ArrowLeft, CircleAlert } from "lucide-react";
+import { ArrowLeft, Building2, CircleAlert, CreditCard, Pencil, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 
-import { PAGE } from "~/components/ui/page-styles";
+import { PageHead } from "~/components/ui/page-head";
+import { HEAD_TAG, MAIN_ON_IVORY, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { useBankName } from "~/lib/bank-names";
 import { titleCase } from "~/lib/format";
 import { useBank } from "~/providers/accounts";
 
-import { DetailRows, DetailsCard, DetailsEdit } from "../details-card";
-import { LedgerStatement } from "../ledger-statement";
-import { BankSheet } from "./bank-sheet";
+import { BalanceTrend } from "../balance-trend";
+import { LedgerSection } from "../ledger-section";
 
-// /account/bank/[account], admin only: the account's details on top (with Edit below them, opening the same form as
-// Entities → Bank accounts), its ledger below. It is added and made inactive in Entities → Bank accounts
+// /account/bank/[account], admin only, as a party's page: the head (the bank with Inactive, the account's last digits
+// and type, its branch; its balance at each month end as a line; Edit details, opening its edit popup in Entities), then
+// the list bar and its ledger. It is added and made inactive in Entities
 export function BankPage({ bankId }: { bankId: string }) {
   // bank names in the language picked
   const bankName = useBankName();
   const t = useTranslations("accounts.bank");
-  const tf = useTranslations("accounts.bank.form");
+  const th = useTranslations("accounts.party.ledgerHead");
   const read = useBank(bankId);
-  // its details being changed, in the bank form
-  const [editing, setEditing] = useState(false);
 
   return (
     <main className={`${PAGE} pb-16`}>
@@ -48,43 +46,54 @@ export function BankPage({ bankId }: { bankId: string }) {
       ) : (
         (() => {
           const b = read.bank;
-          const name = `${bankName(b.bankName)} ••${b.last4}`;
-          const rows = [
-            { label: t("details.accountNumber"), value: b.accountNumber, number: true },
-            { label: t("details.ifsc"), value: b.ifscCode ?? "—", number: true },
-            { label: t("details.branch"), value: titleCase(b.branchName) },
-            { label: t("details.type"), value: t(`form.types.${b.accountType}`) },
-            { label: t("details.holder"), value: titleCase(b.accountHolderName) },
-            // each UPI ID with the app it's in
-            {
-              label: t("details.upi"),
-              value: b.upiIds.length
-                ? b.upiIds.map((u) => `${u.upiId} (${tf(`providers.${u.provider}`)})`).join(", ")
-                : "—",
-            },
-          ];
-
           return (
-            <div className="mt-2 flex flex-col gap-4">
-              {/* the details: name and the ⋯ menu, opening to each detail */}
-              <DetailsCard
-                title={name}
-                openLabel={t("showDetails")}
-                tags={
-                  !b.isActive && (
-                    <span className="shrink-0 rounded-control border border-current px-2 py-0.5 text-xs">
-                      {t("inactive")}
+            <div className="mt-1 flex flex-col gap-3">
+              {/* the head: the bank and the account's details, the month-end balance line, Edit details */}
+              <PageHead
+                name={bankName(b.bankName)}
+                tags={!b.isActive && <span className={HEAD_TAG}>{t("inactive")}</span>}
+                details={
+                  <span className="-mt-2 flex flex-col gap-0.5 text-xs opacity-70">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                      <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
+                        <CreditCard className="size-3" aria-hidden /> ••{b.last4}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Wallet className="size-3 shrink-0" aria-hidden /> {t(`form.types.${b.accountType}`)}
+                      </span>
                     </span>
-                  )
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <Building2 className="size-3 shrink-0" aria-hidden />
+                      <span className="truncate">{titleCase(b.branchName)}</span>
+                    </span>
+                  </span>
                 }
-              >
-                <DetailRows rows={rows} />
-                <DetailsEdit label={t("edit")} onClick={() => setEditing(true)} />
-              </DetailsCard>
-              <BankSheet bankId={editing ? b.id : null} onClose={() => setEditing(false)} />
+                insights={<BalanceTrend ledgerId={b.ledgerId} usual="debit" />}
+                actions={
+                  <Link href={`/entities?edit=${b.id}`} className={MAIN_ON_IVORY}>
+                    <Pencil className="size-4" aria-hidden /> {th("edit")}
+                  </Link>
+                }
+              />
 
-              {/* its ledger, titled with the account's name (the header above carries the bank and ••last 4) */}
-              <LedgerStatement ledgerId={b.ledgerId} name={name} head="asset" balance={b.balance} />
+              {/* the list bar, then its ledger */}
+              <LedgerSection
+                ledgerId={b.ledgerId}
+                name={bankName(b.bankName)}
+                head="asset"
+                balance={b.balance}
+                // under "{bank} account": its number and type, with their icons
+                details={
+                  <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm opacity-70">
+                    <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
+                      <CreditCard className="size-3.5" aria-hidden /> {b.accountNumber}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Wallet className="size-3.5 shrink-0" aria-hidden /> {t(`form.types.${b.accountType}`)}
+                    </span>
+                  </span>
+                }
+              />
             </div>
           );
         })()

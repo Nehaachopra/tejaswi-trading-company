@@ -40,7 +40,7 @@ export function LenderGroup({
     <section aria-label={tf("types.lender")}>
       <GroupHead name={tf("types.lender")} />
       {subs.length > 0 && (
-        <div className="on-ivory flex flex-col gap-4 rounded-control bg-ivory p-3 text-chestnut">
+        <div className="on-ivory flex flex-col gap-4 rounded-control">
           {subs.map((s) => (
             <div key={s.key} className="flex flex-col gap-2">
               {/* the sub-heading: Individual, Bank or NBFC */}

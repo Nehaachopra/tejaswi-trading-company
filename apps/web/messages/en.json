@@ -703,7 +703,7 @@
       "cr": "Cr",
       "reversal": "reversed",
       "comingSoon": "Opening a transaction is coming soon, with History.",
-      "titleOf": "{name} ledger",
+      "titleOf": "{name} account",
       "postDated": "{amount} post-dated",
       "balanceCd": "Balance c/d",
       "amount": "Amount",
@@ -723,6 +723,12 @@
       }
     },
     "bank": {
+      "accountPie": {
+        "pieLabel": "Balance by account",
+        "pieTotal": "Total balance",
+        "pieEmpty": "No balance yet",
+        "more": "More"
+      },
       "title": "Bank accounts",
       "add": "Add bank account",
       "showInactive": "Show inactive",
@@ -836,6 +842,33 @@
       "addFirst": "Add the first one in Bank accounts"
     },
     "overview": {
+      "listBar": {
+        "countLabel": "Accounts",
+        "combined": "Balance",
+        "groupsTitle": "Ledger groups",
+        "ledgersTitle": "Ledgers",
+        "accounts": "Accounts",
+        "open": "Open {name}",
+        "showInactive": "Show inactive",
+        "balance": "Balance",
+        "allBalances": "All balances",
+        "ranges": {
+          "zero": "Zero",
+          "small": "Up to ₹10,000",
+          "mid": "₹10,000 to ₹1,00,000",
+          "large": "Above ₹1,00,000",
+          "custom": "Pick range"
+        },
+        "min": "From ₹",
+        "max": "To ₹"
+      },
+      "assetInsights": {
+        "pieLabel": "Assets by kind",
+        "pieTotal": "Total assets",
+        "pieEmpty": "No assets yet",
+        "more": "More",
+        "otherLedgers": "Other ledgers"
+      },
       "title": "Accounts",
       "loading": "Loading accounts",
       "loadError": "Couldn't load the accounts. Check your connection and try again.",
@@ -913,6 +946,23 @@
       "stockExcess": "Stock excess"
     },
     "party": {
+      "ledgerHead": {
+        "search": "Search by number or remarks",
+        "title": "Balance at each month end",
+        "empty": "No balance to show yet.",
+        "summary": "Balance today: {amount}",
+        "edit": "Edit details",
+        "transactions": "Transactions",
+        "month": "Month",
+        "allMonths": "All months"
+      },
+      "cityPie": {
+        "pieLabel": "Balance by town",
+        "pieTotal": "Total balance",
+        "pieEmpty": "No balance yet",
+        "noTown": "No town",
+        "more": "More"
+      },
       "titles": {
         "customer": "Customers",
         "supplier": "Suppliers",
