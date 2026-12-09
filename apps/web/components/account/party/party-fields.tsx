@@ -5,7 +5,6 @@ import {
   House,
   IdCard,
   Landmark,
-  Mail,
   Map,
   MapPin,
   MapPinned,
@@ -109,6 +108,8 @@ export type PartyDraft = {
   email: string;
   pan: string;
   remarks: string;
+  // an agent's commission in percent, as typed (empty: not given)
+  commissionPercent: string;
   // paid this year outside this app, with the TDS taken from it
   paidBefore: string;
   tdsBefore: string;
@@ -149,6 +150,7 @@ export const emptyDraft = (): PartyDraft => ({
   email: "",
   pan: "",
   remarks: "",
+  commissionPercent: "",
   paidBefore: "",
   tdsBefore: "",
   addresses: [emptyAddress(true)],
@@ -173,7 +175,8 @@ export const draftFrom = (p: Party): PartyDraft => ({
   email: p.email ?? "",
   pan: p.pan ?? "",
   remarks: p.remarks ?? "",
-  paidBefore: p.paidBefore ? String(p.paidBefore.paid) : "",
+  commissionPercent: p.commissionPercent === null ? "" : String(p.commissionPercent),
+  paidBefore: p.paidBefore ? String(p.paidBefore.balance) : "",
   tdsBefore: p.paidBefore?.tds ? String(p.paidBefore.tds) : "",
   upiIds: p.upiIds.map((upiId) => ({ key: newKey(), upiId })),
   // the default one first: it's the billing address, the rest are where it ships
@@ -323,6 +326,8 @@ export function draftInput(d: PartyDraft) {
       email: d.email.trim(),
       pan: d.pan.trim(),
       remarks: d.remarks.trim(),
+      // only an agent's is kept
+      commissionPercent: d.types.includes("agent") && d.commissionPercent !== "" ? Number(d.commissionPercent) : null,
       transportDeclaration: d.transportDeclaration,
     },
     // by its place in the form: the first is billed (and shipped to, when it's the only one) and is the default, the
@@ -966,9 +971,10 @@ export function PartyFields({
   asksTypes = false,
   asksShortName = true,
   asksPhone = true,
-  asksEmail = true,
   oneAddress = false,
   noShipping = false,
+  addressTitle,
+  asksGstin = true,
   rows = false,
   photo = !rows,
   fixedName = false,
@@ -977,7 +983,11 @@ export function PartyFields({
   asksAddresses = true,
   nameWrong = false,
   phoneWrong = null,
+  part,
 }: {
+  // one part on its own, as a step (Entities' edit popup): the personal details,
+  // or the addresses alone
+  part?: "personal" | "addresses";
   draft: PartyDraft;
   onChange: (patch: Partial<PartyDraft>) => void;
   tried: boolean;
@@ -1009,11 +1019,14 @@ export function PartyFields({
   // a supplier added from a purchase order isn't asked a phone (it's asked when the order is shared); goes with
   // phoneOptional
   asksPhone?: boolean;
-  // a supplier added from a purchase order: no email, and its one address only (no Add address)
-  asksEmail?: boolean;
+  // a supplier added from a purchase order: its one address only (no Add address)
   oneAddress?: boolean;
   // a billing address only: no "Ship to a different address", headed Billing address (an old due's debtor or creditor)
   noShipping?: boolean;
+  // the one address's heading in place of Billing (and shipping) address (an employee's: Address)
+  addressTitle?: string;
+  // no GSTIN box on the addresses (an employee's); one already saved stays as it is
+  asksGstin?: boolean;
   // label left, box right, two columns on a wider screen (a payment's or an order's new supplier)
   rows?: boolean;
   // the profile picture beside the personal details (Entities; a transaction's rows form leaves it out)
@@ -1042,7 +1055,7 @@ export function PartyFields({
   useEffect(() => {
     if (nameDone && !bad.phone) setAddressesOpen(true);
   }, [nameDone, bad.phone]);
-  const showAddresses = asksAddresses && addressesOpen;
+  const showAddresses = part === "addresses" || (part !== "personal" && asksAddresses && addressesOpen);
   // on first showing they may open below the screen or the phone keyboard, so the form moves down to them
   const addressesRef = useRef<HTMLElement>(null);
   const wasOpen = useRef(addressesOpen);
@@ -1241,10 +1254,17 @@ export function PartyFields({
             {draft.types.includes("employee") && (
               <EmploymentFields draft={draft} onChange={onChange} tried={tried} />
             )}
+            {/* an agent: their commission */}
+            {draft.types.includes("agent") && (
+              <div className={cn(rows && "grid grid-cols-1 items-start gap-x-6 @md:grid-cols-2")}>
+                <CommissionField draft={draft} onChange={onChange} />
+              </div>
+            )}
           </section>
         )}
-        {/* personal details: phone and email in a row where both fit, then name and short name (as rows: the name and
-          phone first), then the PAN set apart */}
+        {/* personal details: phone, then name and short name (as rows: the name and
+          phone first), then the PAN set apart; left out when only the addresses are asked */}
+        {part !== "addresses" && (
         <section className="@container flex flex-col gap-3">
           <h3 className={SECTION_TITLE}>{t("personal")}</h3>
           <div className="flex flex-col gap-4 @md:flex-row @md:items-start @md:gap-8">
@@ -1266,27 +1286,14 @@ export function PartyFields({
                 </>
               ) : rows ? (
                 <>
-                  {/* as rows: the name first with the phone beside it (under it on a phone), then the email and short name */}
+                  {/* as rows: the name first with the phone beside it (under it on a phone), then the short name */}
                   <div className="relative grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                     {nameField}
                     {asksPhone && phone}
                     {belowPhone && <div className="col-span-full">{belowPhone}</div>}
                   </div>
-                  {(asksEmail || asksShortName || belowName) && (
+                  {(asksShortName || belowName) && (
                     <div className="relative grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                      {asksEmail && (
-                        <Field icon={Mail} label={t("email")}>
-                          <input
-                            value={draft.email}
-                            type="email"
-                            maxLength={MAX.email}
-                            autoCapitalize="none"
-                            onChange={(e) => onChange({ email: e.target.value.replace(/\s/g, "") })}
-                            aria-invalid={show("email") || undefined}
-                            className={input(show("email"))}
-                          />
-                        </Field>
-                      )}
                       {shortNameField}
                       {belowName && <div className="col-span-full">{belowName}</div>}
                     </div>
@@ -1296,19 +1303,6 @@ export function PartyFields({
                 <>
                   <div className="relative grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
                     {asksPhone && phone}
-                    {asksEmail && (
-                      <Field icon={Mail} label={t("email")}>
-                        <input
-                          value={draft.email}
-                          type="email"
-                          maxLength={MAX.email}
-                          autoCapitalize="none"
-                          onChange={(e) => onChange({ email: e.target.value.replace(/\s/g, "") })}
-                          aria-invalid={show("email") || undefined}
-                          className={input(show("email"))}
-                        />
-                      </Field>
-                    )}
                     {belowPhone && <div className="col-span-full">{belowPhone}</div>}
                   </div>
                   <div className="relative grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
@@ -1372,19 +1366,7 @@ export function PartyFields({
           {/* as rows it takes the left column, in line with the rows above */}
           {asksPan && (
             <div className={cn(rows && "grid grid-cols-1 items-start gap-x-6 @md:grid-cols-2")}>
-              <Field icon={IdCard} label={t("pan")} className="mt-6 sm:w-56">
-                <input
-                  value={draft.pan}
-                  maxLength={10}
-                  autoCapitalize="characters"
-                  onChange={(e) =>
-                    onChange({ pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })
-                  }
-                  placeholder="ABCDE1234F"
-                  aria-invalid={show("pan") || undefined}
-                  className={cn(input(show("pan")), "tabular uppercase")}
-                />
-              </Field>
+              <PanField draft={draft} onChange={onChange} bad={!!show("pan")} className="mt-6 sm:w-56" />
             </div>
           )}
 
@@ -1405,46 +1387,13 @@ export function PartyFields({
           )}
 
           {/* paid this year outside this app, which counts towards TDS limits */}
-          {asksPaid && (
-            <div className="flex flex-col gap-1.5">
-              <div
-                className={cn(
-                  "grid grid-cols-1 gap-x-6 gap-y-3",
-                  rows ? "items-start @md:grid-cols-2" : "sm:grid-cols-2",
-                )}
-              >
-                <Field icon={Wallet} label={t("paidBefore")}>
-                  <NumberInput
-                    value={draft.paidBefore}
-                    decimals={2}
-                    onChange={(paidBefore) => onChange({ paidBefore })}
-                    className={cn(input(false), "tabular")}
-                  />
-                </Field>
-                {asksTds && (
-                  <Field
-                    icon={Percent}
-                    label={t("tdsBefore")}
-                    error={tdsOver(draft) && t("tdsOver")}
-                  >
-                    <NumberInput
-                      value={draft.tdsBefore}
-                      decimals={2}
-                      onChange={(tdsBefore) => onChange({ tdsBefore })}
-                      aria-invalid={tdsOver(draft) || undefined}
-                      className={cn(input(tdsOver(draft)), "tabular")}
-                    />
-                  </Field>
-                )}
-              </div>
-              <Hint className="text-xs">{t("paidBeforeHint")}</Hint>
-            </div>
-          )}
+          {asksPaid && <PaidBeforeFields draft={draft} onChange={onChange} asksTds={asksTds} />}
         </section>
+        )}
 
         {/* the addresses, each with its own PIN lookup */}
         {showAddresses && (
-          <section ref={addressesRef} className="mt-8 flex flex-col gap-3">
+          <section ref={addressesRef} className={cn("flex flex-col gap-3", part !== "addresses" && "mt-8")}>
             {/* as a sale's cash buyer: one address for billing and shipping (with its GSTIN); "Ship to a different address"
               adds a second, where it ships, which can be removed and can't be the same place again */}
             <div className="flex flex-col gap-6">
@@ -1452,7 +1401,7 @@ export function PartyFields({
                 <div key={a.key} className="flex flex-col gap-3">
                   <div className="flex min-h-9 items-center justify-between gap-3">
                     <h3 className={SECTION_TITLE}>
-                      {t(
+                      {addressTitle ?? t(
                         i > 0
                           ? "shippingAddress"
                           : draft.addresses.length > 1 || noShipping
@@ -1479,7 +1428,7 @@ export function PartyFields({
                     required={strict && i === 0}
                     // no name, use or default to pick: the first is billed, the rest are where it goes (and take no GSTIN;
                     // one saved with a GSTIN keeps showing it)
-                    single={i > 0 && a.gstin === ""}
+                    single={(i > 0 && a.gstin === "") || !asksGstin}
                     noHeader
                     onChange={(patch) => setAddress(a.key, patch)}
                     onRestart={onAddressesOpen}
@@ -1613,9 +1562,104 @@ export function UpiIdsField({
 // a new UPI row's key, for forms outside this file
 export const upiKey = () => newKey();
 
+// paid so far this year outside this app, and the TDS already taken on it (when TDS applies), which count towards TDS
+// limits
+export function PaidBeforeFields({
+  draft,
+  onChange,
+  asksTds,
+}: {
+  draft: PartyDraft;
+  onChange: (patch: Partial<PartyDraft>) => void;
+  asksTds: boolean;
+}) {
+  const t = useTranslations("accounts.party.form");
+  const rows = useContext(RowsContext);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className={cn("grid grid-cols-1 gap-x-6 gap-y-3", rows ? "items-start @md:grid-cols-2" : "sm:grid-cols-2")}>
+        <Field icon={Wallet} label={t("paidBefore")}>
+          <NumberInput
+            value={draft.paidBefore}
+            decimals={2}
+            onChange={(paidBefore) => onChange({ paidBefore })}
+            className={cn(input(false), "tabular")}
+          />
+        </Field>
+        {asksTds && (
+          <Field icon={Percent} label={t("tdsBefore")} error={tdsOver(draft) && t("tdsOver")}>
+            <NumberInput
+              value={draft.tdsBefore}
+              decimals={2}
+              onChange={(tdsBefore) => onChange({ tdsBefore })}
+              aria-invalid={tdsOver(draft) || undefined}
+              className={cn(input(tdsOver(draft)), "tabular")}
+            />
+          </Field>
+        )}
+      </div>
+      <Hint className="text-xs">{t("paidBeforeHint")}</Hint>
+    </div>
+  );
+}
+
+// an agent's commission: a percent, 0 to 100 with up to two decimals (optional)
+export function CommissionField({
+  draft,
+  onChange,
+}: {
+  draft: PartyDraft;
+  onChange: (patch: Partial<PartyDraft>) => void;
+}) {
+  const t = useTranslations("accounts.party.form");
+  return (
+    <Field icon={Percent} label={t("commission")}>
+      <span className={cn("flex min-h-11 items-center gap-2 pr-3", fieldClass(false))}>
+        <NumberInput
+          value={draft.commissionPercent}
+          onChange={(commissionPercent) => onChange({ commissionPercent })}
+          decimals={2}
+          max={100}
+          placeholder="0"
+          className="tabular min-h-11 w-full min-w-0 bg-transparent px-3 text-base outline-none"
+        />
+        <span className="text-chestnut/70">%</span>
+      </span>
+    </Field>
+  );
+}
+
+// the PAN box: capitals and digits only, 10 long (red when `bad`)
+export function PanField({
+  draft,
+  onChange,
+  bad,
+  className,
+}: {
+  draft: PartyDraft;
+  onChange: (patch: Partial<PartyDraft>) => void;
+  bad: boolean;
+  className?: string;
+}) {
+  const t = useTranslations("accounts.party.form");
+  return (
+    <Field icon={IdCard} label={t("pan")} className={className}>
+      <input
+        value={draft.pan}
+        maxLength={10}
+        autoCapitalize="characters"
+        onChange={(e) => onChange({ pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
+        placeholder="ABCDE1234F"
+        aria-invalid={bad || undefined}
+        className={cn(input(bad), "tabular uppercase")}
+      />
+    </Field>
+  );
+}
+
 // an employee's pay: the day they joined (never after today), monthly salary (₹, grouped as it's typed), and the day of
 // the month it falls due (1 to 31)
-function EmploymentFields({
+export function EmploymentFields({
   draft,
   onChange,
   tried,

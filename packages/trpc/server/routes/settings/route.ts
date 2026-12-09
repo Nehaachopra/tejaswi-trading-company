@@ -1,4 +1,10 @@
-import { setTaxAuditInputModel, setTds194qInputModel, settingsPageModel } from "@repo/services/setting/model";
+import {
+  placeOfBusinessModel,
+  setPlaceOfBusinessInputModel,
+  setTaxAuditInputModel,
+  setTds194qInputModel,
+  settingsPageModel,
+} from "@repo/services/setting/model";
 
 import { settingService } from "../../services";
 import { adminProcedure, router } from "../../trpc";
@@ -17,6 +23,13 @@ export const settingsRouter = router({
     .input(setTaxAuditInputModel)
     .output(settingsPageModel)
     .mutation(({ input }) => settingService.setTaxAudit(input)),
+
+  // the business address (a cash sale's, a new godown's and a new employee's start from it)
+  setPlaceOfBusiness: adminProcedure
+    .meta({ openapi: { method: "PUT", path: "/settings/place-of-business", tags: ["settings"] } })
+    .input(setPlaceOfBusinessInputModel)
+    .output(placeOfBusinessModel)
+    .mutation(({ input }) => settingService.setPlaceOfBusiness(input)),
 
   // TDS on suppliers (section 194Q) on or off for this financial year
   setTds194q: adminProcedure

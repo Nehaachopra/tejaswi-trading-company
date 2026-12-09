@@ -70,7 +70,6 @@ function PickCustomer() {
             onlyPhone={!!matched}
             rows
             phoneFirst
-            asksEmail={false}
           />
         )
       }

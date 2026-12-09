@@ -2,14 +2,14 @@
 
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { fieldClass } from "~/components/ui/card-form";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { nameChars, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import { useBankDirectory, useIfsc } from "~/providers/accounts";
+import { useBankBranches, useBankDirectory, useIfsc } from "~/providers/accounts";
 import {
   appOfUpi,
   lengthFits,
@@ -21,7 +21,10 @@ import {
 import { PickMenu } from "../../stock/pick-menu";
 import { BANKS } from "./bank-list";
 import { BranchSearch } from "./branch-search";
+import { Field } from "../party/party-fields";
 import { Hint } from "~/components/ui/hint";
+import { Switch } from "~/components/ui/switch";
+import { fieldRow } from "../../transaction/shared/form-basics";
 
 export type BankAccount = RouterOutputs["accounts"]["bank"]["get"];
 
@@ -42,7 +45,8 @@ const ACCOUNT = /^\d{9,18}$/;
 // the bank picked as "Other", typed by hand
 const OTHER = "__other";
 
-type UpiDraft = { key: string; upiId: string; provider: Provider | null };
+// `isDefault`: the one a QR offers first (none marked: the first)
+type UpiDraft = { key: string; upiId: string; provider: Provider | null; isDefault: boolean };
 
 // a bank account as typed. With an IFSC the directory names the bank and branch (and they're locked); without
 // one the bank is picked from the list (or typed, as Other) and the branch typed. The account number is typed
@@ -89,7 +93,10 @@ export const draftFrom = (b: BankAccount): BankDraft => {
     savedAccountNumber: b.accountNumber,
     accountHolderName: titleCase(b.accountHolderName),
     accountType: b.accountType,
-    upiIds: b.upiIds.map((u) => ({ key: newKey(), upiId: u.upiId, provider: u.provider })),
+    // in the order they were added, the default marked where it is
+    upiIds: [...b.upiIds]
+      .sort((x, y) => x.order - y.order)
+      .map((u) => ({ key: newKey(), upiId: u.upiId, provider: u.provider, isDefault: u.isDefault })),
   };
 };
 
@@ -122,6 +129,7 @@ export const draftOk = (d: BankDraft) => Object.values(draftProblems(d)).every((
 
 // the draft as the API takes it
 export function draftInput(d: BankDraft) {
+  const upis = d.upiIds.filter((u) => u.upiId.trim() !== "");
   return {
     details: {
       bankName: d.bankName.trim(),
@@ -130,9 +138,9 @@ export function draftInput(d: BankDraft) {
       accountNumber: d.accountNumber,
       ifscCode: d.ifscCode,
       accountType: d.accountType!,
-      upiIds: d.upiIds
-        .filter((u) => u.upiId.trim() !== "")
-        .map((u) => ({ upiId: u.upiId.trim(), provider: u.provider! })),
+      upiIds: upis.map((u) => ({ upiId: u.upiId.trim(), provider: u.provider! })),
+      // the one marked default, or else the first
+      defaultUpi: Math.max(0, upis.findIndex((u) => u.isDefault)),
     },
   };
 }
@@ -148,6 +156,35 @@ const locked =
 type Lookup =
   { state: "idle" | "looking" | "missing" } | { state: "found"; bank: string; branch: string };
 
+// whether a UPI ID is the default, as a switch: label left of it in rows, above it otherwise
+function DefaultRow({ rows, label, on, onFlip }: { rows: boolean; label: string; on: boolean; onFlip: (on: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className={rows ? fieldRow : "flex flex-col gap-2.5"}>
+      <span id={id} className={rows ? undefined : "text-sm"}>
+        {label}
+      </span>
+      <span className="flex min-h-11 items-center">
+        <Switch on={on} onFlip={onFlip} labelledBy={id} />
+      </span>
+    </div>
+  );
+}
+
+// a field and its label: left of the box in rows (the edit popup), above it otherwise
+function Box({ rows, label, children }: { rows: boolean; label: string; children: React.ReactNode }) {
+  return rows ? (
+    <Field label={label}>
+      <div className="flex flex-col gap-2.5">{children}</div>
+    </Field>
+  ) : (
+    <label className="flex flex-col gap-2.5">
+      <span className="text-sm">{label}</span>
+      {children}
+    </label>
+  );
+}
+
 // the fields: IFSC (optional) first, which fills in and locks the bank and branch; without it, the bank from the
 // list and the branch typed. Then the account number (twice when new or changed), holder, type and UPI IDs with
 // their apps; its opening balance is set on the Opening balances page
@@ -155,10 +192,17 @@ export function BankFields({
   draft,
   onChange,
   tried,
+  rows = false,
+  part,
 }: {
   draft: BankDraft;
   onChange: (patch: Partial<BankDraft>) => void;
   tried: boolean;
+  // each label left of its box (inside FieldRows: the edit popup), not above it
+  rows?: boolean;
+  // one part on its own, as a step (the edit popup): the IFSC, bank and branch; the account number, holder and type;
+  // or the UPI IDs
+  part?: "bank" | "account" | "upi";
 }) {
   const t = useTranslations("accounts.bank.form");
   const bad = draftProblems(draft);
@@ -191,11 +235,39 @@ export function BankFields({
     directory.bankNames && directory.bankNames.length > 0 ? directory.bankNames : BANKS;
   const listed = bankNames.find((n) => n.toLowerCase() === draft.bankName.trim().toLowerCase());
 
+  // no IFSC yet, but a listed bank and its branch: the directory's branch of that name gives the IFSC (when exactly
+  // one has it, or one of them is in the town of that name), which then locks the bank and branch. Once per bank and branch, so an IFSC cleared by hand stays
+  // cleared
+  // (looked up once typing pauses)
+  const [branchTyped, setBranchTyped] = useState(draft.branchName.trim());
+  useEffect(() => {
+    const timer = setTimeout(() => setBranchTyped(draft.branchName.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [draft.branchName]);
+  const asked = useRef<string | null>(null);
+  const pair = `${listed ?? ""}|${branchTyped.toLowerCase()}`;
+  const seeks = draft.ifscCode === "" && !!listed && !draft.bankOther && branchTyped.length >= 2 && asked.current !== pair;
+  const branches = useBankBranches({ bank: listed ?? "", search: branchTyped.slice(0, 60) }, seeks);
+  useEffect(() => {
+    if (!seeks || !branches.branches) return;
+    asked.current = pair;
+    const name = branchTyped.toLowerCase();
+    const same = branches.branches.filter((b) => b.branch.toLowerCase() === name);
+    // several of that name (SBI's Hiriyur in Bangalore Rural and in Hiriyur itself): the one in the town or district
+    // of that name
+    const inTown = same.filter((b) => [b.city, b.district].some((v) => v?.toLowerCase() === name));
+    const one = same.length === 1 ? same[0] : inTown.length === 1 ? inTown[0] : null;
+    if (one) onChangeRef.current({ ifscCode: one.ifsc });
+  }, [seeks, branches.branches, pair, branchTyped]);
+
+  const shows = (p: "bank" | "account" | "upi") => !part || part === p;
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className={cn("flex flex-col", rows ? "gap-3" : "gap-5")}>
+      {shows("bank") && (
+      <>
       {/* IFSC (optional), with what it found */}
-      <label className="flex flex-col gap-2.5">
-        <span className="text-sm">{t("ifsc")}</span>
+      <Box rows={rows} label={t("ifsc")}>
         <input
           autoFocus
           value={draft.ifscCode}
@@ -213,34 +285,31 @@ export function BankFields({
             <Spinner className="size-3.5" /> {t("lookingUp")}
           </span>
         )}
-        {lookup.state === "missing" && <span className="text-xs">{t("notFound")}</span>}
+        {lookup.state === "missing" && <Hint className="text-xs">{t("notFound")}</Hint>}
         {lookup.state === "idle" && draft.ifscCode === "" && (
           <Hint className="text-xs">{t("ifscHint")}</Hint>
         )}
-      </label>
+      </Box>
 
       {/* bank and branch: locked to the IFSC when it found them, otherwise picked and typed */}
       {fromIfsc ? (
         <>
-          <div className="flex flex-col gap-2.5">
-            <span className="text-sm">{t("bankName")}</span>
+          <Box rows={rows} label={t("bankName")}>
             <p className={locked}>
               <Lock className="size-4 shrink-0" aria-hidden />{" "}
               <span className="truncate">{draft.bankName}</span>
             </p>
-          </div>
-          <div className="flex flex-col gap-2.5">
-            <span className="text-sm">{t("branch")}</span>
+          </Box>
+          <Box rows={rows} label={t("branch")}>
             <p className={locked}>
               <Lock className="size-4 shrink-0" aria-hidden />{" "}
               <span className="truncate">{draft.branchName}</span>
             </p>
-          </div>
+          </Box>
         </>
       ) : (
         <>
-          <label className="flex flex-col gap-2.5">
-            <span className="text-sm">{t("bankName")}</span>
+          <Box rows={rows} label={t("bankName")}>
             <PickMenu
               label={t("bankName")}
               current={
@@ -267,10 +336,9 @@ export function BankFields({
               searchLabel={t("searchBank")}
               noMatch={t("noBank")}
             />
-          </label>
+          </Box>
           {draft.bankOther && (
-            <label className="flex flex-col gap-2.5">
-              <span className="text-sm">{t("otherBankName")}</span>
+            <Box rows={rows} label={t("otherBankName")}>
               <input
                 value={draft.bankName}
                 maxLength={NAME_MAX}
@@ -278,11 +346,10 @@ export function BankFields({
                 aria-invalid={show("bankName") || undefined}
                 className={input(show("bankName"))}
               />
-            </label>
+            </Box>
           )}
           {/* a listed bank's branches can be searched (picking one fills in the IFSC); an Other bank's is typed */}
-          <label className="flex flex-col gap-2.5">
-            <span className="text-sm">{t("branch")}</span>
+          <Box rows={rows} label={t("branch")}>
             {listed && !draft.bankOther ? (
               <BranchSearch
                 bank={listed}
@@ -301,13 +368,17 @@ export function BankFields({
                 className={input(show("branchName"))}
               />
             )}
-          </label>
+          </Box>
         </>
       )}
 
+      </>
+      )}
+
+      {shows("account") && (
+      <>
       {/* the account number, typed twice when it's new or changed */}
-      <label className="flex flex-col gap-2.5">
-        <span className="text-sm">{t("accountNumber")}</span>
+      <Box rows={rows} label={t("accountNumber")}>
         <input
           value={draft.accountNumber}
           maxLength={18}
@@ -324,7 +395,7 @@ export function BankFields({
             draft.accountNumber !== "" && lengths && !lengths.includes(draft.accountNumber.length);
           if (show("accountNumber") || typedWrong) {
             return (
-              <span className="text-xs text-danger">
+              <Hint bad className="text-xs">
                 {lengths
                   ? t("accountNumberBankHint", {
                       bank: titleCase(draft.bankName.toLowerCase()),
@@ -332,22 +403,21 @@ export function BankFields({
                       count: draft.accountNumber.length,
                     })
                   : t("accountNumberHint")}
-              </span>
+              </Hint>
             );
           }
           return lengths ? (
-            <span className="text-xs">
+            <Hint className="text-xs">
               {t("accountNumberBankLength", {
                 bank: titleCase(draft.bankName.toLowerCase()),
                 digits: lengths.join(" / "),
               })}
-            </span>
+            </Hint>
           ) : null;
         })()}
-      </label>
+      </Box>
       {needsAgain(draft) && (
-        <label className="flex flex-col gap-2.5">
-          <span className="text-sm">{t("accountNumberAgain")}</span>
+        <Box rows={rows} label={t("accountNumberAgain")}>
           <input
             value={draft.accountNumberAgain}
             maxLength={18}
@@ -359,13 +429,12 @@ export function BankFields({
             className={cn(input(show("accountNumberAgain")), "tabular")}
           />
           {show("accountNumberAgain") && (
-            <span className="text-xs text-danger">{t("accountNumberMismatch")}</span>
+            <Hint bad className="text-xs">{t("accountNumberMismatch")}</Hint>
           )}
-        </label>
+        </Box>
       )}
 
-      <label className="flex flex-col gap-2.5">
-        <span className="text-sm">{t("holder")}</span>
+      <Box rows={rows} label={t("holder")}>
         <input
           value={draft.accountHolderName}
           maxLength={HOLDER_MAX}
@@ -374,9 +443,8 @@ export function BankFields({
           aria-invalid={show("accountHolderName") || undefined}
           className={input(show("accountHolderName"))}
         />
-      </label>
-      <label className="flex flex-col gap-2.5">
-        <span className="text-sm">{t("type")}</span>
+      </Box>
+      <Box rows={rows} label={t("type")}>
         <PickMenu
           label={t("type")}
           current={draft.accountType ? t(`types.${draft.accountType}`) : t("pick")}
@@ -385,11 +453,15 @@ export function BankFields({
           onPick={(accountType) => onChange({ accountType })}
           invalid={show("accountType")}
         />
-      </label>
+      </Box>
+
+      </>
+      )}
 
       {/* the UPI IDs linked to it, each with the app it's in */}
+      {shows("upi") && (
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm">{t("upiIds")}</h3>
+        {!part && <h3 className="text-sm">{t("upiIds")}</h3>}
         {draft.upiIds.map((u, i) => {
           // what's wrong with it, shown once it's been typed out (or on saving)
           const problem =
@@ -401,42 +473,16 @@ export function BankFields({
           const typedOut = u.upiId.includes("@") && u.upiId.split("@")[1]!.length >= 2;
           const wrong = problem !== null && (tried || (typedOut && problem === "handle"));
           return (
-            // one card per UPI ID: the app it's in and remove on top, the ID below
+            // one card per UPI ID: "UPI ID n" with remove on the right, then its app, the ID and (with more than one)
+            // whether it's the default, each label left of its box in rows
             <fieldset
               key={u.key}
               className="flex flex-col gap-3 rounded-control border border-chestnut/20 p-3"
             >
               <legend className="sr-only">{t("upiN", { n: i + 1 })}</legend>
-              <div className="flex items-center gap-2">
-                <div className="w-40 shrink-0">
-                  <PickMenu
-                    label={t("provider")}
-                    current={u.provider ? t(`providers.${u.provider}`) : t("pickApp")}
-                    options={APPS.map((app) => ({ id: app, name: t(`providers.${app}`) }))}
-                    picked={u.provider ?? "phonepe"}
-                    onPick={(provider) => setUpi(u.key, { provider })}
-                    invalid={tried && u.upiId.trim() !== "" && u.provider === null}
-                  />
-                </div>
-                {/* with more than one: the first is the default (its QR shows first on a receipt); another is made the
-                    default by moving it to the top */}
-                <span className="flex flex-1 justify-end">
-                  {draft.upiIds.length > 1 &&
-                    (i === 0 ? (
-                      <span className="rounded-control bg-chestnut px-2 py-0.5 text-xs font-semibold text-ivory">
-                        {t("upiDefault")}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onChange({ upiIds: [u, ...draft.upiIds.filter((x) => x.key !== u.key)] })
-                        }
-                        className="min-h-9 rounded-control border border-chestnut/50 px-2.5 text-xs font-medium hover:border-chestnut"
-                      >
-                        {t("makeUpiDefault")}
-                      </button>
-                    ))}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold" aria-hidden>
+                  {t("upiN", { n: i + 1 })}
                 </span>
                 <button
                   type="button"
@@ -447,11 +493,21 @@ export function BankFields({
                   <Trash2 className="size-4" aria-hidden />
                 </button>
               </div>
+              <Box rows={rows} label={t("provider")}>
+                <PickMenu
+                  label={t("provider")}
+                  current={u.provider ? t(`providers.${u.provider}`) : t("pickApp")}
+                  options={APPS.map((app) => ({ id: app, name: t(`providers.${app}`) }))}
+                  picked={u.provider ?? "phonepe"}
+                  onPick={(provider) => setUpi(u.key, { provider })}
+                  invalid={tried && u.upiId.trim() !== "" && u.provider === null}
+                />
+              </Box>
+              <Box rows={rows} label={t("upi")}>
               <input
                 value={u.upiId}
                 maxLength={UPI_MAX}
                 autoCapitalize="none"
-                aria-label={t("upi")}
                 // a known handle picks its app by itself (@ybl → PhonePe)
                 onChange={(e) => {
                   const upiId = e.target.value.replace(/\s/g, "").toLowerCase();
@@ -463,30 +519,45 @@ export function BankFields({
                 className={input(wrong)}
               />
               {wrong && (
-                <span className="text-xs text-danger">
+                <Hint bad className="text-xs">
                   {problem === "handle"
                     ? t("upiWrongHandle", { app: t(`providers.${u.provider!}`) })
                     : problem === "app"
                       ? t("upiPickApp")
                       : t("upiFormat")}
-                </span>
+                </Hint>
+              )}
+              </Box>
+              {/* with more than one: whether it's the default (its QR shows first on a receipt); switching another on makes
+                  it the default, nothing moves */}
+              {draft.upiIds.length > 1 && (
+                <DefaultRow
+                  rows={rows}
+                  label={t("upiDefault")}
+                  on={u.isDefault || (i === 0 && !draft.upiIds.some((x) => x.isDefault))}
+                  onFlip={(on) => {
+                    // switched on: this one is the default, where it is; the default can't be switched off, only another on
+                    if (on) onChange({ upiIds: draft.upiIds.map((x) => ({ ...x, isDefault: x.key === u.key })) });
+                  }}
+                />
               )}
             </fieldset>
           );
         })}
-        {show("upiIds") && <span className="text-xs text-danger">{t("upiHint")}</span>}
+        {show("upiIds") && <Hint bad className="text-xs">{t("upiHint")}</Hint>}
         {draft.upiIds.length < UPI_COUNT && (
           <button
             type="button"
             onClick={() =>
-              onChange({ upiIds: [...draft.upiIds, { key: newKey(), upiId: "", provider: null }] })
+              onChange({ upiIds: [...draft.upiIds, { key: newKey(), upiId: "", provider: null, isDefault: false }] })
             }
-            className={ADD_ON_IVORY}
+            className={cn(ADD_ON_IVORY, "self-start")}
           >
             <Plus className="size-4" aria-hidden /> {t("addUpi")}
           </button>
         )}
       </section>
+      )}
     </div>
   );
 }

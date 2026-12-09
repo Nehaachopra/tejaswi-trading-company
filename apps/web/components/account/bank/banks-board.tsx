@@ -70,7 +70,7 @@ export function BanksBoard() {
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
       ) : shown.length === 0 ? (
-        // none yet: they're added in Entities → Bank accounts
+        // none yet: they're added in Entities
         <p className="mt-16 text-center text-ivory/70">
           {needle ? (
             t("noMatch")
@@ -78,7 +78,7 @@ export function BanksBoard() {
             <>
               {t("emptyView")}{" "}
               <Link
-                href="/entities/banks"
+                href="/entities/parties"
                 className="font-semibold text-ivory underline underline-offset-4"
               >
                 {t("addFirst")}

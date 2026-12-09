@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Lock, Search } from "lucide-react";
+import { CircleAlert, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -41,8 +41,8 @@ const debitPaise = (typed: string, head: Head) => {
 };
 
 // /account/opening, admin only: every ledger's opening balance on one page, on the one date the books start.
-// Grouped by head and sub-group; each amount is signed by its head (a minus puts it on the other side); a ledger
-// with other entries is locked. Capital takes the other side of all of them, worked out as you type; one save
+// Grouped by head and sub-group; each amount is signed by its head (a minus puts it on the other side), and any can
+// change at any time. Capital takes the other side of all of them, worked out as you type; one save
 // writes them all
 export function OpeningBoard() {
   const tc = useTranslations("common");
@@ -99,7 +99,6 @@ export function OpeningBoard() {
       await save.mutateAsync({
         date: startOfIndiaDay(date || indiaDay(new Date())),
         lines: rows
-          .filter((r) => !r.locked)
           .map((r) => {
             const paise = debitPaise(amounts[r.ledgerId] ?? "", r.head);
             return {
@@ -122,32 +121,25 @@ export function OpeningBoard() {
     }
   }
 
-  // one ledger's row: its name, and its amount (or its locked amount)
+  // one ledger's row: its name, and its amount
   const line = (r: Row) => (
     <li key={r.ledgerId} className="flex min-h-12 items-center gap-3 px-4 py-1.5">
       <span className="min-w-0 flex-1 truncate font-medium" title={nameOf(r)}>
         {nameOf(r)}
       </span>
-      {r.locked ? (
-        <span className="flex shrink-0 items-center gap-2 text-sm" title={t("locked")}>
-          {r.opening ? <SignedAmount balance={r.opening} head={r.head} /> : "—"}
-          <Lock className="size-4" aria-label={t("locked")} />
-        </span>
-      ) : (
-        <NumberInput
-          value={amounts[r.ledgerId] ?? ""}
-          decimals={2}
-          maxDigits={13}
-          negative
-          onChange={(v) => setAmounts((all) => ({ ...all, [r.ledgerId]: v }))}
-          placeholder="0"
-          aria-label={nameOf(r)}
-          className={cn(
-            "tabular min-h-10 w-40 shrink-0 px-3 text-right text-base sm:w-48",
-            fieldClass(false),
-          )}
-        />
-      )}
+      <NumberInput
+        value={amounts[r.ledgerId] ?? ""}
+        decimals={2}
+        maxDigits={13}
+        negative
+        onChange={(v) => setAmounts((all) => ({ ...all, [r.ledgerId]: v }))}
+        placeholder="0"
+        aria-label={nameOf(r)}
+        className={cn(
+          "tabular min-h-10 w-40 shrink-0 px-3 text-right text-base sm:w-48",
+          fieldClass(false),
+        )}
+      />
     </li>
   );
 

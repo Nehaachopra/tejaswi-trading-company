@@ -3,6 +3,7 @@ import { and, asc, db, desc, eq, inArray, ne, sql } from "@repo/database";
 import { bankDetailsTable, bankUpiIdsTable, ifscBranchesTable, ledgersTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import { fyStart } from "../accounts/fy-start";
 import type { ActorModel } from "../accounts/model";
 import type { Tx } from "../stock/engine";
 import {
@@ -74,7 +75,12 @@ export default class BankService {
         last4: b.accountNumber.slice(-4),
         ifscCode: b.ifscCode,
         accountType: b.accountType,
-        upiIds: upis.filter((u) => u.bankDetailsId === b.id).map((u) => ({ upiId: u.upiId, provider: u.provider })),
+        upiIds: (() => {
+          const own = upis.filter((u) => u.bankDetailsId === b.id);
+          // each one's place as added (by when it was saved)
+          const added = [...own].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime());
+          return own.map((u) => ({ upiId: u.upiId, provider: u.provider, isDefault: u.isDefault, order: added.indexOf(u) }));
+        })(),
         isActive: b.isActive,
         balance: balances.get(ledgerId)!,
         openingBalance: await this.accounts.savedOpening(ledgerId),
@@ -151,23 +157,22 @@ export default class BankService {
 
   // the account's UPI IDs, as given (the old ones are replaced); the first is its default, the one a receipt's QR shows
   // first. Each a millisecond apart, so they read back in the order given
-  private async setUpiIds(tx: Tx, bankId: string, upiIds: BankDetailsInputModel["upiIds"]) {
+  private async setUpiIds(tx: Tx, bankId: string, upiIds: BankDetailsInputModel["upiIds"], defaultUpi = 0) {
     await tx.delete(bankUpiIdsTable).where(eq(bankUpiIdsTable.bankDetailsId, bankId));
     const at = Date.now();
     if (upiIds.length > 0)
-      await tx.insert(bankUpiIdsTable).values(upiIds.map((u, i) => ({ bankDetailsId: bankId, ...u, isDefault: i === 0, createdAt: new Date(at + i) })));
+      await tx.insert(bankUpiIdsTable).values(upiIds.map((u, i) => ({ bankDetailsId: bankId, ...u, isDefault: i === (defaultUpi < upiIds.length ? defaultUpi : 0), createdAt: new Date(at + i) })));
   }
 
-  // a new account, its UPI IDs and its ledger, saved together or not at all (its opening balance is set on the
-  // Opening balances page)
+  // a new account, its UPI IDs, its ledger and its opening balance, saved together or not at all
   async create(rawInput: CreateBankAccountInputModel, actor: ActorModel): Promise<BankAccountModel> {
-    const { details } = createBankAccountInputModel.parse(rawInput);
-    const { upiIds, ...row } = details;
+    const { details, openingBalance } = createBankAccountInputModel.parse(rawInput);
+    const { upiIds, defaultUpi, ...row } = details;
     try {
       const id = await db.transaction(async (tx) => {
         await this.assertFree(tx, details);
         const [bank] = await tx.insert(bankDetailsTable).values(row).returning({ id: bankDetailsTable.id });
-        await this.setUpiIds(tx, bank!.id, upiIds);
+        await this.setUpiIds(tx, bank!.id, upiIds, defaultUpi);
         const master = await this.accounts.master(tx, "bank");
         const [ledger] = await tx
           .insert(ledgersTable)
@@ -181,6 +186,9 @@ export default class BankService {
           })
           .returning({ id: ledgersTable.id });
         if (!ledger) throw notFound();
+        // its opening balance, dated 1 April of this year, when one was given
+        if (openingBalance)
+          await this.accounts.setOpeningBalance(tx, { id: ledger.id, name: ledgerName(details) }, { ...openingBalance, date: fyStart() }, actor);
         return bank!.id;
       });
       return this.get({ id });
@@ -192,17 +200,20 @@ export default class BankService {
 
   // new details and UPI IDs; the ledger's name follows
   async update(rawInput: UpdateBankAccountInputModel, actor: ActorModel): Promise<BankAccountModel> {
-    const { id, details } = updateBankAccountInputModel.parse(rawInput);
-    const { upiIds, ...row } = details;
+    const { id, details, openingBalance } = updateBankAccountInputModel.parse(rawInput);
+    const { upiIds, defaultUpi, ...row } = details;
     try {
       await db.transaction(async (tx) => {
         await this.assertFree(tx, details, id);
         const updated = await tx.update(bankDetailsTable).set(row).where(eq(bankDetailsTable.id, id)).returning({ id: bankDetailsTable.id });
         if (updated.length === 0) throw notFound();
-        await this.setUpiIds(tx, id, upiIds);
+        await this.setUpiIds(tx, id, upiIds, defaultUpi);
         const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
         const name = ledgerName(details);
         await tx.update(ledgersTable).set({ name }).where(eq(ledgersTable.id, ledger.id));
+        // the opening balance, dated 1 April of this year, when it was sent
+        if (openingBalance !== undefined)
+          await this.accounts.setOpeningBalance(tx, { id: ledger.id, name }, openingBalance && { ...openingBalance, date: fyStart() }, actor);
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw String((error as { cause?: { constraint?: string } }).cause?.constraint).includes("upi") ? upiTaken() : taken();

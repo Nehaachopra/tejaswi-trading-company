@@ -341,6 +341,8 @@ export default class SalaryService {
       .for("update");
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Employee not found." });
     if (!row.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That employee is inactive." });
+    // someone who has left isn't paid salary or advance any more (their past payments stay as they are)
+    if (row.e.leftOn) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "They no longer work here." });
 
     // salary: the money and the advance taken back never more than is owed for the months posted
     const advancePaise = input.kind === "salary" ? toPaise(advance) : 0;

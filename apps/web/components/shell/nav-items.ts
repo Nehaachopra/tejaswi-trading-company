@@ -87,18 +87,14 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/order", label: "orders", icon: ClipboardList, place: "bar" },
   // products, by category (each category edited from its heading); in the bar on a phone, for the admin
   { href: "/product", label: "products", icon: Package, adminOnly: true, place: "bar" },
-  // the people and accounts the business deals with, added and edited here (Accounts shows their ledgers)
+  // the people and accounts the business deals with, all on one page, added and edited there (Accounts shows their
+  // ledgers)
   {
-    href: "/entities",
+    href: "/entities/parties",
     label: "entities",
     icon: Users,
     adminOnly: true,
     place: "more",
-    children: [
-      // landlords and lenders are reached from Parties (and their pages still open by address)
-      { href: "/entities/parties", label: "parties" },
-      { href: "/entities/banks", label: "banks" },
-    ],
   },
   {
     href: "/account",

@@ -1,0 +1,3 @@
+ALTER TABLE "party_paid_before" RENAME COLUMN "transacted_value" TO "balance";--> statement-breakpoint
+ALTER TABLE "party_paid_before" DROP CONSTRAINT "party_paid_before_amounts_check";--> statement-breakpoint
+ALTER TABLE "party_paid_before" ADD CONSTRAINT "party_paid_before_amounts_check" CHECK ("party_paid_before"."balance" >= 0 AND "party_paid_before"."tds" >= 0 AND "party_paid_before"."tds" <= "party_paid_before"."balance");

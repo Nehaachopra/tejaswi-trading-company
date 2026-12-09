@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { savedOpeningBalanceModel } from "../accounts/model";
+import { partyOpeningInputModel } from "../party/model";
+
 const idModel = z.string().uuid();
 
 const PAN = /^$|^[A-Z]{5}\d{4}[A-Z]$/;
@@ -50,6 +53,8 @@ export const updateLenderInputModel = z.object({
   name: lenderNameModel,
   branch: branchModel,
   pan: optionalPan,
+  // the opening balance of its Bank loans ledger on 1 April (null takes it off); left out, it stays as it is
+  openingBalance: partyOpeningInputModel.nullable().optional(),
 });
 
 export type UpdateLenderInputModel = z.infer<typeof updateLenderInputModel>;
@@ -69,6 +74,17 @@ export const lenderModel = z.object({
   type: lenderTypeOfBankModel,
   pan: z.string().nullable(),
   isActive: z.boolean(),
+  // its ledger under Bank loans (given in the list)
+  ledgerId: idModel.nullable().optional(),
 });
 
 export type LenderModel = z.infer<typeof lenderModel>;
+
+export const lenderIdInputModel = z.object({ id: idModel });
+
+export type LenderIdInputModel = z.infer<typeof lenderIdInputModel>;
+
+// one lender read on its own: with the opening balance of its ledger
+export const lenderDetailModel = lenderModel.extend({ openingBalance: savedOpeningBalanceModel.nullable() });
+
+export type LenderDetailModel = z.infer<typeof lenderDetailModel>;

@@ -1,12 +1,12 @@
 "use client";
 
-import { Calendar, ChevronRight, Frown, HandCoins, MapPin, Meh, Phone, Smile } from "lucide-react";
+import { Calendar, ChevronRight, Angry, HandCoins, MapPin, Meh, Phone, Smile } from "lucide-react";
 import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { PENDING_TONE } from "~/components/ui/glow-dot";
-import { dateThenDay, rupees } from "~/lib/format";
+import { rupees } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
 import { cn } from "~/lib/utils";
 
@@ -17,7 +17,7 @@ import { dayText } from "./due-parts";
 
 // each standing's face and colour: a smile when not due, flat when almost due, sad when overdue (a party's dues table
 // borrows them)
-export const FACE = { notDue: Smile, almost: Meh, overdue: Frown } as const;
+export const FACE = { notDue: Smile, almost: Meh, overdue: Angry } as const;
 export const TONE: Record<DueStatus, string> = {
   notDue: "text-success",
   almost: PENDING_TONE,
@@ -43,7 +43,6 @@ export function DueTile({
   const t = useTranslations("dues");
   const tf = useTranslations("dues.filters");
   const tp = useTranslations("dues.party");
-  const locale = useLocale();
   const local = useLocalLetters();
   const Face = FACE[status];
   const weOwe = kind === "creditor" || kind === "loanTaken";
@@ -67,14 +66,13 @@ export function DueTile({
       {/* the earliest open due date, then the standing with its face */}
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1 text-xs font-semibold text-chestnut/60">
-          <Calendar className="size-3.5" aria-hidden />
-          {p.nextDueOn ? dateThenDay(p.nextDueOn, locale) : tp("noDueDate")}
+          {/* <Calendar className="size-3.5" aria-hidden />
+          {p.nextDueOn ? dateThenDay(p.nextDueOn, locale) : tp("noDueDate")} */}
         </span>
         <span
           className={cn("flex shrink-0 items-center gap-1.5 text-xs font-semibold", TONE[status])}
         >
-          {/* the face filled in its standing's colour, its eyes and mouth in ivory */}
-          <Face className="size-5" fill="currentColor" stroke="var(--color-ivory)" strokeWidth={2} aria-hidden />
+          <Face className="size-6" strokeWidth={2} aria-hidden />
           {tf(status)}
         </span>
       </span>

@@ -403,15 +403,8 @@ export default class PaymentService {
             ),
           )
       : [{ total: "0" }];
-    // and what they were paid that year outside this website, as typed on the party
-    const [outside] = p.ledgerId
-      ? await tx
-          .select({ paid: partyPaidBeforeTable.paid })
-          .from(partyPaidBeforeTable)
-          .innerJoin(ledgersTable, and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partyPaidBeforeTable.partyId)))
-          .where(and(eq(ledgersTable.id, p.ledgerId), eq(partyPaidBeforeTable.financialYear, year.name)))
-      : [];
-    const before = Number(row?.total ?? 0) + Number(outside?.paid ?? 0);
+    // (a supplier's Balance on the party is its opening balance, not a payment, so it isn't counted here)
+    const before = Number(row?.total ?? 0);
     const rate = p.hasPan ? 0.1 : 5;
     return { rate, before, ...tds194Q(p.amount, before, rate) };
   }
@@ -461,11 +454,11 @@ export default class PaymentService {
       );
     const [outside] = p.partyId
       ? await tx
-          .select({ paid: partyPaidBeforeTable.paid, tds: partyPaidBeforeTable.tds })
+          .select({ balance: partyPaidBeforeTable.balance, tds: partyPaidBeforeTable.tds })
           .from(partyPaidBeforeTable)
           .where(and(eq(partyPaidBeforeTable.partyId, p.partyId), eq(partyPaidBeforeTable.financialYear, year.name)))
       : [];
-    const before = { owed: Number(row?.owed ?? 0) + Number(outside?.paid ?? 0), tds: Number(row?.tds ?? 0) + Number(outside?.tds ?? 0) };
+    const before = { owed: Number(row?.owed ?? 0) + Number(outside?.balance ?? 0), tds: Number(row?.tds ?? 0) + Number(outside?.tds ?? 0) };
     const rate = p.hasPan ? 10 : 20;
     const worked = expenseTds("interest", p.amount, before, rate);
     return { applies: true, panMissing: !p.hasPan, tds: worked.tds > 0 ? { rate, tds: worked.tds, on: worked.on } : null };
@@ -581,10 +574,10 @@ export default class PaymentService {
       // isn't a party)
       if (tdsType !== "rent") {
         const [outside] = await tx
-          .select({ paid: partyPaidBeforeTable.paid, tds: partyPaidBeforeTable.tds })
+          .select({ balance: partyPaidBeforeTable.balance, tds: partyPaidBeforeTable.tds })
           .from(partyPaidBeforeTable)
           .where(and(eq(partyPaidBeforeTable.partyId, payee.id), eq(partyPaidBeforeTable.financialYear, year.name)));
-        before.owed += Number(outside?.paid ?? 0);
+        before.owed += Number(outside?.balance ?? 0);
         before.tds += Number(outside?.tds ?? 0);
       }
     }

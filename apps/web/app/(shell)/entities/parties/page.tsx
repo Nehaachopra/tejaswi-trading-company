@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 import { PartiesManager } from "~/components/entities/parties-manager";
 
-export const metadata: Metadata = { title: "Parties · Tejaswi trading company" };
+export const metadata: Metadata = { title: "Entities · Tejaswi trading company" };
 
-// customers and suppliers are added and edited here; the layout already checked for an admin session
-export default function PartiesPage() {
+// every entity (parties, lenders, bank accounts) is edited here; the layout already checked for an admin session
+export default function EntitiesPage() {
   return <PartiesManager />;
 }

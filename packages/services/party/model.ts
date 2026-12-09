@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { upiFormatOk } from "../bank/upi-handles";
 
-import { ledgerBalanceModel, savedOpeningBalanceModel } from "../accounts/model";
+import { amountModel, ledgerBalanceModel, savedOpeningBalanceModel, sideModel } from "../accounts/model";
 
 const idModel = z.string().uuid();
 
@@ -133,6 +133,14 @@ export const partyDetailsInputModel = z.object({
     .nullable()
     .default(null),
   remarks: optionalText(500),
+  // an agent's commission in percent: 0 to 100, at most two decimals; kept only while the party is an agent
+  commissionPercent: z
+    .number()
+    .min(0)
+    .max(100)
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "At most two decimals.")
+    .nullable()
+    .default(null),
   // a small transporter's declaration (10 or fewer goods carriages, PAN given): no TDS on its transport
   transportDeclaration: z.boolean().default(false),
 });
@@ -147,8 +155,8 @@ export function settledDetails<T extends { shortName: string | null }>(d: T, nee
 
 // what was paid this financial year outside this website, with the TDS taken from it; it counts towards TDS limits
 export const partyPaidBeforeModel = z
-  .object({ paid: z.number().nonnegative().max(MONEY_MAX), tds: z.number().nonnegative().max(MONEY_MAX) })
-  .refine((p) => p.tds <= p.paid, { path: ["tds"], message: "TDS can't be more than what was paid." });
+  .object({ balance: z.number().nonnegative().max(MONEY_MAX), tds: z.number().nonnegative().max(MONEY_MAX) })
+  .refine((p) => p.tds <= p.balance, { path: ["tds"], message: "TDS can't be more than the balance." });
 
 // a new party with its addresses (up to 10); its opening balance is set on the Opening balances page. Left out, what
 // was paid before stays as it is
@@ -205,9 +213,21 @@ export const createPayeeInputModel = createPartyInputModel.extend({
 
 export type CreatePayeeInputModel = z.infer<typeof createPayeeInputModel>;
 
+// the opening balance on 1 April, as Entities' popups ask it
+export const partyOpeningInputModel = z.object({ amount: amountModel, side: sideModel });
+
+// a party added in Entities: the same, with its opening balance (left out or null: none)
+export const newPartyInputModel = createPayeeInputModel.extend({ openingBalance: partyOpeningInputModel.nullable().optional() });
+
+export type NewPartyInputModel = z.infer<typeof newPartyInputModel>;
+
 // the full set of addresses replaces the old one: kept ones carry their id, new ones none, and the ones left out
 // are retired (kept for the sales and purchases that used them); the phone is optional, as on a new one
-export const updatePartyInputModel = createPayeeInputModel.extend({ id: idModel });
+export const updatePartyInputModel = createPayeeInputModel.extend({
+  id: idModel,
+  // the opening balance on 1 April (null takes it off); left out, it stays as it is
+  openingBalance: partyOpeningInputModel.nullable().optional(),
+});
 
 export type UpdatePartyInputModel = z.infer<typeof updatePartyInputModel>;
 
@@ -257,6 +277,7 @@ export type PartyNameCheckModel = z.infer<typeof partyNameCheckModel>;
 
 // a party found by a check, as a pick shows it, with its ledger (Use them picks it)
 export const partyFoundModel = z.object({
+  partyId: z.string().uuid(),
   ledgerId: z.string().uuid(),
   name: z.string(),
   shortName: z.string().nullable(),
@@ -314,6 +335,8 @@ export const partySummaryModel = z.object({
   city: z.string().nullable(),
   gstin: z.string().nullable(),
   isActive: z.boolean(),
+  // we have given it a loan (open or settled): it shows under Borrowers
+  borrower: z.boolean(),
   balance: ledgerBalanceModel,
 });
 
@@ -327,13 +350,15 @@ export const partyModel = partySummaryModel.extend({
   email: z.string().nullable(),
   pan: z.string().nullable(),
   remarks: z.string().nullable(),
+  // an agent's commission in percent (null when not given, or not an agent)
+  commissionPercent: z.number().nullable(),
   transportDeclaration: z.boolean(),
   addresses: z.array(partyAddressModel),
   upiIds: z.array(z.string()),
   // this financial year's, null when none was typed
-  paidBefore: z.object({ paid: z.number(), tds: z.number() }).nullable(),
+  paidBefore: z.object({ balance: z.number(), tds: z.number() }).nullable(),
   openingBalance: savedOpeningBalanceModel.nullable(),
-  // whether anything besides the opening balance has been posted (then the opening balance is fixed)
+  // whether anything besides the opening balance has been posted
   hasEntries: z.boolean(),
   insights: z.object({
     // transactions with this party (its opening balance and cancelled ones aside)

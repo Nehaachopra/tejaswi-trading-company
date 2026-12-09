@@ -53,7 +53,6 @@ export function CustomerStage() {
             onlyPhone={!!matched}
             rows
             phoneFirst
-            asksEmail={false}
           />
         ))
       }

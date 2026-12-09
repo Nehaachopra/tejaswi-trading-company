@@ -3,8 +3,13 @@ import { and, asc, db, eq, sql } from "@repo/database";
 import { duesTable, ledgersTable, lendersTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import { fyStart } from "../accounts/fy-start";
+import type { ActorModel } from "../accounts/model";
 import type { Tx } from "../stock/engine";
 import {
+  type LenderDetailModel,
+  type LenderIdInputModel,
+  lenderIdInputModel,
   type LenderInputModel,
   lenderInputModel,
   type LenderModel,
@@ -47,11 +52,25 @@ export default class LenderService {
   async list(rawInput: ListLendersInputModel): Promise<LenderModel[]> {
     const input = listLendersInputModel.parse(rawInput);
     const rows = await db
-      .select()
+      .select({ lender: lendersTable, ledgerId: ledgersTable.id })
       .from(lendersTable)
+      .leftJoin(ledgersTable, and(eq(ledgersTable.referenceTable, REFERENCE), eq(ledgersTable.referenceId, lendersTable.id)))
       .where(input.includeInactive ? undefined : eq(lendersTable.isActive, true))
       .orderBy(asc(sql`lower(${lendersTable.name})`), asc(lendersTable.branch));
-    return rows.map(summary);
+    // each with its ledger
+    return rows.map((r) => ({ ...summary(r.lender), ledgerId: r.ledgerId }));
+  }
+
+  // one lender, with its ledger's opening balance
+  async get(rawInput: LenderIdInputModel): Promise<LenderDetailModel> {
+    const { id } = lenderIdInputModel.parse(rawInput);
+    const [row] = await db.select().from(lendersTable).where(eq(lendersTable.id, id));
+    if (!row) throw notFound();
+    const [ledger] = await db
+      .select({ id: ledgersTable.id })
+      .from(ledgersTable)
+      .where(and(eq(ledgersTable.referenceTable, REFERENCE), eq(ledgersTable.referenceId, id)));
+    return { ...summary(row), openingBalance: ledger ? await this.accounts.savedOpening(ledger.id) : null };
   }
 
   // inside a save: a new lender and its ledger, together
@@ -81,9 +100,18 @@ export default class LenderService {
     return summary(lender);
   }
 
-  async update(rawInput: UpdateLenderInputModel): Promise<LenderModel> {
+  async update(rawInput: UpdateLenderInputModel, actor: ActorModel): Promise<LenderModel> {
+    const parsed = updateLenderInputModel.parse(rawInput);
     const lender = await db
-      .transaction((tx) => this.updateIn(tx, rawInput))
+      .transaction(async (tx) => {
+        const row = await this.updateIn(tx, parsed);
+        // the opening balance, dated 1 April of this year, when it was sent
+        if (parsed.openingBalance !== undefined) {
+          const ledger = await this.accounts.ledgerOf(tx, REFERENCE, parsed.id);
+          await this.accounts.setOpeningBalance(tx, { id: ledger.id, name: ledgerNameOf(parsed) }, parsed.openingBalance && { ...parsed.openingBalance, date: fyStart() }, actor);
+        }
+        return row;
+      })
       .catch((error: unknown) => {
         throw taken(error);
       });
@@ -92,7 +120,7 @@ export default class LenderService {
 
   // the same, inside another save (an Others entry that changed its details), so nothing changes unless it's saved
   async updateIn(tx: Tx, rawInput: UpdateLenderInputModel) {
-    const { id, ...details } = updateLenderInputModel.parse(rawInput);
+    const { id, openingBalance: _opening, ...details } = updateLenderInputModel.parse(rawInput);
     const [row] = await tx.update(lendersTable).set(details).where(eq(lendersTable.id, id)).returning();
     if (!row) throw notFound();
     const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);

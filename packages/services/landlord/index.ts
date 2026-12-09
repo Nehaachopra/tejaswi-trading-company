@@ -3,6 +3,8 @@ import { and, asc, db, eq, inArray, isNotNull, sql } from "@repo/database";
 import { godownsTable, ledgersTable, partiesTable, partyAddressesTable, partyUpiIdsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
+import { fyStart } from "../accounts/fy-start";
+import type { ActorModel } from "../accounts/model";
 import type { Tx } from "../stock/engine";
 import {
   type LandlordIdInputModel,
@@ -202,7 +204,13 @@ export default class LandlordService {
   async get(input: LandlordIdInputModel): Promise<LandlordModel> {
     const [row] = await db.select().from(partiesTable).where(and(eq(partiesTable.id, input.id), isLandlord));
     if (!row) throw notFound();
-    return (await this.withDetails([row]))[0]!;
+    const [landlord] = await this.withDetails([row]);
+    // with their opening balance
+    const [ledger] = await db
+      .select({ id: ledgersTable.id })
+      .from(ledgersTable)
+      .where(and(eq(ledgersTable.referenceTable, REFERENCE), eq(ledgersTable.referenceId, input.id)));
+    return { ...landlord!, openingBalance: ledger ? await this.accounts.savedOpening(ledger.id) : null };
   }
 
   // the landlord, its address, UPI ID and its ledger in Rent payable, saved together or not at all
@@ -244,10 +252,17 @@ export default class LandlordService {
   }
 
   // new details, address and UPI ID; the ledger's name follows the short name
-  async update(rawInput: UpdateLandlordInputModel): Promise<LandlordModel> {
+  async update(rawInput: UpdateLandlordInputModel, actor: ActorModel): Promise<LandlordModel> {
     const parsed = updateLandlordInputModel.parse(rawInput);
     await db
-      .transaction((tx) => this.updateIn(tx, parsed))
+      .transaction(async (tx) => {
+        await this.updateIn(tx, parsed);
+        // the opening balance, dated 1 April of this year, when it was sent
+        if (parsed.openingBalance !== undefined) {
+          const ledger = await this.accounts.ledgerOf(tx, REFERENCE, parsed.id);
+          await this.accounts.setOpeningBalance(tx, { id: ledger.id, name: ledgerNameOf(parsed.details) }, parsed.openingBalance && { ...parsed.openingBalance, date: fyStart() }, actor);
+        }
+      })
       .catch((error: unknown) => {
         throw clash(error, parsed.details);
       });

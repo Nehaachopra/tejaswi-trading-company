@@ -11,7 +11,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { NumberInput } from "~/components/ui/number-input";
 import { Sheet } from "~/components/ui/sheet";
 import { toast } from "~/components/ui/toast";
-import { rupees, titleCase } from "~/lib/format";
+import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty, usePartyActions } from "~/providers/accounts";
 import { useSettings } from "~/providers/settings";
@@ -166,20 +166,18 @@ function PartyDetailBody({
   };
   const [error, setError] = useState<string | null>(null);
   // what's between us on 1 April, and which way (asked once an amount is typed; nothing picked for you): a new one's as
-  // typed, one being edited starts from what's saved. It changes only while it's their only entry (`balanceLocked`:
-  // then it's shown, not asked)
+  // typed, one being edited starts from what's saved; it can change at any time
   const saved = party?.openingBalance ?? null;
   const [balance, setBalance] = useState(pending?.balance ?? (saved ? String(saved.amount) : ""));
   // (a bad debt's new party: always "They owe us")
   const [balanceSide, setBalanceSide] = useState<"debit" | "credit" | null>(owes ? "debit" : (pending?.balanceSide ?? saved?.side ?? null));
   // (a bad debt's new party with no balance typed: Save asks for it, the box red)
   const [owedMissing, setOwedMissing] = useState(false);
-  const balanceLocked = !!party?.hasEntries;
-  const hasBalance = !balanceLocked && Number(balance) > 0;
+  const hasBalance = Number(balance) > 0;
   const sideMissing = hasBalance && balanceSide === null;
   // an edit's balance, when it's not what's saved: null takes it off
   const balanceChanged =
-    !!party && !balanceLocked && (hasBalance ? !saved || saved.amount !== Number(balance) || saved.side !== balanceSide : !!saved);
+    !!party && (hasBalance ? !saved || saved.amount !== Number(balance) || saved.side !== balanceSide : !!saved);
 
   // the part showing, and the parts Next or Save was tapped on (their mistakes then show in red)
   const steps: Step[] = [...STEPS];
@@ -287,7 +285,7 @@ function PartyDetailBody({
       // a new one has no type; one being edited keeps theirs
       const details = {
         ...draftInput({ ...sure, types: party ? sure.types : [], transportDeclaration: transporter && sure.transportDeclaration }),
-        ...(asksTds ? { paidBefore: { paid: Number(sure.paidBefore), tds: Number(sure.tdsBefore) } } : {}),
+        ...(asksTds ? { paidBefore: { balance: Number(sure.paidBefore), tds: Number(sure.tdsBefore) } } : {}),
       };
       // a new one: handed back as typed, made only with the entry
       if (onDraft) {
@@ -400,7 +398,6 @@ function PartyDetailBody({
                     }
                     asksTypes={false}
                     photo={false}
-                    asksEmail={false}
                     asksAddresses={false}
                     asksPan={!transporter}
                     transporter={false}
@@ -446,61 +443,44 @@ function PartyDetailBody({
                   {backRow(2)}
                   <h3 className={cn(SECTION_TITLE, "pt-2")}>{tp("other")}</h3>
                   <FieldRows>
-                    {/* what's between us on 1 April, then which way once an amount is typed; shown as plain text once
-                        they have other entries (it can't change then) */}
-                    {balanceLocked && (
-                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                    {/* what's between us on 1 April, then which way once an amount is typed */}
+                    <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
+                      <Field label={tp("balance")} required={owes} error={owedMissing && !hasBalance && to("errors.badDebtBalance")}>
+                        <RupeeBox
+                          value={balance}
+                          onChange={(v) => {
+                            setError(null);
+                            setOwedMissing(false);
+                            setBalance(v);
+                          }}
+                          bad={owedMissing && !hasBalance}
+                        />
+                      </Field>
+                      {/* (a bad debt's new party: which way, fixed) */}
+                      {owes && (
                         <div className={fieldRow}>
-                          <span>{tp("balance")}</span>
-                          <span className="tabular flex min-h-11 items-center">{rupees(saved?.amount ?? 0)}</span>
+                          <span>{tp("balanceSide")}</span>
+                          <span className="flex min-h-11 items-center">{tp("theyOweUs")}</span>
                         </div>
-                        {saved && (
-                          <div className={fieldRow}>
-                            <span>{tp("balanceSide")}</span>
-                            <span className="flex min-h-11 items-center">{tp(saved.side === "debit" ? "theyOweUs" : "weOweThem")}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {!balanceLocked && (
-                      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
-                        <Field label={tp("balance")} required={owes} error={owedMissing && !hasBalance && to("errors.badDebtBalance")}>
-                          <RupeeBox
-                            value={balance}
-                            onChange={(v) => {
-                              setError(null);
-                              setOwedMissing(false);
-                              setBalance(v);
-                            }}
-                            bad={owedMissing && !hasBalance}
-                          />
-                        </Field>
-                        {/* (a bad debt's new party: which way, fixed) */}
-                        {owes && (
-                          <div className={fieldRow}>
-                            <span>{tp("balanceSide")}</span>
-                            <span className="flex min-h-11 items-center">{tp("theyOweUs")}</span>
-                          </div>
-                        )}
-                        {hasBalance && !owes && (
-                          // (a row of its own, not a label: a tap beside the chips mustn't pick one)
-                          <div role="group" aria-label={tp("balanceSide")} className={fieldRow}>
-                            <span>
-                              {tp("balanceSide")}
-                              <RequiredMark />
-                            </span>
-                            <span className="flex flex-wrap gap-2">
-                              {(["debit", "credit"] as const).map((s) => (
-                                <button key={s} type="button" aria-pressed={balanceSide === s} onClick={() => setBalanceSide(s)} className={chip(balanceSide === s)}>
-                                  {tp(s === "debit" ? "theyOweUs" : "weOweThem")}
-                                </button>
-                              ))}
-                            </span>
-                            {tried.other && sideMissing && <FieldMessage className="mt-0">{t("required")}</FieldMessage>}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                      )}
+                      {hasBalance && !owes && (
+                        // (a row of its own, not a label: a tap beside the chips mustn't pick one)
+                        <div role="group" aria-label={tp("balanceSide")} className={fieldRow}>
+                          <span>
+                            {tp("balanceSide")}
+                            <RequiredMark />
+                          </span>
+                          <span className="flex flex-wrap gap-2">
+                            {(["debit", "credit"] as const).map((s) => (
+                              <button key={s} type="button" aria-pressed={balanceSide === s} onClick={() => setBalanceSide(s)} className={chip(balanceSide === s)}>
+                                {tp(s === "debit" ? "theyOweUs" : "weOweThem")}
+                              </button>
+                            ))}
+                          </span>
+                          {tried.other && sideMissing && <FieldMessage className="mt-0">{t("required")}</FieldMessage>}
+                        </div>
+                      )}
+                    </div>
                     {/* a transporter: owns 10 or fewer trucks (their PAN and a declaration in writing, so no TDS) */}
                     {transporter && (
                       <label className="flex min-h-11 items-start gap-3 text-sm">
@@ -598,13 +578,25 @@ function PartyDetailBody({
 }
 
 // an amount's box with ₹ inside it on the left, as an Others entry's Amount
-function RupeeBox({ value, onChange, bad }: { value: string; onChange: (v: string) => void; bad: boolean }) {
+export function RupeeBox({
+  value,
+  onChange,
+  bad,
+  negative = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  bad: boolean;
+  // a minus may be typed (a balance the other way)
+  negative?: boolean;
+}) {
   return (
     <div className="relative">
       <IndianRupee className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2" aria-hidden />
       <NumberInput
         value={value}
         decimals={2}
+        negative={negative}
         onChange={onChange}
         aria-invalid={bad || undefined}
         className={cn("tabular min-h-11 w-full min-w-0 pl-10 pr-3 text-base", fieldClass(bad))}

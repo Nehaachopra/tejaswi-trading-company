@@ -29,7 +29,7 @@ import { useSameNameConfirm } from "./same-name";
 type PartyModel = RouterOutputs["accounts"]["party"]["get"];
 
 // what a failed save means, for the message under the form
-function errorKey(err: unknown) {
+export function errorKey(err: unknown) {
   const data = (err as { data?: { code?: string } })?.data;
   if (!data) return "network";
   // a clash is about the short name or a GSTIN; the server's message says which
@@ -125,7 +125,6 @@ export function PartyEdit({
         asksRemarks={false}
         asksPan={newPartyLook}
         phoneFirst={newPartyLook}
-        asksEmail={!newPartyLook}
         rows={rows}
         photo={photo}
       />
@@ -200,7 +199,7 @@ export function PartySheet({
     return asksPaid
       ? {
           paidBefore: {
-            paid,
+            balance: paid,
             tds: asksTds ? Number(draft.tdsBefore) : Math.min(Number(draft.tdsBefore), paid),
           },
         }

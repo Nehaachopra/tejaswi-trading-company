@@ -1,6 +1,6 @@
 "use client";
 
-import { IdCard, Mail, MessageSquare, Phone, ReceiptText, Tag, User } from "lucide-react";
+import { IdCard, MessageSquare, Phone, ReceiptText, Tag, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -153,20 +153,23 @@ export const detailsOf = (d: Draft) => ({
   upiIds: d.upiIds.map((u) => u.upiId.trim()).filter((u) => u !== ""),
 });
 
-// a landlord's fields, laid out like a party's: phone and email in a row where both fit, then name and short name, then
+// a landlord's fields, laid out like a party's: phone, then name and short name, then
 // the PAN set apart (a rent payment asks for it below its amount instead), their GST, and any remarks
-function LandlordFields({
+export function LandlordFields({
   draft,
   set,
   tried,
   asksPan = true,
   asksRemarks = true,
+  part,
 }: {
   draft: Draft;
   set: (patch: Partial<Draft>) => void;
   tried: boolean;
   asksPan?: boolean;
   asksRemarks?: boolean;
+  // one part on its own, as a step (the edit popup): phone, name and short name (no photo), or the address alone
+  part?: "personal" | "address";
 }) {
   const t = useTranslations("accounts.party.form");
   const gstLabel = useId();
@@ -175,8 +178,9 @@ function LandlordFields({
   const phoneBad = show("phone") || phoneStartsBad(draft.phone);
   return (
     <div className="@container flex flex-col gap-3">
+      {part !== "address" && (
       <div className="flex flex-col gap-4 @md:flex-row @md:items-start @md:gap-8">
-        <ProfilePhoto />
+        {!part && <ProfilePhoto />}
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
             <Field icon={Phone} label={t("phone")}>
@@ -193,17 +197,6 @@ function LandlordFields({
               <Hint bad={phoneBad} className="text-xs">
                 {phoneBad && draft.phone ? t("phoneBad") : t("phoneHint")}
               </Hint>
-            </Field>
-            <Field icon={Mail} label={t("email")}>
-              <input
-                value={draft.email}
-                type="email"
-                maxLength={254}
-                autoCapitalize="none"
-                onChange={(e) => set({ email: e.target.value.replace(/\s/g, "") })}
-                aria-invalid={show("email") || undefined}
-                className={input(show("email"))}
-              />
             </Field>
           </div>
           <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @md:grid-cols-2">
@@ -233,9 +226,11 @@ function LandlordFields({
           </div>
         </div>
       </div>
+      )}
 
       {/* their one address: PIN first, as a party's; needed once they're GST registered */}
-      <section className="mt-3 flex flex-col gap-3">
+      {part !== "personal" && (
+      <section className={cn("flex flex-col gap-3", !part && "mt-3")}>
         <h3 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
           {t("address")}
         </h3>
@@ -251,7 +246,10 @@ function LandlordFields({
           onMakeDefault={() => undefined}
         />
       </section>
+      )}
 
+      {!part && (
+      <>
       {/* the UPI ID they're paid on, for the rent payment's QR, below the address (one for now) */}
       <section className="mt-6">
         <UpiIdsField
@@ -326,6 +324,8 @@ function LandlordFields({
             className={cn(input(false), "py-2.5")}
           />
         </Field>
+      )}
+      </>
       )}
     </div>
   );

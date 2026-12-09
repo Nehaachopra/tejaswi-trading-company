@@ -470,7 +470,6 @@ function NewPartyDetails({
         // as a new supplier's: label left, box right, the phone on top, the name and short name side by side, no email
         rows
         phoneFirst
-        asksEmail={false}
       />
       {match?.party && (
         <div className="flex flex-col gap-3 rounded-control border border-chestnut/40 bg-chestnut/4 p-3">

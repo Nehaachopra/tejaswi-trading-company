@@ -5,6 +5,8 @@ import { settingsTable } from "@repo/database/schema";
 import type { Tx } from "../stock/engine";
 import {
   financialYear,
+  type SetPlaceOfBusinessInputModel,
+  setPlaceOfBusinessInputModel,
   type SetTaxAuditInputModel,
   setTaxAuditInputModel,
   type SetTds194qInputModel,
@@ -21,6 +23,7 @@ const DEFAULTS: { [K in SettingKey]: SettingValue<K> | null } = {
   // Hiriyur, until it's changed
   placeOfBusiness: {
     addressLine1: "VMP Compound, Main Road",
+    addressLine2: "",
     landmark: "",
     city: "Hiriyur",
     district: "Chitradurga",
@@ -70,6 +73,13 @@ export default class SettingService {
       const years = (await this.get(key, tx)).filter((y) => y !== year);
       await this.set(key, on ? [...years, year].sort() : years, tx);
     });
+  }
+
+  // the business address, as the admin typed it on Settings
+  async setPlaceOfBusiness(rawInput: SetPlaceOfBusinessInputModel): Promise<SettingValue<"placeOfBusiness">> {
+    const input = setPlaceOfBusinessInputModel.parse(rawInput);
+    await this.set("placeOfBusiness", input);
+    return this.get("placeOfBusiness");
   }
 
   // TDS on suppliers on or off for this financial year; on means above ₹1 crore as well

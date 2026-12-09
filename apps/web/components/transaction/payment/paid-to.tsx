@@ -331,7 +331,6 @@ export function ToPicker() {
               onlyPhone={!!matched}
               rows
               phoneFirst
-              asksEmail={false}
             />
           )
         }
@@ -595,7 +594,6 @@ export function NewPartyDetails({
         rows
         // as a new supplier's: the phone on top, the name and short name side by side, no email
         phoneFirst
-        asksEmail={false}
       />
       {match?.party && (
         <div className="flex flex-col gap-3 rounded-control border border-chestnut/40 bg-chestnut/4 p-3">

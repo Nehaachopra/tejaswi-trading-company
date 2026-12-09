@@ -86,17 +86,18 @@ export function BranchSearch({
               >
                 <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
+                  {/* the branch, its IFSC under it, then its town */}
                   <span className="block truncate font-medium">
                     {titleCase(b.branch.toLowerCase())}
                   </span>
-                  <span className="block truncate text-xs">
+                  <span className="tabular block text-xs">{b.ifsc}</span>
+                  <span className="block truncate text-xs opacity-70">
                     {[b.city, b.state]
                       .filter(Boolean)
                       .map((v) => titleCase(v!.toLowerCase()))
                       .join(", ")}
                   </span>
                 </span>
-                <span className="tabular shrink-0 text-xs">{b.ifsc}</span>
               </button>
             ))
           )}

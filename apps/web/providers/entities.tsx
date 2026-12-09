@@ -48,6 +48,12 @@ export function useLenders(includeInactive: boolean) {
   return { lenders: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
+// one bank or NBFC, with its opening balance
+export function useLender(id: string | null) {
+  const q = trpc.accounts.lender.get.useQuery({ id: id ?? "" }, { enabled: !!id });
+  return { lender: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
 // a lender's saves: add, details, make active or inactive
 export function useLenderActions() {
   const utils = trpc.useUtils();

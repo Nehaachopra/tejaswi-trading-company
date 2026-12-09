@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { rolesOf } from "../party/model";
 import { and, asc, count, db, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, type SQL, sql } from "@repo/database";
-import { ledgerEntriesTable, ledgerGroupsTable, ledgerMastersTable, ledgersTable, partiesTable, partyAddressesTable, partyUpiIdsTable, paymentsTable, receiptsTable, transactionsTable } from "@repo/database/schema";
+import { ledgerEntriesTable, ledgerGroupsTable, ledgerMastersTable, ledgersTable, partiesTable, partyAddressesTable, partyUpiIdsTable, paymentsTable, receiptsTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 
 // the picker: the ledgers used last when nothing is typed, and at most this many matches when something is
 const RECENT_PICKS = 14;
@@ -54,6 +54,9 @@ import {
   fitsJournal,
 } from "./model";
 import { GROUPS, type GroupType, LEDGERS, type LedgerKey, MASTERS, type MasterKey } from "./structure";
+
+// a day as India sees it, YYYY-MM-DD
+const indiaDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
 
 const MASTER_KEY = new Map(Object.entries(MASTERS).map(([key, m]) => [`${m.group}|${m.name}`, key]));
 const LEDGER_KEY = new Map(Object.entries(LEDGERS).map(([key, l]) => [`${l.group}|${l.name}`, key]));
@@ -216,22 +219,25 @@ export default class AccountsService {
 
   // sets, changes or removes a ledger's opening balance, inside the save of the bank account, party or ledger.
   // It becomes an OB transaction dated when it was struck: the first line of the ledger, with Capital on the
-  // other side. It can change only while it is the ledger's only entry
+  // other side. It can change at any time: the OB entry is reversed and posted again under the same number, and the
+  // change goes into its edit log
   async setOpeningBalance(tx: Tx, ledger: { id: string; name: string }, raw: OpeningBalanceModel | null, actor: ActorModel) {
     const input = raw ? openingBalanceModel.parse(raw) : null;
     const current = await this.openingOf(tx, ledger.id);
     if (!current && !input) return;
     if (current && input && Number(current.amount) === input.amount && current.side === input.side && current.dateTime!.getTime() === input.date.getTime()) return;
 
-    // changing one that's there: only while nothing else has been posted to the ledger
+    // changing one that's there: reversed, then (unless removed) posted again under the same OB number
     if (current) {
-      const [other] = await tx
-        .select({ id: ledgerEntriesTable.id })
-        .from(ledgerEntriesTable)
-        .where(and(eq(ledgerEntriesTable.ledgerId, ledger.id), ne(ledgerEntriesTable.transactionId, current.id)))
-        .limit(1);
-      if (other) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The opening balance can't change once there are other entries." });
       await this.engine.erase(tx, current.id);
+      // the edit log: the amount and which way, from what to what (a removed one shows as nothing)
+      const changes = [
+        { field: "total", old: Number(current.amount), new: input ? input.amount : null },
+        { field: "side", old: current.side, new: input ? input.side : null },
+        { field: "date", old: indiaDay(current.dateTime!), new: input ? indiaDay(input.date) : null },
+      ].filter((x) => x.old !== x.new);
+      if (changes.length > 0)
+        await tx.insert(transactionEditLogsTable).values({ transactionId: current.id, editedById: actor.id, editedByName: actor.name.slice(0, 30), changes });
       if (!input) {
         await tx
           .update(transactionsTable)
@@ -660,8 +666,9 @@ export default class AccountsService {
       notInArray(ledgersTable.name, OWN_SCREEN_LEDGERS.map((k) => LEDGERS[k as LedgerKey].name)),
     );
     switch (kind) {
+      // someone buying from us: a customer, a both, or an employee (who buys as an employee)
       case "customer":
-        return inMaster("debtors", "debtorCreditors");
+        return inMaster("debtors", "debtorCreditors", "employees");
       // a loan, from any individual: customers, suppliers, employees and other parties
       case "loanTaken":
       case "loanReturned":
@@ -721,12 +728,12 @@ export default class AccountsService {
     };
   }
 
-  // the Opening balances page: every ledger but Capital, with its opening balance and whether it's locked, and the
+  // the Opening balances page: every ledger but Capital, with its opening balance, and the
   // date the books start (the earliest opening balance's date, once any are saved)
   async openingSheet(): Promise<OpeningSheetModel> {
     const ledgers = (await this.summaries()).filter((l) => l.key !== "capital" && l.head !== "profit" && l.head !== "loss");
     const ids = ledgers.map((l) => l.id);
-    const [openings, locked] = await Promise.all([
+    const [openings] = await Promise.all([
       ids.length === 0
         ? []
         : db
@@ -734,7 +741,6 @@ export default class AccountsService {
             .from(ledgerEntriesTable)
             .innerJoin(transactionsTable, eq(transactionsTable.id, ledgerEntriesTable.transactionId))
             .where(and(inArray(ledgerEntriesTable.ledgerId, ids), eq(transactionsTable.type, "opening_balance"), eq(transactionsTable.status, "active"))),
-      this.withEntries(ids),
     ]);
     const openingOf = new Map(openings.map((o) => [o.ledgerId, o]));
     const dates = openings.map((o) => o.at!.getTime());
@@ -750,14 +756,13 @@ export default class AccountsService {
           masterKey: l.masterKey,
           isActive: l.isActive,
           opening: o ? { amount: Number(o.amount), side: o.side } : null,
-          locked: locked.has(l.id),
         };
       }),
     };
   }
 
   // every opening balance at once, all on the date the books start, in one save; Capital takes the other side of
-  // each. A locked ledger (with other entries) keeps what it has
+  // each
   async saveOpening(rawInput: SaveOpeningInputModel, actor: ActorModel): Promise<OpeningSheetModel> {
     const input = saveOpeningInputModel.parse(rawInput);
     const sheet = await this.openingSheet();
@@ -766,7 +771,6 @@ export default class AccountsService {
       for (const line of input.lines) {
         const row = rowOf.get(line.ledgerId);
         if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger can't have an opening balance here." });
-        if (row.locked) continue;
         await this.setOpeningBalance(tx, { id: row.ledgerId, name: row.name }, line.opening ? { ...line.opening, date: input.date } : null, actor);
       }
     });

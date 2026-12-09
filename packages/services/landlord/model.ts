@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { GSTIN_PATTERN, PHONE_PATTERN, partyAddressInputModel, partyAddressModel, partyUpiIdModel, shortNameModel } from "../party/model";
+import { savedOpeningBalanceModel } from "../accounts/model";
+import { GSTIN_PATTERN, PHONE_PATTERN, partyAddressInputModel, partyAddressModel, partyOpeningInputModel, partyUpiIdModel, shortNameModel } from "../party/model";
 
 const idModel = z.string().uuid();
 
@@ -60,7 +61,12 @@ export const landlordInputModel = z.object({
 
 export type LandlordInputModel = z.infer<typeof landlordInputModel>;
 
-export const updateLandlordInputModel = z.object({ id: idModel, details: landlordInputModel });
+export const updateLandlordInputModel = z.object({
+  id: idModel,
+  details: landlordInputModel,
+  // the opening balance on 1 April (null takes it off); left out, it stays as it is
+  openingBalance: partyOpeningInputModel.nullable().optional(),
+});
 
 export type UpdateLandlordInputModel = z.infer<typeof updateLandlordInputModel>;
 
@@ -89,6 +95,8 @@ export const landlordModel = z.object({
   isActive: z.boolean(),
   address: partyAddressModel.nullable(),
   upiIds: z.array(z.string()),
+  // the opening balance of their Rent payable ledger (one landlord read on its own only)
+  openingBalance: savedOpeningBalanceModel.nullable().optional(),
 });
 
 export type LandlordModel = z.infer<typeof landlordModel>;

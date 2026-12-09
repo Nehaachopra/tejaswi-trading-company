@@ -1,7 +1,7 @@
 // party.ts
 
 import { sql } from "drizzle-orm";
-import { boolean, index, pgEnum, pgTable, text, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, numeric, pgEnum, pgTable, text, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../../utils/common/column-type";
 
@@ -54,6 +54,9 @@ export const partiesTable = pgTable(
       .default(true),
 
     remarks: text("remarks"),
+
+    // an agent's commission, in percent (0 to 100, two decimals); null for anyone else or when not given
+    commissionPercent: numeric("commission_percent", { precision: 5, scale: 2 }),
 
     ...timestamps,
   },

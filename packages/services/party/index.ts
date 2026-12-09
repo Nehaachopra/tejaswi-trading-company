@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { type EmploymentInputModel, masterOfRoles, type PartyRoleModel, rolesOf } from "./model";
 import { and, asc, count, db, desc, eq, ilike, inArray, isNull, ne, notInArray, or, type SQL, sql } from "@repo/database";
 import {
+  duesTable,
   employeesTable,
   ledgerEntriesTable,
   ledgersTable,
@@ -15,6 +16,7 @@ import {
 
 import AccountsService from "../accounts";
 import SalaryService from "../salary";
+import { fyStart } from "../accounts/fy-start";
 import { toPaise } from "../accounts/money";
 import type { ActorModel } from "../accounts/model";
 import { financialYear } from "../setting/model";
@@ -24,6 +26,8 @@ import {
   type CreatePartyInputModel,
   createPartyInputModel,
   type CreatePayeeInputModel,
+  newPartyInputModel,
+  type NewPartyInputModel,
   createPayeeInputModel,
   type ListPartiesInputModel,
   listPartiesInputModel,
@@ -49,6 +53,9 @@ import {
 const REFERENCE = "parties";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// today's date in India (YYYY-MM-DD)
+const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Party not found." });
@@ -88,6 +95,12 @@ const addressValues = (partyId: string, a: PartyAddressInputModel) => ({
 // customers, suppliers and parties who are both: each has one ledger (Debtors, Creditors or Debtor-creditors by
 // its type, set by its sales and purchases; Parties until the first), opened with its opening balance in the same save. A GSTIN belongs to one party only; a party is
 // made inactive only at a zero balance with no pending orders
+// an employee or an agent can't be saved without an address
+function assertAddressFor(types: readonly PartyRoleModel[], addresses: readonly unknown[]) {
+  if (addresses.length === 0 && (types.includes("employee") || types.includes("agent")))
+    throw new TRPCError({ code: "BAD_REQUEST", message: "An employee or an agent needs an address." });
+}
+
 export default class PartyService {
   constructor(private readonly accounts = new AccountsService()) {}
 
@@ -150,11 +163,11 @@ export default class PartyService {
   private async savePaidBefore(tx: Tx, partyId: string, paidBefore: CreatePartyInputModel["paidBefore"]) {
     if (!paidBefore) return;
     const year = financialYear(new Date()).name;
-    if (paidBefore.paid === 0) {
+    if (paidBefore.balance === 0) {
       await tx.delete(partyPaidBeforeTable).where(and(eq(partyPaidBeforeTable.partyId, partyId), eq(partyPaidBeforeTable.financialYear, year)));
       return;
     }
-    const amounts = { paid: paidBefore.paid.toFixed(2), tds: paidBefore.tds.toFixed(2) };
+    const amounts = { balance: paidBefore.balance.toFixed(2), tds: paidBefore.tds.toFixed(2) };
     await tx
       .insert(partyPaidBeforeTable)
       .values({ partyId, financialYear: year, ...amounts })
@@ -170,7 +183,7 @@ export default class PartyService {
       .where(where)
       .orderBy(asc(sql`coalesce(${partiesTable.shortName}, upper(${partiesTable.name}))`));
     const ids = rows.map((r) => r.party.id);
-    const [balances, defaults] = await Promise.all([
+    const [balances, defaults, loans] = await Promise.all([
       this.accounts.balances(rows.map((r) => r.ledgerId)),
       ids.length === 0
         ? []
@@ -178,7 +191,15 @@ export default class PartyService {
             .select({ partyId: partyAddressesTable.partyId, city: partyAddressesTable.city, gstin: partyAddressesTable.gstin })
             .from(partyAddressesTable)
             .where(and(inArray(partyAddressesTable.partyId, ids), eq(partyAddressesTable.isActive, true), eq(partyAddressesTable.isDefault, true))),
+      // the parties we have given a loan to (open or settled)
+      ids.length === 0
+        ? []
+        : db
+            .selectDistinct({ partyId: duesTable.partyId })
+            .from(duesTable)
+            .where(and(inArray(duesTable.partyId, ids), eq(duesTable.kind, "loan_given"))),
     ]);
+    const borrowers = new Set(loans.map((l) => l.partyId));
     const defaultOf = new Map(defaults.map((d) => [d.partyId, d]));
     return rows.map(({ party: p, ledgerId }) => ({
       row: p,
@@ -192,6 +213,7 @@ export default class PartyService {
         city: defaultOf.get(p.id)?.city ?? null,
         gstin: defaultOf.get(p.id)?.gstin ?? null,
         isActive: p.isActive,
+        borrower: borrowers.has(p.id),
         balance: balances.get(ledgerId)!,
       } satisfies PartySummaryModel,
     }));
@@ -286,6 +308,7 @@ export default class PartyService {
     const partiesWhere = async (where: SQL | undefined, defaultOnly: boolean, limit: number) => {
       const rows = await db
         .selectDistinct({
+          partyId: partiesTable.id,
           ledgerId: ledgersTable.id,
           name: partiesTable.name,
           shortName: partiesTable.shortName,
@@ -381,7 +404,7 @@ export default class PartyService {
       this.accounts.withEntries([summary.ledgerId]),
       this.pendingOrders(db, p.id),
       db
-        .select({ paid: partyPaidBeforeTable.paid, tds: partyPaidBeforeTable.tds })
+        .select({ balance: partyPaidBeforeTable.balance, tds: partyPaidBeforeTable.tds })
         .from(partyPaidBeforeTable)
         .where(and(eq(partyPaidBeforeTable.partyId, p.id), eq(partyPaidBeforeTable.financialYear, financialYear(new Date()).name))),
       db.select({ upiId: partyUpiIdsTable.upiId }).from(partyUpiIdsTable).where(eq(partyUpiIdsTable.partyId, p.id)).orderBy(asc(partyUpiIdsTable.createdAt)),
@@ -390,11 +413,13 @@ export default class PartyService {
     ]);
     return {
       ...summary,
-      employment: employment ? { monthlySalary: Number(employment.monthlySalary), payDay: employment.payDay, joiningDate: employment.joiningDate } : null,
+      // a former employee's (left_on set) isn't shown: taken on again, their pay is asked afresh
+      employment: employment && !employment.leftOn ? { monthlySalary: Number(employment.monthlySalary), payDay: employment.payDay, joiningDate: employment.joiningDate } : null,
       countryCode: p.countryCode,
       email: p.email,
       pan: p.pan,
       remarks: p.remarks,
+      commissionPercent: p.commissionPercent === null ? null : Number(p.commissionPercent),
       transportDeclaration: p.transportDeclaration,
       addresses: addresses.map((a) => ({
         id: a.id,
@@ -411,7 +436,7 @@ export default class PartyService {
         gstin: a.gstin,
         isDefault: a.isDefault,
       })),
-      paidBefore: paidBefore ? { paid: Number(paidBefore.paid), tds: Number(paidBefore.tds) } : null,
+      paidBefore: paidBefore ? { balance: Number(paidBefore.balance), tds: Number(paidBefore.tds) } : null,
       upiIds: upis.map((u) => u.upiId),
       openingBalance,
       hasEntries: withEntries.has(summary.ledgerId),
@@ -432,34 +457,38 @@ export default class PartyService {
   }
 
   // an employee's pay, kept with the employee type: saved (or changed) when the party is an employee; with the type
-  // taken off, its record goes (refused once salary has been posted or paid to them)
+  // taken off, its record stays marked left (left_on, today) so their salary and advance payments keep it; taken on
+  // again, left_on is cleared and the new pay saved over it
   // (a changed pay or joining date works out again the months still owed, as the one changing it)
   private async saveEmployment(tx: Tx, partyId: string, types: PartyRoleModel[], employment: EmploymentInputModel | null | undefined, actor?: ActorModel) {
     const [held] = await tx
-      .select({ id: employeesTable.id, monthlySalary: employeesTable.monthlySalary, joiningDate: employeesTable.joiningDate })
+      .select({ id: employeesTable.id, monthlySalary: employeesTable.monthlySalary, joiningDate: employeesTable.joiningDate, leftOn: employeesTable.leftOn })
       .from(employeesTable)
       .where(eq(employeesTable.partyId, partyId));
     if (!types.includes("employee")) {
-      if (held) await tx.delete(employeesTable).where(eq(employeesTable.id, held.id));
+      if (held && !held.leftOn) await tx.update(employeesTable).set({ leftOn: indiaToday() }).where(eq(employeesTable.id, held.id));
       return;
     }
     if (!employment) {
-      if (!held) throw new TRPCError({ code: "BAD_REQUEST", message: "An employee needs their salary, pay day and joining date." });
+      if (!held || held.leftOn) throw new TRPCError({ code: "BAD_REQUEST", message: "An employee needs their salary, pay day and joining date." });
       return;
     }
     const values = { monthlySalary: employment.monthlySalary.toFixed(2), payDay: employment.payDay, joiningDate: employment.joiningDate };
     if (held) {
-      await tx.update(employeesTable).set(values).where(eq(employeesTable.id, held.id));
+      await tx.update(employeesTable).set({ ...values, leftOn: null }).where(eq(employeesTable.id, held.id));
       const changed = Number(held.monthlySalary) !== employment.monthlySalary || String(held.joiningDate) !== employment.joiningDate;
       if (changed && actor) await new SalaryService().repriceIn(tx, held.id, actor);
     } else await tx.insert(employeesTable).values({ partyId, ...values });
   }
 
   // a role given to a party by what's done with it (a new customer paying us, a person lending to us, a broker paid):
-  // added to its types if it hasn't it, and its ledger moved to match
+  // added to its types if it hasn't it, and its ledger moved to match; an employee is never made a customer or a lender
   async addRoleIn(tx: Tx, partyId: string, role: PartyRoleModel) {
     const [party] = await tx.select({ types: partiesTable.types }).from(partiesTable).where(eq(partiesTable.id, partyId));
     if (!party || party.types.includes(role)) return;
+    // an employee who buys from us or lends to us stays an employee (never made a customer or a lender, so their ledger
+    // stays under Employees)
+    if ((role === "customer" || role === "lender") && party.types.includes("employee")) return;
     const types = rolesOf([...party.types, role]);
     await tx.update(partiesTable).set({ types }).where(eq(partiesTable.id, partyId));
     await this.placeLedgerIn(tx, partyId, types);
@@ -467,10 +496,18 @@ export default class PartyService {
 
   // a new party, its addresses and its ledger, saved together or not at all (its opening balance is set on the
   // Opening balances page)
-  async create(rawInput: CreatePayeeInputModel, actor: ActorModel): Promise<PartyModel> {
+  async create(rawInput: NewPartyInputModel, actor: ActorModel): Promise<PartyModel> {
     // the phone is optional here (an Others entry's party or transporter may have none); Entities asks it on screen
-    const input = createPayeeInputModel.parse(rawInput);
-    const { partyId } = await db.transaction((tx) => this.createIn(tx, input, null, true)).catch((error: unknown) => {
+    const { openingBalance, ...input } = newPartyInputModel.parse(rawInput);
+    const { partyId } = await db
+      .transaction(async (tx) => {
+        const made = await this.createIn(tx, input, null, true);
+        // its opening balance, dated 1 April of this year
+        if (openingBalance)
+          await this.accounts.setOpeningBalance(tx, { id: made.ledgerId, name: ledgerNameOf(settledDetails(input.details)) }, { ...openingBalance, date: fyStart() }, actor);
+        return made;
+      })
+      .catch((error: unknown) => {
       if (isUniqueViolation(error)) throw violated(error).includes("phone") ? phoneTaken(input.details.phone ?? "", "another party") : shortNameTaken(input.details.shortName);
       throw error;
     });
@@ -485,10 +522,11 @@ export default class PartyService {
     const types = rolesOf([...parsed.types, ...(role ? [role] : [])]);
     const details = settledDetails(parsed.details);
     const { addresses } = parsed;
+    assertAddressFor(types, addresses);
     await this.assertShortNameFree(tx, details.shortName);
     await this.assertPhoneFree(tx, details.phone);
     await this.assertGstinsFree(tx, addresses);
-    const [party] = await tx.insert(partiesTable).values({ ...details, types }).returning({ id: partiesTable.id });
+    const [party] = await tx.insert(partiesTable).values({ ...details, commissionPercent: types.includes("agent") && details.commissionPercent !== null ? details.commissionPercent.toFixed(2) : null, types }).returning({ id: partiesTable.id });
     if (addresses.length > 0) await tx.insert(partyAddressesTable).values(this.withDefault(addresses).map((a) => addressValues(party!.id, a)));
     const [ledger] = await tx
       .insert(ledgersTable)
@@ -506,7 +544,17 @@ export default class PartyService {
   async update(rawInput: UpdatePartyInputModel, actor: ActorModel): Promise<PartyModel> {
     const parsed = updatePartyInputModel.parse(rawInput);
     const details = settledDetails(parsed.details);
-    await db.transaction((tx) => this.updateIn(tx, parsed, actor)).catch((error: unknown) => {
+    await db
+      .transaction(async (tx) => {
+        await this.updateIn(tx, parsed, actor);
+        // the opening balance, dated 1 April of this year, when it was sent
+        if (parsed.openingBalance !== undefined) {
+          const ledger = await this.accounts.ledgerOf(tx, REFERENCE, parsed.id);
+          const [l] = await tx.select({ name: ledgersTable.name }).from(ledgersTable).where(eq(ledgersTable.id, ledger.id));
+          await this.accounts.setOpeningBalance(tx, { id: ledger.id, name: l!.name }, parsed.openingBalance && { ...parsed.openingBalance, date: fyStart() }, actor);
+        }
+      })
+      .catch((error: unknown) => {
       if (isUniqueViolation(error)) throw violated(error).includes("phone") ? phoneTaken(details.phone ?? "", "another party") : shortNameTaken(details.shortName);
       throw error;
     });
@@ -522,10 +570,11 @@ export default class PartyService {
     if (!party) throw notFound();
     // the types picked; landlord stays as it was (it's set in Entities → Landlords)
     const types = rolesOf([...parsed.types, ...(party.types.includes("landlord") ? ["landlord"] : [])]);
+    assertAddressFor(types, addresses);
     await this.assertShortNameFree(tx, details.shortName, id);
     await this.assertPhoneFree(tx, details.phone, id);
     await this.assertGstinsFree(tx, addresses, id);
-    await tx.update(partiesTable).set({ ...details, types }).where(eq(partiesTable.id, id));
+    await tx.update(partiesTable).set({ ...details, commissionPercent: types.includes("agent") && details.commissionPercent !== null ? details.commissionPercent.toFixed(2) : null, types }).where(eq(partiesTable.id, id));
 
     // the addresses: kept ones updated, new ones added, the rest retired
     const kept = this.withDefault(addresses);

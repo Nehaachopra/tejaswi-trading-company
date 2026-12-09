@@ -29,7 +29,7 @@ import {
   updateBankAccountInputModel,
 } from "@repo/services/bank/model";
 import {
-  createPayeeInputModel,
+  newPartyInputModel,
   listPartiesInputModel,
   partyIdInputModel,
   partyModel,
@@ -54,6 +54,8 @@ import {
 } from "@repo/services/landlord/model";
 import { rentedPlaceModel } from "@repo/services/godown/model";
 import {
+  lenderDetailModel,
+  lenderIdInputModel,
   lenderInputModel,
   lenderModel,
   listLendersInputModel,
@@ -154,7 +156,7 @@ const partyRouter = router({
 
   create: adminProcedure
     .meta({ openapi: { method: "POST", path: "/accounts/parties", tags: ["accounts"] } })
-    .input(createPayeeInputModel)
+    .input(newPartyInputModel)
     .output(partyModel)
     .mutation(({ ctx, input }) => partyService.create(input, ctx.session.user)),
 
@@ -232,7 +234,7 @@ const landlordRouter = router({
     .meta({ openapi: { method: "PATCH", path: "/accounts/landlords/{id}", tags: ["accounts"] } })
     .input(updateLandlordInputModel)
     .output(landlordModel)
-    .mutation(({ input }) => landlordService.update(input)),
+    .mutation(({ ctx, input }) => landlordService.update(input, ctx.session.user)),
 
   // inactive only once no active godown is rented from them
   setActive: adminProcedure
@@ -257,7 +259,13 @@ const lenderRouter = router({
   update: adminProcedure
     .input(updateLenderInputModel)
     .output(lenderModel)
-    .mutation(({ input }) => lenderService.update(input)),
+    .mutation(({ ctx, input }) => lenderService.update(input, ctx.session.user)),
+
+  // one lender, with its opening balance
+  get: adminProcedure
+    .input(lenderIdInputModel)
+    .output(lenderDetailModel)
+    .query(({ input }) => lenderService.get(input)),
 
   // inactive only once it has no loan left to repay
   setActive: adminProcedure

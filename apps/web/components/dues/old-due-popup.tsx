@@ -73,7 +73,6 @@ export function OldDuePopup({ kind, open, onClose }: { kind: DueKind; open: bool
                     onlyPhone={!!match}
                     rows
                     phoneFirst
-                    asksEmail={false}
                     // a debtor's or creditor's: their billing address only
                     noShipping={kind === "debtor" || kind === "creditor"}
                   />

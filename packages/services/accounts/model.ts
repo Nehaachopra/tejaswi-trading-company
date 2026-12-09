@@ -209,7 +209,7 @@ export const setLedgerActiveInputModel = z.object({ id: idModel, isActive: z.boo
 export type SetLedgerActiveInputModel = z.infer<typeof setLedgerActiveInputModel>;
 
 // one row of the Opening balances page: a ledger that can have an opening balance (every one but Capital), where it
-// sits, and its opening balance; locked once anything else has been posted to it
+// sits, and its opening balance
 export const openingRowModel = z.object({
   ledgerId: idModel,
   name: z.string(),
@@ -218,7 +218,6 @@ export const openingRowModel = z.object({
   masterKey: z.string().nullable(),
   isActive: z.boolean(),
   opening: balanceModel.nullable(),
-  locked: z.boolean(),
 });
 
 // the date the books start on (the opening balances' date, once any are saved) and every row
@@ -229,7 +228,7 @@ export const openingSheetModel = z.object({
 
 export type OpeningSheetModel = z.infer<typeof openingSheetModel>;
 
-// every opening balance at once, all on the date the books start; a ledger left out or locked keeps what it has
+// every opening balance at once, all on the date the books start; a ledger left out keeps what it has
 export const saveOpeningInputModel = z.object({
   date: z.coerce.date(),
   lines: z
@@ -289,8 +288,8 @@ export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey:
   const party = PARTY_MASTERS.includes(l.masterKey ?? "");
   // a loan received can come from a bank or NBFC
   if (kind === "loanTaken" && l.masterKey === "lenders") return true;
-  // money from someone buying from us: a customer or a both, never only a supplier
-  if (kind === "customer") return l.masterKey === "debtors" || l.masterKey === "debtorCreditors";
+  // money from someone buying from us: a customer, a both or an employee (who buys as an employee), never only a supplier
+  if (kind === "customer") return l.masterKey === "debtors" || l.masterKey === "debtorCreditors" || l.masterKey === "employees";
   if (PARTY_RECEIPT_KINDS.includes(kind)) return party;
   if (l.masterKey !== null || l.referenceId !== null || (l.key !== null && OWN_SCREEN_LEDGERS.includes(l.key))) return false;
   if (kind === "capital") return l.key === "capital";

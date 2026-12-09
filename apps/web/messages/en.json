@@ -344,7 +344,10 @@
     "tdsHint": "Suppliers paid over ₹50 lakh in {year} have 0.1% TDS taken (5% without PAN).",
     "saveError": "Couldn't save. Try again.",
     "turnoverAudit": "Turnover above ₹1 crore in {lastYear}",
-    "auditHint": "Rent, transport, labour and brokerage have TDS taken in {year}."
+    "auditHint": "Rent, transport, labour and brokerage have TDS taken in {year}.",
+    "businessAddress": "Business address",
+    "saveAddress": "Save address",
+    "addressSaved": "Business address saved."
   },
   "jobs": {
     "adminOnly": "Jobs are for the admin only.",
@@ -756,6 +759,9 @@
       "form": {
         "addTitle": "Add bank account",
         "editTitle": "Edit bank account",
+        "bankDetails": "Bank details",
+        "accountDetails": "Account details",
+        "activeHint": "An inactive account is hidden from lists and can't be paid from. It can be made inactive only at a zero balance.",
         "close": "Close",
         "save": "Save bank account",
         "saveDetails": "Save details",
@@ -795,7 +801,7 @@
         "accountNumberHint": "An account number is 9 to 18 digits.",
         "accountNumberAgain": "Account number again",
         "accountNumberMismatch": "The two account numbers don't match.",
-        "upiIds": "UPI IDs (optional)",
+        "upiIds": "UPI IDs",
         "provider": "App",
         "pickApp": "Pick the app",
         "providers": {
@@ -941,7 +947,9 @@
           "customer": "Add customer",
           "supplier": "Add supplier",
           "customer_supplier": "Add party",
-          "none": "Add party"
+          "none": "Add party",
+          "employee": "Add employee",
+          "agent": "Add agent"
         },
         "editTitle": "Edit party",
         "close": "Close",
@@ -1047,7 +1055,7 @@
         "paidBefore": "Paid so far this year",
         "paidBeforeHint": "Paid outside this app since 1 April, with any TDS.",
         "tdsBefore": "TDS already taken",
-        "tdsOver": "TDS can't be more than what was paid.",
+        "tdsOver": "TDS can't be more than the balance.",
         "addLandlord": "Add landlord",
         "gstinRequired": "GSTIN",
         "unregisteredNote": "We must pay GST on behalf of the landlord.",
@@ -1062,7 +1070,24 @@
         "typesTitle": "Type",
         "monthlySalary": "Monthly salary",
         "payDay": "Pay day (of the month)",
-        "joiningDate": "Joining date"
+        "joiningDate": "Joining date",
+        "employment": "Employment details",
+        "saveEmployee": "Save employee",
+        "saveAgent": "Save agent",
+        "otherDetails": "Other details",
+        "commission": "Commission",
+        "editCustomer": "Edit customer",
+        "editSupplier": "Edit supplier",
+        "landlordActiveHint": "An inactive landlord is hidden from lists. They can be made inactive only once no godown is rented from them and no rent is owed.",
+        "editCustomerSupplier": "Edit customer | supplier",
+        "editEmployee": "Edit employee",
+        "editAgent": "Edit agent",
+        "editBorrower": "Edit borrower",
+        "editLender": "Edit lender",
+        "editOther": "Edit party",
+        "activeHint": "An inactive party is hidden from lists. It can be made inactive only once nothing is owed either way and no orders are pending.",
+        "tdsDeducted": "TDS deducted",
+        "balance": "Balance"
       },
       "showDetails": "Show or hide details",
       "place": "Place",
@@ -1141,8 +1166,9 @@
     }
   },
   "parties": {
-    "title": "Parties",
-    "add": "Add party",
+    "tileEdit": "Edit",
+    "seeLedger": "See ledger",
+    "title": "Entities",
     "search": "Name or phone number",
     "type": "Type",
     "allTypes": "All types",
@@ -1167,6 +1193,20 @@
       "hasOrders": "This party has pending orders. Complete or cancel them first.",
       "network": "Can't reach the server. Check your connection.",
       "failed": "Something went wrong. Try again."
+    },
+    "borrower": "Borrower",
+    "countLabel": "Entities",
+    "pieLabel": "Entities by type",
+    "pieEmpty": "No entities yet",
+    "pieTotal": "Total entities",
+    "more": "More",
+    "addEmployee": "Add employee",
+    "addAgent": "Add agent",
+    "useThemConfirm": {
+      "title": "Make {name} {role, select, employee {an employee} other {an agent}}?",
+      "body": "They are {types} now. On Save they become {role, select, employee {an employee} other {an agent}} instead; their ledger and past entries stay.",
+      "yes": "Yes, continue",
+      "no": "Cancel"
     }
   },
   "landlords": {
@@ -2967,7 +3007,11 @@
       "loanTaken": "Loan received"
     },
     "oldDue": "Old due",
-    "oldDuePopup": {"next": "Next", "back": "Back", "close": "Close"},
+    "oldDuePopup": {
+      "next": "Next",
+      "back": "Back",
+      "close": "Close"
+    },
     "left": "left",
     "overdue": "{amount} overdue",
     "nextDue": "due {day}",
@@ -3148,6 +3192,9 @@
     "duplicate": "This lender and branch are already added.",
     "addTitle": "Add lender",
     "editTitle": "Edit lender",
+    "activeHint": "An inactive lender is hidden from lists. It can be made inactive only once no loan is left to repay.",
+    "details": "Lender details",
+    "type": "Type",
     "close": "Close",
     "save": "Save lender"
   },

@@ -7,7 +7,8 @@ import { money, timestamps } from "../../utils/common/column-type";
 import { usersTable } from "../auth/user";
 import { partiesTable } from "../party/party";
 
-// a party who works for us on fixed monthly pay (a party with the employee type): what only an employee has. Their
+// a party who works for us on fixed monthly pay (a party with the employee type, or who had it: left_on): what only an
+// employee has. Their
 // name, phone, address, ledger and whether they're still active are the party's; salary postings and payments point
 // here. Linked to a user account only when they log in
 export const employeesTable = pgTable(
@@ -29,6 +30,10 @@ export const employeesTable = pgTable(
 
     // day of the month salary falls due
     payDay: smallint("pay_day").notNull(),
+
+    // the day they stopped being an employee (the type taken off); null while they work for us. The row stays, so their
+    // salary and advance payments keep pointing here; taken on again, it's cleared and the new pay saved over it
+    leftOn: date("left_on"),
 
     ...timestamps,
   },

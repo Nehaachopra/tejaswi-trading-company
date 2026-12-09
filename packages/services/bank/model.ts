@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ledgerBalanceModel, savedOpeningBalanceModel } from "../accounts/model";
+import { amountModel, ledgerBalanceModel, savedOpeningBalanceModel, sideModel } from "../accounts/model";
 import { lengthFits, lengthsFor } from "./account-lengths";
 import { UPI_HANDLES, upiProblem } from "./upi-handles";
 
@@ -51,6 +51,8 @@ export const bankDetailsInputModel = z.object({
     .max(10)
     .default([])
     .refine((ids) => new Set(ids.map((u) => u.upiId)).size === ids.length, "Each UPI ID only once."),
+  // which of them is the default (its place in the list); left out, the first
+  defaultUpi: z.number().int().min(0).max(9).optional(),
 })
   // a bank that keeps to fixed account number lengths takes only those
   .superRefine((d, ctx) => {
@@ -65,14 +67,15 @@ export const bankDetailsInputModel = z.object({
 
 export type BankDetailsInputModel = z.infer<typeof bankDetailsInputModel>;
 
-// a new bank account; its opening balance is set on the Opening balances page
+// a new bank account, and the opening balance of its ledger on 1 April (null or left out: none)
 export const createBankAccountInputModel = z.object({
   details: bankDetailsInputModel,
+  openingBalance: z.object({ amount: amountModel, side: sideModel }).nullable().optional(),
 });
 
 export type CreateBankAccountInputModel = z.infer<typeof createBankAccountInputModel>;
 
-// its details
+// its details, and the opening balance of its ledger on 1 April (null takes it off; left out, it stays as it is)
 export const updateBankAccountInputModel = createBankAccountInputModel.extend({ id: idModel });
 
 export type UpdateBankAccountInputModel = z.infer<typeof updateBankAccountInputModel>;
@@ -100,7 +103,8 @@ export const bankAccountModel = z.object({
   last4: z.string(),
   ifscCode: z.string().nullable(),
   accountType: bankAccountTypeModel,
-  upiIds: z.array(upiIdModel),
+  // the default first (as a QR offers it), each with whether it's the default and its place among them as added
+  upiIds: z.array(z.object({ upiId: z.string(), provider: upiProviderModel, isDefault: z.boolean(), order: z.number() })),
   isActive: z.boolean(),
   balance: ledgerBalanceModel,
   openingBalance: savedOpeningBalanceModel.nullable(),

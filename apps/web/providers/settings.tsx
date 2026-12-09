@@ -29,3 +29,14 @@ export function useSettingsBoard() {
 
   return { page, setAudit, setTds };
 }
+
+// the business address on Settings: as saved (a cash sale's, a new godown's and a new employee's start from it), and
+// its save, which puts the saved one in place everywhere it's read
+export function useBusinessAddress(enabled = true) {
+  const utils = trpc.useUtils();
+  const q = trpc.transactions.sale.placeOfBusiness.useQuery(undefined, { enabled });
+  const save = trpc.settings.setPlaceOfBusiness.useMutation({
+    onSuccess: (saved) => utils.transactions.sale.placeOfBusiness.setData(undefined, saved),
+  });
+  return { place: q.data, loading: q.isPending, loadFailed: q.isError, save: save.mutateAsync, saving: save.isPending };
+}

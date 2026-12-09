@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { fyStart } from "../accounts/fy-start";
 import { and, asc, db, eq, inArray, sql } from "@repo/database";
 import { duesTable, dueSettlementsTable, ledgerEntriesTable, ledgersTable, lendersTable, othersTable, partiesTable, partyAddressesTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 
@@ -18,12 +19,6 @@ import { type CreateOtherInputModel, createOtherInputModel, type EntityEditModel
 // a clash with something already saved (a new entity's short name, phone, GSTIN, or a lender's branch)
 const isUniqueViolation = (error: unknown) =>
   ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code === "23505";
-
-// 1 April of the financial year we're in (India), when every opening balance is struck
-const fyStart = () => {
-  const [y, m] = indiaDay(new Date()).split("-").map(Number) as [number, number];
-  return new Date(`${m >= 4 ? y : y - 1}-04-01T00:00:00+05:30`);
-};
 
 const indiaDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
 

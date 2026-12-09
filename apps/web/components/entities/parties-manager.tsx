@@ -1,118 +1,121 @@
 "use client";
 
-import { ChevronDown, CircleAlert, MapPin, Pencil, Phone, Plus, Search } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ADD_BUTTON, FILTER_CONTROL, FILTER_ROW, FILTER_STACK, FILTER_TRIGGER, ICON_BUTTON, PAGE } from "~/components/ui/page-styles";
-import { ClearButton } from "~/components/ui/clear-button";
-import { Menu, MenuItem } from "~/components/ui/menu";
-import { PageTabs } from "~/components/ui/page-tabs";
+import { FilterPick, FilterToggle, ListBar } from "~/components/ui/list-bar";
+import { PageHead } from "~/components/ui/page-head";
+import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
-import { cn } from "~/lib/utils";
-import { useParties, usePartyActions } from "~/providers/accounts";
+import { useLocalLetters } from "~/lib/use-local-letters";
+import { useBanks, useParties, usePartyActions } from "~/providers/accounts";
+import { useLenders } from "~/providers/entities";
 
 import { kindOf, partyLabel, type PartyRole, type PartyType } from "../account/party/party-kinds";
-
-// the types on top: a party with several shows under each, "none" those with none
-const LIST_TYPES = [
-  "customer",
-  "supplier",
-  "employee",
-  "landlord",
-  "lender",
-  "agent",
-  "none",
-] as const;
-type ListType = (typeof LIST_TYPES)[number];
 import { PartySheet } from "../account/party/party-sheet";
-import { chip } from "../product/row-styles";
+import { EditPartyPopup, editKindOf } from "./edit-party-popup";
+import { BankAccountsGroup } from "./bank-accounts-group";
+import { GROUP_CARD, GroupHead } from "./group-parts";
+import { LandlordEditPopup } from "./landlord-edit-popup";
+import { LenderGroup } from "./lender-group";
+import { NewPartyPopup, type NewRole } from "./new-party-popup";
+import { PartyInsights, PIE_TYPES, type PieType, pieTypeOf, usePieName } from "./party-insights";
+import { PartyTile } from "./party-tile";
 
-// a dropdown filter on the chestnut page: the trigger shows the current choice
-function Filter<T extends string | null>({
-  label,
-  current,
-  options,
-  picked,
-  onPick,
-}: {
-  label: string;
-  current: string;
-  options: { id: T; name: string }[];
-  picked: T;
-  onPick: (id: T) => void;
-}) {
-  return (
-    <Menu
-      label={label}
-      surface="chestnut"
-      align="left"
-      boxed
-      triggerClassName={cn(FILTER_TRIGGER, FILTER_CONTROL)}
-      trigger={
-        <>
-          <span className="truncate">{current}</span>
-          <ChevronDown className="size-4 shrink-0" aria-hidden />
-        </>
-      }
-    >
-      {(close) =>
-        options.map((o) => (
-          <MenuItem
-            key={o.id ?? "all"}
-            selected={picked === o.id}
-            onClick={() => {
-              onPick(o.id);
-              close();
-            }}
-          >
-            <span className="truncate">{o.name}</span>
-          </MenuItem>
-        ))
-      }
-    </Menu>
-  );
-}
+// the Type filter: customer and supplier each take in a customer | supplier too; lender takes in banks and NBFCs;
+// borrower is anyone we gave a loan; bank is our bank accounts; others is no type (or a transporter)
+const LIST_TYPES = ["customer", "supplier", "agent", "employee", "landlord", "lender", "borrower", "bank", "none"] as const;
+type ListType = (typeof LIST_TYPES)[number];
 
-// /entities/parties, admin only: where parties are added, edited and made inactive (Accounts only shows their ledgers).
-// + Add party, then a search over short name, name and phone with type and place filters and Show inactive (all
-// staying under the header), then a row per party: short name and type, full name, phone and city; tapping a row
-// edits it, its ⋯ menu also marks it inactive or active
+type Row = { types: readonly PartyRole[]; borrower: boolean };
+
+// whether a party is of the picked type
+const isOfType = (p: Row, type: ListType) =>
+  type === "bank" ? false : type === "borrower" ? p.borrower : type === "none" ? p.types.length === 0 : p.types.includes(type);
+
+// Entities (/entities/parties), admin only: everyone and every account the business deals with, added, edited and made
+// inactive here (Accounts only shows their ledgers). The head (as Stock's): a pie of how many there are of each type;
+// then the list bar under the header (how many; type, Show inactive and a search); then a group per type, as
+// Products' categories: parties, the lenders (people, banks and NBFCs under sub-headings) and our bank accounts, + Add
+// beside the headings that have one; tapping a tile edits it
 export function PartiesManager() {
-  const tc = useTranslations("common");
   const t = useTranslations("parties");
-  const tf = useTranslations("accounts.party.form");
+  const pieName = usePieName();
+  const local = useLocalLetters();
   const { setActive, refreshAccounts } = usePartyActions();
 
-  // a type picked from the chips on top (a party with several shows under each), or every party
+  // the filters and the search
   const [type, setType] = useState<ListType | null>(null);
-  const [city, setCity] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
-  const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
-  // the sheet: a new party, or the one being edited
-  const [open, setOpen] = useState<{ id: string | "new"; type: PartyType } | null>(null);
+  // the party being edited: in the edit popup (`kind`), or else in the sheet
+  const [open, setOpen] = useState<{ id: string; type: PartyType; kind: ReturnType<typeof editKindOf> } | null>(null);
+  // + Add employee's or + Add agent's popup, while open
+  const [adding, setAdding] = useState<NewRole | null>(null);
 
-  // search once typing pauses
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(typed.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [typed]);
+  const list = useParties({ includeInactive: showInactive });
+  const banks = useBanks(showInactive);
+  const lenders = useLenders(showInactive);
+  const all = list.parties ?? [];
+  const loading = list.loading || banks.loading || lenders.loading;
+  const loadFailed = list.loadFailed || banks.loadFailed || lenders.loadFailed;
 
-  const router = useRouter();
-  const list = useParties({ type: type ?? undefined, includeInactive: showInactive, search });
-  const cities = [
-    ...new Set((list.parties ?? []).map((p) => p.city).filter((c): c is string => !!c)),
-  ].sort((a, b) => a.localeCompare(b));
-  const shown = (list.parties ?? []).filter((p) => city === null || p.city === city);
+  // the search narrows the pie and the count too; the type only narrows the rows and the count
+  const query = search.trim().toLowerCase();
+  const narrowed = all.filter(
+    (p) =>
+      query === "" ||
+      [p.name, local(p.name), p.shortName, p.phone, p.city].some((v) => v?.toLowerCase().includes(query)),
+  );
+  // the banks and NBFCs (by name or branch) and our bank accounts (by bank, branch, IFSC, number or UPI ID) the search
+  // leaves
+  const lendersFound = (lenders.lenders ?? []).filter((l) =>
+    [l.name, l.branch ?? ""].some((v) => v.toLowerCase().includes(query)),
+  );
+  const banksFound = banks.banks.filter((b) =>
+    [b.bankName, b.branchName, b.ifscCode ?? "", b.accountNumber, ...b.upiIds.map((u) => u.upiId)].some((v) =>
+      v.toLowerCase().includes(query),
+    ),
+  );
+  const counts = Object.fromEntries(
+    PIE_TYPES.map((k) => [
+      k,
+      k === "bank"
+        ? banksFound.length
+        : narrowed.filter((p) => pieTypeOf(p) === k).length + (k === "lender" ? lendersFound.length : 0),
+    ]),
+  ) as Record<PieType, number>;
+  const shown = narrowed.filter((p) => type === null || isOfType(p, type));
+  const lendersShown = type === null || type === "lender" ? lendersFound : [];
+  const banksShown = type === null || type === "bank" ? banksFound : [];
+  // a group per type in the pie's order (each party in one: the slice it falls in), empty ones left out; a group with a
+  // + Add (Agent, Employee, Bank accounts) stays with nobody in it unless the type filter or the
+  // search leaves it out
+  const addable = (k: PieType) => ["agent", "employee", "bank"].includes(k);
+  const byType = PIE_TYPES.map((k) => ({
+    type: k,
+    name: pieName(k),
+    parties: shown.filter((p) => pieTypeOf(p) === k),
+    others: k === "lender" ? lendersShown.length : k === "bank" ? banksShown.length : 0,
+  })).filter(
+    (g) => g.parties.length + g.others > 0 || (addable(g.type) && query === "" && (type === null || type === g.type)),
+  );
+  // + Add beside a heading: an employee's or an agent's popup
+  const addOf = (k: PieType) =>
+    k === "employee" || k === "agent"
+      ? { label: t(k === "employee" ? "addEmployee" : "addAgent"), onClick: () => setAdding(k as NewRole) }
+      : undefined;
 
-  // a party tapped: its form; a landlord is changed in Entities → Landlords
-  const edit = (p: { id: string; types: PartyRole[] }) =>
+  // a landlord being edited, in its own popup
+  const [landlordOpen, setLandlordOpen] = useState<string | null>(null);
+  // a party tapped: its form (a customer's, supplier's, employee's or agent's is the edit popup; a landlord's its own)
+  const edit = (p: { id: string; types: PartyRole[]; borrower: boolean }) =>
     p.types.includes("landlord")
-      ? router.push("/entities/landlords")
-      : setOpen({ id: p.id, type: kindOf(p.types) });
+      ? setLandlordOpen(p.id)
+      : setOpen({ id: p.id, type: kindOf(p.types), kind: editKindOf(p.types, p.borrower) });
+  const popupKind = open?.kind ?? null;
 
   // mark a party inactive (only with nothing owed either way and no pending orders) or active again
   async function toggleActive(id: string, shortName: string, makeActive: boolean) {
@@ -137,172 +140,81 @@ export function PartiesManager() {
   }
 
   return (
-    <main className={`${PAGE} pb-16`}>
+    <main className={`${PAGE} pb-16 flex flex-col gap-3`}>
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* the types as tabs, as Dues has them (a party with several shows under each), under the header */}
-      <PageTabs
-        label={t("type")}
-        tabs={([null, ...LIST_TYPES] as const).map((r) => ({
-          key: r ?? "all",
-          label: r ? tf(`types.${r}`) : t("allTypes"),
-          current: type === r,
-          onPick: () => setType(r),
-        }))}
+      {/* the head on an ivory card, as Stock's: the pie on the left, + Add employee and + Add agent on the right (under it on a phone) */}
+      <PageHead
+        insights={!loadFailed && <PartyInsights counts={counts} loading={loading} />}
       />
 
-      {/* the search and the filters, under the tabs while the list scrolls */}
-      <div className={`mt-3 ${FILTER_STACK}`}>
-        {/* as a head's header on the account pages: the name and how many there are on the left, the filters and the
-            search on the right (each its own row on a phone) */}
-        <div className={FILTER_ROW}>
-          <h2 className="shrink-0 font-heading text-2xl font-bold">
-            {type ? tf(`types.${type}`) : t("allTypes")}
-          </h2>
-          <span className="tabular ml-1 shrink-0 rounded-control bg-ivory px-2.5 py-0.5 font-heading text-lg font-bold text-chestnut">
-            {shown.length}
-          </span>
-          <span className="basis-full sm:hidden" aria-hidden />
-          <span className="hidden flex-1 sm:block" aria-hidden />
-          {/* the filters, then the search at the right end */}
-          <Filter
-            label={t("place")}
-            current={city ?? t("allPlaces")}
-            options={[
-              { id: null, name: t("allPlaces") },
-              ...cities.map((c) => ({ id: c, name: c })),
-            ]}
-            picked={city}
-            onPick={setCity}
-          />
-          <button
-            type="button"
-            aria-pressed={showInactive}
-            onClick={() => setShowInactive((v) => !v)}
-            className={cn(chip(showInactive), FILTER_CONTROL)}
-          >
-            {t("showInactive")}
-          </button>
-          <label className="flex min-h-12 w-full min-w-0 items-center gap-2 rounded-control border border-ivory/40 px-3 focus-within:border-ivory sm:w-56">
-            <Search className="size-4 shrink-0 text-ivory/70" aria-hidden />
-            <span className="sr-only">{t("search")}</span>
-            <input
-              type="search"
-              value={typed}
-              maxLength={150}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={t("search")}
-              className="min-w-0 flex-1 bg-transparent text-base text-ivory outline-none placeholder:text-ivory/60"
+      {/* how many parties are listed, then the filters (type, Show inactive) and the search */}
+      <ListBar
+        count={loading ? null : shown.length + lendersShown.length + banksShown.length}
+        countLabel={t("countLabel")}
+        filters={
+          <>
+            <FilterPick
+              label={t("type")}
+              allLabel={t("allTypes")}
+              value={type}
+              options={LIST_TYPES.map((r) => ({ key: r, label: pieName(r) }))}
+              onPick={setType}
             />
-            {typed && <ClearButton onClear={() => setTyped("")} label={tc("clearSearch")} />}
-          </label>
-        </div>
-        {/* + Add under the search and filters, at the right end (full width on a phone) */}
-        <div className={cn(FILTER_ROW, "sm:justify-end")}>
-          <button
-            type="button"
-            onClick={() => setOpen({ id: "new", type: "none" })}
-            className={cn(ADD_BUTTON, "shrink-0")}
-          >
-            <Plus className="size-5" aria-hidden /> {t("add")}
-          </button>
-        </div>
-      </div>
+            <FilterToggle label={t("showInactive")} on={showInactive} onFlip={setShowInactive} />
+          </>
+        }
+        search={{ label: t("search"), value: search, onChange: setSearch, maxLength: 150 }}
+      />
 
       {/* the parties */}
-      {list.loading ? (
+      {loading ? (
         <p className="mt-16 flex items-center justify-center gap-2 text-ivory/70">
           <Spinner /> {t("loading")}
         </p>
-      ) : list.loadFailed ? (
+      ) : loadFailed ? (
         <p role="alert" className="mt-16 flex items-center justify-center gap-2">
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
-      ) : shown.length === 0 ? (
+      ) : byType.length === 0 ? (
         <p className="mt-16 text-center text-ivory/70">
-          {search || city || type ? t("noMatch") : t("empty")}
+          {all.length > 0 ? t("noMatch") : t("empty")}
         </p>
       ) : (
-        <ul className="mt-4 grid gap-3 lg:grid-cols-2">
-          {shown.map((p) => (
-            <li
-              key={p.id}
-              className={cn(
-                "flex items-center gap-2 rounded-control border p-2 pl-4",
-                p.isActive
-                  ? "on-ivory border-ivory bg-ivory text-chestnut"
-                  : "border-dashed border-ivory/60 text-ivory",
-              )}
-            >
-              {/* the party: tap to edit */}
-              <button
-                type="button"
-                onClick={() => edit(p)}
-                className="min-w-0 flex-1 py-1.5 text-left"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="truncate font-heading text-xl font-bold leading-7">
-                    {partyLabel(p)}
-                  </span>
-                  {/* every type it has (or none) */}
-                  {(p.types.length ? p.types : (["none"] as const)).map((r) => (
-                    <span
-                      key={r}
-                      className="shrink-0 rounded-control border border-current/40 px-2 py-0.5 text-xs"
-                    >
-                      {tf(`types.${r}`)}
-                    </span>
-                  ))}
-                  {!p.isActive && (
-                    <span className="shrink-0 rounded-control border border-current px-2 py-0.5 text-xs">
-                      {t("inactive")}
-                    </span>
-                  )}
-                </span>
-                {p.shortName && (
-                  <span className="block truncate text-sm" title={p.name}>
-                    {p.name}
-                  </span>
+        // a section per type, as Products' categories: its name stuck under the filters while its tiles scroll, then
+        // its tiles on their own ivory card
+        <div className="flex flex-col gap-3">
+          {byType.map((g) =>
+            g.type === "lender" ? (
+              <LenderGroup key={g.type} people={g.parties} lenders={lendersShown} onEditPerson={edit} />
+            ) : g.type === "bank" ? (
+              <BankAccountsGroup key={g.type} banks={banksShown} />
+            ) : (
+              <section key={g.type} aria-label={g.name}>
+                <GroupHead name={g.name} add={addOf(g.type)} />
+                {g.parties.length > 0 && (
+                  <ul className={GROUP_CARD}>
+                    {g.parties.map((p) => (
+                      <PartyTile key={p.id} p={p} onEdit={() => edit(p)} />
+                    ))}
+                  </ul>
                 )}
-                {/* their phone and town, each with its icon */}
-                <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs opacity-70">
-                  {p.phone && (
-                    <span className="tabular flex items-center gap-1">
-                      <Phone className="size-3.5" aria-hidden /> +91 {p.phone}
-                    </span>
-                  )}
-                  {p.city && (
-                    <span className="flex min-w-0 items-center gap-1">
-                      <MapPin className="size-3.5 shrink-0" aria-hidden />
-                      <span className="truncate">{p.city}</span>
-                    </span>
-                  )}
-                  {!p.phone && !p.city && "—"}
-                </span>
-              </button>
-
-              {/* the pen: their details, where they can be made inactive (or active again) too */}
-              <button
-                type="button"
-                onClick={() => edit(p)}
-                aria-label={t("edit")}
-                className={`${ICON_BUTTON} size-11`}
-              >
-                <Pencil className="size-4" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
+              </section>
+            ),
+          )}
+        </div>
       )}
 
+      <NewPartyPopup role={adding} open={adding !== null} onClose={() => setAdding(null)} />
+      {/* a customer's, supplier's, employee's or agent's edit popup; every other type still edits in the sheet */}
+      <LandlordEditPopup landlordId={landlordOpen} onClose={() => setLandlordOpen(null)} />
+      <EditPartyPopup partyId={popupKind ? open!.id : null} kind={popupKind ?? "customer"} onClose={() => setOpen(null)} />
       <PartySheet
-        partyId={open?.id ?? null}
+        partyId={open && !popupKind ? open.id : null}
         type={open?.type ?? "customer"}
-        // a new one starts with the type picked on top (a landlord is added in Landlords)
-        startTypes={type && type !== "none" && type !== "landlord" ? [type] : []}
         onClose={() => setOpen(null)}
         active={
-          open && open.id !== "new"
+          open
             ? (() => {
                 // gone from the list (inactive ones hidden): it was made inactive
                 const p = (list.parties ?? []).find((x) => x.id === open.id);

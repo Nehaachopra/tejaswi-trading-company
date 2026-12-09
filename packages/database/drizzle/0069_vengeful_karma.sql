@@ -1,0 +1,1 @@
+ALTER TABLE "parties" ADD COLUMN "commission_percent" numeric(5, 2);

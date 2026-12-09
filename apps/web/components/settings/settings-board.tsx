@@ -8,6 +8,8 @@ import { Switch } from "~/components/ui/switch";
 import { useSettingsBoard } from "~/providers/settings";
 import { Hint } from "~/components/ui/hint";
 
+import { BusinessAddressCard } from "./business-address-card";
+
 // a financial year as shown: its hyphen doesn't break, so "2026-27" stays on one line
 const shown = (year: string) => year.replace("-", "‑");
 
@@ -18,7 +20,7 @@ const yearBefore = (year: string) => {
 };
 
 // the website's settings: which TDS this financial year has, from last year's turnover (above ₹1 crore: rent,
-// transport, labour and brokerage; above ₹10 crore: suppliers too, section 194Q)
+// transport, labour and brokerage; above ₹10 crore: suppliers too, section 194Q), then the business address
 export function SettingsBoard() {
   const t = useTranslations("settings");
   // a toggle flips at once and is put back if the save fails; the server answers with both (one may move the other)
@@ -70,6 +72,9 @@ export function SettingsBoard() {
           )}
         </section>
       )}
+
+      {/* the business address: a cash sale's, a new godown's and a new employee's start from it */}
+      <BusinessAddressCard />
     </main>
   );
 }

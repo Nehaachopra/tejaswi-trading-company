@@ -13,9 +13,12 @@ export const companyModel = z.object({
   jurisdiction: z.string(),
 });
 
-// where we do business, as an address's parts: a cash sale goes here unless changed
+// where we do business, as an address's parts: a cash sale goes here unless changed, a new godown and a new employee
+// start from it
 export const placeOfBusinessModel = z.object({
   addressLine1: z.string(),
+  // (saved before it was asked: none)
+  addressLine2: z.string().default(""),
   landmark: z.string(),
   city: z.string(),
   district: z.string(),
@@ -62,5 +65,20 @@ export const setTds194qInputModel = z.object({ on: z.boolean() });
 export type SetTds194qInputModel = z.infer<typeof setTds194qInputModel>;
 
 export const setTaxAuditInputModel = z.object({ on: z.boolean() });
+
+// the business address as Settings saves it: town, district, state and a 6-digit PIN needed; the lines and landmark
+// within an address's lengths
+export const setPlaceOfBusinessInputModel = z.object({
+  addressLine1: z.string().trim().max(200),
+  addressLine2: z.string().trim().max(200),
+  landmark: z.string().trim().max(150),
+  city: z.string().trim().min(1).max(100),
+  district: z.string().trim().min(1).max(100),
+  state: z.string().trim().min(1).max(100),
+  stateCode: z.string().regex(/^\d{2}$/),
+  postalCode: z.string().regex(/^\d{6}$/),
+});
+
+export type SetPlaceOfBusinessInputModel = z.infer<typeof setPlaceOfBusinessInputModel>;
 
 export type SetTaxAuditInputModel = z.infer<typeof setTaxAuditInputModel>;
