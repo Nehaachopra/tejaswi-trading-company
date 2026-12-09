@@ -78,7 +78,7 @@ export function BanksBoard() {
             <>
               {t("emptyView")}{" "}
               <Link
-                href="/entities/parties"
+                href="/entities"
                 className="font-semibold text-ivory underline underline-offset-4"
               >
                 {t("addFirst")}

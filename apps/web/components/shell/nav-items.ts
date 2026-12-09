@@ -90,7 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
   // the people and accounts the business deals with, all on one page, added and edited there (Accounts shows their
   // ledgers)
   {
-    href: "/entities/parties",
+    href: "/entities",
     label: "entities",
     icon: Users,
     adminOnly: true,

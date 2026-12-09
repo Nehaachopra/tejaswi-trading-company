@@ -35,7 +35,7 @@ type Row = { types: readonly PartyRole[]; borrower: boolean };
 const isOfType = (p: Row, type: ListType) =>
   type === "bank" ? false : type === "borrower" ? p.borrower : type === "none" ? p.types.length === 0 : p.types.includes(type);
 
-// Entities (/entities/parties), admin only: everyone and every account the business deals with, added, edited and made
+// Entities (/entities), admin only: everyone and every account the business deals with, added, edited and made
 // inactive here (Accounts only shows their ledgers). The head (as Stock's): a pie of how many there are of each type;
 // then the list bar under the header (how many; type, Show inactive and a search); then a group per type, as
 // Products' categories: parties, the lenders (people, banks and NBFCs under sub-headings) and our bank accounts, + Add
