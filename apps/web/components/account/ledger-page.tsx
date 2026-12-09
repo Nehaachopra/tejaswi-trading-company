@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { PAGE } from "~/components/ui/page-styles";
+import { PageHead } from "~/components/ui/page-head";
+import { HEAD_TAG, PAGE } from "~/components/ui/page-styles";
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
@@ -13,14 +14,18 @@ import { useLedger, useLedgerActions } from "~/providers/accounts";
 
 import { useLedgerName } from "./ledger-name";
 import { LedgerSheet, type LedgerSheetFor } from "./ledger-sheet";
-import { LedgerStatement } from "./ledger-statement";
+import { usualSide } from "./balance";
+import { BalanceTrend } from "./balance-trend";
+import { LedgerSection } from "./ledger-section";
 
-// /account/ledgers/[id], admin only: one ledger's statement, under its name and today's balance
+// /account/ledgers/[id], admin only, as a party's page: the head (name, month-end balance line, the ⋯ menu of a ledger the
+// admin added), then the list bar (Transactions, Month, search) and its ledger
 export function LedgerPage({ ledgerId }: { ledgerId: string }) {
   const t = useTranslations("accounts.overview");
   const { ledger, loading } = useLedger(ledgerId);
   const nameOf = useLedgerName();
   const tm = useTranslations("accounts.ledgerMenu");
+  const tp = useTranslations("accounts.party");
   const { setActive, refreshAccounts } = useLedgerActions();
   const [sheet, setSheet] = useState<LedgerSheetFor | null>(null);
 
@@ -45,8 +50,7 @@ export function LedgerPage({ ledgerId }: { ledgerId: string }) {
   }
 
   return (
-    // little room below: the statement fills the screen and scrolls inside itself
-    <main className={`${PAGE} pb-6`}>
+    <main className={`${PAGE} pb-16`}>
       {/* back to the ledger's head */}
       <Link
         href={ledger ? `/account/${ledger.head}` : "/account"}
@@ -65,16 +69,14 @@ export function LedgerPage({ ledgerId }: { ledgerId: string }) {
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
       ) : (
-        <div className="mt-2">
-          <h1 className="sr-only">{nameOf(ledger)}</h1>
-          <LedgerStatement
-            ledgerId={ledgerId}
+        <div className="mt-1 flex flex-col gap-3">
+          {/* the head, as a party's page: its name (with Inactive), its balance at each month end as a line; a ledger the
+              admin added keeps its ⋯ menu (rename, make inactive) on the right */}
+          <PageHead
             name={nameOf(ledger)}
-            head={ledger.head}
-            balance={ledger.balance}
-            // a ledger the admin added can be renamed or made inactive; its opening balance, like every other, is set
-            // on the Opening balances page
-            menu={
+            tags={!ledger.isActive && <span className={HEAD_TAG}>{tp("inactive")}</span>}
+            insights={<BalanceTrend ledgerId={ledger.id} usual={usualSide(ledger.head)} />}
+            actions={
               ledger.custom && (
                 <Menu
                   plain
@@ -129,6 +131,9 @@ export function LedgerPage({ ledgerId }: { ledgerId: string }) {
               )
             }
           />
+
+          {/* the list bar, then its ledger */}
+          <LedgerSection ledgerId={ledger.id} name={nameOf(ledger)} head={ledger.head} balance={ledger.balance} />
           <LedgerSheet open={sheet} onClose={() => setSheet(null)} />
         </div>
       )}
