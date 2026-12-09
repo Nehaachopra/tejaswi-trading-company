@@ -28,7 +28,8 @@ function slice(a: number, b: number) {
   return `M50 50 L${point(a)} A48 48 0 ${b - a > 0.5 ? 1 : 0} 1 ${point(b)} Z`;
 }
 
-export type PiePart = { key: string; name: string; quantity: number };
+// colour: a part's own hue (Dues' overdue red), else one by its key
+export type PiePart = { key: string; name: string; quantity: number; colour?: string };
 
 // a pie with its legend on the right (a swatch, the name, the quantity and its share, largest first, then Total), for
 // an insights card (the Categories page's, by category; the Stock page's, by godown). A part keeps its hue by its key
@@ -40,6 +41,8 @@ export function PieLegend({
   emptyText,
   otherLabel,
   totalLabel,
+  keepEmpty = false,
+  prefix = "",
 }: {
   parts: PiePart[];
   loading: boolean;
@@ -47,16 +50,20 @@ export function PieLegend({
   emptyText: string;
   otherLabel: string;
   totalLabel: string;
+  // parts at 0 stay in the legend (Dues' Almost due), with no slice
+  keepEmpty?: boolean;
+  // before each number (₹ on a party's dues)
+  prefix?: string;
 }) {
   const [lit, setLit] = useState<string | null>(null);
 
   // hues by key (a to z); the ninth part on goes into Other
-  const named = parts.filter((p) => p.quantity > 0);
+  const named = parts.filter((p) => keepEmpty || p.quantity > 0);
   const byKey = named.map((p) => p.key).sort();
   const own = new Set(byKey.length > HUES.length ? byKey.slice(0, HUES.length - 1) : byKey);
   const rows = named
     .filter((p) => own.has(p.key))
-    .map((p) => ({ ...p, colour: HUES[byKey.indexOf(p.key)]! }))
+    .map((p) => ({ ...p, colour: p.colour ?? HUES[byKey.indexOf(p.key)]! }))
     .sort((a, b) => b.quantity - a.quantity);
   const rest = named.filter((p) => !own.has(p.key)).reduce((s, p) => s + p.quantity, 0);
   if (rest > 0) rows.push({ key: "__other", name: otherLabel, quantity: rest, colour: OTHER });
@@ -64,7 +71,7 @@ export function PieLegend({
 
   // where each slice starts and ends
   let at = 0;
-  const slices = rows.map((r) => {
+  const slices = rows.filter((r) => r.quantity > 0).map((r) => {
     const from = at;
     at += r.quantity / total;
     return { ...r, from, to: at };
@@ -125,7 +132,7 @@ export function PieLegend({
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1 font-medium truncate">{r.name}</span>
-                <span className="tabular font-semibold">{indian(r.quantity)}</span>
+                <span className="tabular font-semibold">{prefix}{indian(r.quantity)}</span>
                 <span className="tabular w-10 text-right text-xs text-chestnut/70">
                   {Math.round((r.quantity / total) * 100)}%
                 </span>
@@ -136,7 +143,7 @@ export function PieLegend({
           <p className="flex shrink-0 items-center gap-2 border-t border-chestnut/15 px-1.5 pt-1.5 font-semibold">
             <span className="size-3 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">{totalLabel}</span>
-            <span className="tabular">{indian(total)}</span>
+            <span className="tabular">{prefix}{indian(total)}</span>
             <span className="tabular w-10 text-right text-xs font-normal text-chestnut/70">
               100%
             </span>

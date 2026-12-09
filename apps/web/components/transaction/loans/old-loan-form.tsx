@@ -49,8 +49,9 @@ const input = (bad: boolean) =>
 // a loan from before the app, added in the payment or receipt that settles it, over two stages. One we took: on Paid
 // to, the kind of lender, then who (a party for an individual, a lender with its loan account for a bank or NBFC); one
 // we gave (`given`) is always to a party. Then on Loan terms: how much, when, and its terms; that stage's Next adds it.
-// The form's state lives with the payment or receipt, so it stays while the stages change
-export function useOldLoan(given: boolean) {
+// The form's state lives with the payment or receipt, so it stays while the stages change. The Dues page's + Old due
+// uses it too, for any kind: `plain` is a debtor's or creditor's due (a party, how much, billed on, due by; no terms)
+export function useOldLoan(given: boolean, plain: "debtor" | "creditor" | null = null) {
   const { add, refreshAfterOld } = useAddOldDue();
   const [who, setWho] = useState<LedgerChoice>(null);
   const [newParty, setNewParty] = useState<PartyDraft>(() => emptyParty());
@@ -58,13 +59,14 @@ export function useOldLoan(given: boolean) {
   // when it was taken or given: picked, never filled in
   const [dated, setDated] = useState("");
   // a loan we gave is always to a person
-  const [lender, setLender] = useState<Lender | null>(given ? "individual" : null);
+  const [lender, setLender] = useState<Lender | null>(given || plain ? "individual" : null);
   const [bankLender, setBankLender] = useState<LenderDraft>(emptyLender);
   const [terms, setTerms] = useState<LoanDraft>(emptyLoan);
   const [dueOn, setDueOn] = useState("");
   // a bank's or NBFC's loan we took: paid back with interest and repayments, or a number of EMIs (its EMI amount kept
   // with the lender, as the lender's loan has it)
-  const [repayment, setRepayment] = useState<"interest" | "emi">("interest");
+  // (none picked until tapped: never chosen for the user)
+  const [repayment, setRepayment] = useState<"interest" | "emi" | null>(null);
   const [emiCount, setEmiCount] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -84,9 +86,13 @@ export function useOldLoan(given: boolean) {
   const termsDone =
     value > 0 &&
     dated !== "" &&
-    (emiLoan
-      ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
-      : !Object.values(loanProblems(terms)).some(Boolean) && !dueBad);
+    (plain
+      ? !dueBad
+      : bank !== null && !given && repayment === null
+        ? false
+        : emiLoan
+        ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
+        : !Object.values(loanProblems(terms)).some(Boolean) && !dueBad);
 
   // what comes under the source (who, a lender, the amount and terms): cleared when the source changes
   const resetBelow = () => {
@@ -97,7 +103,7 @@ export function useOldLoan(given: boolean) {
     setDated("");
     setTerms(emptyLoan());
     setDueOn("");
-    setRepayment("interest");
+    setRepayment(null);
     setEmiCount("");
     setFailed(null);
   };
@@ -107,11 +113,11 @@ export function useOldLoan(given: boolean) {
     setNewParty(emptyParty());
     setAmount("");
     setDated("");
-    setLender(given ? "individual" : null);
+    setLender(given || plain ? "individual" : null);
     setBankLender(emptyLender());
     setTerms(emptyLoan());
     setDueOn("");
-    setRepayment("interest");
+    setRepayment(null);
     setEmiCount("");
     setFailed(null);
   };
@@ -122,18 +128,20 @@ export function useOldLoan(given: boolean) {
     if (!whoDone || !termsDone || add.isPending) return null;
     try {
       const due = await add.mutateAsync({
-        kind: given ? "loanGiven" : "loanTaken",
+        kind: plain ?? (given ? "loanGiven" : "loanTaken"),
         partyLedgerId: !bank && who?.kind === "ledger" ? who.ledger.id : null,
         newParty: !bank && who?.kind === "party" ? partyInput(newParty) : null,
         // (its EMI only on an EMI loan)
         lender: bank ? { ...lenderInput(bankLender, bank), emiAmount: emiLoan ? Number(bankLender.emi) : null } : null,
         amount: value,
         dated,
-        // an EMI loan: its EMIs, no rate or due date
-        ...(emiLoan
-          ? { dueOn: null, interestRate: null, frequency: null, emiCount: Number(emiCount) }
-          : { dueOn: dueOn || null, ...loanInput(terms), emiCount: null }),
-        lenderType: given ? null : lender,
+        // a debtor's or creditor's: no terms; an EMI loan: its EMIs, no rate or due date
+        ...(plain
+          ? { dueOn: dueOn || null, interestRate: null, frequency: null, emiCount: null }
+          : emiLoan
+            ? { dueOn: null, interestRate: null, frequency: null, emiCount: Number(emiCount) }
+            : { dueOn: dueOn || null, ...loanInput(terms), emiCount: null }),
+        lenderType: given || plain ? null : lender,
         remarks: "",
       });
       await refreshAfterOld();
@@ -146,6 +154,7 @@ export function useOldLoan(given: boolean) {
 
   return {
     given,
+    plain,
     who,
     setWho,
     newParty,
@@ -182,14 +191,22 @@ export function useOldLoan(given: boolean) {
 }
 export type OldLoan = ReturnType<typeof useOldLoan>;
 
-// Paid to's part: "Old loan" with Change (back to the open loans) on top, the source (an accordion), then who
+// Paid to's part: "Old loan" with Change (back to the open loans) on top (none without `onChange`, as the Dues page's
+// popup), the source (an accordion), then who
 export function OldLoanWho({
   loan,
   tried,
   newPartyDetails,
   onChange,
   markTried,
+  oneColumn = false,
+  keepUntilSaved = false,
 }: {
+  // the party search's matches in one column (the Dues page's popup)
+  oneColumn?: boolean;
+  // nothing new is added on its own (the Dues page's popup): a new individual or bank/NBFC lender has no Save of its
+  // own, and goes in with the old due when it's saved
+  keepUntilSaved?: boolean;
   loan: OldLoan;
   tried: boolean;
   // the form's own way of taking someone new, so it works the same here
@@ -199,8 +216,8 @@ export function OldLoanWho({
     match: Pickable | null,
     pickMatch: (m: Pickable) => void,
   ) => React.ReactNode;
-  // Change on "Old loan": back to the open loans
-  onChange: () => void;
+  // Change on "Old loan": back to the open loans (none: no "Old loan" card)
+  onChange?: () => void;
   // the form's red marks turned on (a new individual's Save)
   markTried: () => void;
 }) {
@@ -208,6 +225,7 @@ export function OldLoanWho({
   const tl = useTranslations("transactions.loan");
   const {
     given,
+    plain,
     lender,
     setLender,
     resetBelow,
@@ -226,12 +244,14 @@ export function OldLoanWho({
   return (
     <div className="flex flex-col gap-4">
       {/* as a new party: "Old loan" on top, Change goes back to the open loans */}
-      <PickedCard oneLine onChange={onChange}>
-        <span className="min-w-0 flex-1 truncate font-semibold">{t("oldLoan")}</span>
-      </PickedCard>
+      {onChange && (
+        <PickedCard oneLine onChange={onChange}>
+          <span className="min-w-0 flex-1 truncate font-semibold">{t("oldLoan")}</span>
+        </PickedCard>
+      )}
       {/* first, for a loan we took, the kind of lender as buttons (as a loan received's Received from): it decides the
           TDS, and the rest of the form follows it */}
-      {!given && (
+      {!given && !plain && (
         <div role="radiogroup" aria-label={tl("lender")} className="flex flex-wrap gap-2">
           {LENDERS.map((l) => (
             <button
@@ -270,13 +290,14 @@ export function OldLoanWho({
           draft={bankLender}
           onChange={(patch) => setBankLender((d) => ({ ...d, ...patch }))}
           tried={tried}
-          stepwise
+          stepwise={!keepUntilSaved}
+          oneColumn={oneColumn}
         />
       )}
 
       {/* an individual we took it from: as a loan received's, the search (Edit on the one picked), someone new with
           Cancel and Save */}
-      {!given && lender === "individual" && (
+      {!given && !plain && !keepUntilSaved && lender === "individual" && (
         <>
           <LedgerSearch
             purpose="receipt"
@@ -289,6 +310,7 @@ export function OldLoanWho({
             }}
             canAdd
             addParty
+            oneColumn={oneColumn}
             onEdit={who?.kind === "ledger" && who.ledger.party ? () => setEditingWho((on) => !on) : undefined}
             placeholder={t("hints.from")}
           />
@@ -316,19 +338,20 @@ export function OldLoanWho({
         </>
       )}
 
-      {/* a loan we gave: an existing party or someone new */}
-      {given && (
+      {/* a loan we gave (or a debtor's or creditor's due): an existing party or someone new */}
+      {(given || plain || (keepUntilSaved && lender === "individual")) && (
         // as a new supplier's Paid to: the search, then "New party" with Change over their details
         <PartySearchView
           search={{
             purpose: "receipt",
-            receiptKind: "customer",
+            receiptKind: given || plain ? "customer" : "loanTaken",
             value: who,
             onChange: (c) => {
               setWho(c);
               if (c?.kind === "party") setNewParty(emptyParty());
             },
             canAdd: true,
+            oneColumn,
             placeholder: t("hints.from"),
           }}
           newPartyCard={who?.kind === "party"}
@@ -346,8 +369,9 @@ export function OldLoanWho({
 }
 
 // Loan terms' part: how much and when, the rate and how often, the due date (a bank's last EMI); its Next adds it
-export function OldLoanTerms({ loan, tried }: { loan: OldLoan; tried: boolean }) {
-  return <TermsParts loan={loan} tried={tried} />;
+// (`oneColumn`: one field to a row, the Dues page's popup)
+export function OldLoanTerms({ loan, tried, oneColumn = false }: { loan: OldLoan; tried: boolean; oneColumn?: boolean }) {
+  return <TermsParts loan={loan} tried={tried} oneColumn={oneColumn} />;
 }
 
 // a heading inside the card, as the card's own
@@ -356,11 +380,14 @@ const HEADING = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
 // an old loan, as a loan received's Loan terms: how much is left and when it was taken (or given); then a bank's or NBFC's
 // says how it's paid back (Loan type: interest and repayments, or EMIs) over a Loan terms heading; then its interest (the rate, how often, Due back by) or its EMIs (the EMI, how many). Every box has its button beside it (a
 // mic, or the app's calendar); its Next adds it
-function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
+function TermsParts({ loan, tried, oneColumn }: { loan: OldLoan; tried: boolean; oneColumn: boolean }) {
+  // two fields to a row on a wide screen, or one to a row
+  const twoUp = oneColumn ? "" : "sm:grid-cols-2";
   const t = useTranslations("transactions.chat");
   const tr = useTranslations("transactions.receipt.form");
   const {
     given,
+    plain,
     bank,
     amount,
     setAmount,
@@ -399,7 +426,7 @@ function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
   return (
     <div className="flex flex-col gap-4">
       {/* how much is left on it, and when it was taken */}
-      <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+      <div className={cn("grid items-start gap-x-6 gap-y-3", twoUp)}>
         <label className={fieldRow}>
           <span>
             {t("q.amount")}
@@ -423,7 +450,7 @@ function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
         </label>
         <label className={fieldRow}>
           <span>
-            {t(given ? "oldLoanGiven" : "oldLoanTaken")}
+            {t(plain ? "oldDueBilled" : given ? "oldLoanGiven" : "oldLoanTaken")}
             <RequiredMark />
           </span>
           <DateInput
@@ -432,7 +459,7 @@ function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
             onChange={setDated}
             calendar
             calendarBeside
-            calendarLabel={t(given ? "oldLoanGiven" : "oldLoanTaken")}
+            calendarLabel={t(plain ? "oldDueBilled" : given ? "oldLoanGiven" : "oldLoanTaken")}
             aria-invalid={(tried && dated === "") || undefined}
             className={input(tried && dated === "")}
           />
@@ -457,13 +484,15 @@ function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
               </button>
             ))}
           </div>
-          <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>
+          {tried && repayment === null && <FieldMessage className="mt-0">{tr("pickLoanType")}</FieldMessage>}
+          {repayment !== null && <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>}
         </>
       )}
 
-      {bank && repayment === "emi" ? (
+      {/* a bank's or NBFC's: its terms only once the loan type is picked */}
+      {bank && repayment === null ? null : bank && repayment === "emi" ? (
         // EMIs: the EMI and how many
-        <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+        <div className={cn("grid items-start gap-x-6 gap-y-3", twoUp)}>
           <label className={fieldRow}>
             <span>
               {tr("emiAmount")}
@@ -506,9 +535,11 @@ function TermsParts({ loan, tried }: { loan: OldLoan; tried: boolean }) {
         </div>
       ) : (
         <>
-          <LoanTerms draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+          {!plain && (
+            <LoanTerms oneToRow={oneColumn} draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+          )}
           {/* Due back by on the left, the day on the app's calendar on the right (its × takes it off) */}
-          <div className="grid gap-x-6 sm:grid-cols-2">
+          <div className={cn("grid gap-x-6", twoUp)}>
             <label className={fieldRow}>
               <span>{t("q.dueOn")}</span>
               <DateInput

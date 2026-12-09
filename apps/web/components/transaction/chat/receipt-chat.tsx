@@ -674,7 +674,7 @@ function MoneyChat({
           remarks,
         });
         afterOldDue();
-        router.replace(back ? `/transaction/${back}` : `/dues?kind=${kind}`);
+        router.replace(back ? `/transaction/${back}` : `/dues/${kind}`);
       } else if (flow === "payment") {
         const r = await createPayment.mutateAsync({
           ...shared,

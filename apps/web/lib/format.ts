@@ -40,3 +40,18 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((word) => word[0]!.toUpperCase())
     .join("");
+
+// a day as the cards show it: the date, then the day ("13 Nov, Fri")
+export const dateThenDay = (day: string, locale: string) => {
+  const d = new Date(`${day}T12:00:00+05:30`);
+  const date = d.toLocaleDateString(`${locale}-IN`, {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  });
+  const weekday = d.toLocaleDateString(`${locale}-IN`, {
+    weekday: "short",
+    timeZone: "Asia/Kolkata",
+  });
+  return `${date}, ${weekday}`;
+};

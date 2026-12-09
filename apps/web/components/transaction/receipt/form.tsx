@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldMessage } from "~/components/ui/field-message";
 import { IndianRupee } from "lucide-react";
 import { useState } from "react";
 
@@ -346,11 +347,13 @@ function TermsCard() {
               </button>
             ))}
           </div>
-          <h3 className={heading}>{t("loanTermsHeading")}</h3>
+          {/* nothing picked for the user: the terms come once the loan type is tapped */}
+          {tried && repayment === null && <FieldMessage className="mt-0">{t("pickLoanType")}</FieldMessage>}
+          {repayment !== null && <h3 className={heading}>{t("loanTermsHeading")}</h3>}
         </>
       )}
 
-      {bankLoan && repayment === "emi" ? (
+      {bankLoan && repayment === null ? null : bankLoan && repayment === "emi" ? (
         // EMIs: the EMI and how many, a row each
         <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
           <label className={fieldRow}>

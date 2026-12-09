@@ -968,6 +968,7 @@ export function PartyFields({
   asksPhone = true,
   asksEmail = true,
   oneAddress = false,
+  noShipping = false,
   rows = false,
   photo = !rows,
   fixedName = false,
@@ -1011,6 +1012,8 @@ export function PartyFields({
   // a supplier added from a purchase order: no email, and its one address only (no Add address)
   asksEmail?: boolean;
   oneAddress?: boolean;
+  // a billing address only: no "Ship to a different address", headed Billing address (an old due's debtor or creditor)
+  noShipping?: boolean;
   // label left, box right, two columns on a wider screen (a payment's or an order's new supplier)
   rows?: boolean;
   // the profile picture beside the personal details (Entities; a transaction's rows form leaves it out)
@@ -1452,7 +1455,7 @@ export function PartyFields({
                       {t(
                         i > 0
                           ? "shippingAddress"
-                          : draft.addresses.length > 1
+                          : draft.addresses.length > 1 || noShipping
                             ? "billingAddress"
                             : "billShipAddress",
                       )}
@@ -1489,7 +1492,7 @@ export function PartyFields({
                 </div>
               ))}
             </div>
-            {!oneAddress && draft.addresses.length < MAX_ADDRESSES && (
+            {!oneAddress && !noShipping && draft.addresses.length < MAX_ADDRESSES && (
               <button
                 type="button"
                 onClick={() =>

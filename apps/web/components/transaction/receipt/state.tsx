@@ -211,7 +211,7 @@ export function useReceiptEntryState({
   const [dueOn, setDueOn] = useState(seed?.dueOn ?? "");
   // a bank's or NBFC's loan: paid back with interest and repayments, or a number of EMIs (its EMI amount kept with the
   // lender, as the lender's loan has it)
-  const [repayment, setRepayment] = useState<"interest" | "emi">(seed?.repayment ?? "interest");
+  const [repayment, setRepayment] = useState<"interest" | "emi" | null>(seed?.repayment ?? null);
   const [emiCount, setEmiCount] = useState(seed?.emiCount ?? "");
   const [amount, setAmount] = useState(seed?.amount ?? "");
   const [tdsOnIt, setTdsOnIt] = useState(seed?.tdsOnIt ?? false);
@@ -619,7 +619,9 @@ export function useReceiptEntryState({
     // an old loan being added: its amount, date and terms; a loan taken: its terms
     terms: oldLoanOn
       ? oldLoan.termsDone
-      : emiLoan
+      : bankLoan !== null && repayment === null
+        ? false
+        : emiLoan
         ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
         : !Object.values(loanProblems(terms)).some(Boolean) && !(dueOn !== "" && dueOn < day),
     amount: value > 0 && !loanOver && !tdsBad && intoDone && gridOk && refAccounts.every(refOk),

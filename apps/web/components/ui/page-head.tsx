@@ -9,6 +9,7 @@ export function PageHead({
   name,
   tags,
   status,
+  details,
   insights,
   progress,
   actions,
@@ -20,6 +21,8 @@ export function PageHead({
   tags?: ReactNode;
   // at the row's right end (a count's Counting / Counted)
   status?: ReactNode;
+  // under the name row (a party's full name, phone and town)
+  details?: ReactNode;
   // under the name row, on the left: the insights (their chart)
   insights?: ReactNode;
   // below the insights: what it measures on the left, "done of total" on the right, then the bar
@@ -42,6 +45,9 @@ export function PageHead({
         {status && <span className="ml-auto">{status}</span>}
       </div>
       )}
+
+      {/* under the name, when given */}
+      {details}
 
       {/* the insights with the progress bar under them, then the buttons on the right */}
       {(left || actions) && (

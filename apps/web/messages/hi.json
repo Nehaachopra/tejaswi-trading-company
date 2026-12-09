@@ -36,7 +36,10 @@
         "banks": "बैंक खाते",
         "lenders": "ऋणदाता",
         "categories": "श्रेणियाँ",
-        "products": "उत्पाद"
+        "products": "उत्पाद",
+        "debtors": "देनदार",
+        "creditors": "लेनदार",
+        "borrowers": "उधारकर्ता"
       },
       "debit": "नामे",
       "credit": "जमा",
@@ -710,8 +713,8 @@
         "search": "लेन-देन आईडी",
         "from": "से",
         "to": "तक",
-        "min": "राशि से (₹)",
-        "max": "राशि तक (₹)",
+        "min": "राशि से",
+        "max": "राशि तक",
         "types": "लेन-देन के प्रकार",
         "clear": "हटाएँ"
       }
@@ -1057,7 +1060,7 @@
         "removeUpi": "यह UPI ID हटाएँ",
         "upiBad": "UPI ID name@bank जैसी होती है।",
         "typesTitle": "प्रकार",
-        "monthlySalary": "मासिक वेतन (₹)",
+        "monthlySalary": "मासिक वेतन",
         "payDay": "वेतन दिन (महीने का)",
         "joiningDate": "जॉइन करने की तारीख"
       },
@@ -1428,6 +1431,7 @@
         "capitalNow": "पूँजी",
         "oldCapital": "पुरानी पूँजी",
         "loanType": "ऋण का प्रकार",
+        "pickLoanType": "लोन का प्रकार चुनें।",
         "loanTermsHeading": "ऋण की शर्तें",
         "repayments": {
           "interest": "ब्याज और भुगतान",
@@ -1450,7 +1454,7 @@
       "download": "वाउचर डाउनलोड करें",
       "cancelled": "रद्द",
       "from": "किससे मिला",
-      "amount": "राशि (₹)",
+      "amount": "राशि",
       "inWords": "कुल शब्दों में (रुपये)",
       "mode": "माध्यम",
       "cash": "नकद",
@@ -1641,6 +1645,7 @@
       "lenderNext": "आगे",
       "oldLoanTo": "किसे दिया",
       "oldLoanGiven": "कब दिया",
+      "oldDueBilled": "बिल की तारीख",
       "showQr": "QR कोड दिखाएँ",
       "qrShown": "QR कोड दिख रहा है",
       "removeAccount": "खाता हटाएँ"
@@ -1704,14 +1709,14 @@
         "yes": "हाँ",
         "placeOfSupply": "आपूर्ति का स्थान",
         "unregistered": "अपंजीकृत, GSTIN नहीं",
-        "taxableValue": "कर योग्य मूल्य (₹)",
+        "taxableValue": "कर योग्य मूल्य",
         "billRow": "बिल पर GST {rate}%",
         "lessTds": "घटाएँ TDS {rate}%",
         "taxBreakdown": "कर का ब्योरा",
         "tax": "कर",
         "basis": "आधार",
         "rate": "दर",
-        "on": "पर (₹)",
+        "on": "पर",
         "goesTo": "कहाँ जाता है",
         "toIncomeTax": "आयकर",
         "toGst": "GST, भरने पर इनपुट क्रेडिट",
@@ -2951,8 +2956,8 @@
     "tabs": {
       "debtor": "देनदार",
       "creditor": "लेनदार",
-      "loanGiven": "दिए गए ऋण",
-      "loanTaken": "प्राप्त ऋण"
+      "loanGiven": "उधारकर्ता",
+      "loanTaken": "ऋणदाता"
     },
     "kinds": {
       "debtor": "हमें मिलना है",
@@ -2961,6 +2966,7 @@
       "loanTaken": "प्राप्त ऋण"
     },
     "oldDue": "पुराना बकाया",
+    "oldDuePopup": {"next": "आगे", "back": "पीछे", "close": "बंद करें"},
     "left": "बाकी",
     "overdue": "{amount} बकाया पार",
     "nextDue": "{day} तक",
@@ -2999,7 +3005,13 @@
       "parties": "{n, plural, one {# पार्टी} other {# पार्टियाँ}}",
       "allOnTime": "सब समय पर",
       "dues": "{n, plural, one {# बकाया} other {# बकाया}}",
-      "ofDues": "कुल बकाया का {pct}%"
+      "ofDues": "कुल बकाया का {pct}%",
+      "pieLabel": "स्थिति अनुसार बकाया",
+      "pieEmpty": "कुछ बकाया नहीं।",
+      "pieTotal": "कुल पार्टियाँ",
+      "partiesLabel": "पार्टियाँ",
+      "dueRupees": "बकाया",
+      "overdueRupees": "अतिदेय"
     },
     "dueIn": "{n, plural, =0 {आज देय} one {कल देय} other {# दिन में देय}}",
     "buckets": {
@@ -3023,7 +3035,13 @@
       },
       "noMatch": "इन फ़िल्टर से कोई नहीं मिला।",
       "overdue": "समय पार",
-      "near": "2 दिन में देय"
+      "near": "2 दिन में देय",
+      "type": "प्रकार",
+      "due": "बकाया",
+      "allDue": "सभी",
+      "almost": "जल्द बकाया",
+      "notDue": "बकाया नहीं",
+      "search": "पार्टी खोजें"
     },
     "tabsShort": {
       "debtor": "देनदार",
@@ -3052,7 +3070,11 @@
         "actions": "काम",
         "due": "बकाया",
         "overdue": "समय पार",
-        "totalDue": "कुल बकाया"
+        "totalDue": "कुल बकाया",
+        "txnId": "लेनदेन ID",
+        "dueDate": "देय तारीख",
+        "status": "स्थिति",
+        "action": "कार्रवाई"
       },
       "remind": "याद दिलाएँ",
       "badDebtShort": "डूबा कर्ज़",
@@ -3068,14 +3090,44 @@
       "tiles": {
         "total": "कुल बकाया",
         "overdue": "समय पार",
-        "average": "चुकाने का औसत समय"
+        "average": "चुकाने के दिन",
+        "dues": "बकाया"
       },
       "daysN": "{n} दिन",
       "onTime": "सब समय पर",
       "nothingSettled": "अभी कुछ नहीं चुका",
       "fromDue": "देय तिथि से भुगतान तक",
-      "of": "में से"
-    }
+      "of": "में से",
+      "partyReminderLate": "नमस्ते {name}, तेजस्वी ट्रेडिंग कंपनी की ओर से विनम्र स्मरण: आपकी ओर {left} बकाया है, जिसमें से {overdue} की नियत तारीख निकल चुकी है। कृपया जल्द भुगतान करें। धन्यवाद।",
+      "partyReminder": "नमस्ते {name}, तेजस्वी ट्रेडिंग कंपनी की ओर से विनम्र स्मरण: आपकी ओर {left} बकाया है, {by} तक देय। धन्यवाद।",
+      "partyReminderOpen": "नमस्ते {name}, तेजस्वी ट्रेडिंग कंपनी की ओर से विनम्र स्मरण: आपकी ओर {left} बकाया है। कृपया जल्द भुगतान करें। धन्यवाद।",
+      "types": {
+        "debtor": "देनदार",
+        "creditor": "लेनदार",
+        "borrower": "उधारकर्ता",
+        "lender": "ऋणदाता"
+      },
+      "addReceipt": "रसीद",
+      "addPayment": "भुगतान",
+      "dueDate": "देय तारीख",
+      "allDueDates": "सभी देय तारीखें",
+      "txnDate": "लेनदेन तारीख",
+      "allTxnDates": "सभी लेनदेन तारीखें",
+      "amount": "राशि",
+      "allAmounts": "सभी राशियाँ",
+      "bands": {
+        "upTo10k": "₹10,000 तक",
+        "to1L": "₹10,000 – ₹1 लाख",
+        "to5L": "₹1 लाख – ₹5 लाख",
+        "above5L": "₹5 लाख से अधिक"
+      },
+      "search": "लेनदेन ID या राशि खोजें",
+      "pay": "भुगतान करें",
+      "recordBadDebt": "डूबा ऋण दर्ज करें"
+    },
+    "totalDue": "कुल बकाया",
+    "repayDue": "बकाया चुकाएँ",
+    "sendReminder": "याद दिलाएँ"
   },
   "lenders": {
     "title": "ऋणदाता",
@@ -3328,8 +3380,8 @@
     "other": {
       "title": "जर्नल वाउचर",
       "narration": "विवरण",
-      "debit": "डेबिट (₹)",
-      "credit": "क्रेडिट (₹)",
+      "debit": "डेबिट",
+      "credit": "क्रेडिट",
       "total": "कुल",
       "kinds": {
         "journal": "जर्नल",

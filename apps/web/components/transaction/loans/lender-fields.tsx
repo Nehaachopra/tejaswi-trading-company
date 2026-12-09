@@ -527,7 +527,10 @@ function NewBankLender({
   onChange,
   onSaved,
   onCancel,
+  oneColumn = false,
 }: {
+  // one field to a row (a narrow popup)
+  oneColumn?: boolean;
   draft: LenderDraft;
   onChange: (patch: Partial<LenderDraft>) => void;
   onSaved: (lender: Lender) => void;
@@ -570,7 +573,7 @@ function NewBankLender({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      <div className={cn("grid gap-x-6 gap-y-3", !oneColumn && "sm:grid-cols-2")}>
         <label className={fieldRow}>
           <span>
             {t("name")}
@@ -635,7 +638,10 @@ function NewNbfcLender({
   onChange,
   onSaved,
   onCancel,
+  oneColumn = false,
 }: {
+  // one field to a row (a narrow popup)
+  oneColumn?: boolean;
   draft: LenderDraft;
   onChange: (patch: Partial<LenderDraft>) => void;
   onSaved: (lender: Lender) => void;
@@ -679,7 +685,7 @@ function NewNbfcLender({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      <div className={cn("grid gap-x-6 gap-y-3", !oneColumn && "sm:grid-cols-2")}>
         <label className={fieldRow}>
           <span>
             {t("name")}
@@ -763,7 +769,10 @@ export function LenderFields({
   tried,
   stepwise = false,
   locked = false,
+  oneColumn = false,
 }: {
+  // one field to a row, the lenders found in one column (the Dues page's + Old due popup)
+  oneColumn?: boolean;
   type: BankLender;
   draft: LenderDraft;
   onChange: (patch: Partial<LenderDraft>) => void;
@@ -870,7 +879,7 @@ export function LenderFields({
         />
         <MicButton onText={setSearch} />
       </label>
-      <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
+      <div className={cn(PICK_LIST, !oneColumn && PICK_TWO_COLUMNS)}>
         {shown.map((l) => (
           <button
             key={l.id}
@@ -919,6 +928,7 @@ export function LenderFields({
       {/* a new bank (step by step): its name and branch, then Save adds it and it shows as picked */}
       {naming && type === "bank" && (
         <NewBankLender
+          oneColumn={oneColumn}
           draft={draft}
           onChange={onChange}
           onCancel={() => onChange({ adding: false, named: false, name: "", branch: "", pan: "" })}
@@ -938,6 +948,7 @@ export function LenderFields({
       {/* a new NBFC (step by step): its name and where it is, then Save adds it and it shows as picked */}
       {naming && type === "nbfc" && (
         <NewNbfcLender
+          oneColumn={oneColumn}
           draft={draft}
           onChange={onChange}
           onCancel={() => onChange({ adding: false, named: false, name: "", branch: "", pan: "" })}
@@ -958,7 +969,7 @@ export function LenderFields({
           Done */}
       {draft.adding && !draft.picked && (!stepwise || (draft.named && editingNew)) && (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <div className={cn("grid gap-x-6 gap-y-3", !oneColumn && "sm:grid-cols-2")}>
             <label className={fieldRow}>
               <span>
                 {t("name")}
@@ -997,7 +1008,7 @@ export function LenderFields({
             </label>
           </div>
           {type === "nbfc" && (
-            <div className="grid gap-x-6 sm:grid-cols-2">
+            <div className={cn("grid gap-x-6", !oneColumn && "sm:grid-cols-2")}>
               <label className={fieldRow}>
                 <span>{t("pan")}</span>
                 <input
@@ -1035,7 +1046,7 @@ export function LenderFields({
       {/* the loan's account number, then the EMI under it, once it's known who (step by step: no EMI, it's in the
           loan's terms) */}
       {(draft.picked || (draft.adding && (!stepwise || draft.named))) && (
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 sm:*:col-start-1">
+        <div className={cn("grid gap-x-6 gap-y-3", !oneColumn && "sm:grid-cols-2 sm:*:col-start-1")}>
           <AccountField
             value={draft.account}
             onChange={(account) => onChange({ account })}

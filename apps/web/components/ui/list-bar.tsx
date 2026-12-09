@@ -19,7 +19,8 @@ export function ListBar({
   stats,
 }: {
   // in place of the count: a few figures side by side, each a big number with its word (a godown's Items and Quantity)
-  stats?: { value: number | null; label: string }[];
+  // prefix: before the number (₹ on Dues' amounts)
+  stats?: { value: number | null; label: string; prefix?: string }[];
   // how many are listed now (after the filters and search); null while loading. Neither this nor stats: no first row
   count?: number | null;
   // the word after it, in the right number ("Product" / "Products")
@@ -29,7 +30,7 @@ export function ListBar({
   search?: { label: string; value: string; onChange: (v: string) => void; maxLength?: number };
 }) {
   // the first row's figures: those given, else the count, else none
-  const figures = stats ?? (count !== undefined && countLabel ? [{ value: count, label: countLabel }] : []);
+  const figures: { value: number | null; label: string; prefix?: string }[] = stats ?? (count !== undefined && countLabel ? [{ value: count, label: countLabel }] : []);
   // its height, kept in --list-bar-h, so a list's headings (Products' categories) stick right under it
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -45,7 +46,7 @@ export function ListBar({
   }, []);
   return (
     <div ref={bar} className={FILTER_BAR}>
-      <div className="mx-auto flex w-full flex-col gap-3">
+      <div className="mx-auto flex w-full flex-col gap-4">
         {/* second row: a filter icon, every filter, then the search (16rem wide); always one row, sliding sideways when it runs out of room */}
         {(filters || search) && (
           <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
@@ -65,17 +66,18 @@ export function ListBar({
         {/* first row (when there are figures): a chart icon, then each figure, its word then the number large. It slides
             sideways only: the big numbers' glyphs reach past their line, so up and down is clipped, never scrolled */}
         {figures.length > 0 && (
-        <div className="flex flex-nowrap items-center gap-3 overflow-x-auto overflow-y-hidden py-1 scrollbar-none" aria-live="polite">
+        <div className="flex flex-nowrap items-center gap-4 overflow-x-auto overflow-y-hidden py-1 scrollbar-none" aria-live="polite">
           <ChartLine className="size-4 shrink-0 text-ivory/70" aria-hidden />
           {figures.map((s) => (
             <p
               key={s.label}
               // a thin upright line before every figure after the first
-              className="flex shrink-0 items-baseline gap-2 [&+&]:border-l [&+&]:border-ivory/30 [&+&]:pl-4"
+              className="flex shrink-0 items-baseline gap-3 [&+&]:border-l [&+&]:border-ivory/30 [&+&]:pl-4"
             >
-              <span className="text-sm text-ivory/80">{s.label}</span>
+              <span className="text-xs font-normal text-ivory/60">{s.label}</span>
               
-              <span className="tabular font-heading text-2xl font-bold leading-none">
+              <span className="tabular font-heading text-xl font-bold leading-none">
+                {s.prefix}
                 {s.value == null ? "0" : s.value.toLocaleString("en-IN")}
               </span>
               
@@ -83,8 +85,6 @@ export function ListBar({
           ))}
         </div>
         )}
-
-        
       </div>
     </div>
   );

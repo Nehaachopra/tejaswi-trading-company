@@ -1,23 +1,24 @@
 "use client";
 
 import {
-  ArrowDownUp,
   ArrowLeft,
   Ban,
   BookOpen,
-  ChevronDown,
+  Calendar,
   CircleAlert,
-  Info,
+  HandCoins,
   MapPin,
   Phone,
   Plus,
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 
-import { FILTER_TRIGGER, PAGE } from "~/components/ui/page-styles";
-import { Menu, MenuItem } from "~/components/ui/menu";
+import { DateRangeFilter, inDays, type Range, rangeDays } from "~/components/ui/date-range-filter";
+import { FilterPick, ListBar } from "~/components/ui/list-bar";
+import { PageHead } from "~/components/ui/page-head";
+import { HEAD_TAG, MAIN_ON_IVORY, PAGE, QUIET_ON_IVORY } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { rupees } from "~/lib/format";
@@ -26,61 +27,70 @@ import { cn } from "~/lib/utils";
 import { usePartyDues } from "~/providers/dues";
 import type { RouterOutputs } from "@repo/trpc/client";
 
+import { indiaDay } from "../account/balance";
 import { kindOf, PARTY_KINDS } from "../account/party/party-kinds";
 import { TAB_ICON } from "./dues-board";
+import { DueInsights, DUE_STATUSES, type DueStatus } from "./due-insights";
 import type { DueKind } from "./due-kinds";
-import { dayText, daysUntil, NEAR_DAYS, ShortNameBadge } from "./due-parts";
+import { dayText, daysUntil, NEAR_DAYS } from "./due-parts";
+import { FACE, TONE } from "./due-tile";
 
 type Page = RouterOutputs["transactions"]["due"]["party"];
 type Due = Page["dues"][number];
 
-// the table's filters: all, overdue, or due within 2 days; and its order
-type Status = "overdue" | "near";
-const STATUSES: Status[] = ["overdue", "near"];
-const isNear = (d: Due) =>
-  d.dueOn !== null && daysUntil(d.dueOn) >= 0 && daysUntil(d.dueOn) <= NEAR_DAYS;
-type Sort = "oldest" | "late" | "largest";
-const SORTS: Sort[] = ["oldest", "late", "largest"];
-// how late a due is, in days (none due yet sort after every late one)
-const lateBy = (d: Due) => (d.dueOn ? -daysUntil(d.dueOn) : -Infinity);
+// a due's standing: overdue, almost due (within NEAR_DAYS), or not due (no due date counts as not due)
+const statusOf = (d: Due): DueStatus =>
+  d.overdue ? "overdue" : d.dueOn && daysUntil(d.dueOn) <= NEAR_DAYS ? "almost" : "notDue";
+
+// the amount filter: what's left of a due, in four bands
+type Band = "upTo10k" | "to1L" | "to5L" | "above5L";
+const BANDS: Band[] = ["upTo10k", "to1L", "to5L", "above5L"];
+const inBand = (left: number, b: Band) =>
+  b === "upTo10k"
+    ? left <= 10_000
+    : b === "to1L"
+      ? left > 10_000 && left <= 100_000
+      : b === "to5L"
+        ? left > 100_000 && left <= 500_000
+        : left > 500_000;
+
+// each kind's word beside the party's name: who they are to us
+const TYPE_WORD: Record<DueKind, "debtor" | "creditor" | "borrower" | "lender"> = {
+  debtor: "debtor",
+  creditor: "creditor",
+  loanGiven: "borrower",
+  loanTaken: "lender",
+};
 
 // money owed to us (a debtor, a loan we gave): each due can be reminded on WhatsApp or booked as a bad debt; a receipt
 // records it. Money we owe is recorded with a payment
 const OWED_TO_US: DueKind[] = ["debtor", "loanGiven"];
 
-// a receipt's or payment's own page, where one made the due (an old due has none)
-const pageOf = (d: Due) =>
-  d.old
-    ? null
-    : d.kind === "loanGiven"
-      ? `/transaction/payment/${d.transactionId}`
-      : d.kind === "loanTaken"
-        ? `/transaction/receipt/${d.transactionId}`
-        : null;
-
-// how soon a due falls due, in words: so many days late, today, or in so many days
-const useDueIn = () => {
-  const tp = useTranslations("dues.party");
-  return (days: number) =>
-    days < 0 ? tp("late", { n: -days }) : days === 0 ? tp("today") : tp("inDays", { n: days });
-};
-
-// /dues/[kind]/[party], admin only: one party's dues of one kind. On top the party (short name, name, phone, town) with
-// Record receipt (or payment) and its Ledger; then due and overdue with the potli and the party's average time to
-// settle under it; then its open dues, oldest first, each with a WhatsApp reminder and Book as bad debt (asked first,
-// on the row) when it's owed to us
+// /dues/[kind]/[party], admin only: one party's dues of one kind. The head (as Stock's): the short name (or full name)
+// with its type, the full name, phone and town under it; a pie of how much is overdue, almost due and not due; + Receipt
+// (or + Payment) and Ledger on the right. Then the list bar (dues, due, overdue and days to settle; the due's standing,
+// due date, transaction date, amount and a search), then its open dues, oldest first (the table)
 export function PartyDues({ kind, partyId }: { kind: DueKind; partyId: string }) {
   const t = useTranslations("dues");
   const tp = useTranslations("dues.party");
-  const ti = useTranslations("dues.insights");
+  const tf = useTranslations("dues.filters");
   const local = useLocalLetters();
   const read = usePartyDues({ kind, partyId });
   const BackIcon = TAB_ICON[kind];
 
+  // the list bar's filters and search
+  const [status, setStatus] = useState<DueStatus | null>(null);
+  const [dueRange, setDueRange] = useState<Range | null>(null);
+  const [duePicked, setDuePicked] = useState({ from: "", to: "" });
+  const [txnRange, setTxnRange] = useState<Range | null>(null);
+  const [txnPicked, setTxnPicked] = useState({ from: "", to: "" });
+  const [band, setBand] = useState<Band | null>(null);
+  const [search, setSearch] = useState("");
+
   const back = (
     <Link
-      href={`/dues?kind=${kind}`}
-      className="inline-flex min-h-11 items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
+      href={`/dues/${kind}`}
+      className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
     >
       <ArrowLeft className="size-4" aria-hidden /> <BackIcon className="size-4" aria-hidden />{" "}
       {t(`tabs.${kind}`)}
@@ -107,155 +117,170 @@ export function PartyDues({ kind, partyId }: { kind: DueKind; partyId: string })
   const name = local(d.party.name);
   const owedToUs = OWED_TO_US.includes(kind);
   const ledger = `${PARTY_KINDS[kindOf(d.party.types)].path}/${d.party.id}`;
-  const oldestLate = d.dues
-    .filter((x) => x.overdue && x.dueOn)
-    .reduce((most, x) => Math.max(most, -daysUntil(x.dueOn!)), 0);
-  const button =
-    "inline-flex min-h-10 items-center gap-2 rounded-control border-2 border-chestnut px-3.5 text-sm font-semibold transition-colors hover:bg-chestnut/[0.06]";
+
+  // how much is overdue, almost due and not due, for the pie
+  const amounts = Object.fromEntries(
+    DUE_STATUSES.map((s) => [
+      s,
+      d.dues
+        .filter((x) => statusOf(x) === s)
+        .reduce((sum, x) => sum + Math.round(x.left * 100), 0) / 100,
+    ]),
+  ) as Record<DueStatus, number>;
+
+  // the dues shown: by standing, due date, transaction date, amount and the search (transaction ID or amount)
+  const dueDays = rangeDays(dueRange, duePicked);
+  const txnDays = rangeDays(txnRange, txnPicked);
+  const query = search.trim().toLowerCase();
+  const shown = d.dues
+    .filter((x) => status === null || statusOf(x) === status)
+    .filter((x) => dueRange === null || (x.dueOn !== null && inDays(x.dueOn, dueDays)))
+    .filter((x) => txnRange === null || inDays(indiaDay(x.dated), txnDays))
+    .filter((x) => band === null || inBand(x.left, band))
+    .filter(
+      (x) =>
+        query === "" ||
+        [x.assignedId, String(x.amount), String(x.left)].some((v) =>
+          v.toLowerCase().includes(query),
+        ),
+    )
+    .sort((a, b) => new Date(a.dated).getTime() - new Date(b.dated).getTime());
 
   return (
-    <main className={`${PAGE} flex flex-col gap-4 pb-16`}>
-      <h1 className="sr-only">{name}</h1>
+    <main className={`${PAGE} flex flex-col gap-3 pb-16`}>
       {back}
 
-      {/* the party, with recording the money and its ledger */}
-      <section className="on-ivory flex flex-col gap-4 rounded-2xl bg-ivory p-4 text-chestnut sm:flex-row sm:items-center sm:p-5">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <ShortNameBadge
-            shortName={d.party.shortName}
-            name={d.party.name}
-            late={d.overdue > 0}
-            size="lg"
-          />
-          <div className="min-w-0 flex-1">
-            {/* a roomy line, so the marks above Kannada and Hindi letters aren't cut off */}
-            <p className="truncate py-1 font-heading text-2xl font-bold leading-[1.45]">{name}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm opacity-75">
-              {d.party.phone && (
-                <span className="tabular inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <Phone className="size-3.5" aria-hidden /> +91 {d.party.phone}
-                </span>
+      {/* the head on an ivory card, as Stock's: the name with its type, the details under it, the pie on the left and
+          the buttons on the right */}
+      <PageHead
+        name={d.party.shortName ?? name}
+        tags={<span className={HEAD_TAG}>{tp(`types.${TYPE_WORD[kind]}`)}</span>}
+        details={
+          (d.party.shortName || d.party.phone || d.party.city) && (
+            <div className="-mt-2 flex flex-col gap-1">
+              {d.party.shortName && <p className="truncate text-base font-semibold">{name}</p>}
+              {(d.party.phone || d.party.city) && (
+                <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm opacity-75">
+                  {d.party.phone && (
+                    <span className="tabular inline-flex items-center gap-1.5 whitespace-nowrap">
+                      <Phone className="size-3.5" aria-hidden /> +91 {d.party.phone}
+                    </span>
+                  )}
+                  {d.party.city && (
+                    <span className="inline-flex items-center gap-1.5 leading-normal">
+                      <MapPin className="size-3.5" aria-hidden /> {local(d.party.city)}
+                    </span>
+                  )}
+                </p>
               )}
-              {d.party.city && (
-                <span className="inline-flex items-center gap-1.5 leading-normal">
-                  <MapPin className="size-3.5" aria-hidden /> {local(d.party.city)}
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={owedToUs ? "/transaction/receipt" : "/transaction/payment"}
-            className={button}
-          >
-            <Plus className="size-4" aria-hidden />{" "}
-            {tp(owedToUs ? "recordReceipt" : "recordPayment")}
-          </Link>
-          {!d.dues[0]?.lenderId && (
-            <Link href={ledger} className={button}>
-              <BookOpen className="size-4" aria-hidden /> {tp("ledger")}
+            </div>
+          )
+        }
+        insights={
+          <DueInsights counts={amounts} loading={false} totalLabel={t("totalDue")} prefix="₹" />
+        }
+        actions={
+          <>
+            <Link
+              href={owedToUs ? "/transaction/receipt" : "/transaction/payment"}
+              className={MAIN_ON_IVORY}
+            >
+              <Plus className="size-5" aria-hidden /> {tp(owedToUs ? "addReceipt" : "addPayment")}
             </Link>
-          )}
-        </div>
-      </section>
-
-      {/* three numbers: what's due, what of it is overdue, and how long this party takes to settle */}
-      <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="on-ivory flex min-w-0 flex-col gap-1 rounded-2xl bg-ivory p-3 text-chestnut sm:p-4">
-          <dt className="text-[0.68rem] font-semibold uppercase leading-tight tracking-[0.08em] opacity-60">
-            {tp("tiles.total")}
-          </dt>
-          <dd className="tabular whitespace-nowrap font-heading text-lg font-bold leading-tight sm:text-2xl">
-            {rupees(d.left)}
-          </dd>
-          <dd className="text-xs opacity-70">{tp("duesN", { n: d.dues.length })}</dd>
-        </div>
-        <div className="on-ivory flex min-w-0 flex-col gap-1 rounded-2xl bg-ivory p-3 text-chestnut sm:p-4">
-          <dt className="text-[0.68rem] font-semibold uppercase leading-tight tracking-[0.08em] text-danger">
-            {tp("tiles.overdue")}
-          </dt>
-          <dd
-            className={cn(
-              "tabular whitespace-nowrap font-heading text-lg font-bold leading-tight sm:text-2xl",
-              d.overdue > 0 ? "text-danger" : "opacity-40",
+            {!d.dues[0]?.lenderId && (
+              <Link href={ledger} className={QUIET_ON_IVORY}>
+                <BookOpen className="size-4" aria-hidden /> {tp("ledger")}
+              </Link>
             )}
-          >
-            {rupees(d.overdue)}
-          </dd>
-          <dd className="text-xs opacity-70">
-            {oldestLate > 0 ? tp("oldestLate", { n: oldestLate }) : tp("onTime")}
-          </dd>
-        </div>
-        <div className="on-ivory flex min-w-0 flex-col gap-1 rounded-2xl bg-ivory p-3 text-chestnut sm:p-4">
-          <dt className="text-[0.68rem] font-semibold uppercase leading-tight tracking-[0.08em] opacity-60">
-            {tp("tiles.average")}
-          </dt>
-          <dd className="tabular whitespace-nowrap font-heading text-lg font-bold leading-tight sm:text-2xl">
-            {d.averageDays === null ? "—" : tp("daysN", { n: d.averageDays })}
-          </dd>
-          <dd className="text-xs opacity-70">
-            {d.averageDays === null ? tp("nothingSettled") : tp("fromDue")}
-          </dd>
-        </div>
-      </dl>
+            {/* a bad debt is an Others entry, opened with Bad debts and this party picked (their dues written off
+                oldest first); only for money owed to us */}
+            {owedToUs && (
+              <Link
+                href={`/transaction/other?debit=badDebts&party=${d.party.id}`}
+                className={cn(QUIET_ON_IVORY, "border-danger text-danger")}
+              >
+                <Ban className="size-4" aria-hidden /> {tp("recordBadDebt")}
+              </Link>
+            )}
+            
+          </>
+        }
+      />
+
+      {/* the filters (standing, due date, transaction date, amount) and the search, then the figures */}
+      <ListBar
+        stats={[
+          { value: d.dues.length, label: tp("tiles.dues") },
+          { value: Math.round(d.left), label: tp("tiles.total"), prefix: "₹" },
+          { value: Math.round(d.overdue), label: tp("tiles.overdue"), prefix: "₹" },
+          ...(d.averageDays === null ? [] : [{ value: d.averageDays, label: tp("tiles.average") }]),
+        ]}
+        filters={
+          <>
+            <FilterPick
+              label={tf("due")}
+              allLabel={tf("allDue")}
+              value={status}
+              options={DUE_STATUSES.map((s) => ({ key: s, label: tf(s) }))}
+              onPick={setStatus}
+            />
+            <DateRangeFilter
+              label={tp("dueDate")}
+              allLabel={tp("allDueDates")}
+              range={dueRange}
+              onRange={setDueRange}
+              picked={duePicked}
+              onPicked={setDuePicked}
+            />
+            <DateRangeFilter
+              label={tp("txnDate")}
+              allLabel={tp("allTxnDates")}
+              range={txnRange}
+              onRange={setTxnRange}
+              picked={txnPicked}
+              onPicked={setTxnPicked}
+            />
+            <FilterPick
+              label={tp("amount")}
+              allLabel={tp("allAmounts")}
+              value={band}
+              options={BANDS.map((b) => ({ key: b, label: tp(`bands.${b}`) }))}
+              onPick={setBand}
+            />
+          </>
+        }
+        search={{ label: tp("search"), value: search, onChange: setSearch, maxLength: 30 }}
+      />
 
       {/* the open dues, oldest first */}
-      <section aria-labelledby="open-dues" className="flex flex-col gap-2">
-        <h2
-          id="open-dues"
-          className="px-1 text-xs font-semibold uppercase tracking-[0.08em] opacity-70"
-        >
-          {tp("openDues")} · {ti("dues", { n: d.dues.length })}
-        </h2>
-        {d.dues.length === 0 ? (
-          <p className="on-ivory rounded-2xl bg-ivory p-5 text-center text-sm text-chestnut/70">
-            {tp("noDues")}
-          </p>
-        ) : (
-          <DuesTable page={d} partyName={name} actions={owedToUs} />
-        )}
-      </section>
+      {d.dues.length === 0 ? (
+        <p className="on-ivory rounded-2xl bg-ivory p-5 text-center text-sm text-chestnut/70">
+          {tp("noDues")}
+        </p>
+      ) : shown.length === 0 ? (
+        <p className="mt-10 text-center text-ivory/70">{tf("noMatch")}</p>
+      ) : (
+        <DuesTable page={d} shown={shown} partyName={name} owedToUs={owedToUs} />
+      )}
     </main>
   );
 }
 
-// the open dues, one table at every width: transaction (and its date), the due (overdue out of its total, or what's
-// due), and its actions. Write off opens Others with Bad debts and the party picked
+// the open dues, one table at every width: its standing as a face, the due date over the transaction ID (opening it in
+// History), what's left, and when it's overdue its action: Remind on WhatsApp (owed to us) or Pay (we owe)
 function DuesTable({
   page,
+  shown,
   partyName,
-  actions,
+  owedToUs,
 }: {
   page: Page;
+  shown: Due[];
   partyName: string;
-  actions: boolean;
+  owedToUs: boolean;
 }) {
   const tp = useTranslations("dues.party");
-  const tf = useTranslations("transactions.loan.frequencies");
-  const dueIn = useDueIn();
-  const tfl = useTranslations("dues.filters");
-  const [status, setStatus] = useState<Status | null>(null);
-  const [sort, setSort] = useState<Sort>("oldest");
-  const shown = page.dues
-    .filter((x) => status === null || (status === "overdue" ? x.overdue : isNear(x)))
-    .sort((a, b) =>
-      sort === "late"
-        ? lateBy(b) - lateBy(a)
-        : sort === "largest"
-          ? b.left - a.left
-          : new Date(a.dated).getTime() - new Date(b.dated).getTime(),
-    );
-
-  const tone = (x: Due) =>
-    x.overdue
-      ? "font-semibold text-danger"
-      : x.dueOn && daysUntil(x.dueOn) <= NEAR_DAYS
-        ? "font-semibold text-[#93370d]"
-        : "opacity-70";
-  const when = (x: Due) => (x.dueOn ? dueIn(daysUntil(x.dueOn)) : "—");
-  const terms = (x: Due) =>
-    x.interestRate !== null ? `${x.interestRate}% · ${x.frequency ? tf(x.frequency) : ""}` : null;
+  const tf = useTranslations("dues.filters");
 
   // a reminder about one due: WhatsApp on the party's chat (or a contact to pick, with no phone) with the message ready
   const reminder = (x: Due) => {
@@ -277,223 +302,81 @@ function DuesTable({
     return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
   };
 
-  const txn = (x: Due) => {
-    const href = pageOf(x);
-    return (
-      <span className="flex items-center gap-1.5 whitespace-nowrap">
-        {href ? (
-          <Link
-            href={href}
-            className="tabular font-semibold underline decoration-chestnut/30 underline-offset-4 hover:decoration-chestnut"
-          >
-            {x.assignedId}
-          </Link>
-        ) : (
-          <span className="tabular font-semibold">{x.assignedId}</span>
-        )}
-        {/* this due's transaction history (the page comes with History) */}
-        <Link
-          href={`/history?txn=${x.transactionId}`}
-          title={tp("history")}
-          aria-label={tp("history")}
-          className="-m-1 grid size-7 place-items-center rounded-full opacity-60 transition-opacity hover:opacity-100"
-        >
-          <Info className="size-4" aria-hidden />
-        </Link>
-      </span>
-    );
-  };
-
-  // the two actions for a due owed to us: the reminder only once it's overdue
+  // the action's look: the tile's Send reminder
   const act =
-    "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-2 text-xs font-semibold transition-colors sm:px-2.5";
-  const rowActions = (x: Due) => (
-    <span className="flex items-center justify-end gap-1.5">
-      {x.overdue && (
-        <a
-          href={reminder(x)}
-          target="_blank"
-          rel="noreferrer"
-          title={tp("reminder")}
-          className={cn(act, "bg-chestnut text-ivory hover:bg-chestnut/90")}
-        >
-          <WhatsAppIcon className="size-3.5" />{" "}
-          <span className="max-sm:sr-only">{tp("remind")}</span>
-        </a>
-      )}
-      {/* Write off: a bad debt is an Others entry, opened with Bad debts and this party picked (their dues written
-          off oldest first) */}
-      <Link
-        href={`/transaction/other?debit=badDebts&party=${page.party.id}`}
-        title={tp("badDebt")}
-        className={cn(act, "border border-danger text-danger hover:bg-danger/[0.06]")}
-      >
-        <Ban className="size-3.5" aria-hidden />{" "}
-        <span className="max-sm:sr-only">{tp("badDebtShort")}</span>
-      </Link>
-    </span>
-  );
+    "inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-chestnut px-2.5 text-xs font-semibold text-ivory";
+  const cell = "px-2 py-3 first:pl-3 last:pr-3 sm:px-4";
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* the filters: status on the left, the order on the right */}
-      <div className="flex items-center gap-2">
-        <Menu
-          label={tfl("status")}
-          surface="chestnut"
-          align="left"
-          boxed
-          triggerClassName={FILTER_TRIGGER}
-          trigger={
-            <>
-              <span className="truncate">{status ? tfl(status) : tfl("allStatus")}</span>
-              <ChevronDown className="size-4 shrink-0" aria-hidden />
-            </>
-          }
-        >
-          {(close) =>
-            [null, ...STATUSES].map((s) => (
-              <MenuItem
-                key={s ?? "all"}
-                selected={status === s}
-                onClick={() => {
-                  setStatus(s);
-                  close();
-                }}
-              >
-                {s ? tfl(s) : tfl("allStatus")}
-              </MenuItem>
-            ))
-          }
-        </Menu>
-        <div className="ml-auto">
-          <Menu
-            label={tfl("sort")}
-            surface="chestnut"
-            align="right"
-            boxed
-            triggerClassName={FILTER_TRIGGER}
-            trigger={
-              <>
-                <ArrowDownUp className="size-3.5 shrink-0" aria-hidden />
-                <span>{tp(`sorts.${sort}`)}</span>
-              </>
-            }
-          >
-            {(close) =>
-              SORTS.map((s) => (
-                <MenuItem
-                  key={s}
-                  selected={sort === s}
-                  onClick={() => {
-                    setSort(s);
-                    close();
-                  }}
+    <div className="on-ivory overflow-x-auto rounded-control bg-ivory text-chestnut">
+      <table className="w-full text-sm">
+        {/* Transaction ID, Due date, Due, Status, Action */}
+        <thead>
+          <tr className="text-left text-[0.68rem] uppercase tracking-[0.08em] text-chestnut/60">
+            <th className={cn(cell, "py-2.5 font-semibold")}></th>
+            <th className={cn(cell, "py-2.5 font-semibold")}>{tp("cols.txn")}</th>
+            <th className={cn(cell, "py-2.5 text-right font-semibold")}>{tp("cols.due")}</th>
+            <th className={cn(cell, "py-2.5 text-right font-semibold")}>{tp("cols.action")}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-chestnut/10 border-t border-chestnut/10">
+          {shown.map((x) => {
+            const status = statusOf(x);
+            const Face = FACE[status];
+            return (
+              <tr key={x.id} className={cn(x.overdue && "bg-danger/[0.04]")}>
+                {/* the face, its word beside it from a tablet up */}
+                <td className={cell}>
+                  <span
+                    title={tf(status)}
+                    className={cn(
+                      "inline-flex flex-col items-center gap-2 text-xs font-semibold",
+                      TONE[status],
+                    )}
+                  >
+                    <Face className="size-5" strokeWidth={2.5} aria-hidden />
+                    <span className="max-sm:sr-only">{tf(status)}</span>
+                  </span>
+                </td>
+                {/* the due date with its calendar on top, then the ID (opening the transaction in History) */}
+                <td className={cn(cell, "flex flex-col gap-1")}>
+                  <span className="tabular flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-chestnut/60">
+                    <Calendar className="size-3.5" aria-hidden />
+                    {x.dueOn ? dayText(x.dueOn) : tp("noDueDate")}
+                  </span>
+                  <Link
+                    href={`/history?txn=${x.transactionId}`}
+                    className="tabular mt-1 inline-block whitespace-nowrap font-semibold underline decoration-chestnut/30 underline-offset-4 hover:decoration-chestnut"
+                  >
+                    {x.assignedId}
+                  </Link>
+                </td>
+                <td
+                  className={cn(
+                    cell,
+                    `tabular whitespace-nowrap text-right font-heading text-base font-bold ${status === "overdue" ? "text-danger" : "text-base"}`,
+                  )}
                 >
-                  {tp(`sorts.${s}`)}
-                </MenuItem>
-              ))
-            }
-          </Menu>
-        </div>
-      </div>
-
-      {shown.length === 0 ? (
-        <p className="on-ivory rounded-2xl bg-ivory p-5 text-center text-sm text-chestnut/70">
-          {tfl("noMatch")}
-        </p>
-      ) : (
-        <div className="on-ivory overflow-hidden rounded-2xl bg-ivory text-chestnut">
-          {/* the table, at every width: on a phone the date sits under the transaction and the actions are icons */}
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[0.68rem] uppercase tracking-[0.08em] text-chestnut/60">
-                <th className="py-2.5 pl-3 pr-2 font-semibold sm:px-4">{tp("cols.txn")}</th>
-                <th className="hidden px-2 py-2.5 font-semibold sm:table-cell">
-                  {tp("cols.date")}
-                </th>
-                <th className="px-2 py-2.5 text-right font-semibold sm:hidden">{tp("cols.due")}</th>
-                <th className="hidden px-2 py-2.5 text-right font-semibold sm:table-cell">
-                  {tp("cols.overdue")}
-                </th>
-                <th className="hidden px-2 py-2.5 text-right font-semibold sm:table-cell">
-                  {tp("cols.totalDue")}
-                </th>
-                {actions && (
-                  <th className="py-2.5 pl-1 pr-3 sm:px-4">
-                    <span className="sr-only">{tp("cols.actions")}</span>
-                  </th>
-                )}
+                  {rupees(x.left)}
+                </td>
+                {/* once overdue: Remind (owed to us) or Pay (we owe) */}
+                <td className={cn(cell, "text-right")}>
+                  {x.overdue &&
+                    (owedToUs ? (
+                      <a href={reminder(x)} target="_blank" rel="noreferrer" className={act}>
+                        <WhatsAppIcon className="size-3.5" /> {tp("remind")}
+                      </a>
+                    ) : (
+                      <Link href="/transaction/payment" className={act}>
+                        <HandCoins className="size-3.5" aria-hidden /> {tp("pay")}
+                      </Link>
+                    ))}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-chestnut/10 border-t border-chestnut/10">
-              {shown.map((x) => (
-                <Fragment key={x.id}>
-                  <tr className={cn(x.overdue && "bg-danger/[0.04]")}>
-                    <td className="py-3 pl-3 pr-2 sm:px-4">
-                      {txn(x)}
-                      <span className="tabular block text-xs opacity-60 sm:hidden">
-                        {dayText(new Date(x.dated))}
-                      </span>
-                      {/* how soon it's due, with the row's details on a phone */}
-                      {!x.overdue && (
-                        <span className={cn("tabular block text-xs sm:hidden", tone(x))}>
-                          {x.dueOn ? when(x) : tp("noDueDate")}
-                        </span>
-                      )}
-                      {terms(x) && (
-                        <span className="tabular block text-xs opacity-60">{terms(x)}</span>
-                      )}
-                      {/* once overdue: a glowing red dot and how late, last in the row's details at every width */}
-                      {x.overdue && (
-                        <span className="tabular mt-1.5 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-danger/10 px-2.5 py-1 text-xs font-bold text-danger">
-                          <span className="relative flex size-2.5" aria-hidden>
-                            <span className="absolute inline-flex size-full animate-ping rounded-full bg-danger opacity-75" />
-                            <span className="relative inline-flex size-2.5 rounded-full bg-danger shadow-[0_0_6px_2px_rgba(180,35,24,0.6)]" />
-                          </span>
-                          {when(x)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="tabular hidden whitespace-nowrap px-2 py-3 sm:table-cell">
-                      {dayText(new Date(x.dated))}
-                    </td>
-                    {/* a phone: one due cell; when overdue, three lines (what's overdue in red, "of", its total), else its
-                        total due */}
-                    <td className="tabular whitespace-nowrap px-2 py-3 text-right sm:hidden">
-                      {x.overdue ? (
-                        <span className="flex flex-col items-end leading-tight">
-                          <span className="font-heading text-base font-bold text-danger">
-                            {rupees(x.left)}
-                          </span>
-                          <span className="text-[0.7rem] opacity-60">{tp("of")}</span>
-                          <span className="font-semibold">{rupees(x.amount)}</span>
-                        </span>
-                      ) : (
-                        <span className="block font-heading text-base font-bold">
-                          {rupees(x.left)}
-                        </span>
-                      )}
-                    </td>
-                    {/* a wider screen: what's overdue, and the total due, each in its own column */}
-                    <td className="tabular hidden whitespace-nowrap px-2 py-3 text-right font-heading text-base font-bold text-danger sm:table-cell">
-                      {x.overdue ? (
-                        rupees(x.left)
-                      ) : (
-                        <span className="font-normal text-chestnut/40">—</span>
-                      )}
-                    </td>
-                    <td className="tabular hidden whitespace-nowrap px-2 py-3 text-right font-heading text-base font-bold sm:table-cell">
-                      {rupees(x.overdue ? x.amount : x.left)}
-                    </td>
-                    {actions && <td className="py-3 pl-1 pr-3 sm:px-4">{rowActions(x)}</td>}
-                  </tr>
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

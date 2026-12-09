@@ -14,7 +14,7 @@ import { cn } from "~/lib/utils";
 const todayNoon = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}T12:00:00+05:30`).getTime();
 export const daysUntil = (day: string) => Math.round((new Date(`${day}T12:00:00+05:30`).getTime() - todayNoon()) / 86_400_000);
 
-// due within this many days: a payment coming up
+// due within this many days: a payment coming up (almost due, on /dues)
 export const NEAR_DAYS = 2;
 
 // a day as it reads on a due: "1 Sep 2026"

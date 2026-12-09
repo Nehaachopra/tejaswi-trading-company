@@ -78,3 +78,6 @@ export const ICON_BUTTON =
   "grid shrink-0 place-items-center rounded-control transition-colors hover:bg-current/[0.08] disabled:not-aria-busy:opacity-30 disabled:hover:bg-transparent aria-busy:opacity-80";
 // the same look for an icon inside a larger button: it fills when that button (marked `group`) is hovered
 export const ICON_SPOT = "grid shrink-0 place-items-center rounded-control transition-colors group-hover:bg-current/[0.08]";
+
+// a tag beside a page head's name (a godown's Main, a party's Debtor)
+export const HEAD_TAG = "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";

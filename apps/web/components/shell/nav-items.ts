@@ -49,7 +49,10 @@ export type SubLabel =
   | "parties"
   | "landlords"
   | "lenders"
-  | "banks";
+  | "banks"
+  | "debtors"
+  | "creditors"
+  | "borrowers";
 
 // the six heads (listed under Debit or Credit)
 export type HeadLabel = "asset" | "liability" | "income" | "expense" | "profit" | "loss";
@@ -118,8 +121,20 @@ export const NAV_ITEMS: NavItem[] = [
       { href: "/account/opening", label: "opening" },
     ],
   },
-  // what's owed both ways: debtors, creditors, loans given and taken
-  { href: "/dues", label: "dues", icon: HandCoins, adminOnly: true, place: "more" },
+  // what's owed both ways, a page each: debtors, creditors, lenders (loans taken) and borrowers (loans given)
+  {
+    href: "/dues",
+    label: "dues",
+    icon: HandCoins,
+    adminOnly: true,
+    place: "more",
+    children: [
+      { href: "/dues/debtor", label: "debtors" },
+      { href: "/dues/creditor", label: "creditors" },
+      { href: "/dues/loanTaken", label: "lenders" },
+      { href: "/dues/loanGiven", label: "borrowers" },
+    ],
+  },
   { href: "/gst", label: "gst", icon: Receipt, adminOnly: true, place: "more" },
   { href: "/jobs", label: "jobs", icon: Activity, adminOnly: true, place: "more" },
   { href: "/settings", label: "settings", icon: Settings, adminOnly: true, place: "more" },

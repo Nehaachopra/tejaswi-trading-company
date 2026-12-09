@@ -16,81 +16,26 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { DateInput } from "~/components/ui/date-input";
+import { DateRangeFilter, type Range, rangeDays } from "~/components/ui/date-range-filter";
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { titleCase } from "~/lib/format";
+import { dateThenDay, titleCase } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
 import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
 import { cn } from "~/lib/utils";
 import { usePurchaseOrders, useSaleOrders } from "~/providers/orders";
 
-import { indiaDay } from "../account/balance";
-
 type Kind = "purchase" | "sale";
 type Status = "pending" | "completed" | "cancelled";
-type Range = "today" | "week" | "month" | "lastMonth" | "custom";
 
 const STATUSES: Status[] = ["pending", "completed", "cancelled"];
-const RANGES: Range[] = ["today", "week", "month", "lastMonth", "custom"];
-
-// a picked day in the bar: see-through with a soft ivory edge, like the search beside it
-const DATE_BOX =
-  "min-h-9 w-36 shrink-0 rounded-control border border-ivory/40 bg-transparent px-3 text-sm text-ivory outline-none placeholder:text-ivory/60 focus:border-ivory";
 
 // each status's colour, for its dot and word
 const STATUS_TONE: Record<Status, string> = {
   pending: PENDING_TONE,
   completed: "text-success",
   cancelled: "text-chestnut/60",
-};
-
-// a day as YYYY-MM-DD, moved by whole days
-const shift = (day: string, days: number) => {
-  const d = new Date(`${day}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-
-// the days a range covers, in India: today, this week (from Monday), this month, last month, or the two days picked
-function rangeDays(range: Range | null, picked: { from: string; to: string }) {
-  const today = indiaDay(new Date());
-  const monthStart = `${today.slice(0, 8)}01`;
-  switch (range) {
-    case "today":
-      return { from: today, to: today };
-    case "week":
-      return {
-        from: shift(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7)),
-        to: today,
-      };
-    case "month":
-      return { from: monthStart, to: today };
-    case "lastMonth": {
-      const lastEnd = shift(monthStart, -1);
-      return { from: `${lastEnd.slice(0, 8)}01`, to: lastEnd };
-    }
-    case "custom":
-      return { from: picked.from || undefined, to: picked.to || undefined };
-    default:
-      return {};
-  }
-}
-
-// a day as the cards show it: the date, then the day ("13 Nov, Fri")
-const dateThenDay = (day: string, locale: string) => {
-  const d = new Date(`${day}T12:00:00+05:30`);
-  const date = d.toLocaleDateString(`${locale}-IN`, {
-    day: "numeric",
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  });
-  const weekday = d.toLocaleDateString(`${locale}-IN`, {
-    weekday: "short",
-    timeZone: "Asia/Kolkata",
-  });
-  return `${date}, ${weekday}`;
 };
 
 // /order/sale and /order/purchase (the admin's), each its own page from the sidebar: the orders taken, as cards,
@@ -177,36 +122,14 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
               options={STATUSES.map((s) => ({ key: s, label: tl(`statuses.${s}`) }))}
               onPick={setStatus}
             />
-            <FilterPick
+            <DateRangeFilter
               label={tl("date")}
               allLabel={tl("allDates")}
-              value={range}
-              options={RANGES.map((r) => ({ key: r, label: tl(`ranges.${r}`) }))}
-              onPick={setRange}
+              range={range}
+              onRange={setRange}
+              picked={picked}
+              onPicked={setPicked}
             />
-            {/* two days picked: From and To beside the date filter, see-through like the search */}
-            {range === "custom" && (
-              <>
-                <DateInput
-                  value={picked.from}
-                  max={picked.to || undefined}
-                  onChange={(from) => setPicked((p) => ({ ...p, from }))}
-                  placeholder={tl("from")}
-                  aria-label={tl("from")}
-                  calendarLabel={tl("from")}
-                  className={DATE_BOX}
-                />
-                <DateInput
-                  value={picked.to}
-                  min={picked.from || undefined}
-                  onChange={(to) => setPicked((p) => ({ ...p, to }))}
-                  placeholder={tl("to")}
-                  aria-label={tl("to")}
-                  calendarLabel={tl("to")}
-                  className={DATE_BOX}
-                />
-              </>
-            )}
             {/* the town of who it's with, once there's more than one */}
             {towns.length > 1 && (
               <FilterPick

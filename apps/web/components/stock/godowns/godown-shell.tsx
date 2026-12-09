@@ -4,11 +4,11 @@ import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
+import { HEAD_TAG } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
 // a tag beside the godown's name (Main, Office, Being counted, Inactive)
-export const GODOWN_TAG =
-  "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";
+export const GODOWN_TAG = HEAD_TAG;
 
 // one godown's card, as the Stock page and a stock count's day both show it: a header in two rows (the name and its
 // tags with the arrow on the right, then how many items and how much in all with `corner` on the right: the Stock

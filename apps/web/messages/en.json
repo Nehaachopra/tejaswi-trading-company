@@ -36,7 +36,10 @@
         "banks": "Bank accounts",
         "lenders": "Lenders",
         "categories": "Categories",
-        "products": "Products"
+        "products": "Products",
+        "debtors": "Debtors",
+        "creditors": "Creditors",
+        "borrowers": "Borrowers"
       },
       "debit": "Debit",
       "credit": "Credit",
@@ -710,8 +713,8 @@
         "search": "Transaction ID",
         "from": "From",
         "to": "To",
-        "min": "Amount from (₹)",
-        "max": "Amount up to (₹)",
+        "min": "Amount from",
+        "max": "Amount up to",
         "types": "Transaction types",
         "clear": "Clear"
       }
@@ -1057,7 +1060,7 @@
         "removeUpi": "Remove this UPI ID",
         "upiBad": "A UPI ID looks like name@bank.",
         "typesTitle": "Type",
-        "monthlySalary": "Monthly salary (₹)",
+        "monthlySalary": "Monthly salary",
         "payDay": "Pay day (of the month)",
         "joiningDate": "Joining date"
       },
@@ -1428,6 +1431,7 @@
         "capitalNow": "Capital",
         "oldCapital": "Old capital",
         "loanType": "Loan type",
+        "pickLoanType": "Pick the loan type.",
         "loanTermsHeading": "Loan terms",
         "repayments": {
           "interest": "Interest and repayments",
@@ -1450,7 +1454,7 @@
       "download": "Download voucher",
       "cancelled": "Cancelled",
       "from": "Received from",
-      "amount": "Amount (₹)",
+      "amount": "Amount",
       "inWords": "Total in words (Rupees)",
       "mode": "Mode",
       "cash": "Cash",
@@ -1641,6 +1645,7 @@
       "lenderNext": "Next",
       "oldLoanTo": "Given to",
       "oldLoanGiven": "Given on",
+      "oldDueBilled": "Billed on",
       "showQr": "Show QR code",
       "qrShown": "Showing QR code",
       "removeAccount": "Remove account"
@@ -1704,14 +1709,14 @@
         "yes": "Yes",
         "placeOfSupply": "Place of supply",
         "unregistered": "Unregistered, no GSTIN",
-        "taxableValue": "Taxable value (₹)",
+        "taxableValue": "Taxable value",
         "billRow": "GST on bill {rate}%",
         "lessTds": "Less TDS {rate}%",
         "taxBreakdown": "Tax breakdown",
         "tax": "Tax",
         "basis": "Basis",
         "rate": "Rate",
-        "on": "On (₹)",
+        "on": "On",
         "goesTo": "Goes to",
         "toIncomeTax": "Income tax",
         "toGst": "GST, input credit once paid",
@@ -2952,8 +2957,8 @@
     "tabs": {
       "debtor": "Debtors",
       "creditor": "Creditors",
-      "loanGiven": "Loans given",
-      "loanTaken": "Loans received"
+      "loanGiven": "Borrowers",
+      "loanTaken": "Lenders"
     },
     "kinds": {
       "debtor": "Owed to us",
@@ -2962,6 +2967,7 @@
       "loanTaken": "Loan received"
     },
     "oldDue": "Old due",
+    "oldDuePopup": {"next": "Next", "back": "Back", "close": "Close"},
     "left": "left",
     "overdue": "{amount} overdue",
     "nextDue": "due {day}",
@@ -3000,7 +3006,13 @@
       "parties": "{n, plural, one {# party} other {# parties}}",
       "allOnTime": "All on time",
       "dues": "{n, plural, one {# due} other {# dues}}",
-      "ofDues": "{pct}% of all dues"
+      "ofDues": "{pct}% of all dues",
+      "pieLabel": "Dues by status",
+      "pieEmpty": "Nothing due.",
+      "pieTotal": "Total parties",
+      "partiesLabel": "Parties",
+      "dueRupees": "Due",
+      "overdueRupees": "Overdue"
     },
     "dueIn": "{n, plural, =0 {due today} one {due tomorrow} other {due in # days}}",
     "buckets": {
@@ -3024,7 +3036,13 @@
       },
       "noMatch": "No one matches these filters.",
       "overdue": "Overdue",
-      "near": "Due in 2 days"
+      "near": "Due in 2 days",
+      "type": "Type",
+      "due": "Due",
+      "allDue": "All",
+      "almost": "Almost due",
+      "notDue": "Not due",
+      "search": "Search parties"
     },
     "tabsShort": {
       "debtor": "Debtors",
@@ -3053,7 +3071,11 @@
         "actions": "Actions",
         "due": "Due",
         "overdue": "Overdue",
-        "totalDue": "Total due"
+        "totalDue": "Total due",
+        "txnId": "Transaction ID",
+        "dueDate": "Due date",
+        "status": "Status",
+        "action": "Action"
       },
       "remind": "Remind",
       "badDebtShort": "Bad debt",
@@ -3069,14 +3091,44 @@
       "tiles": {
         "total": "Total due",
         "overdue": "Overdue",
-        "average": "Avg. time to settle"
+        "average": "Days to settle",
+        "dues": "Dues"
       },
       "daysN": "{n, plural, one {# day} other {# days}}",
       "onTime": "All on time",
       "nothingSettled": "Nothing settled yet",
       "fromDue": "from due date to paid",
-      "of": "of"
-    }
+      "of": "of",
+      "partyReminderLate": "Namaste {name}, a gentle reminder from Tejaswi Trading Company: {left} is due from you, of which {overdue} is past its due date. Kindly pay at the earliest. Thank you.",
+      "partyReminder": "Namaste {name}, a gentle reminder from Tejaswi Trading Company: {left} is due from you by {by}. Thank you.",
+      "partyReminderOpen": "Namaste {name}, a gentle reminder from Tejaswi Trading Company: {left} is due from you. Kindly pay at the earliest. Thank you.",
+      "types": {
+        "debtor": "Debtor",
+        "creditor": "Creditor",
+        "borrower": "Borrower",
+        "lender": "Lender"
+      },
+      "addReceipt": "Receipt",
+      "addPayment": "Payment",
+      "dueDate": "Due date",
+      "allDueDates": "All due dates",
+      "txnDate": "Transaction date",
+      "allTxnDates": "All transaction dates",
+      "amount": "Amount",
+      "allAmounts": "All amounts",
+      "bands": {
+        "upTo10k": "Up to ₹10,000",
+        "to1L": "₹10,000 – ₹1 lakh",
+        "to5L": "₹1 lakh – ₹5 lakh",
+        "above5L": "Above ₹5 lakh"
+      },
+      "search": "Search transaction ID or amount",
+      "pay": "Pay",
+      "recordBadDebt": "Record bad debt"
+    },
+    "totalDue": "Total due",
+    "repayDue": "Repay due",
+    "sendReminder": "Send reminder"
   },
   "lenders": {
     "title": "Lenders",
@@ -3329,8 +3381,8 @@
     "other": {
       "title": "Journal Voucher",
       "narration": "Narration",
-      "debit": "Debit (₹)",
-      "credit": "Credit (₹)",
+      "debit": "Debit",
+      "credit": "Credit",
       "total": "Total",
       "kinds": {
         "journal": "Journal",

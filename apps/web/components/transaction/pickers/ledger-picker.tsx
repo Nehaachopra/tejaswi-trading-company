@@ -296,7 +296,10 @@ export function LedgerSearch({
   onEdit,
   locked = false,
   asideOf,
+  oneColumn = false,
 }: {
+  // the matches in one column, even on a wide screen (a narrow popup: the Dues page's + Old due)
+  oneColumn?: boolean;
   // what's picked stays: no Change (a sale order's customer on its dispatch)
   locked?: boolean;
   // beside a party, in the list and once picked, in place of their due (a loan given: what's left on their loans)
@@ -345,8 +348,11 @@ export function LedgerSearch({
     true,
   );
   // a tax with nothing owed can't be paid, so it isn't offered (staff see no balances, so they see them all)
+  // a loan received's search is for individuals: banks and NBFCs are picked from their own list, never here
   const shown = (found.ledgers ?? []).filter(
-    (l) => paymentKind !== "taxPaid" || !l.balance || l.balance.today.amount > 0,
+    (l) =>
+      (paymentKind !== "taxPaid" || !l.balance || l.balance.today.amount > 0) &&
+      (receiptKind !== "loanTaken" || l.masterKey !== "lenders"),
   );
 
   const pick = (choice: LedgerChoice) => {
@@ -439,7 +445,7 @@ export function LedgerSearch({
       {/* the matches in two columns on a wide screen, then someone new */}
       {listing && (
         <>
-          <div className={cn(PICK_LIST, PICK_TWO_COLUMNS)}>
+          <div className={cn(PICK_LIST, !oneColumn && PICK_TWO_COLUMNS)}>
             {/* a tax under its sub-heading (GST, reverse charge, income tax); anything else in one list */}
             {paymentKind === "taxPaid"
               ? TAX_GROUPS.map(({ group, keys }) => {
