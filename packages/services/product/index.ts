@@ -15,6 +15,7 @@ import {
   subCategoriesTable,
   transactionsTable,
   deletedProductsTable,
+  godownsTable,
   stockCountGodownsTable,
   stockCountProductsTable,
 } from "@repo/database/schema";
@@ -36,6 +37,12 @@ import {
   type UpdateDetailsInputModel,
   type UpdatePriceInputModel,
 } from "./model";
+import ProductOpening from "./opening";
+
+import AccountsService from "../accounts";
+import { fromPaise, toPaise } from "../accounts/money";
+import StockEngine from "../stock/engine";
+import TransactionService from "../transaction";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -82,6 +89,18 @@ function rangeStart(range: "3m" | "fy" | "all" | "recent", today = new Date()) {
 }
 
 export default class ProductService {
+  constructor(
+    private readonly accounts = new AccountsService(),
+    private readonly transactions = new TransactionService(),
+    private readonly stock = new StockEngine(),
+    private readonly opening = new ProductOpening(accounts, transactions, stock),
+  ) {}
+
+  // a pack size's cost and opening stock for Edit product, and whether they (and its size) can change
+  async openingFor(productId: string) {
+    return this.opening.forEdit(productId);
+  }
+
   async list(input: ListProductsInputModel): Promise<ProductGroupModel[]> {
     const search = input.search ? `%${input.search.toLowerCase()}%` : null;
 
@@ -176,12 +195,43 @@ export default class ProductService {
     }
   }
 
+  // the product's category and sub-category: the ones picked, or new ones made here, inside the product's own save (a
+  // name an inactive one has switches that one back on; an active one's is refused)
+  private async categoriesIn(
+    tx: Tx,
+    input: { categoryId?: string; newCategoryName?: string; subCategoryId?: string; newSubCategoryName?: string },
+  ) {
+    let categoryId = input.categoryId;
+    if (input.newCategoryName !== undefined) {
+      const [found] = await tx
+        .select({ id: categoriesTable.id, isActive: categoriesTable.isActive })
+        .from(categoriesTable)
+        .where(sql`lower(${categoriesTable.name}) = lower(${input.newCategoryName})`);
+      if (found?.isActive) throw new TRPCError({ code: "CONFLICT", message: "A category with this name already exists." });
+      if (found) await tx.update(categoriesTable).set({ isActive: true }).where(eq(categoriesTable.id, found.id));
+      categoryId = found?.id ?? (await tx.insert(categoriesTable).values({ name: input.newCategoryName }).returning({ id: categoriesTable.id }))[0]!.id;
+    }
+    let subCategoryId = input.subCategoryId;
+    if (input.newSubCategoryName !== undefined) {
+      const [found] = await tx
+        .select({ id: subCategoriesTable.id, isActive: subCategoriesTable.isActive })
+        .from(subCategoriesTable)
+        .where(and(eq(subCategoriesTable.categoryId, categoryId!), sql`lower(${subCategoriesTable.name}) = lower(${input.newSubCategoryName})`));
+      if (found?.isActive) throw new TRPCError({ code: "CONFLICT", message: "This category already has a sub-category with this name." });
+      if (found) await tx.update(subCategoriesTable).set({ isActive: true }).where(eq(subCategoriesTable.id, found.id));
+      subCategoryId =
+        found?.id ??
+        (await tx.insert(subCategoriesTable).values({ categoryId: categoryId!, name: input.newSubCategoryName }).returning({ id: subCategoriesTable.id }))[0]!.id;
+    }
+    return { categoryId: categoryId!, subCategoryId: subCategoryId! };
+  }
+
   // inside a save (a product of its own, or one added while recording a purchase): the product's pack sizes, each
   // with its first price; gives back each pack size's id, in the order given. A pack size that already exists fails
   // the whole save (a unique violation, for the caller to word)
   async createIn(tx: Tx, rawInput: CreateProductInputModel, actor: ActorModel): Promise<string[]> {
     const input = createProductInputModel.parse(rawInput);
-    const { categoryId, subCategoryId } = input;
+    const { categoryId, subCategoryId } = await this.categoriesIn(tx, input);
     await this.assertActiveSubCategory(tx, categoryId, subCategoryId);
     const ids: string[] = [];
     for (const pack of input.packs) {
@@ -198,6 +248,7 @@ export default class ProductService {
           hsn4Digit: input.hsn4Digit,
           hsn8Digit: input.hsn8Digit,
           imageUrl: input.imageUrl,
+          isActive: input.fromPurchase || pack.isActive,
         })
         .returning({ id: productsTable.id });
 
@@ -215,20 +266,69 @@ export default class ProductService {
         changedById: actor.id,
         changedByName: actor.name,
       });
+      await this.openingIn(tx, product!.id, pack, actor);
       ids.push(product!.id);
     }
     return ids;
   }
 
-  // a product with all its pack sizes and each pack size's first price, all or nothing;
-  // quantity and cost come later from purchases
+  // a new pack size's cost and the packs already in godowns: the cost (before GST) is its starting weighted average
+  // cost; the stock goes into each godown as free stock, and one Others entry (opening stock, dated today) puts its
+  // value on Stock against Capital. Neither: nothing to do
+  private async openingIn(
+    tx: Tx,
+    productId: string,
+    pack: { cost?: number; openingStock: { godownId: string; quantity: number }[] },
+    actor: ActorModel,
+  ) {
+    if (pack.cost === undefined) return;
+    const cost = toPaise(pack.cost);
+    await tx.update(productsTable).set({ weightedAverageCost: fromPaise(cost) }).where(eq(productsTable.id, productId));
+    if (pack.openingStock.length === 0) return;
+
+    // every godown active
+    const ids = pack.openingStock.map((r) => r.godownId);
+    const found = await tx.select({ id: godownsTable.id }).from(godownsTable).where(and(inArray(godownsTable.id, ids), eq(godownsTable.isActive, true)));
+    if (found.length !== ids.length) throw new TRPCError({ code: "NOT_FOUND", message: "A godown isn't there or is inactive." });
+
+    const packs = pack.openingStock.reduce((a, r) => a + r.quantity, 0);
+    const value = (cost * packs) / 100;
+    const dateTime = new Date();
+    const [stockId, capitalId] = await Promise.all([this.accounts.ledgerId(tx, "stock"), this.accounts.ledgerId(tx, "capital")]);
+    const t = await this.transactions.create(
+      tx,
+      {
+        type: "other",
+        subType: "opening_stock",
+        dateTime,
+        amount: value,
+        remarks: "Opening stock",
+        // (no value, at a cost of 0: the stock alone)
+        lines:
+          value > 0
+            ? [
+                { ledgerId: stockId, side: "debit", amount: value },
+                { ledgerId: capitalId, side: "credit", amount: value },
+              ]
+            : [],
+      },
+      actor,
+    );
+    await this.stock.apply(tx, pack.openingStock.map((r) => ({ productId, godownId: r.godownId, delta: r.quantity })));
+    await tx.insert(productCostHistoryTable).values({ productId, weightedAverageCost: fromPaise(cost), quantityAfter: packs, transactionId: t.id });
+  }
+
+  // a product with all its pack sizes and each pack size's first price (and, given, its cost and opening stock), all
+  // or nothing; otherwise quantity and cost come later from purchases
   async create(rawInput: CreateProductInputModel, actor: ActorModel): Promise<ProductGroupModel> {
     const input = createProductInputModel.parse(rawInput);
 
     try {
       const { subCategoryId, brand, name } = await db.transaction(async (tx) => {
-        await this.createIn(tx, input, actor);
-        return { subCategoryId: input.subCategoryId, brand: input.brand, name: input.name ?? null };
+        const [id] = await this.createIn(tx, input, actor);
+        // (the sub-category it went into, a new one made in this save too)
+        const [made] = await tx.select({ subCategoryId: productsTable.subCategoryId }).from(productsTable).where(eq(productsTable.id, id!));
+        return { subCategoryId: made!.subCategoryId, brand: input.brand, name: input.name ?? null };
       });
 
       const groups = await this.list({ includeInactive: true });
@@ -298,14 +398,26 @@ export default class ProductService {
     const hsn4Digit = input.hsn ? input.hsn.slice(0, 4) : null;
     try {
       await db.transaction(async (tx) => {
-        await this.assertActiveSubCategory(tx, input.categoryId, input.subCategoryId);
+        // a new category or sub-category is made here, with the product's save
+        const { categoryId, subCategoryId } = await this.categoriesIn(tx, input);
+        await this.assertActiveSubCategory(tx, categoryId, subCategoryId);
+
+        // the pack size changes only while nothing has used it (no transaction, no order)
+        const [was] = await tx
+          .select({ packSize: productsTable.packSize, packCount: productsTable.packCount })
+          .from(productsTable)
+          .where(eq(productsTable.id, pack.productId));
+        if (was && (was.packSize !== pack.packSize || was.packCount !== pack.packCount)) {
+          if ((await this.opening.touched(tx, pack.productId)) || (await this.opening.ordered(tx, pack.productId)))
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This pack size has been used, so it can't change." });
+        }
 
         // the shared details, on every pack size
         const updated = await tx
           .update(productsTable)
           .set({
-            categoryId: input.categoryId,
-            subCategoryId: input.subCategoryId,
+            categoryId,
+            subCategoryId,
             brand: input.brand,
             name: input.name,
             hsn4Digit,
@@ -376,6 +488,8 @@ export default class ProductService {
           }
           await tx.update(productsTable).set({ imageUrl: input.image.imageUrl }).where(eq(productsTable.id, input.image.productId));
         }
+        // its cost and opening stock (only while no transaction has moved it)
+        if (input.opening) await this.opening.setIn(tx, pack.productId, input.opening, actor);
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -400,7 +514,7 @@ export default class ProductService {
   // delete pack sizes with no quantity left and no open order waiting on them. One never used anywhere is removed
   // with its own price and cost history; one that old purchases, sales or orders still name is kept for them, marked
   // deleted (and inactive) so it leaves every list and picker
-  async delete(input: DeleteProductsInputModel) {
+  async delete(input: DeleteProductsInputModel, actor: ActorModel) {
     await db.transaction(async (tx) => {
       const products = await tx
         .select({
@@ -414,9 +528,8 @@ export default class ProductService {
         .where(and(inArray(productsTable.id, input.productIds), isNull(productsTable.deletedAt)))
         .for("update");
       if (products.length !== input.productIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
-      if (products.some((p) => p.quantity > 0 || p.reserved > 0)) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Only a pack size with no quantity left can be deleted." });
-      }
+      // packs left: only its opening stock, untouched by any transaction or order, which goes with it
+      for (const p of products.filter((x) => x.quantity > 0 || x.reserved > 0)) await this.opening.clearIn(tx, p.id, actor);
 
       // an order still pending would lose its pack size
       const [purchaseOrder] = await tx

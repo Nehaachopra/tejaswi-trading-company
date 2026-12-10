@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { rolesOf } from "../party/model";
 import { and, asc, count, db, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, type SQL, sql } from "@repo/database";
+import { isOpeningBalance, lineType, notOpeningBalance } from "./opening";
 import { bankDetailsTable, bankUpiIdsTable, employeesTable, ledgerEntriesTable, ledgerGroupsTable, lendersTable, partyPaidBeforeTable, ledgerMastersTable, ledgersTable, partiesTable, partyAddressesTable, partyUpiIdsTable, paymentsTable, receiptsTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 
 // the picker: the ledgers used last when nothing is typed, and at most this many matches when something is
@@ -321,18 +322,18 @@ export default class AccountsService {
       .select({ ledgerId: ledgerEntriesTable.ledgerId, n: count() })
       .from(ledgerEntriesTable)
       .innerJoin(transactionsTable, eq(transactionsTable.id, ledgerEntriesTable.transactionId))
-      .where(and(inArray(ledgerEntriesTable.ledgerId, ledgerIds), ne(transactionsTable.type, "opening_balance")))
+      .where(and(inArray(ledgerEntriesTable.ledgerId, ledgerIds), notOpeningBalance))
       .groupBy(ledgerEntriesTable.ledgerId);
     return new Set(rows.filter((r) => r.n > 0).map((r) => r.ledgerId));
   }
 
-  // the OB transaction that opened a ledger, if any
+  // the opening balance (an Others entry) that opened a ledger, if any
   private async openingOf(q: Pick<Tx, "select">, ledgerId: string) {
     const [row] = await q
       .select({ id: transactionsTable.id, assignedId: transactionsTable.assignedId, dateTime: transactionsTable.dateTime, amount: ledgerEntriesTable.amount, side: ledgerEntriesTable.transactionType })
       .from(ledgerEntriesTable)
       .innerJoin(transactionsTable, eq(transactionsTable.id, ledgerEntriesTable.transactionId))
-      .where(and(eq(ledgerEntriesTable.ledgerId, ledgerId), eq(transactionsTable.type, "opening_balance"), eq(transactionsTable.status, "active")));
+      .where(and(eq(ledgerEntriesTable.ledgerId, ledgerId), isOpeningBalance, eq(transactionsTable.status, "active")));
     return row;
   }
 
@@ -343,16 +344,16 @@ export default class AccountsService {
   }
 
   // sets, changes or removes a ledger's opening balance, inside the save of the bank account, party or ledger.
-  // It becomes an OB transaction dated when it was struck: the first line of the ledger, with Capital on the
-  // other side. It can change at any time: the OB entry is reversed and posted again under the same number, and the
-  // change goes into its edit log
+  // It becomes an Others entry (sub-type opening_balance, an OT number) dated when it was struck: the first line of the
+  // ledger, with Capital on the other side. It can change at any time: the entry is reversed and posted again under the
+  // same number, and the change goes into its edit log
   async setOpeningBalance(tx: Tx, ledger: { id: string; name: string }, raw: OpeningBalanceModel | null, actor: ActorModel) {
     const input = raw ? openingBalanceModel.parse(raw) : null;
     const current = await this.openingOf(tx, ledger.id);
     if (!current && !input) return;
     if (current && input && Number(current.amount) === input.amount && current.side === input.side && current.dateTime!.getTime() === input.date.getTime()) return;
 
-    // changing one that's there: reversed, then (unless removed) posted again under the same OB number
+    // changing one that's there: reversed, then (unless removed) posted again under the same number
     if (current) {
       await this.engine.erase(tx, current.id);
       // the edit log: the amount and which way, from what to what (a removed one shows as nothing)
@@ -373,17 +374,18 @@ export default class AccountsService {
       await tx.update(transactionsTable).set({ dateTime: input.date, amount: fromPaise(Math.round(input.amount * 100)) }).where(eq(transactionsTable.id, current.id));
     }
 
-    // a new one gets its OB number
+    // a new one gets its Others (OT) number
     const transactionId =
       current?.id ??
       (
         await tx
           .insert(transactionsTable)
           .values({
-            type: "opening_balance",
+            type: "other",
+            subType: "opening_balance",
             dateTime: input!.date,
             amount: fromPaise(Math.round(input!.amount * 100)),
-            assignedId: await this.counter.next(tx, "OB", input!.date),
+            assignedId: await this.counter.next(tx, "OT", input!.date),
             remarks: `Opening balance: ${ledger.name}`.slice(0, 100),
             createdById: actor.id,
             createdByName: actor.name.slice(0, 30),
@@ -418,7 +420,8 @@ export default class AccountsService {
       : [{ total: "0" }];
 
     const rows = await db
-      .select({ entry: ledgerEntriesTable, type: transactionsTable.type, assignedId: transactionsTable.assignedId, remarks: transactionsTable.remarks })
+      // (an opening balance, an Others entry, reads as its own type: Balance b/f)
+      .select({ entry: ledgerEntriesTable, type: lineType, assignedId: transactionsTable.assignedId, remarks: transactionsTable.remarks })
       .from(ledgerEntriesTable)
       .innerJoin(transactionsTable, eq(transactionsTable.id, ledgerEntriesTable.transactionId))
       .where(

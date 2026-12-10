@@ -68,8 +68,9 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
           <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
             <Download className="size-4" aria-hidden /> {t("download")}
           </button>
-          {/* Edit (from History; Others is the admin's) */}
-          {record && !cancelled && (
+          {/* Edit (from History; Others is the admin's); a product's opening stock is changed from the product, a
+              ledger's opening balance in its Edit details */}
+          {record && !cancelled && record.cancelBlockedBy !== "openingStock" && record.cancelBlockedBy !== "openingBalance" && (
             <Link href={`/history/${id}/edit`} className={pill}>
               <Pencil className="size-4" aria-hidden /> {to("edit")}
             </Link>

@@ -80,11 +80,11 @@
     "resendIn": "Resend code in {seconds}s",
     "resend": "Resend code",
     "errors": {
-      "invalidPhone": "Enter a 10-digit mobile number.",
+      "invalidPhone": "Please enter a 10-digit mobile number.",
       "notRegistered": "This number isn't registered or is inactive. Ask your admin.",
       "tooMany": "Too many attempts. Please wait and try again.",
-      "wrongCode": "That code is wrong or has expired.",
-      "network": "Can't reach the server. Check your connection."
+      "wrongCode": "That code is wrong or has expired. Please try again.",
+      "network": "Can't reach the server. Please check your connection."
     }
   },
   "modules": {
@@ -173,12 +173,12 @@
       },
       "errors": {
         "taken": "A category with this name already exists.",
-        "invalidName": "Enter a name of up to 50 letters.",
-        "hasProducts": "This category still has active products. Make them inactive first.",
-        "gone": "This category no longer exists. Refresh the page.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again.",
-        "notEmpty": "Only a category without products can be deleted. Deactivate it instead.",
+        "invalidName": "Please enter a name of up to 50 characters.",
+        "hasProducts": "This category still has active products. Please make them inactive first.",
+        "gone": "This category no longer exists. Please refresh the page.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again.",
+        "notEmpty": "Only a category without products can be deleted. Please deactivate it instead.",
         "takenInactive": "{name} already exists but is inactive."
       },
       "countLabel": "{count, plural, one {Category} other {Categories}}",
@@ -197,13 +197,13 @@
       "errors": {
         "taken": "This category already has a sub-category with this name.",
         "takenInactive": "{name} already exists in this category but is inactive.",
-        "invalidName": "Enter a name of up to 50 letters.",
-        "hasProducts": "This sub-category still has active products. Make them inactive first.",
-        "notEmpty": "Only a sub-category without products can be deleted. Deactivate it instead.",
-        "categoryInactive": "That category is inactive. Reactivate it first.",
-        "gone": "This sub-category no longer exists. Refresh the page.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again."
+        "invalidName": "Please enter a name of up to 50 characters.",
+        "hasProducts": "This sub-category still has active products. Please make them inactive first.",
+        "notEmpty": "Only a sub-category without products can be deleted. Please deactivate it instead.",
+        "categoryInactive": "That category is inactive. Please reactivate it first.",
+        "gone": "This sub-category no longer exists. Please refresh the page.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again."
       },
       "nameLabel": "Name"
     },
@@ -251,14 +251,14 @@
       "errors": {
         "taken": "That sub-category already has this product with one of these pack sizes.",
         "inactive": "That category or sub-category is inactive.",
-        "check": "Check the highlighted fields.",
-        "fill": "Fill in the highlighted fields.",
-        "used": "Only a pack size with no quantity left and no open order can be deleted. Deactivate it instead.",
-        "priceInvalid": "Enter a price (up to 2 decimals) and a GST % from 0 to 100.",
-        "gone": "This product no longer exists. Refresh the page.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again.",
-        "duplicate": "{packs} already listed."
+        "check": "Please check the highlighted fields.",
+        "fill": "Please fill in the highlighted fields.",
+        "used": "Only a pack size with no quantity left and no open order can be deleted. Please deactivate it instead.",
+        "priceInvalid": "Please enter a price (up to 2 decimals) and a GST % from 0 to 100.",
+        "gone": "This product no longer exists. Please refresh the page.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again.",
+        "duplicate": "{packs} already exists for this product."
       },
       "chart": {
         "summary": "Price now {price}",
@@ -267,6 +267,22 @@
       "form": {
         "addTitle": "Add product",
         "next": "Next",
+        "costDetails": "Purchase cost details",
+        "sellingPriceDetails": "Selling price details",
+        "stockDetails": "Stock details",
+        "costPerUnit": "Per {unit}",
+        "costPerPack": "Per pack",
+        "costRow": "Cost",
+        "otherDetails": "Other details",
+        "costHint": "Cost is needed to value the stock. If you don't know the exact cost, enter the last purchase price.",
+        "priceRow": "Price",
+        "pack": "pack",
+        "costWithGst": "Cost + GST",
+        "godown": "Godown",
+        "pickGodown": "Select",
+        "removeGodown": "Remove godown",
+        "addGodown": "Godown",
+        "totalPacks": "Total packs",
         "active": "Active",
         "activeHint": "An inactive pack size is hidden from the product cards and can't be sold, bought or ordered. Its stock and history stay.",
         "addPackTitle": "Add pack size to {name}",
@@ -305,22 +321,26 @@
           "saved": "{name} saved"
         },
         "errors": {
-          "upload": "Couldn't upload the photo. Try again.",
+          "upload": "Couldn't upload the photo. Please try again.",
           "taken": "That sub-category already has this product with one of these pack sizes.",
           "inactive": "That category or sub-category is inactive.",
-          "check": "Check the highlighted fields.",
-          "fill": "Fill in the highlighted fields.",
-          "used": "This pack size has been used (stock, orders, purchases or sales). Deactivate it instead.",
-          "priceInvalid": "Enter a price (up to 2 decimals) and a GST % from 0 to 100.",
-          "gone": "This product no longer exists. Refresh the page.",
-          "network": "Can't reach the server. Check your connection.",
-          "failed": "Something went wrong. Try again.",
-          "duplicate": "{packs} already listed."
+          "check": "Please check the highlighted fields.",
+          "fill": "Please fill in the highlighted fields.",
+          "stockRow": "Please select a godown and enter the number of packs in each row.",
+          "brandName": "Please enter a brand name of up to 50 characters.",
+          "costNeeded": "Please enter the cost.",
+          "used": "This pack size has been used (stock, orders, purchases or sales). Please deactivate it instead.",
+          "priceInvalid": "Please enter a price (up to 2 decimals) and a GST % from 0 to 100.",
+          "gone": "This product no longer exists. Please refresh the page.",
+          "network": "Can't reach the server. Please check your connection.",
+          "failed": "Something went wrong. Please try again.",
+          "duplicate": "{packs} already exists for this product."
         },
         "rate": "Rate / {unit}",
         "optional": "(optional)",
         "newCategory": "New category",
         "newSubCategory": "New sub-category",
+        "newBrand": "New brand",
         "add": "Add",
         "packUnit": "Pack unit",
         "replacePhoto": "Replace photo",
@@ -462,7 +482,7 @@
       "noLandlord": "No landlords yet",
       "searchingLandlords": "Searching…",
       "noLandlordMatch": "No landlord matches.",
-      "pick": "Pick",
+      "pick": "Select",
       "openingHint": "Packs already in this godown. Leave blank for none.",
       "allCategories": "All categories",
       "allSubCategories": "All sub-categories",
@@ -472,21 +492,21 @@
       "noMatch": "No products here.",
       "quantity": "Quantity of {pack}",
       "errors": {
-        "fill": "Fill in the highlighted fields.",
+        "fill": "Please fill in the highlighted fields.",
         "taken": "Another godown already has this name.",
-        "quantity": "Quantities are whole numbers above 0.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again.",
-        "gone": "This godown no longer exists. Refresh the page.",
+        "quantity": "Please enter whole numbers above 0.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again.",
+        "gone": "This godown no longer exists. Please refresh the page.",
         "inactive": "One of these pack sizes is inactive.",
-        "check": "Check the highlighted fields.",
-        "hasProducts": "This godown still holds stock. Move it out first.",
-        "counting": "This godown is being counted. Try again once its count is submitted.",
-        "required": "Fill this in.",
-        "rent": "Type the rent, above ₹0.",
-        "rentEvery": "From 1 to {max} months.",
-        "landlord": "Pick the landlord.",
-        "futureDate": "This day hasn't come yet."
+        "check": "Please check the highlighted fields.",
+        "hasProducts": "This godown still holds stock. Please move it out first.",
+        "counting": "This godown is being counted. Please try again once its count is submitted.",
+        "required": "Please fill this in.",
+        "rent": "Please enter the rent, above ₹0.",
+        "rentEvery": "Please enter 1 to {max} months.",
+        "landlord": "Please select the landlord.",
+        "futureDate": "Please select a date that isn't in the future."
       },
       "change": "Change",
       "searchLandlord": "Search landlord",
@@ -510,22 +530,22 @@
       "close": "Close",
       "from": "From",
       "to": "To",
-      "pick": "Pick",
+      "pick": "Select",
       "quantity": "Quantity",
       "vehicle": "Vehicle number (optional)",
       "remarks": "Remarks (optional)",
       "save": "Move stock",
       "noOther": "Add a second godown to move stock between them.",
       "errors": {
-        "fill": "Fill in the highlighted fields.",
-        "tooMany": "Only {count} left in {from} now.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again.",
-        "stock": "Someone else just moved some of it. Check the quantity and try again.",
-        "counting": "One of these godowns is being counted. Try again once its count is submitted.",
+        "fill": "Please fill in the highlighted fields.",
+        "tooMany": "Only {count} left in {from}. Please lower the quantity.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again.",
+        "stock": "Someone else just moved some of it. Please check the quantity and try again.",
+        "counting": "One of these godowns is being counted. Please try again once its count is submitted.",
         "none": "{from} has none of this left.",
-        "pickTo": "Pick where it goes.",
-        "quantity": "Type how many, from 1."
+        "pickTo": "Please select where it goes.",
+        "quantity": "Please enter a quantity of 1 or more."
       },
       "available": "Available"
     },
@@ -569,7 +589,7 @@
       "countedQuantity": "Counted quantity",
       "difference": "Difference",
       "reason": "Reason",
-      "pickReason": "Pick a reason",
+      "pickReason": "Select a reason",
       "remark": "Remark",
       "toSale": "Record the sale",
       "toPurchase": "Record the purchase",
@@ -582,13 +602,13 @@
         "other": "Other"
       },
       "errors": {
-        "reason": "Pick why the count differs.",
-        "fill": "Fill in what's marked.",
-        "network": "Couldn't reach the server. Check your connection and try again.",
+        "reason": "Please select why the count differs.",
+        "fill": "Please fill in the highlighted fields.",
+        "network": "Can't reach the server. Please check your connection.",
         "precondition": "This can't be resolved now: it may already be resolved, or the product has no cost or GST % yet.",
-        "failed": "Couldn't resolve this. Try again.",
-        "login": "Log in to the count again.",
-        "counting": "This godown is being counted now. Resolve once its count is submitted or cancelled."
+        "failed": "Couldn't resolve this. Please try again.",
+        "login": "Please log in to the count again.",
+        "counting": "This godown is being counted now. Please resolve this once its count is submitted or cancelled."
       },
       "quantity": "Quantity",
       "figure": "Figure",
@@ -622,14 +642,14 @@
         "keep": "Keep counting",
         "cancelled": "Today's count is wiped",
         "errors": {
-          "countAll": "{n, plural, one {Count # more pack size before submitting.} other {Count # more pack sizes before submitting.}}",
-          "addNone": "Type a count for at least one pack size.",
-          "addQuantity": "Counts are whole numbers above 0.",
-          "network": "Couldn't reach the server. Check your connection and try again.",
-          "changed": "This count has changed: it may be submitted or cancelled. Refresh the page.",
-          "listed": "A pack size is on the list already. Refresh the page.",
-          "failed": "Something went wrong. Try again.",
-          "login": "Log in to the count again."
+          "countAll": "{n, plural, one {Please count # more pack size before submitting.} other {Please count # more pack sizes before submitting.}}",
+          "addNone": "Please enter a count for at least one pack size.",
+          "addQuantity": "Please enter whole numbers above 0.",
+          "network": "Can't reach the server. Please check your connection.",
+          "changed": "This count has changed: it may be submitted or cancelled. Please refresh the page.",
+          "listed": "A pack size is on the list already. Please refresh the page.",
+          "failed": "Something went wrong. Please try again.",
+          "login": "Please log in to the count again."
         },
         "submitTitle": "Want to submit count for {godown}?",
         "submitBody": "Counted quantities can't be changed after submitting.",
@@ -664,7 +684,7 @@
       "login": {
         "title": "Who's counting?",
         "close": "Close",
-        "pick": "Pick who is counting.",
+        "pick": "Please select who is counting.",
         "change": "Change person",
         "sentTo": "Sent to {name}, the number ending {end}",
         "loadError": "Couldn't load the people. Check your connection."
@@ -781,9 +801,9 @@
         "reactivated": "{name} marked active"
       },
       "errors": {
-        "hasBalance": "This account still has a balance. Bring it to zero first.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again.",
+        "hasBalance": "This account still has a balance. Please bring it to zero first.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again.",
         "gone": "This bank account no longer exists."
       },
       "form": {
@@ -803,7 +823,7 @@
         "accountNumber": "Account number",
         "holder": "Account holder's name",
         "type": "Account type",
-        "pick": "Pick",
+        "pick": "Select",
         "types": {
           "savings": "Savings",
           "current": "Current",
@@ -816,16 +836,16 @@
           "saved": "{name} saved"
         },
         "errors": {
-          "fill": "Fill in the highlighted fields.",
+          "fill": "Please fill in the highlighted fields.",
           "taken": "This account number is already added for this bank.",
-          "check": "Check the highlighted fields.",
+          "check": "Please check the highlighted fields.",
           "gone": "This bank account no longer exists.",
-          "network": "Can't reach the server. Check your connection.",
-          "failed": "Something went wrong. Try again.",
+          "network": "Can't reach the server. Please check your connection.",
+          "failed": "Something went wrong. Please try again.",
           "upiTaken": "One of these UPI IDs is already linked to another account."
         },
         "ifscHint": "Don't know it? Leave it blank and pick the bank below.",
-        "pickBank": "Pick the bank",
+        "pickBank": "Select the bank",
         "otherBank": "Other bank",
         "otherBankName": "Bank's name",
         "accountNumberHint": "An account number is 9 to 18 digits.",
@@ -833,7 +853,7 @@
         "accountNumberMismatch": "The two account numbers don't match.",
         "upiIds": "UPI IDs",
         "provider": "App",
-        "pickApp": "Pick the app",
+        "pickApp": "Select the app",
         "providers": {
           "phonepe": "PhonePe",
           "gpay": "Google Pay",
@@ -852,7 +872,7 @@
         "accountNumberBankHint": "{bank} account numbers are {digits} digits; this one has {count}.",
         "accountNumberBankLength": "{bank} account numbers are {digits} digits.",
         "upiWrongHandle": "This handle isn't a {app} one. Check it, or pick the app it's in.",
-        "upiPickApp": "Pick the app this UPI ID is in.",
+        "upiPickApp": "Please select the app this UPI ID is in.",
         "upiFormat": "A UPI ID looks like name@ybl.",
         "upiN": "UPI ID {n}",
         "upiDefault": "Default",
@@ -1075,7 +1095,7 @@
         "city": "City",
         "district": "District",
         "state": "State",
-        "pick": "Pick",
+        "pick": "Select",
         "gstin": "GSTIN (optional)",
         "gstinHint": "15 characters, starting with the state's code.",
         "label": "Label (optional)",
@@ -1092,12 +1112,12 @@
           "saved": "{name} saved"
         },
         "errors": {
-          "fill": "Fill in the highlighted fields.",
+          "fill": "Please fill in the highlighted fields.",
           "gstinTaken": "That GSTIN already belongs to another party.",
-          "check": "Check the highlighted fields.",
+          "check": "Please check the highlighted fields.",
           "gone": "This party no longer exists.",
-          "network": "Can't reach the server. Check your connection.",
-          "failed": "Something went wrong. Try again.",
+          "network": "Can't reach the server. Please check your connection.",
+          "failed": "Something went wrong. Please try again.",
           "shortNameTaken": "Another party already uses this short name.",
           "phoneTaken": "That phone number is already another party's.",
           "landlordPhoneTaken": "That phone number is already another landlord's.",
@@ -1126,7 +1146,7 @@
           "phoneTaken": "Party with this number exists.",
           "shortNameTaken": "Party with this short name exists."
         },
-        "required": "Fill this in.",
+        "required": "Please fill this in.",
         "pinBad": "A PIN code has 6 digits.",
         "phoneHint": "Mobile, or landline with STD code",
         "transportDeclaration": "Owns 10 or fewer trucks",
@@ -1196,17 +1216,17 @@
         "saved": "{name} saved"
       },
       "errors": {
-        "fill": "Fill in the highlighted fields.",
+        "fill": "Please fill in the highlighted fields.",
         "taken": "A ledger with this name already exists under this head.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again."
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again."
       }
     },
     "ledgerMenu": {
       "errors": {
-        "hasBalance": "This ledger still has a balance. Bring it to zero first.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again."
+        "hasBalance": "This ledger still has a balance. Please bring it to zero first.",
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Something went wrong. Please try again."
       }
     }
   },
@@ -1234,10 +1254,10 @@
       "reactivated": "{name} marked active"
     },
     "errors": {
-      "hasBalance": "This party still has a balance. Settle it first.",
-      "hasOrders": "This party has pending orders. Complete or cancel them first.",
-      "network": "Can't reach the server. Check your connection.",
-      "failed": "Something went wrong. Try again."
+      "hasBalance": "This party still has a balance. Please settle it first.",
+      "hasOrders": "This party has pending orders. Please complete or cancel them first.",
+      "network": "Can't reach the server. Please check your connection.",
+      "failed": "Something went wrong. Please try again."
     },
     "borrower": "Borrower",
     "countLabel": "Entities",
@@ -1277,10 +1297,10 @@
       "reactivated": "{name} marked active"
     },
     "errors": {
-      "hasBalance": "This party still has a balance. Settle it first.",
-      "hasOrders": "This party has pending orders. Complete or cancel them first.",
-      "network": "Can't reach the server. Check your connection.",
-      "failed": "Something went wrong. Try again.",
+      "hasBalance": "This party still has a balance. Please settle it first.",
+      "hasOrders": "This party has pending orders. Please complete or cancel them first.",
+      "network": "Can't reach the server. Please check your connection.",
+      "failed": "Something went wrong. Please try again.",
       "hasGodowns": "A godown is still rented from this landlord."
     }
   },
@@ -1373,7 +1393,7 @@
       "title": "Receipt",
       "amount": "Amount received",
       "from": "Received from",
-      "pickFrom": "Pick a ledger",
+      "pickFrom": "Select a ledger",
       "loading": "Loading…",
       "tdsDeducted": "TDS deducted",
       "tdsRate": "TDS rate %",
@@ -1387,13 +1407,13 @@
       "remarks": "Remarks",
       "save": "Save receipt",
       "errors": {
-        "fill": "Fill in the fields marked in red.",
-        "check": "Check the details and try again.",
+        "fill": "Please fill in the highlighted fields.",
+        "check": "Please check the details and try again.",
         "taken": "That short name or ledger name is taken.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Couldn't save the receipt. Try again."
+        "network": "Can't reach the server. Please check your connection.",
+        "failed": "Couldn't save the receipt. Please try again."
       },
-      "pickBank": "Pick the bank account",
+      "pickBank": "Select the bank account",
       "searchBank": "Search bank accounts",
       "noBankMatch": "No bank account matches.",
       "kinds": {
@@ -1454,15 +1474,15 @@
           "remarks": "Remarks"
         },
         "missing": {
-          "kind": "Pick what it was received for.",
-          "from": "Pick who it came from, or fill in what's marked in red.",
-          "terms": "Fill in the loan's interest and how often it's paid.",
-          "amount": "Enter the amount, and pick where it came into.",
-          "details": "Fill in what's marked in red.",
-          "amountEmpty": "Enter the amount.",
-          "into": "Pick where it came into.",
-          "amountDetails": "Fill in what's marked in red.",
-          "buyer": "Pick who bought the scrap."
+          "kind": "Please select what it was received for.",
+          "from": "Please select who it came from, or fill in the highlighted fields.",
+          "terms": "Please enter the loan's interest and how often it's paid.",
+          "amount": "Please enter the amount and select where it came into.",
+          "details": "Please fill in the highlighted fields.",
+          "amountEmpty": "Please enter the amount.",
+          "into": "Please select where it came into.",
+          "amountDetails": "Please fill in the highlighted fields.",
+          "buyer": "Please select who bought the scrap."
         },
         "tdsDeducted": "They deducted TDS",
         "pickPlace": "Cash or a bank account",
@@ -1493,7 +1513,7 @@
         "loadFailed": "Cash and bank balances couldn't load. Check the connection and try again.",
         "loansFailed": "Loans couldn't load. Check the connection and try again.",
         "receivedBy": "Received by",
-        "pickMode": "Pick how it came in.",
+        "pickMode": "Please select how it came in.",
         "accountAmount": "Amount into this account",
         "capLeft": "Only {amount} is left to receive.",
         "barIn": "In {amount}",
@@ -1516,7 +1536,7 @@
         "capitalNow": "Capital",
         "oldCapital": "Old capital",
         "loanType": "Loan type",
-        "pickLoanType": "Pick the loan type.",
+        "pickLoanType": "Please select the loan type.",
         "loanTermsHeading": "Loan terms",
         "repayments": {
           "interest": "Interest and repayments",
@@ -1657,16 +1677,16 @@
         "reference": "UTR or cheque no.",
         "remarks": "Optional note",
         "date": "Pick a day",
-        "pick": "Pick an answer above",
+        "pick": "Please select an answer above",
         "dueOn": "Pick a day"
       },
       "problems": {
         "amount": "That doesn't look like an amount.",
-        "required": "I need this one.",
+        "required": "Please answer this.",
         "phone": "A mobile starts with 6, 7, 8 or 9. A landline starts with 0, with its STD code.",
         "pin": "A PIN code has 6 digits.",
         "rate": "A rate is between 0 and 100.",
-        "date": "Pick a day.",
+        "date": "Please select a day.",
         "loanLeft": "Only {left} is left on this loan.",
         "dueBefore": "It can't be due before that day."
       },
@@ -1720,8 +1740,8 @@
       "noLoans": "No open loans.",
       "oldLoanFrom": "Taken from",
       "oldLoanTaken": "Taken on",
-      "oldLoanLender": "Pick who gave the loan.",
-      "oldLoanFill": "Fill in the highlighted fields.",
+      "oldLoanLender": "Please select who gave the loan.",
+      "oldLoanFill": "Please fill in the highlighted fields.",
       "oldLoanCancel": "Cancel",
       "oldLoanAdd": "Add loan",
       "oldLoan": "Old loan",
@@ -1843,17 +1863,17 @@
         },
         "available": "{held} available",
         "missing": {
-          "amountEmpty": "Enter the amount.",
-          "short": "{amount} is still to be paid from an account.",
-          "source": "Pick where it's paid from.",
-          "kind": "Pick what it was paid for.",
-          "to": "Pick who it was paid to, or fill in what's marked in red.",
-          "terms": "Fill in the loan's interest and how often it's paid.",
-          "details": "Fill in what's marked in red.",
-          "gst": "Fill in the bill's GST details.",
-          "payee": "Pick who was paid, or fill in what's marked in red.",
-          "amount": "Enter the amount, and pick where it's paid from.",
-          "rent": "Enter each godown's rent and the months."
+          "amountEmpty": "Please enter the amount.",
+          "short": "{amount} is still to be paid. Please select an account for it.",
+          "source": "Please select where it's paid from.",
+          "kind": "Please select what it was paid for.",
+          "to": "Please select who it was paid to, or fill in the highlighted fields.",
+          "terms": "Please enter the loan's interest and how often it's paid.",
+          "details": "Please fill in the highlighted fields.",
+          "gst": "Please fill in the bill's GST details.",
+          "payee": "Please select who was paid, or fill in the highlighted fields.",
+          "amount": "Please enter the amount and select where it's paid from.",
+          "rent": "Please enter each godown's rent and the months."
         },
         "summary": "Summary",
         "noPan": "no PAN",
@@ -1913,7 +1933,7 @@
           "no": "No"
         },
         "paidBy": "Paid by",
-        "pickMode": "Pick how it was paid.",
+        "pickMode": "Please select how it was paid.",
         "refOptional": "(optional)",
         "refLabel": {
           "upi": "Reference number",
@@ -2020,18 +2040,18 @@
       "done": "Done",
       "heading": "Lender",
       "save": "Save",
-      "nameMissing": "Pick the bank.",
+      "nameMissing": "Please select the bank.",
       "pickBranch": "Pick the branch",
       "searchBranch": "Search branch or town",
       "noBranch": "No branch found.",
       "typeBranch": "Type 2 letters of the branch or town.",
       "branchRequired": "Branch",
-      "branchMissing": "Pick the branch.",
+      "branchMissing": "Please select the branch.",
       "branchTyped": "Type the branch.",
       "location": "Location (optional)",
-      "nbfcNameMissing": "Enter the lender's name.",
+      "nbfcNameMissing": "Please enter the lender's name.",
       "cancel": "Cancel",
-      "fillMarked": "Fill in what's marked in red.",
+      "fillMarked": "Please fill in the highlighted fields.",
       "clearBank": "Take off the bank",
       "clearBranch": "Take off the branch"
     },
@@ -2043,8 +2063,8 @@
         "details": "Details"
       },
       "missing": {
-        "amount": "Enter the amount.",
-        "account": "Pick the bank account it went into."
+        "amount": "Please enter the amount.",
+        "account": "Please select the bank account it went into."
       },
       "into": "Deposited into",
       "cashHeld": "Cash in hand",
@@ -2053,8 +2073,8 @@
       "referenceHint": "e.g. 004512",
       "saving": "Saving…",
       "errors": {
-        "cash": "That's more than there is in cash now. Check the amount.",
-        "failed": "Couldn't save the deposit. Try again."
+        "cash": "That's more than the cash in hand. Please check the amount.",
+        "failed": "Couldn't save the deposit. Please try again."
       },
       "success": {
         "depositedInto": "Deposited into: {account}",
@@ -2072,8 +2092,8 @@
         "details": "Details"
       },
       "missing": {
-        "amount": "Enter the amount.",
-        "account": "Pick the bank account it came out of."
+        "amount": "Please enter the amount.",
+        "account": "Please select the bank account it came out of."
       },
       "into": "Withdrawn from",
       "cashHeld": "Cash in hand",
@@ -2083,8 +2103,8 @@
       "saving": "Saving…",
       "save": "Save withdrawal",
       "errors": {
-        "cash": "That's more than there is in the account now. Check the amount.",
-        "failed": "Couldn't save the withdrawal. Try again."
+        "cash": "That's more than the account holds. Please check the amount.",
+        "failed": "Couldn't save the withdrawal. Please try again."
       },
       "success": {
         "withdrawnFrom": "Withdrawn from: {account}",
@@ -2101,9 +2121,9 @@
         "details": "Details"
       },
       "missing": {
-        "amount": "Enter the amount.",
-        "account": "Pick the account it went out of.",
-        "to": "Pick the account it went into."
+        "amount": "Please enter the amount.",
+        "account": "Please select the account it went out of.",
+        "to": "Please select the account it went into."
       },
       "into": "From account",
       "toAccount": "To account",
@@ -2114,8 +2134,8 @@
       "saving": "Saving…",
       "save": "Save interbank transfer",
       "errors": {
-        "cash": "That's more than there is in the account now. Check the amount.",
-        "failed": "Couldn't save the interbank transfer. Try again."
+        "cash": "That's more than the account holds. Please check the amount.",
+        "failed": "Couldn't save the interbank transfer. Please try again."
       },
       "success": {
         "transferred": "Transferred: {from} → {to}",
@@ -2131,16 +2151,16 @@
         "details": "Details"
       },
       "missing": {
-        "amount": "Enter the amount.",
-        "debit": "Pick the ledger to debit.",
-        "credit": "Pick the ledger to credit.",
-        "remarks": "Write the narration: why this entry is made.",
-        "head": "Pick the type the new ledger sits under.",
-        "name": "Type the new ledger’s name.",
-        "loan": "Fill in the loan account number and its terms.",
-        "settle": "Pick the loan this settles, or add it.",
-        "kind": "Pick the account type.",
-        "entity": "Pick the entity type."
+        "amount": "Please enter the amount.",
+        "debit": "Please select the ledger to debit.",
+        "credit": "Please select the ledger to credit.",
+        "remarks": "Please enter the narration: why this entry is made.",
+        "head": "Please select the type the new ledger sits under.",
+        "name": "Please enter the new ledger's name.",
+        "loan": "Please enter the loan account number and its terms.",
+        "settle": "Please select the loan this settles, or add it.",
+        "kind": "Please select the account type.",
+        "entity": "Please select the entity type."
       },
       "debit": "Debit",
       "credit": "Credit",
@@ -2153,16 +2173,16 @@
       "saving": "Saving…",
       "save": "Save entry",
       "errors": {
-        "failed": "Couldn't save the entry. Try again.",
+        "failed": "Couldn't save the entry. Please try again.",
         "taken": "A ledger with that name already exists.",
-        "bank": "A bank can't be a ledger here. Add it as a bank account or a lender.",
+        "bank": "A bank can't be a ledger here. Please add it as a bank account or a lender.",
         "sameBoth": "Debit and credit can't be the same ledger.",
-        "sameLoan": "Debit account uses same number. Please change.",
-        "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Check it and try again.",
-        "beforeLoan": "The loan it pays back is dated {day}: pick that day or after.",
-        "badDebtBalance": "Add what they owed us",
-        "onlyOwed": "Only {amount} is owed.",
-        "beforeDue": "It writes off a due dated {day}: pick that day or after."
+        "sameLoan": "The debit side already uses this loan account number. Please enter a different one.",
+        "clash": "Something new in this entry (a name, phone, GSTIN or lender branch) is already saved. Please check it and try again.",
+        "beforeLoan": "The loan it pays back is dated {day}. Please select that day or later.",
+        "badDebtBalance": "Please enter what they owed us.",
+        "onlyOwed": "Only {amount} is owed. Please lower the amount.",
+        "beforeDue": "It writes off a due dated {day}. Please select that day or later."
       },
       "success": {
         "title": "Entry created successfully",
@@ -2220,7 +2240,7 @@
         "add": "New loan",
         "amountLeft": "Amount left",
         "onlyCan": "Only {amount} can be settled.",
-        "missingOld": "Fill in the amount left, when it was taken, the loan account number and its terms.",
+        "missingOld": "Please enter the amount left, when it was taken, the loan account number and its terms.",
         "saveFirst": "Save the loan terms first.",
         "accountTaken": "This lender already has a loan with this account number.",
         "kinds": {
@@ -2282,13 +2302,13 @@
       "nothingOwed": "No month is owed right now. Each month is posted on the pay day.",
       "from": "Paid from",
       "missing": {
-        "employee": "Pick the employee.",
-        "kind": "Pick Salary or Advance.",
-        "amount": "Enter the amount.",
-        "from": "Pick where it's paid from.",
-        "account": "Pick the bank account.",
-        "employees": "Tick at least one employee.",
-        "overHeld": "Available cash and bank balance is short by {amount}."
+        "employee": "Please select the employee.",
+        "kind": "Please select Salary or Advance.",
+        "amount": "Please enter the amount.",
+        "from": "Please select where it's paid from.",
+        "account": "Please select the bank account.",
+        "employees": "Please tick at least one employee.",
+        "overHeld": "Cash and bank balance is short by {amount}. Please lower the amount."
       },
       "capOnly": "Only {amount} can be paid.",
       "reference": "Cash voucher no.",
@@ -2299,7 +2319,7 @@
         "advance": "Save advance"
       },
       "errors": {
-        "failed": "Couldn't save the payment. Try again."
+        "failed": "Couldn't save the payment. Please try again."
       },
       "success": {
         "title": "Paid successfully",
@@ -2382,19 +2402,19 @@
         "bill": "Bill"
       },
       "missing": {
-        "supplier": "Pick the supplier, or add a new one.",
-        "creditDays": "A credit period is 365 days at most.",
-        "paid": "Enter the amount to pay.",
-        "left": "₹{amount} left to place.",
-        "into": "Place the whole amount, and pick how each account paid.",
-        "upi": "Correct the supplier's UPI ID, or clear it.",
-        "billNumber": "Enter the bill number.",
-        "billDate": "Pick the bill date.",
-        "billUpload": "Wait for the bill to upload."
+        "supplier": "Please select the supplier, or add a new one.",
+        "creditDays": "Please enter a credit period of 365 days or less.",
+        "paid": "Please enter the amount to pay.",
+        "left": "₹{amount} is still to be placed. Please place the whole amount.",
+        "into": "Please place the whole amount and select how each account paid.",
+        "upi": "Please correct the supplier's UPI ID, or clear it.",
+        "billNumber": "Please enter the bill number.",
+        "billDate": "Please select the bill date.",
+        "billUpload": "Please wait for the bill to upload."
       },
       "errors": {
-        "gone": "A product or supplier changed meanwhile. Check and try again.",
-        "failed": "Couldn't save the purchase. Try again."
+        "gone": "A product or supplier changed meanwhile. Please check and try again.",
+        "failed": "Couldn't save the purchase. Please try again."
       },
       "done": {
         "title": "Purchase saved",
@@ -2431,9 +2451,9 @@
         "toPay": "To pay",
         "toReceive": "To receive",
         "leftToReceive": "Left to receive",
-        "missingCost": "Give every item a cost.",
+        "missingCost": "Please enter a cost for every item.",
         "billLeft": "Bill left",
-        "missingReceive": "Enter the amount to receive."
+        "missingReceive": "Please enter the amount to receive."
       }
     },
     "sale": {
@@ -2539,24 +2559,24 @@
       "sameAddress": "This is the same as the billing address. Change it or remove it.",
       "vehicle": "Vehicle number",
       "missing": {
-        "products": "Add at least one product.",
-        "lines": "Fix the products in the cart.",
-        "amount": "The total must be more than nothing.",
-        "kind": "Pick cash or credit.",
-        "received": "Enter the amount received.",
-        "pan": "Enter the customer's PAN.",
-        "into": "Place the whole amount, and pick how each account got it.",
-        "customer": "Pick the customer, or add a new one.",
-        "buyer": "From ₹50,000 the buyer's name and phone are needed.",
-        "address": "Fill in each address.",
-        "left": "{amount} left to be received.",
-        "date": "Pick the date."
+        "products": "Please add at least one product.",
+        "lines": "Please fix the products in the cart.",
+        "amount": "Please enter a total above ₹0.",
+        "kind": "Please select cash or credit.",
+        "received": "Please enter the amount received.",
+        "pan": "Please enter the customer's PAN.",
+        "into": "Please place the whole amount and select how each account received it.",
+        "customer": "Please select the customer, or add a new one.",
+        "buyer": "From ₹50,000, please enter the buyer's name and phone.",
+        "address": "Please fill in each address.",
+        "left": "{amount} is still to be received. Please place the whole amount.",
+        "date": "Please select the date."
       },
       "errors": {
-        "network": "Can't reach the server. Check your connection.",
-        "busy": "Too many saves. Wait a minute and try again.",
-        "gone": "A product or customer changed meanwhile. Check and try again.",
-        "failed": "Couldn't save the sale. Try again."
+        "network": "Can't reach the server. Please check your connection.",
+        "busy": "Too many saves. Please wait a minute and try again.",
+        "gone": "A product or customer changed meanwhile. Please check and try again.",
+        "failed": "Couldn't save the sale. Please try again."
       },
       "save": "Save sale",
       "saving": "Saving…",
@@ -2687,10 +2707,10 @@
         "goods": "Goods"
       },
       "missing": {
-        "kind": "Pick money or goods.",
-        "amount": "Enter the amount.",
-        "from": "Pick where it's taken from.",
-        "products": "Add a product."
+        "kind": "Please select money or goods.",
+        "amount": "Please enter the amount.",
+        "from": "Please select where it's taken from.",
+        "products": "Please add a product."
       },
       "takenFrom": "Taken from",
       "capOnly": "Only {amount} can be taken.",
@@ -2700,14 +2720,14 @@
       "gstReversed": "GST reversed",
       "lineTotal": "Total",
       "inStock": "In stock",
-      "hintQuantity": "Enter how many.",
-      "hintGodowns": "Pick the godowns they leave from.",
+      "hintQuantity": "Please enter how many.",
+      "hintGodowns": "Please select the godowns they leave from.",
       "noCost": "No cost yet",
       "saving": "Saving…",
       "save": "Save drawing",
       "errors": {
-        "cash": "That's more than there is now. Check the amount.",
-        "failed": "Couldn't save the drawing. Try again."
+        "cash": "That's more than is available. Please check the amount.",
+        "failed": "Couldn't save the drawing. Please try again."
       },
       "success": {
         "title": "Drawn successfully",
@@ -2775,23 +2795,23 @@
       "saving": "Saving…",
       "save": "Save return",
       "missing": {
-        "items": "Pick what's coming back.",
-        "godowns": "Put every pack back in a godown.",
-        "cap": "Only {amount} can be paid back.",
-        "left": "{amount} is still to be placed.",
-        "into": "Say how each account paid.",
-        "reason": "Pick why it came back.",
-        "date": "Pick the date.",
-        "refundIn": "Pick cash or credit.",
-        "quantity": "Say how many come back.",
-        "settle": "Pick replace or refund.",
-        "replaceFrom": "Pick where the new packs come from.",
-        "when": "Pick when the new packs go."
+        "items": "Please select what's coming back.",
+        "godowns": "Please select a godown for every pack.",
+        "cap": "Only {amount} can be paid back. Please lower the amount.",
+        "left": "{amount} is still to be placed. Please place the whole amount.",
+        "into": "Please select how each account paid.",
+        "reason": "Please select why it came back.",
+        "date": "Please select the date.",
+        "refundIn": "Please select cash or credit.",
+        "quantity": "Please enter how many come back.",
+        "settle": "Please select replace or refund.",
+        "replaceFrom": "Please select where the new packs come from.",
+        "when": "Please select when the new packs go."
       },
       "errors": {
-        "network": "Can't reach the server. Check your connection.",
-        "busy": "Too many saves. Wait a minute and try again.",
-        "failed": "Couldn't save the return. Try again."
+        "network": "Can't reach the server. Please check your connection.",
+        "busy": "Too many saves. Please wait a minute and try again.",
+        "failed": "Couldn't save the return. Please try again."
       },
       "returnSale": "Record return",
       "ask": {
@@ -2879,8 +2899,8 @@
         "saving": "Saving…",
         "failed": "Couldn't save. Try again.",
         "missing": "Take every pack out of a godown.",
-        "missingQuantity": "Say how many go.",
-        "missingDate": "Pick the date.",
+        "missingQuantity": "Please enter how many go.",
+        "missingDate": "Please select the date.",
         "steps": {
           "customer": "Customer",
           "cart": "Cart",
@@ -2935,24 +2955,24 @@
       "saving": "Saving…",
       "save": "Save return",
       "missing": {
-        "items": "Pick what's going back.",
-        "godowns": "Pick the godowns every pack leaves from.",
-        "quantity": "Say how many go back.",
-        "settle": "Pick replace or refund.",
-        "replaceInto": "Pick where the new packs go.",
-        "refundIn": "Pick cash or credit.",
-        "left": "{amount} is still to be placed.",
-        "into": "Say how each account received it.",
-        "reason": "Pick why it went back.",
-        "date": "Pick the date.",
-        "when": "Pick when the new packs come.",
-        "replacementBill": "Give the replacement's bill number.",
-        "noteUpload": "Wait for the credit note to upload."
+        "items": "Please select what's going back.",
+        "godowns": "Please select the godown each pack leaves from.",
+        "quantity": "Please enter how many go back.",
+        "settle": "Please select replace or refund.",
+        "replaceInto": "Please select where the new packs go.",
+        "refundIn": "Please select cash or credit.",
+        "left": "{amount} is still to be placed. Please place the whole amount.",
+        "into": "Please select how each account received it.",
+        "reason": "Please select why it went back.",
+        "date": "Please select the date.",
+        "when": "Please select when the new packs come.",
+        "replacementBill": "Please enter the replacement's bill number.",
+        "noteUpload": "Please wait for the credit note to upload."
       },
       "errors": {
-        "network": "Can't reach the server. Check your connection.",
-        "busy": "Too many saves. Wait a minute and try again.",
-        "failed": "Couldn't save the return. Try again."
+        "network": "Can't reach the server. Please check your connection.",
+        "busy": "Too many saves. Please wait a minute and try again.",
+        "failed": "Couldn't save the return. Please try again."
       },
       "returnPurchase": "Record return",
       "ask": {
@@ -3010,8 +3030,8 @@
         "billNumber": "Supplier's bill no.",
         "billDate": "Bill date",
         "owed": "({count} to come)",
-        "missingBill": "Give the bill number.",
-        "missingQuantity": "Say how many came.",
+        "missingBill": "Please enter the bill number.",
+        "missingQuantity": "Please enter how many came.",
         "toCome": "To come",
         "came": "Came",
         "total": "Bill total",
@@ -3305,21 +3325,21 @@
     "save": "Save order",
     "saving": "Saving…",
     "missing": {
-      "products": "Add at least one product.",
-      "lines": "Fill in the price and quantity of each product.",
-      "noGst": "Set the GST % of {name} on the Products page first.",
-      "supplier": "Pick the supplier.",
-      "date": "Pick the order date.",
-      "expected": "Delivery can't be before the order date.",
-      "customer": "Pick the customer, or add a new one.",
-      "party": "Type the customer's phone and name."
+      "products": "Please add at least one product.",
+      "lines": "Please enter the price and quantity of each product.",
+      "noGst": "Please set the GST % of {name} on the Products page first.",
+      "supplier": "Please select the supplier.",
+      "date": "Please select the order date.",
+      "expected": "Please select a delivery date on or after the order date.",
+      "customer": "Please select the customer, or add a new one.",
+      "party": "Please enter the customer's phone and name."
     },
     "errors": {
-      "network": "Can't reach the server. Check your connection.",
-      "busy": "Too many saves. Wait a minute and try again.",
-      "check": "Something on the order needs a look. Check and try again.",
-      "gone": "A supplier or product changed meanwhile. Check and try again.",
-      "failed": "Couldn't save the order. Try again."
+      "network": "Can't reach the server. Please check your connection.",
+      "busy": "Too many saves. Please wait a minute and try again.",
+      "check": "Something on the order needs a look. Please check and try again.",
+      "gone": "A supplier or product changed meanwhile. Please check and try again.",
+      "failed": "Couldn't save the order. Please try again."
     },
     "done": {
       "title": "Order saved",
@@ -3475,14 +3495,14 @@
     "cart": "Cart",
     "cartEmpty": "Nothing in the cart yet.",
     "rows": {
-      "pick": "Pick",
+      "pick": "Select",
       "brand": "Brand",
       "anyBrand": "Any brand",
       "pack": "Pack size",
       "add": "Product",
       "remove": "Remove row",
       "open": "Open {name}",
-      "missing": "Pick each row's category, sub-category and pack size, and fill in its price and quantity.",
+      "missing": "Please select each row's category, sub-category and pack size, and enter its price and quantity.",
       "gstDiffers": "Brands here differ in GST %. Pick the brand.",
       "twice": "This pack size is on the order twice."
     }
@@ -3573,6 +3593,7 @@
       "purchasePaid": "Can't cancel: the supplier has been paid towards this purchase. Cancel that payment first.",
       "rcmPaid": "Can't cancel: its reverse-charge GST is already paid. Cancel that Tax paid payment first.",
       "openingBalance": "Opening balances are changed in the ledger's Edit details.",
+      "openingStock": "Opening stock is changed from its product.",
       "saleReturned": "Can't cancel: goods came back on this sale.",
       "exchangeSale": "Can't cancel: this sale was an exchange.",
       "purchaseReturned": "Can't cancel: goods went back on this purchase.",
@@ -3677,17 +3698,17 @@
         "spentCash": "That cash is already spent. At least {amount} must have come in cash.",
         "spentBank": "That money is already spent. At least {amount} must have come into {bank}.",
         "missing": {
-          "amount": "Enter the amount.",
-          "limit": "Fix the amount marked in red.",
-          "left": "{amount} is not placed yet. Put it in cash or a bank account.",
-          "spent": "Some money is already spent. Fix the place marked below.",
-          "into": "Pick how it came in, and check each reference.",
-          "date": "Pick the date."
+          "amount": "Please enter the amount.",
+          "limit": "Please fix the amount highlighted in red.",
+          "left": "{amount} is not placed yet. Please put it in cash or a bank account.",
+          "spent": "Some money is already spent. Please fix the place highlighted below.",
+          "into": "Please select how it came in, and check each reference.",
+          "date": "Please select the date."
         },
         "errors": {
-          "network": "Can't reach the server. Check your connection.",
-          "busy": "Too many saves at once. Wait a moment and try again.",
-          "failed": "Couldn't save the changes. Try again."
+          "network": "Can't reach the server. Please check your connection.",
+          "busy": "Too many saves at once. Please wait a moment and try again.",
+          "failed": "Couldn't save the changes. Please try again."
         }
       },
       "transactionId": "Transaction ID",

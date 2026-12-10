@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
 // photos are shrunk on the device first: at most this many pixels on the long side, as WebP
@@ -53,8 +54,8 @@ export function PhotoPicker({
   value: string | null;
   onChange: (url: string | null) => void;
   onBusy: (busy: boolean) => void;
-  // "big": a product's details drawer, a wide box, a dashed placeholder until there's a photo, then a round
-  // camera button over its corner to replace it
+  // "big": Add product and a product's details, a wide box, a dashed placeholder until there's a photo, then a
+  // remove (bin) button over its corner
   variant?: "row" | "square" | "big";
   className?: string;
 }) {
@@ -144,14 +145,18 @@ export function PhotoPicker({
             <>
               {/* eslint-disable-next-line @next/next/no-img-element -- stored photos, already shrunk */}
               <img src={value} alt="" className="block size-full bg-chestnut/6 object-contain" />
+              {/* remove: the shared icon button (on ivory, to show over the photo); then the dashed box to add another */}
               <button
                 type="button"
-                onClick={() => input.current?.click()}
-                aria-label={t("replacePhoto")}
-                title={t("replacePhoto")}
-                className="absolute right-2.5 top-2.5 grid size-10 place-items-center rounded-full bg-ivory text-chestnut shadow-[0_1px_2px_rgba(60,25,10,0.08),0_3px_10px_rgba(60,25,10,0.1)]"
+                onClick={() => onChange(null)}
+                aria-label={t("removePhoto")}
+                title={t("removePhoto")}
+                className={cn(
+                  ICON_BUTTON,
+                  "absolute right-2.5 top-2.5 size-10 bg-ivory text-danger shadow-[0_1px_2px_rgba(60,25,10,0.08),0_3px_10px_rgba(60,25,10,0.1)] hover:bg-ivory",
+                )}
               >
-                <Camera className="size-4" aria-hidden />
+                <Trash2 className="size-4" aria-hidden />
               </button>
             </>
           ) : (

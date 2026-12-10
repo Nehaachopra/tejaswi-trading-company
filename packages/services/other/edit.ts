@@ -93,6 +93,9 @@ export default class OtherEditService {
     const base = q.select().from(transactionsTable).where(eq(transactionsTable.id, transactionId));
     const [t] = lock ? await base.for("update") : await base;
     if (!t || t.type !== "other") throw new TRPCError({ code: "NOT_FOUND", message: "Entry not found." });
+    // a product's opening stock is changed from the product, a ledger's opening balance in its Edit details: not here
+    if (t.subType === "opening_stock") throw new TRPCError({ code: "BAD_REQUEST", message: "Opening stock is changed from its product." });
+    if (t.subType === "opening_balance") throw new TRPCError({ code: "BAD_REQUEST", message: "Change an opening balance in its ledger's Edit details." });
     const kind = t.subType === "old_due" ? ("oldDue" as const) : t.subType === "bad_debt" ? ("badDebt" as const) : ("journal" as const);
     const [row] = await q.select().from(othersTable).where(eq(othersTable.transactionId, t.id));
     // (what each ledger moves now, debit as plus: an edited one's reversals netted out)

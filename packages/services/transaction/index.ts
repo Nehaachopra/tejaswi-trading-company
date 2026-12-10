@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, db, desc, eq, gte, ilike, inArray, lt, lte, ne, or, sql } from "@repo/database";
 import { drawingsTable, dueSettlementsTable, duesTable, gstReturnFilingsTable, ledgerEntriesTable, ledgersTable, productGodownsTable, receiptsTable, saleOrderProductsTable, saleOrdersTable, purchaseProductsTable, purchaseReturnProductsTable, purchaseReturnsTable, purchasesTable, returnDeliveriesTable, saleProductsTable, saleReturnProductsTable, saleReturnsTable, salesTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
+import { openingBalanceRow } from "../accounts/opening";
 
 import LedgerEngine from "../accounts/engine";
 import type { ActorModel, PostingLine } from "../accounts/model";
@@ -127,10 +128,12 @@ export default class TransactionService {
   }
 
   // why a transaction can't be cancelled, if it can't
-  async cancelBlockedBy(q: Pick<Tx, "select">, t: { id: string; type: TransactionType; status: string; dateTime: Date }): Promise<TransactionModel["cancelBlockedBy"]> {
+  async cancelBlockedBy(q: Pick<Tx, "select">, t: { id: string; type: TransactionType; subType?: string | null; status: string; dateTime: Date }): Promise<TransactionModel["cancelBlockedBy"]> {
     if (t.status === "cancelled") return "cancelled";
-    // an opening balance is changed on the Opening balances page, not cancelled
-    if (t.type === "opening_balance") return "openingBalance";
+    // an opening balance (an Others entry) is changed in its ledger's Edit details, not cancelled
+    if (openingBalanceRow(t)) return "openingBalance";
+    // a new product's opening stock is changed from the product (its stock and value go together)
+    if (t.type === "other" && t.subType === "opening_stock") return "openingStock";
     const lockedBy = LOCKED_BY[t.type];
     if (lockedBy && (await this.filed(q, lockedBy, t.dateTime))) return "gstFiled";
     // a scrap sale is a receipt that carries GST: GSTR-1 locks its month too
@@ -225,7 +228,8 @@ export default class TransactionService {
       if (t.type === "purchase_return") throw new TRPCError({ code: "BAD_REQUEST", message: "A purchase return can't be cancelled." });
       const blocked = await this.cancelBlockedBy(tx, t);
       if (blocked === "cancelled") throw new TRPCError({ code: "CONFLICT", message: "This transaction is already cancelled." });
-      if (blocked === "openingBalance") throw new TRPCError({ code: "BAD_REQUEST", message: "Change opening balances on the Opening balances page." });
+      if (blocked === "openingBalance") throw new TRPCError({ code: "BAD_REQUEST", message: "Change an opening balance in its ledger's Edit details." });
+      if (blocked === "openingStock") throw new TRPCError({ code: "BAD_REQUEST", message: "Opening stock is changed from its product." });
       if (blocked === "gstFiled") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That month's GST return is filed. Use a return instead." });
       if (blocked === "rcmPaid") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Its reverse-charge GST is already paid. Cancel that Tax paid payment first." });
       if (blocked === "purchasePaid") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The supplier has been paid towards this purchase. Cancel that payment first." });
@@ -314,7 +318,7 @@ export default class TransactionService {
       .from(transactionsTable)
       .where(
         and(
-          ne(transactionsTable.type, "opening_balance"),
+          // (opening balances are Others entries: they show, under Others)
           // a sale return shows under its sale (its log), not as a row of its own
           ne(transactionsTable.type, "sale_return"),
           ne(transactionsTable.type, "purchase_return"),
@@ -787,7 +791,7 @@ export default class TransactionService {
     const rows = await db
       .selectDistinct({ ym })
       .from(transactionsTable)
-      .where(and(ne(transactionsTable.type, "opening_balance"), ne(transactionsTable.type, "sale_return"), ne(transactionsTable.type, "purchase_return"), ne(transactionsTable.type, "stock_adjustment"), viewer.role === "admin" ? undefined : eq(transactionsTable.createdById, viewer.id)))
+      .where(and(ne(transactionsTable.type, "sale_return"), ne(transactionsTable.type, "purchase_return"), ne(transactionsTable.type, "stock_adjustment"), viewer.role === "admin" ? undefined : eq(transactionsTable.createdById, viewer.id)))
       .orderBy(desc(ym));
     return rows.map((r) => ({ year: Number(r.ym.slice(0, 4)), month: Number(r.ym.slice(5, 7)) }));
   }

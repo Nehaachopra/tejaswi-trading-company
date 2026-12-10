@@ -20,8 +20,8 @@ const NAME_MAX = 50;
 // Category, then its sub-categories (shown once a category is picked), each an accordion as Paid from: every choice
 // open as a row until one is picked, then collapsed to it with ▾; the last row, + Category / + Sub-category, opens a
 // popup card with the name. A new one isn't saved here: it's picked as `new:<name>` and made only when the product
-// is saved (useNewCategories), so a form left unsaved leaves no empty category behind. A new category opens the
-// sub-category's popup next, as it has none yet
+// is saved (sent with it, made in the same save), so a form left unsaved leaves no category behind. A new category
+// opens the sub-category's popup next, as it has none yet
 export function CategoryFields({
   categoryId,
   subCategoryId,

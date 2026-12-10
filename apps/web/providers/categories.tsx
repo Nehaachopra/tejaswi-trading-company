@@ -108,30 +108,10 @@ export const newNameId = (name: string) => `${NEW}${name}`;
 export const isNewName = (id: string) => id.startsWith(NEW);
 export const newName = (id: string) => id.slice(NEW.length);
 
-// just before a product is saved: makes the new category and/or sub-category picked (a name an inactive one has
-// switches that one back on), and gives back their real ids, with `undo` to remove what it made should the product's
-// save then fail (removing a category takes its empty sub-categories)
-export function useNewCategories() {
-  const cache = useCategoryCache();
-  const category = useCategoryActions();
-  const sub = useSubCategoryActions();
-  return async function resolve(categoryId: string, subCategoryId: string) {
-    const madeCategory = isNewName(categoryId)
-      ? (await category.create.mutateAsync({ name: newName(categoryId) })).id
-      : null;
-    const realCategory = madeCategory ?? categoryId;
-    const madeSub = isNewName(subCategoryId)
-      ? (await sub.create.mutateAsync({ categoryId: realCategory, name: newName(subCategoryId) })).id
-      : null;
-    if (madeCategory || madeSub) void cache.refresh();
-    return {
-      categoryId: realCategory,
-      subCategoryId: madeSub ?? subCategoryId,
-      undo: async () => {
-        if (madeCategory) await category.remove.mutateAsync({ id: madeCategory }).catch(() => undefined);
-        else if (madeSub) await sub.remove.mutateAsync({ id: madeSub }).catch(() => undefined);
-        void cache.refresh();
-      },
-    };
-  };
-}
+// a new product's category and sub-category as its save takes them: an existing one's id, or a new one's name (made
+// in the product's own save, so nothing is written unless the product is)
+export const categoryInput = (categoryId: string, subCategoryId: string) => ({
+  ...(isNewName(categoryId) ? { newCategoryName: newName(categoryId) } : { categoryId }),
+  ...(isNewName(subCategoryId) ? { newSubCategoryName: newName(subCategoryId) } : { subCategoryId }),
+});
+

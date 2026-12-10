@@ -68,10 +68,39 @@ export type ListProductsInputModel = z.infer<typeof listProductsInputModel>;
 export const imageUrlModel = z.string().max(500).regex(/^(https:\/\/|\/uploads\/)/, "Not an image link.");
 
 // added from a purchase order (fromPurchase): the selling price may be left for later; the GST % is always given
+// the packs in each godown: each godown once, whole packs
+const openingStockModel = z
+  .array(z.object({ godownId: z.string().uuid(), quantity: z.number().int().min(1).max(1_000_000) }))
+  .max(100)
+  .default([])
+  .refine((rows) => new Set(rows.map((r) => r.godownId)).size === rows.length, "Each godown can be listed once.");
+
+// Edit product's cost (a pack, before GST) and opening stock, while no transaction has moved the pack size
+export const openingInputModel = z.object({ cost: rupeesModel.max(9_999_999).optional(), openingStock: openingStockModel });
+
+export type OpeningInputModel = z.infer<typeof openingInputModel>;
+
+// what Edit product shows of it: whether the cost and stock can change, and the pack size (both: no transaction and no
+// order has it), the cost a pack, and the packs in each godown now
+export const productOpeningModel = z.object({
+  editable: z.boolean(),
+  sizeEditable: z.boolean(),
+  cost: z.number().nullable(),
+  rows: z.array(z.object({ godownId: z.string().uuid(), quantity: z.number().int() })),
+});
+
+export type ProductOpeningModel = z.infer<typeof productOpeningModel>;
+
+export const productIdInputModel = z.object({ productId: z.string().uuid() });
+
 export const createProductInputModel = z.object({
   fromPurchase: z.boolean().default(false),
-  categoryId: z.string().uuid(),
-  subCategoryId: z.string().uuid(),
+  // an existing category and sub-category, or a new one's name: a new one is made in the same save as the product,
+  // so a form left unsaved (or a save that fails) leaves nothing behind. A new category has no sub-categories yet
+  categoryId: z.string().uuid().optional(),
+  newCategoryName: nameModel.optional(),
+  subCategoryId: z.string().uuid().optional(),
+  newSubCategoryName: nameModel.optional(),
   brand: nameModel,
   name: nameModel.optional(),
   hsn4Digit: z.string().regex(/^\d{4}$/).optional(),
@@ -85,6 +114,12 @@ export const createProductInputModel = z.object({
         packCount: z.number().int().positive().max(9999).default(1),
         gstPercent: gstPercentModel,
         priceAfterGst: rupeesModel.optional(),
+        // its cost a pack before GST (optional): the starting weighted average cost
+        cost: rupeesModel.max(9_999_999).optional(),
+        // the packs already in godowns when it's added: each godown once, whole packs; needs the cost
+        openingStock: openingStockModel,
+        // switched off in Other details: added, but hidden from the cards (a product from a purchase is always active)
+        isActive: z.boolean().default(true),
       }),
     )
     .min(1)
@@ -92,10 +127,23 @@ export const createProductInputModel = z.object({
       (packs) => new Set(packs.map((p) => `${p.packSizeCode}:${p.packSize}:${p.packCount}`)).size === packs.length,
       "Each pack size can be listed once.",
     ),
-}).refine((p) => p.fromPurchase || p.packs.every((pack) => pack.priceAfterGst !== undefined), {
+})
+  .refine((p) => (p.categoryId === undefined) !== (p.newCategoryName === undefined), { message: "Select a category.", path: ["categoryId"] })
+  .refine((p) => (p.subCategoryId === undefined) !== (p.newSubCategoryName === undefined), { message: "Select a sub-category.", path: ["subCategoryId"] })
+  .refine((p) => p.newCategoryName === undefined || p.newSubCategoryName !== undefined, { message: "A new category needs a new sub-category.", path: ["subCategoryId"] })
+  .refine((p) => p.fromPurchase || p.packs.every((pack) => pack.priceAfterGst !== undefined), {
   message: "Give the selling price.",
   path: ["packs"],
-});
+})
+  // opening stock needs its cost, and a product added from a purchase or its order takes neither (both come with it)
+  .refine((p) => p.packs.every((pack) => pack.openingStock.length === 0 || pack.cost !== undefined), {
+    message: "Give the cost for the opening stock.",
+    path: ["packs"],
+  })
+  .refine((p) => !p.fromPurchase || p.packs.every((pack) => pack.openingStock.length === 0 && pack.cost === undefined), {
+    message: "A product added from a purchase gets its stock and cost from it.",
+    path: ["packs"],
+  });
 
 export type CreateProductInputModel = z.input<typeof createProductInputModel>;
 
@@ -154,8 +202,11 @@ const productIdsModel = z.array(z.string().uuid()).min(1);
 // unit, size, GST % and active switch
 export const updateDetailsInputModel = z.object({
   productIds: productIdsModel,
-  categoryId: z.string().uuid(),
-  subCategoryId: z.string().uuid(),
+  // as Add product: an existing one's id or a new one's name, made in this save
+  categoryId: z.string().uuid().optional(),
+  newCategoryName: nameModel.optional(),
+  subCategoryId: z.string().uuid().optional(),
+  newSubCategoryName: nameModel.optional(),
   brand: nameModel,
   name: nameModel.nullable(),
   // 4 digits (shared by the pack sizes) or 8 (this pack size's own; its first 4 are shared)
@@ -171,7 +222,13 @@ export const updateDetailsInputModel = z.object({
   }),
   // one pack size's photo, changed along with the details; null removes it
   image: z.object({ productId: z.string().uuid(), imageUrl: imageUrlModel.nullable() }).optional(),
-});
+  // this pack size's cost and opening stock (only while no transaction has moved it)
+  opening: openingInputModel.optional(),
+})
+  .refine((p) => (p.categoryId === undefined) !== (p.newCategoryName === undefined), { message: "Select a category.", path: ["categoryId"] })
+  .refine((p) => (p.subCategoryId === undefined) !== (p.newSubCategoryName === undefined), { message: "Select a sub-category.", path: ["subCategoryId"] })
+  .refine((p) => p.newCategoryName === undefined || p.newSubCategoryName !== undefined, { message: "A new category needs a new sub-category.", path: ["subCategoryId"] })
+  .refine((p) => p.opening === undefined || p.opening.openingStock.length === 0 || p.opening.cost !== undefined, { message: "Please enter the cost.", path: ["opening"] });
 
 export type UpdateDetailsInputModel = z.infer<typeof updateDetailsInputModel>;
 

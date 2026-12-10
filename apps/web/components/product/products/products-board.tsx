@@ -16,7 +16,6 @@ import { CategoryPie } from "../categories/category-pie";
 import { CategoryPopup } from "../categories/category-popup";
 import { NewProductSheet } from "./new-product-sheet";
 import { PriceCard } from "./price-card";
-import { ProductSheet } from "./product-sheet";
 import { type ProductGroup, ProductTile } from "./product-tile";
 
 // every product as a tile, filtered by category and sub-category
@@ -84,6 +83,8 @@ export function ProductsBoard() {
     (open && list.products?.find((g) => g.packs.some((p) => open.packIds.includes(p.productId)))) ??
     list.products?.find((g) => g.key === open?.key) ??
     null;
+  // the pack size being edited
+  const openedPack = opened?.packs.find((p) => p.productId === open?.packId) ?? null;
   // keep the remembered key and pack ids current, so the next lookup still finds it
   useEffect(() => {
     if (opened && open && opened.key !== open.key)
@@ -222,7 +223,12 @@ export function ProductsBoard() {
       <CategoryPopup category={editingCategory} onClose={() => setEditingCategoryId(null)} />
 
       {/* a pack size's details drawer, the price card, and the new-product form */}
-      <ProductSheet group={opened} packId={open?.packId ?? null} onClose={() => setOpen(null)} />
+      {/* Edit product: Add product's own popup, filled in with the pack size */}
+      <NewProductSheet
+        open={!!openedPack}
+        editing={opened && openedPack ? { group: opened, pack: openedPack } : undefined}
+        onClose={() => setOpen(null)}
+      />
       {priced && pricing && (
         <PriceCard
           group={priced}

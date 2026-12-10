@@ -24,6 +24,12 @@ export function useCostHistory(productId: string) {
 }
 
 // a product's saves (add, details, price, delete) and what is read again after them
+// a pack size's cost and opening stock for Edit product, and whether they (and its size) can still change
+export function useProductOpening(productId: string | null) {
+  const q = trpc.inventory.product.opening.useQuery({ productId: productId ?? "" }, { enabled: !!productId });
+  return { opening: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
 export function useProductActions() {
   const utils = trpc.useUtils();
   return {
@@ -31,10 +37,12 @@ export function useProductActions() {
     updateDetails: trpc.inventory.product.updateDetails.useMutation(),
     updatePrice: trpc.inventory.product.updatePrice.useMutation(),
     remove: trpc.inventory.product.delete.useMutation(),
-    // the product cards and the categories' product counts
+    // the product cards and the categories' product counts (and the godowns, which a new product's opening stock fills)
     refreshProducts: () => {
       void utils.inventory.product.list.invalidate();
       void utils.inventory.category.list.invalidate();
+      void utils.inventory.godown.list.invalidate();
+      void utils.inventory.product.opening.invalidate();
     },
     // the product cards alone
     refreshList: () => void utils.inventory.product.list.invalidate(),

@@ -13,6 +13,7 @@ import {
   saleOrdersTable,
   transactionsTable,
 } from "@repo/database/schema";
+import { openingBalanceRow } from "../accounts/opening";
 
 import AccountsService from "../accounts";
 import SalaryService from "../salary";
@@ -255,6 +256,7 @@ export default class PartyService {
     const rows = await db
       .select({
         type: transactionsTable.type,
+        subType: transactionsTable.subType,
         at: transactionsTable.dateTime,
         net: sql<string>`sum(case when ${ledgerEntriesTable.transactionType} = 'debit' then ${ledgerEntriesTable.amount} else -${ledgerEntriesTable.amount} end)`,
       })
@@ -264,7 +266,7 @@ export default class PartyService {
       .groupBy(transactionsTable.id)
       .orderBy(asc(transactionsTable.dateTime), asc(transactionsTable.createdAt));
 
-    const dealt = rows.filter((r) => r.type !== "opening_balance" && toPaise(r.net) !== 0);
+    const dealt = rows.filter((r) => !openingBalanceRow(r) && toPaise(r.net) !== 0);
     const first = dealt[0]?.at;
     const months = first ? Math.max(1, (Date.now() - first.getTime()) / (DAY_MS * 30.44)) : 1;
 

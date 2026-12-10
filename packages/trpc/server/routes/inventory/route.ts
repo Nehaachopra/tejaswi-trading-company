@@ -17,6 +17,8 @@ import {
   priceHistoryInputModel,
   priceHistoryModel,
   productGroupModel,
+  productIdInputModel,
+  productOpeningModel,
   setProductsActiveInputModel,
   updateDetailsInputModel,
   updatePriceInputModel,
@@ -172,6 +174,13 @@ const productRouter = router({
     .output(costHistoryModel)
     .query(({ input }) => productService.costHistory(input)),
 
+  // a pack size's cost and opening stock for Edit product, and whether they (and its size) can still change
+  opening: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/inventory/products/{productId}/opening", tags: ["inventory"] } })
+    .input(productIdInputModel)
+    .output(productOpeningModel)
+    .query(({ input }) => productService.openingFor(input.productId)),
+
   // brand, name, category, sub-category and HSN, for all of a product's pack sizes, with one pack size's unit,
   // size, GST % and active switch
   updateDetails: adminProcedure
@@ -186,12 +195,13 @@ const productRouter = router({
     .output(z.object({ success: z.literal(true) }))
     .mutation(({ input }) => productService.setActive(input)),
 
-  // only pack sizes with no quantity left and no open order; kept (hidden) when old records name them
+  // only pack sizes with no quantity left (or only opening stock, untouched) and no open order; kept (hidden) when
+  // old records name them
   delete: adminProcedure
     .meta({ openapi: { method: "POST", path: "/inventory/products/delete", tags: ["inventory"] } })
     .input(deleteProductsInputModel)
     .output(z.object({ success: z.literal(true) }))
-    .mutation(({ input }) => productService.delete(input)),
+    .mutation(({ ctx, input }) => productService.delete(input, ctx.session.user)),
 });
 
 // godowns: everyone sees the list (names and what they hold); only the admin adds, edits or deactivates
