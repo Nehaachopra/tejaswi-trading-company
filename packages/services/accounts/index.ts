@@ -29,6 +29,7 @@ import {
   type LedgerSummaryModel,
   type OpeningBalanceModel,
   type OverviewModel,
+  type TrialBalanceModel,
   type PickLedgersInputModel,
   pickLedgersInputModel,
   type SetLedgerActiveInputModel,
@@ -603,6 +604,27 @@ export default class AccountsService {
       ? await db.select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType }).from(ledgersTable).where(inArray(ledgersTable.id, ids))
       : [];
     return this.trendOf(ledgers, monthCloses(monthsSinceApril()));
+  }
+
+  // the Trial balance as of today: every ledger whose balance isn't zero, by head (Asset, Liability, Income, Expense,
+  // Profit, Loss) then name, each on its balance's side; both sides' totals, to the paisa
+  async trialBalance(): Promise<TrialBalanceModel> {
+    const order = Object.keys(GROUPS);
+    const [ledgers, parties] = await Promise.all([
+      this.summaries(),
+      db
+        .select({ ledgerId: ledgersTable.id, name: partiesTable.name })
+        .from(ledgersTable)
+        .innerJoin(partiesTable, and(eq(ledgersTable.referenceTable, "parties"), eq(partiesTable.id, ledgersTable.referenceId))),
+    ]);
+    const partyName = new Map(parties.map((p) => [p.ledgerId, p.name]));
+    const rows = ledgers
+      .filter((l) => l.balance.today.amount !== 0)
+      .map((l) => ({ ...l, partyName: partyName.get(l.id) ?? null }))
+      .sort((a, b) => order.indexOf(a.head) - order.indexOf(b.head) || a.name.localeCompare(b.name));
+    const total = (side: "debit" | "credit") =>
+      rows.filter((l) => l.balance.today.side === side).reduce((sum, l) => sum + toPaise(l.balance.today.amount), 0) / 100;
+    return { rows, debit: total("debit"), credit: total("credit") };
   }
 
   // the six heads with their totals as of today

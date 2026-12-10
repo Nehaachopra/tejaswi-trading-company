@@ -11,6 +11,7 @@ import {
   ledgerTrendInputModel,
   headMonthsInputModel,
   overviewModel,
+  trialBalanceModel,
   setLedgerActiveInputModel,
   ledgerDeletableModel,
   statementInputModel,
@@ -362,6 +363,13 @@ export const accountsRouter = router({
     .input(z.void())
     .output(overviewModel)
     .query(() => accountsService.overview()),
+
+  // Statements → Trial balance: every ledger with a balance today, Debit and Credit, with their totals
+  trialBalance: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/accounts/trial-balance", tags: ["accounts"] } })
+    .input(z.void())
+    .output(trialBalanceModel)
+    .query(() => accountsService.trialBalance()),
 
   // a ledger group's balance at the close of each of its last few days, for its page's line
   groupTrend: adminProcedure

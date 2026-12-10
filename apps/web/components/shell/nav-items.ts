@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   Package,
   Receipt,
+  ScrollText,
   Settings,
   Users,
   Warehouse,
@@ -28,6 +29,7 @@ export type NavItem = {
     | "entities"
     | "accounts"
     | "dues"
+    | "statements"
     | "gst"
     | "jobs"
     | "settings"
@@ -51,7 +53,11 @@ export type SubLabel =
   | "banks"
   | "debtors"
   | "creditors"
-  | "borrowers";
+  | "borrowers"
+  | "trialBalance"
+  | "tradingAccount"
+  | "profitAndLoss"
+  | "balanceSheet";
 
 // the six heads (listed under Debit or Credit)
 export type HeadLabel = "asset" | "liability" | "income" | "expense" | "profit" | "loss";
@@ -126,6 +132,20 @@ export const NAV_ITEMS: NavItem[] = [
       { href: "/dues/creditor", label: "creditors" },
       { href: "/dues/loanTaken", label: "lenders" },
       { href: "/dues/loanGiven", label: "borrowers" },
+    ],
+  },
+  // the books' statements, a page each
+  {
+    href: "/statements",
+    label: "statements",
+    icon: ScrollText,
+    adminOnly: true,
+    place: "more",
+    children: [
+      { href: "/statements/trial-balance", label: "trialBalance" },
+      { href: "/statements/trading-account", label: "tradingAccount" },
+      { href: "/statements/profit-and-loss", label: "profitAndLoss" },
+      { href: "/statements/balance-sheet", label: "balanceSheet" },
     ],
   },
   { href: "/gst", label: "gst", icon: Receipt, adminOnly: true, place: "more" },

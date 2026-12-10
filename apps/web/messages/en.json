@@ -38,12 +38,17 @@
         "products": "Products",
         "debtors": "Debtors",
         "creditors": "Creditors",
-        "borrowers": "Borrowers"
+        "borrowers": "Borrowers",
+        "trialBalance": "Trial balance",
+        "tradingAccount": "Trading account",
+        "profitAndLoss": "Profit and loss account",
+        "balanceSheet": "Balance sheet"
       },
       "debit": "Debit",
       "credit": "Credit",
       "entities": "Entities",
       "dues": "Dues",
+      "statements": "Statements",
       "goodToKnow": "Good to know"
     }
   },
@@ -922,9 +927,6 @@
       },
       "ledgers": "{count, plural, =0 {No accounts yet} one {# account} other {# accounts}}",
       "postDated": "{amount} post-dated",
-      "worked": "Worked out from income, expenses and the profit and loss ledgers.",
-      "comingSoon": "Coming soon.",
-      "newLedger": "New ledger",
       "added": "Added",
       "inactive": "Inactive",
       "search": "Ledger or group",
@@ -1188,20 +1190,9 @@
       "back": "Back",
       "saveEdit": "Save",
       "activeHint": "An inactive ledger is hidden from lists and can't take new entries. It can be made inactive only at zero balance.",
-      "addTitle": "New ledger under {head}",
       "close": "Close",
-      "save": "Save ledger",
       "name": "Name",
-      "namePlaceholder": {
-        "asset": "Security deposit",
-        "liability": "HDFC term loan",
-        "income": "Interest received",
-        "expense": "Loading charges",
-        "profit": "Profit on sale of machinery",
-        "loss": "Loss by theft"
-      },
       "toast": {
-        "added": "{name} added",
         "saved": "{name} saved"
       },
       "errors": {
@@ -1209,27 +1200,14 @@
         "taken": "A ledger with this name already exists under this head.",
         "network": "Can't reach the server. Check your connection.",
         "failed": "Something went wrong. Try again."
-      },
-      "debitAccount": "Debit account",
-      "creditAccount": "Credit account",
-      "renameTitle": "Rename ledger",
-      "saveName": "Save name"
+      }
     },
     "ledgerMenu": {
-      "label": "Ledger options",
-      "deactivate": "Mark inactive",
-      "reactivate": "Mark active",
-      "hasBalance": "Bring its balance to zero first",
-      "toast": {
-        "deactivated": "{name} marked inactive",
-        "reactivated": "{name} marked active"
-      },
       "errors": {
         "hasBalance": "This ledger still has a balance. Bring it to zero first.",
         "network": "Can't reach the server. Check your connection.",
         "failed": "Something went wrong. Try again."
-      },
-      "rename": "Rename"
+      }
     }
   },
   "parties": {
@@ -3798,6 +3776,18 @@
         "A day left unfinished closes the next day: submitted godowns are kept (partly counted), the rest are wiped.",
         "Only an admin resolves mismatches."
       ]
+    }
+  },
+  "statements": {
+    "trialBalance": {
+      "title": "Trial balance",
+      "debit": "Debit",
+      "credit": "Credit",
+      "particulars": "Particulars",
+      "amount": "Amount",
+      "total": "Total",
+      "empty": "No ledger has a balance yet.",
+      "loadError": "Couldn't load the trial balance. Try again."
     }
   }
 }

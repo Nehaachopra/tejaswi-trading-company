@@ -375,3 +375,13 @@ export type PickedLedgerModel = z.infer<typeof pickedLedgerModel>;
 
 // who is saving
 export type ActorModel = { id: string; name: string };
+
+// the Trial balance: every ledger with a balance today (post-dated entries left out), a party's with its full name
+// (as a ledger's particulars show it), and each side's total
+export const trialBalanceModel = z.object({
+  rows: z.array(ledgerSummaryModel.extend({ partyName: z.string().nullable() })),
+  debit: z.number(),
+  credit: z.number(),
+});
+
+export type TrialBalanceModel = z.infer<typeof trialBalanceModel>;

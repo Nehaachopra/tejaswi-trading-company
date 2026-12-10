@@ -53,10 +53,9 @@ export function usePickableLedgers(input: In["ledger"]["pickable"], enabled: boo
   return { ledgers: q.data ?? [], ...state(q) };
 }
 
-// a ledger's saves: add, rename, make active or inactive
+// a ledger's saves: rename, change its Balance, make active or inactive
 export function useLedgerActions() {
   return {
-    create: trpc.accounts.ledger.create.useMutation(),
     update: trpc.accounts.ledger.update.useMutation(),
     setActive: trpc.accounts.ledger.setActive.useMutation(),
     refreshAccounts: useRefreshAccounts(),
@@ -220,4 +219,12 @@ export function usePartyActions() {
     // what a payment form worked out for this party (TDS and the like)
     refreshPayments: () => void utils.transactions.payment.invalidate(),
   };
+}
+
+// ---- statements ----
+
+// the Trial balance as of today
+export function useTrialBalance() {
+  const q = trpc.accounts.trialBalance.useQuery();
+  return { data: q.data ?? null, ...state(q) };
 }
