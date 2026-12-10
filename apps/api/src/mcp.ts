@@ -74,7 +74,7 @@ const TOOLS = [
   {
     name: "add_product",
     description:
-      "Add a product with one pack size. Give an existing categoryId or a newCategoryName, and an existing subCategoryId or a newSubCategoryName (a new category needs a new sub-category). New ones are made only if the product saves. priceAfterGst is the selling price of one pack with GST. cost is one pack's purchase cost before GST (optional, the starting average cost); openingStock needs it and is posted to the books as an Others entry (Stock / Capital) dated today.",
+      "Add a product with one pack size. Give an existing categoryId or a newCategoryName, and an existing subCategoryId or a newSubCategoryName (a new category needs a new sub-category). New ones are made only if the product saves. priceAfterGst is the selling price of one pack with GST. cost is one pack's purchase cost before GST (optional, the starting average cost); openingStock needs it and is posted to the books as an Others entry (Stock / Capital) dated today. A priceAfterGst below cost (before GST) is refused unless belowCostOk is true, so ask the user first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -90,6 +90,11 @@ const TOOLS = [
         packCount: { type: "integer", minimum: 1, default: 1, description: "How many of that size make one pack (1 ltr × 10 → 10)" },
         gstPercent: { type: "number", minimum: 0, maximum: 100 },
         priceAfterGst: { type: "number", minimum: 0 },
+        belowCostOk: {
+          type: "boolean",
+          default: false,
+          description: "Save a priceAfterGst whose before-GST part is below the cost a pack. Only after the user has said yes to selling below cost.",
+        },
         cost: { type: "number", minimum: 0 },
         openingStock,
         isActive: { type: "boolean", default: true },
@@ -100,7 +105,7 @@ const TOOLS = [
   {
     name: "edit_product",
     description:
-      "Change one pack size (productId from list_products); give only what changes. Category, sub-category, brand, name and HSN go on every pack size of the product (scope 'all', the default) or move only this pack size to a product of its own (scope 'one'). The pack size changes only while no transaction or order has used it. cost and openingStock change only while no transaction (sale, purchase, return, drawing, stock count) or order has it; openingStock then sets the packs in each godown (godowns left out go to 0) and reposts the opening stock entry. priceAfterGst is a pack's selling price with GST.",
+      "Change one pack size (productId from list_products); give only what changes. Category, sub-category, brand, name and HSN go on every pack size of the product (scope 'all', the default) or move only this pack size to a product of its own (scope 'one'). The pack size changes only while no transaction or order has used it. cost and openingStock change only while no transaction (sale, purchase, return, drawing, stock count) or order has it; openingStock then sets the packs in each godown (godowns left out go to 0) and reposts the opening stock entry. priceAfterGst is a pack's selling price with GST; one below the cost a pack (before GST) is refused unless belowCostOk is true, so ask the user first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -117,6 +122,11 @@ const TOOLS = [
         packCount: { type: "integer", minimum: 1 },
         gstPercent: { type: "number", minimum: 0, maximum: 100 },
         priceAfterGst: { type: "number", minimum: 0 },
+        belowCostOk: {
+          type: "boolean",
+          default: false,
+          description: "Save a priceAfterGst whose before-GST part is below the cost a pack. Only after the user has said yes to selling below cost.",
+        },
         cost: { type: "number", minimum: 0 },
         openingStock,
         isActive: { type: "boolean" },
@@ -133,6 +143,17 @@ const TOOLS = [
 ];
 
 type Args = Record<string, unknown>;
+
+// a price below the cost a pack (its before-GST part against the cost), as the website asks before saving one:
+// refused unless the user said yes (belowCostOk)
+function belowCost(price: number | undefined, gstPercent: number, cost: number | null | undefined, ok: unknown) {
+  if (price === undefined || cost == null || ok === true) return;
+  if (Math.round((price / (1 + gstPercent / 100)) * 100) / 100 < cost)
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `₹${price} is below what a pack costs (₹${cost}). Ask the user whether to sell below cost; if yes, call again with belowCostOk: true.`,
+    });
+}
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const num = (v: unknown) => (typeof v === "number" ? v : undefined);
 
@@ -176,6 +197,7 @@ const run: Record<string, (caller: Caller, a: Args) => Promise<unknown>> = {
   },
 
   add_product: async (caller, a) => {
+    belowCost(num(a.priceAfterGst), num(a.gstPercent) ?? 0, num(a.cost), a.belowCostOk);
     const hsn = str(a.hsn);
     const created = await caller.inventory.product.create({
       categoryId: str(a.categoryId),
@@ -208,6 +230,7 @@ const run: Record<string, (caller: Caller, a: Args) => Promise<unknown>> = {
     const price = num(a.priceAfterGst);
     const gstPercent = num(a.gstPercent) ?? pack.gstPercent;
     if (gstPercent == null) throw new TRPCError({ code: "BAD_REQUEST", message: "Please give gstPercent." });
+    belowCost(price, gstPercent, num(a.cost) ?? pack.weightedAverageCost, a.belowCostOk);
     // a pack size with no selling price yet needs one before its details can be saved
     if (pack.priceAfterGst == null) {
       if (price === undefined) throw new TRPCError({ code: "BAD_REQUEST", message: "Please give priceAfterGst: this pack size has no selling price yet." });

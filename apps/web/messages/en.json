@@ -360,7 +360,9 @@
       "belowCostBody": "{price} is below what a pack costs ({cost}). Save this price anyway?",
       "saveAnyway": "Save anyway",
       "countLabel": "{count, plural, one {Product} other {Products}}",
-      "purchasePrice": "Purchase price"
+      "purchasePrice": "Purchase price",
+      "addPrice": "Add price",
+      "price": "Price"
     }
   },
   "settings": {

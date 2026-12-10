@@ -360,7 +360,9 @@
       "belowCostBody": "{price} ಒಂದು ಪ್ಯಾಕ್‌ನ ವೆಚ್ಚಕ್ಕಿಂತ ({cost}) ಕಡಿಮೆ. ಆದರೂ ಈ ಬೆಲೆ ಉಳಿಸುವುದೇ?",
       "saveAnyway": "ಆದರೂ ಉಳಿಸಿ",
       "countLabel": "{count, plural, one {ಉತ್ಪನ್ನ} other {ಉತ್ಪನ್ನಗಳು}}",
-      "purchasePrice": "ಖರೀದಿ ಬೆಲೆ"
+      "purchasePrice": "ಖರೀದಿ ಬೆಲೆ",
+      "addPrice": "ಬೆಲೆ ಸೇರಿಸಿ",
+      "price": "ಬೆಲೆ"
     }
   },
   "settings": {

@@ -360,7 +360,9 @@
       "belowCostBody": "{price} एक पैक की लागत ({cost}) से कम है। फिर भी यह दाम सेव करें?",
       "saveAnyway": "फिर भी सेव करें",
       "countLabel": "उत्पाद",
-      "purchasePrice": "खरीद मूल्य"
+      "purchasePrice": "खरीद मूल्य",
+      "addPrice": "कीमत जोड़ें",
+      "price": "कीमत"
     }
   },
   "settings": {

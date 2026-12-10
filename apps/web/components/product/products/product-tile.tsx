@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { RouterOutputs } from "@repo/trpc/client";
 
-import { ICON_BUTTON } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { initials, packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -231,23 +231,37 @@ export function ProductTile({
         }
       />
 
-      {/* the price (GST included) and the pencil that opens the price card */}
-      <div className="flex items-center justify-center gap-2">
-        <div className="flex flex-1 rounded-lg p-1 tabular truncate font-heading text-xl font-bold">
-          {pack.priceAfterGst == null ? "0" : rupees(pack.priceAfterGst)}
-        </div>
-
+      {/* the price (GST included) and the pencil that opens the price card; a pack size with no price yet (added from a
+          purchase order) shows + Price there instead, opening the same card */}
+      {pack.priceAfterGst == null ? (
         <button
           type="button"
           onClick={() => onPrice(pack.productId)}
           aria-haspopup="dialog"
-          aria-label={`${t("editPrice")}: ${name}`}
-          title={t("editPrice")}
-          className={`${ICON_BUTTON} p-2`}
+          aria-label={`${t("addPrice")}: ${name}`}
+          className={cn(ADD_ON_IVORY, "sm:w-full")}
         >
-          <Pencil className="size-4" aria-hidden />
+          <Plus className="size-4" aria-hidden />
+          {t("price")}
         </button>
-      </div>
+      ) : (
+        <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-1 rounded-lg p-1 tabular truncate font-heading text-xl font-bold">
+            {rupees(pack.priceAfterGst)}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onPrice(pack.productId)}
+            aria-haspopup="dialog"
+            aria-label={`${t("editPrice")}: ${name}`}
+            title={t("editPrice")}
+            className={`${ICON_BUTTON} p-2`}
+          >
+            <Pencil className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
     </li>
   );
 }
