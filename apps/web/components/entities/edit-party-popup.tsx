@@ -62,7 +62,7 @@ const TITLE = {
   lender: "editLender",
   none: "editOther",
 } as const;
-// a plus balance's side, as the Opening balances page signs it: a customer (and a customer | supplier: Debtor-creditors
+// a plus balance's side, as a ledger's Balance is signed: a customer (and a customer | supplier: Debtor-creditors
 // sit under Asset), a borrower and anyone else with no type (Parties, under Asset) owe us (debit); we owe a supplier, an employee, an agent or a
 // lender (credit: their ledgers sit under Liability)
 const USUAL = { customer: "debit", supplier: "credit", customer_supplier: "debit", employee: "credit", agent: "credit", borrower: "debit", lender: "credit", none: "debit" } as const;

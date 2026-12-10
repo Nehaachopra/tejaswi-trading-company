@@ -30,7 +30,6 @@
         "expense": "Expense",
         "profit": "Profit",
         "loss": "Loss",
-        "opening": "Opening balances",
         "parties": "Parties",
         "landlords": "Landlords",
         "banks": "Bank accounts",
@@ -1214,7 +1213,6 @@
       "debitAccount": "Debit account",
       "creditAccount": "Credit account",
       "renameTitle": "Rename ledger",
-      "openingLater": "Its opening balance goes on the Opening balances page.",
       "saveName": "Save name"
     },
     "ledgerMenu": {
@@ -1232,22 +1230,6 @@
         "failed": "Something went wrong. Try again."
       },
       "rename": "Rename"
-    },
-    "opening": {
-      "title": "Opening balances",
-      "loading": "Loading the opening balances",
-      "loadError": "Couldn't load the opening balances. Check your connection and try again.",
-      "startsOn": "Books start on",
-      "search": "Find a ledger",
-      "locked": "Fixed: entries have already been posted to it",
-      "capital": "Capital comes to",
-      "save": "Save opening balances",
-      "saved": "Opening balances saved",
-      "errors": {
-        "date": "Pick the date the books start on.",
-        "network": "Can't reach the server. Check your connection.",
-        "failed": "Something went wrong. Try again."
-      }
     }
   },
   "parties": {
@@ -3594,7 +3576,7 @@
       "salePaid": "Can't cancel: the customer has paid towards this sale. Cancel that receipt first.",
       "purchasePaid": "Can't cancel: the supplier has been paid towards this purchase. Cancel that payment first.",
       "rcmPaid": "Can't cancel: its reverse-charge GST is already paid. Cancel that Tax paid payment first.",
-      "openingBalance": "Opening balances are changed on the Opening balances page.",
+      "openingBalance": "Opening balances are changed in the ledger's Edit details.",
       "saleReturned": "Can't cancel: goods came back on this sale.",
       "exchangeSale": "Can't cancel: this sale was an exchange.",
       "purchaseReturned": "Can't cancel: goods went back on this purchase.",

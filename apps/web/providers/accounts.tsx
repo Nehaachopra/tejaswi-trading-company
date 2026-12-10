@@ -82,15 +82,6 @@ export function useLedgerNameUsed() {
   return (name: string) => utils.transactions.other.nameUsed.fetch({ name }, { staleTime: 0 });
 }
 
-// the opening balances sheet and its save
-export function useOpening() {
-  return {
-    sheet: trpc.accounts.opening.get.useQuery(),
-    save: trpc.accounts.opening.save.useMutation(),
-    refreshAccounts: useRefreshAccounts(),
-  };
-}
-
 // ---- bank accounts ----
 
 // our bank accounts: active only, or with the inactive ones

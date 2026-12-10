@@ -187,7 +187,7 @@ function Box({ rows, label, children }: { rows: boolean; label: string; children
 
 // the fields: IFSC (optional) first, which fills in and locks the bank and branch; without it, the bank from the
 // list and the branch typed. Then the account number (twice when new or changed), holder, type and UPI IDs with
-// their apps; its opening balance is set on the Opening balances page
+// their apps; its opening balance is its Balance in the edit popup
 export function BankFields({
   draft,
   onChange,

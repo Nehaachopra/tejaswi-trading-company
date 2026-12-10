@@ -949,7 +949,7 @@ export function AddressFields({
 }
 
 // the party's fields: who it is and how to reach them, its addresses and remarks (its type comes from its sales and
-// purchases), in two parts, personal details and addresses; its opening balance is set on the Opening balances page.
+// purchases), in two parts, personal details and addresses; its opening balance is its Balance in the edit popup.
 // `belowPhone` goes under the phone's row (a receipt shows the parties already added with that phone there); `onlyPhone`
 // hides the rest (that phone is someone already added, shown in their place)
 export function PartyFields({

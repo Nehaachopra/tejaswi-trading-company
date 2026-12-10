@@ -247,36 +247,6 @@ export const ledgerDeletableModel = z.object({
 
 export type LedgerDeletableModel = z.infer<typeof ledgerDeletableModel>;
 
-// one row of the Opening balances page: a ledger that can have an opening balance (every one but Capital), where it
-// sits, and its opening balance
-export const openingRowModel = z.object({
-  ledgerId: idModel,
-  name: z.string(),
-  key: z.string().nullable(),
-  head: customHeadModel,
-  masterKey: z.string().nullable(),
-  isActive: z.boolean(),
-  opening: balanceModel.nullable(),
-});
-
-// the date the books start on (the opening balances' date, once any are saved) and every row
-export const openingSheetModel = z.object({
-  date: z.date().nullable(),
-  rows: z.array(openingRowModel),
-});
-
-export type OpeningSheetModel = z.infer<typeof openingSheetModel>;
-
-// every opening balance at once, all on the date the books start; a ledger left out keeps what it has
-export const saveOpeningInputModel = z.object({
-  date: z.coerce.date(),
-  lines: z
-    .array(z.object({ ledgerId: idModel, opening: z.object({ amount: amountModel, side: sideModel }).nullable() }))
-    .max(5000),
-});
-
-export type SaveOpeningInputModel = z.infer<typeof saveOpeningInputModel>;
-
 // the ledgers a receipt can come from or a payment go to: every active one but cash and the bank accounts (a payment
 // also leaves out employees and Drawings, which have their own pages)
 // what money comes in for: a customer's payment, a loan received or a loan repaid to us (all three credit the party's

@@ -28,12 +28,9 @@ import {
   type JournalLedgerModel,
   type LedgerSummaryModel,
   type OpeningBalanceModel,
-  type OpeningSheetModel,
   type OverviewModel,
   type PickLedgersInputModel,
   pickLedgersInputModel,
-  type SaveOpeningInputModel,
-  saveOpeningInputModel,
   type SetLedgerActiveInputModel,
   setLedgerActiveInputModel,
   type UpdateLedgerInputModel,
@@ -888,55 +885,6 @@ export default class AccountsService {
       referenceId: row.referenceId,
       tdsType: tdsTypeOf(key),
     };
-  }
-
-  // the Opening balances page: every ledger but Capital, with its opening balance, and the
-  // date the books start (the earliest opening balance's date, once any are saved)
-  async openingSheet(): Promise<OpeningSheetModel> {
-    const ledgers = (await this.summaries()).filter((l) => l.key !== "capital" && l.head !== "profit" && l.head !== "loss");
-    const ids = ledgers.map((l) => l.id);
-    const [openings] = await Promise.all([
-      ids.length === 0
-        ? []
-        : db
-            .select({ ledgerId: ledgerEntriesTable.ledgerId, amount: ledgerEntriesTable.amount, side: ledgerEntriesTable.transactionType, at: transactionsTable.dateTime })
-            .from(ledgerEntriesTable)
-            .innerJoin(transactionsTable, eq(transactionsTable.id, ledgerEntriesTable.transactionId))
-            .where(and(inArray(ledgerEntriesTable.ledgerId, ids), eq(transactionsTable.type, "opening_balance"), eq(transactionsTable.status, "active"))),
-    ]);
-    const openingOf = new Map(openings.map((o) => [o.ledgerId, o]));
-    const dates = openings.map((o) => o.at!.getTime());
-    return {
-      date: dates.length ? new Date(Math.min(...dates)) : null,
-      rows: ledgers.map((l) => {
-        const o = openingOf.get(l.id);
-        return {
-          ledgerId: l.id,
-          name: l.name,
-          key: l.key,
-          head: l.head as "asset" | "liability" | "income" | "expense",
-          masterKey: l.masterKey,
-          isActive: l.isActive,
-          opening: o ? { amount: Number(o.amount), side: o.side } : null,
-        };
-      }),
-    };
-  }
-
-  // every opening balance at once, all on the date the books start, in one save; Capital takes the other side of
-  // each
-  async saveOpening(rawInput: SaveOpeningInputModel, actor: ActorModel): Promise<OpeningSheetModel> {
-    const input = saveOpeningInputModel.parse(rawInput);
-    const sheet = await this.openingSheet();
-    const rowOf = new Map(sheet.rows.map((r) => [r.ledgerId, r]));
-    await db.transaction(async (tx) => {
-      for (const line of input.lines) {
-        const row = rowOf.get(line.ledgerId);
-        if (!row) throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger can't have an opening balance here." });
-        await this.setOpeningBalance(tx, { id: row.ledgerId, name: row.name }, line.opening ? { ...line.opening, date: input.date } : null, actor);
-      }
-    });
-    return this.openingSheet();
   }
 
   // a ledger the admin added is made inactive only at a zero balance (post-dated entries included); built-in

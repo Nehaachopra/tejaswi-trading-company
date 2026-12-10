@@ -4,7 +4,6 @@ import {
   createLedgerInputModel,
   ledgerIdInputModel,
   ledgerModel,
-  openingSheetModel,
   pickLedgersInputModel,
   pickedLedgerModel,
   groupTrendInputModel,
@@ -12,7 +11,6 @@ import {
   ledgerTrendInputModel,
   headMonthsInputModel,
   overviewModel,
-  saveOpeningInputModel,
   setLedgerActiveInputModel,
   ledgerDeletableModel,
   statementInputModel,
@@ -356,23 +354,8 @@ const ledgerRouter = router({
     .query(({ input }) => accountsService.statement(input)),
 });
 
-// the Opening balances page: every ledger's opening balance, read and saved at once on the date the books start
-const openingRouter = router({
-  get: adminProcedure
-    .meta({ openapi: { method: "GET", path: "/accounts/opening", tags: ["accounts"] } })
-    .input(z.void())
-    .output(openingSheetModel)
-    .query(() => accountsService.openingSheet()),
-
-  save: adminProcedure
-    .meta({ openapi: { method: "PUT", path: "/accounts/opening", tags: ["accounts"] } })
-    .input(saveOpeningInputModel)
-    .output(openingSheetModel)
-    .mutation(({ ctx, input }) => accountsService.saveOpening(input, ctx.session.user)),
-});
 
 export const accountsRouter = router({
-  opening: openingRouter,
   // /account: the six heads with their sub-groups, ledgers and totals
   overview: adminProcedure
     .meta({ openapi: { method: "GET", path: "/accounts", tags: ["accounts"] } })

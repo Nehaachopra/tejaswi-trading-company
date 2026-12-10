@@ -20,8 +20,7 @@ const NAME_MAX = 150;
 
 const input = (bad: boolean) => `min-h-11 w-full min-w-0 px-3 text-base placeholder:text-chestnut/60 ${fieldClass(bad)}`;
 
-// a new ledger's name; its opening balance is set on the Opening balances
-// page. The head decides whether it is a debit account (Asset, Expense) or a credit account (Liability, Income)
+// a new ledger's name; its opening balance is set later in Edit details on its page. The head decides whether it is a debit account (Asset, Expense) or a credit account (Liability, Income)
 export function LedgerSheet({ open, onClose }: { open: LedgerSheetFor | null; onClose: () => void }) {
   const t = useTranslations("accounts.ledgerForm");
   const th = useTranslations("accounts.overview.heads");
@@ -77,7 +76,6 @@ export function LedgerSheet({ open, onClose }: { open: LedgerSheetFor | null; on
               className={input(tried && bad)}
             />
           </label>
-          <p className="text-xs">{t("openingLater")}</p>
         </div>
         <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
           {tried && bad && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}

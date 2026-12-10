@@ -45,7 +45,6 @@ export type NavItem = {
 // keys under shell.nav.heads
 export type SubLabel =
   | HeadLabel
-  | "opening"
   | "parties"
   | "landlords"
   | "lenders"
@@ -113,8 +112,6 @@ export const NAV_ITEMS: NavItem[] = [
       { href: "/account/expense", label: "expense" },
       { href: "/account/profit", label: "profit" },
       { href: "/account/loss", label: "loss" },
-      // every ledger's opening balance, on one page
-      { href: "/account/opening", label: "opening" },
     ],
   },
   // what's owed both ways, a page each: debtors, creditors, lenders (loans taken) and borrowers (loans given)
