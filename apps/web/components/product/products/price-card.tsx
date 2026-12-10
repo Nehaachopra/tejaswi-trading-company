@@ -8,25 +8,41 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
 import { packLabel, rupees } from "~/lib/format";
-import { asField, packPriceFromRate, parseAmount, rateFromPackPrice, unitsIn } from "~/lib/price";
+import { FieldMessage } from "~/components/ui/field-message";
+import { asField, parseAmount, unitsIn } from "~/lib/price";
 import { cn } from "~/lib/utils";
 import { useProductActions } from "~/providers/products";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 
-import { FiguresTable, MoneyBox } from "../../transaction/shared/figures-table";
+import { MoneyBox } from "../../transaction/shared/figures-table";
+import { BreakupTable } from "./breakup-table";
 import { categoryError } from "../categories/category-errors";
 import { PackChips } from "./pack-chips";
 import { PriceChart } from "./price-chart";
 import { ProductHead } from "../../transaction/shared/product-details-card";
 import type { ProductGroup } from "./product-tile";
 
-// a read-only figure in a row's right column
-const figure = "tabular flex min-h-11 items-center justify-end text-base font-bold";
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+// the profit (green) or loss (red) a unit or a pack, and under the pack's, its share of the cost
+function Profit({ value, pct, loss }: { value: number; pct?: number | null; loss: boolean }) {
+  return (
+    <span
+      className={cn(
+        "tabular flex min-h-11 min-w-0 flex-col items-end justify-center whitespace-nowrap font-bold leading-tight",
+        loss ? "text-danger" : "text-success",
+      )}
+    >
+      {rupees(Math.abs(value))}
+      {pct != null && <span className="text-xs font-semibold">{Math.abs(pct).toFixed(1)}%</span>}
+    </span>
+  );
+}
 
 // one product's card zoomed in over the dimmed page, to change one pack size's price. On top the pack size chips and
 // ✕, the photo with brand | name and category | sub-category beside it (as the product details card), the last 5
-// prices with a ₹ scale on the left, then four rows: Rate per unit and
-// Price + GST (each fills in the other), the cost a pack, and the profit or loss that price makes (green or red).
+// prices with a ₹ scale on the left, then the breakup Per unit | Per pack: Price + GST (a box in each, either fills
+// in the other), the purchase price, and the profit or loss that price makes (green or red).
 // Save price; a price below cost asks first. The ✕, a tap on the dim area or Escape closes it unsaved
 export function PriceCard({
   group,
@@ -43,15 +59,21 @@ export function PriceCard({
   const { updatePrice, refreshList, refreshPrices } = useProductActions();
   const pack = group.packs.find((p) => p.productId === packId) ?? group.packs[0]!;
   const gst = pack.gstPercent ?? 0;
-  const rateLabel = t("ratePer", { unit: t(`form.units.${pack.packSizeCode}`) });
+  const unit = t(`form.units.${pack.packSizeCode}`);
+  const packName = packLabel(pack.packSize, pack.packSizeCode, pack.packCount);
+  const units = unitsIn(pack);
 
-  // the draft: the price with GST and the rate per unit, filled in from the saved price on open and on another pack
+  // the draft: a pack's price with GST, filled in from the saved price on open and on another pack size; a unit's
+  // price with GST is held as typed while it's being typed (null: worked out from the pack's)
   const [price, setPrice] = useState("");
-  const [rate, setRate] = useState("");
+  const [unitTyped, setUnitTyped] = useState<string | null>(null);
+  // Save tapped with no new price: the boxes red, the reason under Save
+  const [tried, setTried] = useState(false);
   useEffect(() => {
     const saved = pack.priceAfterGst;
     setPrice(saved == null ? "" : asField(saved));
-    setRate(saved == null ? "" : asField(rateFromPackPrice(saved, unitsIn(pack), gst)));
+    setUnitTyped(null);
+    setTried(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another pack size is shown
   }, [pack.productId]);
   // asking before saving a price below cost
@@ -69,31 +91,32 @@ export function PriceCard({
     };
   }, [onClose, askLoss]);
 
-  // either field fills in the other: price = rate × pack size + GST
-  const typePrice = (v: string) => {
+  // either box fills in the other: a pack's price = a unit's × the units in it
+  const typePack = (v: string) => {
     setPrice(v);
-    const p = parseAmount(v);
-    setRate(p == null ? "" : asField(rateFromPackPrice(p, unitsIn(pack), gst)));
+    setUnitTyped(null);
   };
-  const typeRate = (v: string) => {
-    setRate(v);
-    const r = parseAmount(v);
-    setPrice(r == null ? "" : asField(packPriceFromRate(r, unitsIn(pack), gst)));
+  const typeUnit = (v: string) => {
+    setUnitTyped(v);
+    const n = parseAmount(v);
+    setPrice(n == null ? "" : asField(round2(n * units)));
   };
 
-  // the profit on the typed price: its before-GST part against the average cost a pack, in rupees and as a share
+  // the profit on the typed price: its before-GST part against the average cost a pack, in rupees and as a share;
+  // a unit's figures are a pack's shared out over its units
   const typed = parseAmount(price);
   const cost = pack.weightedAverageCost;
   const before = typed == null ? null : typed / (1 + gst / 100);
-  const profit = before != null && cost != null ? Math.round((before - cost) * 100) / 100 : null;
+  const profit = before != null && cost != null ? round2(before - cost) : null;
   const profitPct = profit != null && cost ? (profit / cost) * 100 : null;
   const loss = profit != null && profit < 0;
-  const canSave =
-    typed != null && typed > 0 && typed !== pack.priceAfterGst && !updatePrice.isPending;
+  const perUnit = (v: number | null) => (v == null ? null : round2(v / units));
+  // what stops Save: no price, or the one already saved
+  const problem = typed == null || typed <= 0 ? "priceNeeded" : typed === pack.priceAfterGst ? "samePrice" : null;
 
   // save the new price; it applies to new sales only and becomes the next point on the graph
   async function save() {
-    if (!canSave) return;
+    if (problem || updatePrice.isPending) return;
     try {
       await updatePrice.mutateAsync({
         productId: pack.productId,
@@ -126,12 +149,12 @@ export function PriceCard({
         role="dialog"
         aria-modal="true"
         aria-label={`${t("editPrice")}: ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`}
-        className="on-ivory flex w-[min(300px,100%)] animate-zoom-in flex-col gap-2 rounded-control bg-ivory p-4 text-chestnut shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
+        className="on-ivory flex w-full max-w-md animate-zoom-in flex-col gap-2 rounded-control bg-ivory p-4 text-chestnut shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
       >
-        {/* pack sizes, always on top, and ✕ */}
+        {/* the pack size being priced, alone on top, and ✕ */}
         <div className="flex justify-between">
           <PackChips
-            packs={group.packs}
+            packs={[pack]}
             selected={pack.productId}
             onSelect={onPack}
             label={t("packSizes")}
@@ -154,55 +177,64 @@ export function PriceCard({
         <PriceChart productId={pack.productId} />
 
         <div className="mt-2 flex flex-col gap-3">
-          {/* the four rows: label left, box or figure right */}
-          <FiguresTable
+          {/* the breakup: Per unit | Per pack; Price + GST a box in both, then the purchase price and the profit (or
+              loss) that price makes, green or red, with its share of the cost */}
+          <BreakupTable
+            unitHeading={t("form.costPerUnit", { unit })}
+            packHeading={t("form.costPerUnit", { unit: packName })}
             rows={[
               {
-                key: "rate",
-                label: rateLabel,
-                // no soft edge until it has the cursor
-                input: <MoneyBox value={rate} maxDigits={6} label={rateLabel} onChange={typeRate} autoFocus quiet />,
-              },
-              {
                 key: "price",
-                label: t("priceGst"),
-                input: <MoneyBox value={price} maxDigits={7} label={t("priceGst")} onChange={typePrice} />,
+                label: t("priceWithGst"),
+                unit: (
+                  <MoneyBox
+                    value={unitTyped ?? (typed == null ? "" : asField(round2(typed / units)))}
+                    maxDigits={6}
+                    label={`${t("priceWithGst")} (${t("form.costPerUnit", { unit })})`}
+                    invalid={tried && !!problem}
+                    onChange={typeUnit}
+                  />
+                ),
+                pack: (
+                  <MoneyBox
+                    value={price}
+                    maxDigits={7}
+                    label={`${t("priceWithGst")} (${t("form.costPerUnit", { unit: packName })})`}
+                    invalid={tried && !!problem}
+                    onChange={typePack}
+                    autoFocus
+                  />
+                ),
               },
-              // the average cost a pack, as it is
-              {
-                key: "cost",
-                label: t("cost"),
-                input: <span className={figure}>{cost == null ? "–" : rupees(cost)}</span>,
-              },
-              // what the price makes a pack over that cost, green, or under it, red, and as a share of the cost
+              { key: "cost", label: t("purchasePrice"), unit: perUnit(cost), pack: cost },
               {
                 key: "profit",
-                // a line above it, under the figures it comes from
                 lineAbove: true,
                 label: loss ? t("loss") : t("profit"),
-                input: (
-                  <span className={cn(figure, "flex-col items-end justify-center leading-tight", profit != null && (loss ? "text-danger" : "text-success"))}>
-                    {profit == null ? "–" : rupees(Math.abs(profit))}
-                    {profitPct != null && (
-                      <span className="text-xs font-semibold">{Math.abs(profitPct).toFixed(1)}%</span>
-                    )}
-                  </span>
-                ),
+                unit: profit == null ? null : <Profit value={perUnit(profit)!} loss={loss} />,
+                pack: profit == null ? null : <Profit value={profit} pct={profitPct} loss={loss} />,
               },
             ]}
           />
 
-          {/* Save price: below cost, it asks first */}
-          <button
-            type="button"
-            onClick={() => (loss ? setAskLoss(true) : void save())}
-            disabled={!canSave}
-            aria-busy={updatePrice.isPending}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-chestnut font-heading text-lg font-bold text-ivory transition-opacity disabled:not-aria-busy:opacity-40 aria-busy:opacity-80"
-          >
-            {updatePrice.isPending && <Spinner />}
-            {t("savePrice")}
-          </button>
+          {/* Save price: below cost, it asks first; with no new price, the boxes go red and the reason shows under it */}
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setTried(true);
+                if (problem) return;
+                if (loss) setAskLoss(true);
+                else void save();
+              }}
+              aria-busy={updatePrice.isPending}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-chestnut font-heading text-lg font-bold text-ivory transition-opacity aria-busy:opacity-80"
+            >
+              {updatePrice.isPending && <Spinner />}
+              {t("savePrice")}
+            </button>
+            {tried && problem && <FieldMessage>{t(`form.errors.${problem}`)}</FieldMessage>}
+          </div>
         </div>
       </section>
 

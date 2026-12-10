@@ -334,7 +334,9 @@
           "gone": "This product no longer exists. Please refresh the page.",
           "network": "Can't reach the server. Please check your connection.",
           "failed": "Something went wrong. Please try again.",
-          "duplicate": "{packs} already exists for this product."
+          "duplicate": "{packs} already exists for this product.",
+          "priceNeeded": "Please enter the price.",
+          "samePrice": "Please enter a price different from the current one."
         },
         "rate": "Rate / {unit}",
         "optional": "(optional)",
@@ -357,7 +359,8 @@
       "belowCostTitle": "Sell below cost?",
       "belowCostBody": "{price} is below what a pack costs ({cost}). Save this price anyway?",
       "saveAnyway": "Save anyway",
-      "countLabel": "{count, plural, one {Product} other {Products}}"
+      "countLabel": "{count, plural, one {Product} other {Products}}",
+      "purchasePrice": "Purchase price"
     }
   },
   "settings": {
@@ -3399,7 +3402,14 @@
     "available": "Available quantity",
     "onlyAvailable": "Only {n} are free to order.",
     "shortNow": "Only {free} free now. {short} more to arrange.",
-    "tooMany": {"title": "Do you want to order more than is in stock?", "yes": "Yes, order", "no": "Go back", "ordered": "Ordered", "available": "Available", "difference": "Difference"},
+    "tooMany": {
+      "title": "Do you want to order more than is in stock?",
+      "yes": "Yes, order",
+      "no": "Go back",
+      "ordered": "Ordered",
+      "available": "Available",
+      "difference": "Difference"
+    },
     "arrived": "{n} have arrived.",
     "goneOut": "{n} have gone out.",
     "edit": {
