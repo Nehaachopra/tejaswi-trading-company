@@ -862,6 +862,13 @@
         "min": "से ₹",
         "max": "तक ₹"
       },
+      "liabilityInsights": {
+        "pieLabel": "प्रकार के अनुसार देनदारियाँ",
+        "pieTotal": "कुल देनदारियाँ",
+        "pieEmpty": "अभी कोई देनदारी नहीं",
+        "more": "और",
+        "otherLedgers": "अन्य लेजर"
+      },
       "assetInsights": {
         "pieLabel": "प्रकार के अनुसार संपत्ति",
         "pieTotal": "कुल संपत्ति",
@@ -890,6 +897,7 @@
         "lenders": "बैंक ऋण",
         "rentPayable": "देय किराया",
         "gstPayable": "GST देय",
+        "gstInput": "GST",
         "personalLenders": "उधारदाता",
         "agents": "एजेंट"
       },
@@ -953,6 +961,7 @@
         "summary": "आज का बैलेंस: {amount}",
         "edit": "विवरण बदलें",
         "transactions": "लेन-देन",
+        "balance": "बैलेंस",
         "month": "महीना",
         "allMonths": "सभी महीने"
       },

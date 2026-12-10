@@ -862,6 +862,13 @@
         "min": "From ₹",
         "max": "To ₹"
       },
+      "liabilityInsights": {
+        "pieLabel": "Liabilities by kind",
+        "pieTotal": "Total liabilities",
+        "pieEmpty": "No liabilities yet",
+        "more": "More",
+        "otherLedgers": "Other ledgers"
+      },
       "assetInsights": {
         "pieLabel": "Assets by kind",
         "pieTotal": "Total assets",
@@ -890,6 +897,7 @@
         "lenders": "Bank loans",
         "rentPayable": "Rent payable",
         "gstPayable": "GST payable",
+        "gstInput": "GST",
         "personalLenders": "Lenders",
         "agents": "Agents"
       },
@@ -953,6 +961,7 @@
         "summary": "Balance today: {amount}",
         "edit": "Edit details",
         "transactions": "Transactions",
+        "balance": "Balance",
         "month": "Month",
         "allMonths": "All months"
       },

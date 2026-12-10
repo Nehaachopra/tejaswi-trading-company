@@ -15,8 +15,8 @@ import { toast } from "~/components/ui/toast";
 import { useAccountsOverview } from "~/providers/accounts";
 import type { RouterOutputs } from "@repo/trpc/client";
 
-import { AssetInsights } from "./asset-insights";
-import { postDatedText } from "./balance";
+import { HeadInsights } from "./head-insights";
+import { postDatedText, usualSide } from "./balance";
 import { HeadSearch } from "./head-search";
 import { SignedAmount } from "./signed-amount";
 import { useLedgerName } from "./ledger-name";
@@ -44,6 +44,8 @@ const MASTER_PAGE: Record<string, string | undefined> = {
   employees: "/account/group/employees",
   // the GST owed: output and reverse-charge GST together
   gstPayable: "/account/group/gstPayable",
+  // the GST we can claim: input CGST, SGST and IGST together
+  gstInput: "/account/group/gstInput",
 };
 
 // /account, admin only: every ledger account under its head (Asset, Liability, Income, Expense, Profit, Loss),
@@ -65,27 +67,30 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
   const needle = search.trim().toLowerCase();
   const fits = (name: string) => needle === "" || name.toLowerCase().includes(needle);
 
-  // the Asset page's list bar (the others still have their old header): Show inactive and a balance range
-  const isAsset = only === "asset";
+  // the Asset and Liability pages' list bar (the others still have their old header): Show inactive and a balance range
+  const newLayout = only === "asset" || only === "liability";
   const tb = useTranslations("accounts.overview.listBar");
   const [showInactive, setShowInactive] = useState(false);
   const [range, setRange] = useState<AmountRange | null>(null);
   const [picked, setPicked] = useState({ min: "", max: "" });
-  // a head's sub-groups and ledgers the search (and on Asset, the filters) leave
+  // a head's sub-groups and ledgers the search (and on Asset and Liability, the filters) leave; the filters (inactive, balance) are
+  // for ledgers only, never sub-groups
   const shownOf = (h: Head) => ({
-    masters: h.masters.filter((m) => fits(t(`masters.${m.key}`)) && (!isAsset || inAmount(m.total.amount, range, picked))),
+    masters: h.masters.filter((m) => fits(t(`masters.${m.key}`))),
     ledgers: h.ledgers.filter(
       (l) =>
         fits(nameOf(l)) &&
-        (!isAsset || ((showInactive || l.isActive) && inAmount(l.balance.today.amount, range, picked))),
+        (!newLayout || ((showInactive || l.isActive) && inAmount(l.balance.today.amount, range, picked))),
     ),
   });
-  const assetShown = isAsset && heads[0] ? shownOf(heads[0]) : null;
-  // the balance of what's listed together: debit adds, credit takes off (an overdrawn bank), to the paisa
-  const signed = (b: { amount: number; side: "debit" | "credit" }) => (b.side === "debit" ? b.amount : -b.amount);
-  const combined = assetShown
+  const listShown = newLayout && heads[0] ? shownOf(heads[0]) : null;
+  // the balance of what's listed together: the head's usual side adds (debit for Asset, credit for Liability), the
+  // other takes off (an overdrawn bank), to the paisa
+  const signed = (b: { amount: number; side: "debit" | "credit" }) =>
+    only && b.side === usualSide(only) ? b.amount : -b.amount;
+  const combined = listShown
     ? Math.round(
-        ([...assetShown.masters.map((m) => signed(m.total)), ...assetShown.ledgers.map((l) => signed(l.balance.today))].reduce(
+        ([...listShown.masters.map((m) => signed(m.total)), ...listShown.ledgers.map((l) => signed(l.balance.today))].reduce(
           (sum, v) => sum + v,
           0,
         )) * 100,
@@ -94,15 +99,15 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
 
   return (
     <main className={`${PAGE} pb-16`}>
-      {/* the Asset page's head, as Stock's: an ivory card, Asset, then a pie of where the assets sit (its name is the
-          page's heading) */}
-      {only === "asset" ? (
+      {/* the Asset or Liability page's head, as Stock's: an ivory card, its name, then a pie of where its balance sits
+          (its name is the page's heading) */}
+      {newLayout ? (
         // (the list bar straight in the page, not in a box with the head, so it stays stuck down to the last tile)
         <>
           <div className="mt-3" />
           <PageHead
-            name={t("heads.asset")}
-            insights={!overview.loadFailed && <AssetInsights head={heads[0]} loading={overview.loading} />}
+            name={t(`heads.${only}`)}
+            insights={!overview.loadFailed && <HeadInsights head={heads[0]} loading={overview.loading} />}
           />
           {/* how many accounts are listed and their balance together, then Show inactive, the balance range and the
               search */}
@@ -110,7 +115,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
           <ListBar
               // how many accounts are listed, then their balance together (a minus before the ₹ when it's the other way)
               stats={[
-                { value: assetShown ? assetShown.masters.length + assetShown.ledgers.length : null, label: tb("countLabel") },
+                { value: listShown ? listShown.masters.length + listShown.ledgers.length : null, label: tb("countLabel") },
                 {
                   value: combined === null ? null : Math.abs(combined),
                   label: tb("combined"),
@@ -164,7 +169,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
               <section key={h.head} aria-labelledby={`head-${h.head}`}>
                 {/* the head with its total beside it, then a search over its ledgers and sub-groups (on its own page),
                   staying under the page header while its accounts scroll by */}
-                {!isAsset && (
+                {!newLayout && (
                 <header className="sticky top-16 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-x-2 gap-y-2.5 border-b border-ivory/20 bg-chestnut px-4 py-3 sm:-mx-6 sm:flex-nowrap sm:px-6">
                   <h2 id={`head-${h.head}`} className="shrink-0 font-heading text-2xl font-bold">
                     {t(`heads.${h.head}`)}
@@ -203,8 +208,8 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
 
                 {/* its sub-groups */}
                 {/* its sub-groups: the name and how many ledgers, its total and the arrow that opens it */}
-                {/* Asset: the sub-groups under Ledger groups, each a tile as a sale order's */}
-                {isAsset && masters.length > 0 && (
+                {/* Asset and Liability: the sub-groups under Ledger groups, each a tile as a sale order's */}
+                {newLayout && masters.length > 0 && (
                   <section aria-label={tb("groupsTitle")} className="mb-3">
                     <GroupHead name={tb("groupsTitle")} />
                     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -219,7 +224,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
                     </ul>
                   </section>
                 )}
-                {!isAsset && masters.length > 0 && (
+                {!newLayout && masters.length > 0 && (
                   <ul className={cn("mb-3", CARD_GRID)}>
                     {masters.map((m) => {
                       const href = MASTER_PAGE[m.key];
@@ -250,13 +255,13 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
 
                 {/* the ledgers directly under it, the same cards; set apart from the sub-groups above by a line, so groups
                   and single ledgers read as two sets */}
-                {/* Asset: the ledgers under their own heading */}
-                {isAsset && ledgers.length > 0 && <GroupHead name={tb("ledgersTitle")} />}
+                {/* Asset and Liability: the ledgers under their own heading */}
+                {newLayout && ledgers.length > 0 && <GroupHead name={tb("ledgersTitle")} />}
                 {ledgers.length > 0 && (
                   <ul
                     className={cn(
                       CARD_GRID,
-                      !isAsset && masters.length > 0 && "mt-6 border-t border-ivory/25 pt-6",
+                      !newLayout && masters.length > 0 && "mt-6 border-t border-ivory/25 pt-6",
                     )}
                   >
                     {/* sorted by the name as it reads in this language */}
@@ -266,7 +271,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
                         <li key={l.id} className="min-w-0">
                           <AccountCard
                             oneLine
-                            plainName={isAsset}
+                            plainName={newLayout}
                             href={`/account/ledgers/${l.id}`}
                             name={nameOf(l)}
                             title={nameOf(l)}
@@ -299,7 +304,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
                 )}
 
                 {/* nothing left after the search or the filters */}
-                {(needle !== "" || (isAsset && (showInactive || range !== null))) && masters.length + ledgers.length === 0 && (
+                {(needle !== "" || (newLayout && (showInactive || range !== null))) && masters.length + ledgers.length === 0 && (
                   <p className="py-8 text-center text-ivory/70">{t("noMatch")}</p>
                 )}
               </section>

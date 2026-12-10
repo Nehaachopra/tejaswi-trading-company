@@ -170,11 +170,14 @@ export type GroupTrendModel = z.infer<typeof groupTrendModel>;
 
 // the sub-groups with no list of their own elsewhere in /account (bank accounts and parties have theirs): bank loans,
 // rent payable to landlords, employees
-export const GROUP_PAGES = ["lenders", "personalLenders", "agents", "rentPayable", "employees", "gstPayable"] as const;
+export const GROUP_PAGES = ["lenders", "personalLenders", "agents", "rentPayable", "employees", "gstPayable", "gstInput"] as const;
 
 // the GST owed, gathered on /account as one group under Liability (they stay built-in ledgers under the head itself):
 // output GST, then reverse-charge GST
 export const GST_PAYABLE_KEYS = ["outputCgst", "outputSgst", "outputIgst", "rcmCgstPayable", "rcmSgstPayable", "rcmIgstPayable"];
+
+// the GST we can claim, gathered on /account as one group under Asset the same way: input CGST, SGST, IGST
+export const GST_INPUT_KEYS = ["inputCgst", "inputSgst", "inputIgst"];
 
 export const groupLedgersInputModel = z.object({ master: z.enum(GROUP_PAGES) });
 

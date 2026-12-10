@@ -16,7 +16,7 @@ import { useLedgerName } from "./ledger-name";
 import { SignedAmount } from "./signed-amount";
 import { AccountCard, CARD_GRID, CardTag } from "./account-card";
 
-type Group = "lenders" | "personalLenders" | "agents" | "rentPayable" | "employees" | "gstPayable";
+type Group = "lenders" | "personalLenders" | "agents" | "rentPayable" | "employees" | "gstPayable" | "gstInput";
 
 // /account/group/[master], admin only: the ledgers of one sub-group (bank loans, rent payable to landlords,
 // employees), a card each like the ledgers on /account: the name (cut short with dots when long), its balance and the
@@ -26,8 +26,8 @@ export function GroupBoard({ master }: { master: Group }) {
   const t = useTranslations("accounts.overview");
   const nameOf = useLedgerName();
   const group = useLedgerGroup(master);
-  // every one of these sits under Liability
-  const head = "liability" as const;
+  // every one of these sits under Liability, except input GST under Asset
+  const head = master === "gstInput" ? ("asset" as const) : ("liability" as const);
   // a search over the ledger's name and a party's full name
   const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
@@ -65,9 +65,9 @@ export function GroupBoard({ master }: { master: Group }) {
         </p>
       ) : (
         <ul className={CARD_GRID}>
-          {/* by name; GST payable keeps the server's order (output GST, then reverse charge) */}
+          {/* by name; GST payable and GST keep the server's order (output GST, then reverse charge; CGST, SGST, IGST) */}
           {[...shown]
-            .sort((a, b) => (master === "gstPayable" ? 0 : nameOf(a).localeCompare(nameOf(b))))
+            .sort((a, b) => (master === "gstPayable" || master === "gstInput" ? 0 : nameOf(a).localeCompare(nameOf(b))))
             .map((l) => {
               const full =
                 l.fullName && titleCase(l.fullName.toLowerCase()) !== nameOf(l)

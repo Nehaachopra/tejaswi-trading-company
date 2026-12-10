@@ -63,10 +63,11 @@ export function useMonthName() {
 const monthBar =
   "sticky top-0 z-10 bg-[color-mix(in_srgb,var(--color-ivory)_90%,var(--color-chestnut))] px-4 py-1.5 text-xs font-semibold";
 
-// a party's page: the column headings stuck right under the list bar, on a solid ivory so entries don't show through
+// a party's page: the column headings stuck right under the list bar, on a solid ivory so entries don't show through; under the
+// list bar (z-20), so its dropdowns open over them
 // (the ledger's name above them, stuck first; its height in --ledger-head-h)
-const stuckHead = "sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-20 rounded-t-control bg-ivory";
-const stuck = "sticky top-[calc(4rem+var(--list-bar-h,6rem)+var(--ledger-head-h,0px))] z-20 bg-ivory";
+const stuckHead = "sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 rounded-t-control bg-ivory";
+const stuck = "sticky top-[calc(4rem+var(--list-bar-h,6rem)+var(--ledger-head-h,0px))] z-10 bg-ivory";
 
 // the columns of one side from 768px: day, particulars, amount; and of a phone line: day, particulars, debit, credit
 const sideCols = "grid grid-cols-[2.5rem_minmax(0,1fr)_7rem] items-center gap-3 px-4";

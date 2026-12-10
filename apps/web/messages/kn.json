@@ -862,6 +862,13 @@
         "min": "ಇಂದ ₹",
         "max": "ವರೆಗೆ ₹"
       },
+      "liabilityInsights": {
+        "pieLabel": "ಪ್ರಕಾರದ ಪ್ರಕಾರ ಬಾಧ್ಯತೆಗಳು",
+        "pieTotal": "ಒಟ್ಟು ಬಾಧ್ಯತೆಗಳು",
+        "pieEmpty": "ಇನ್ನೂ ಯಾವುದೇ ಬಾಧ್ಯತೆ ಇಲ್ಲ",
+        "more": "ಇನ್ನಷ್ಟು",
+        "otherLedgers": "ಇತರ ಲೆಡ್ಜರ್‌ಗಳು"
+      },
       "assetInsights": {
         "pieLabel": "ಪ್ರಕಾರದ ಪ್ರಕಾರ ಆಸ್ತಿಗಳು",
         "pieTotal": "ಒಟ್ಟು ಆಸ್ತಿಗಳು",
@@ -890,6 +897,7 @@
         "lenders": "ಬ್ಯಾಂಕ್ ಸಾಲಗಳು",
         "rentPayable": "ಪಾವತಿಸಬೇಕಾದ ಬಾಡಿಗೆ",
         "gstPayable": "GST ಪಾವತಿಸಬೇಕಾದದ್ದು",
+        "gstInput": "GST",
         "personalLenders": "ಸಾಲದಾತರು",
         "agents": "ಏಜೆಂಟರು"
       },
@@ -953,6 +961,7 @@
         "summary": "ಇಂದಿನ ಬ್ಯಾಲೆನ್ಸ್: {amount}",
         "edit": "ವಿವರ ತಿದ್ದಿ",
         "transactions": "ವಹಿವಾಟುಗಳು",
+        "balance": "ಬ್ಯಾಲೆನ್ಸ್",
         "month": "ತಿಂಗಳು",
         "allMonths": "ಎಲ್ಲಾ ತಿಂಗಳು"
       },

@@ -50,6 +50,7 @@ import {
   type GroupLedgersInputModel,
   groupLedgersInputModel,
   type GroupLedgerModel,
+  GST_INPUT_KEYS,
   GST_PAYABLE_KEYS,
   fitsJournal,
   type GroupTrendInputModel,
@@ -503,11 +504,11 @@ export default class AccountsService {
   async groupLedgers(rawInput: GroupLedgersInputModel): Promise<GroupLedgerModel[]> {
     const input = groupLedgersInputModel.parse(rawInput);
     const all = await this.summaries();
-    // GST payable: the built-in GST ledgers in their own order; the rest, a sub-group's ledgers
-    const ledgers =
-      input.master === "gstPayable"
-        ? GST_PAYABLE_KEYS.flatMap((key) => all.filter((l) => l.key === key))
-        : all.filter((l) => l.masterKey === input.master);
+    // GST payable and GST: the built-in GST ledgers in their own order; the rest, a sub-group's ledgers
+    const gstKeys = input.master === "gstPayable" ? GST_PAYABLE_KEYS : input.master === "gstInput" ? GST_INPUT_KEYS : null;
+    const ledgers = gstKeys
+      ? gstKeys.flatMap((key) => all.filter((l) => l.key === key))
+      : all.filter((l) => l.masterKey === input.master);
     const partyIds = ledgers.map((l) => l.referenceId).filter((id): id is string => id !== null);
     const parties = partyIds.length ? await db.select({ id: partiesTable.id, name: partiesTable.name }).from(partiesTable).where(inArray(partiesTable.id, partyIds)) : [];
     const nameOf = new Map(parties.map((p) => [p.id, p.name]));
@@ -531,13 +532,16 @@ export default class AccountsService {
       // the GST owed, shown as one group under Liability after the sub-groups
       const gst = mine.filter((l) => l.key !== null && GST_PAYABLE_KEYS.includes(l.key));
       if (gst.length > 0) masters.push({ key: "gstPayable", name: "GST payable", total: asBalance(gst.reduce((sum, l) => sum + signed(l), 0)), ledgers: gst.length });
+      // the input GST, shown as one group under Asset after the sub-groups
+      const gstIn = mine.filter((l) => l.key !== null && GST_INPUT_KEYS.includes(l.key));
+      if (gstIn.length > 0) masters.push({ key: "gstInput", name: "GST", total: asBalance(gstIn.reduce((sum, l) => sum + signed(l), 0)), ledgers: gstIn.length });
       return {
         head,
         total: asBalance(mine.reduce((sum, l) => sum + signed(l), 0)),
         masters,
         // its own ledgers, then any kept under another head that it lists too (Trading under Expense), not in its total
         ledgers: [
-          ...mine.filter((l) => l.masterKey === null && !(l.key !== null && GST_PAYABLE_KEYS.includes(l.key))),
+          ...mine.filter((l) => l.masterKey === null && !(l.key !== null && [...GST_PAYABLE_KEYS, ...GST_INPUT_KEYS].includes(l.key))),
           ...ledgers.filter((l) => l.head !== head && l.key !== null && (LEDGERS[l.key as LedgerKey] as { alsoIn?: GroupType }).alsoIn === head),
         ],
       };
