@@ -6,8 +6,8 @@ import { useLedgerTrend } from "~/providers/accounts";
 
 import { HistoryChart } from "../product/products/price-chart";
 
-// a ledger page's insights: its balance at the end of each of the last 6 months as a smooth line (this month's as of
-// today, last), the
+// a ledger page's insights: its balance at the end of each month from 1 April (the financial year's start) as a smooth
+// line (this month's as of today, last), the
 // usual way for its head counted up (what a customer owes us, what we owe a supplier) and the other way down
 export function BalanceTrend({ ledgerId, usual }: { ledgerId: string; usual: "debit" | "credit" }) {
   const t = useTranslations("accounts.party.ledgerHead");
@@ -26,6 +26,8 @@ export function BalanceTrend({ ledgerId, usual }: { ledgerId: string; usual: "de
         summary={(latest) => t("summary", { amount: latest })}
         yAxis
         start
+        monthly
+        wide
       />
     </section>
   );

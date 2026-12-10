@@ -72,7 +72,13 @@ export function HistoryChart({
   summary,
   yAxis = false,
   start = false,
+  monthly = false,
+  wide = false,
 }: {
+  // one point per month (a balance at each month end): the dates under the line read as the month alone, "April"
+  monthly?: boolean;
+  // a wider drawing (a ledger's balance by month), its text the same size
+  wide?: boolean;
   // on the left of its space (a page head's insights), not centred
   start?: boolean;
   // a ₹ scale on the left (three figures with faint lines across), to gauge the prices against
@@ -88,10 +94,13 @@ export function HistoryChart({
   // one point alone: the mask that fades its short offshoot out to the right
   const tailId = useId();
   const [tip, setTip] = useState<number | null>(null);
+  // the drawing's width, and the most it's shown at (wide: the same scale, so its text stays the same size)
+  const w = wide ? 220 : W;
+  const maxW = wide ? "max-w-[368px]" : "max-w-[268px]";
 
   if (pending) {
     return (
-      <div className={`${start ? "" : "mx-auto "}grid h-20 w-full max-w-[268px] place-items-center text-chestnut/70`}>
+      <div className={`${start ? "" : "mx-auto "}grid h-20 w-full ${maxW} place-items-center text-chestnut/70`}>
         <Spinner />
       </div>
     );
@@ -105,7 +114,10 @@ export function HistoryChart({
       year: "numeric",
       timeZone: "Asia/Kolkata",
     });
-  const pts = points.map((p) => ({ label: day(p.at), value: p.value }));
+  // a month alone: April
+  const month = (at: string) =>
+    new Date(at).toLocaleDateString(`${locale}-IN`, { month: "long", timeZone: "Asia/Kolkata" });
+  const pts = points.map((p) => ({ label: day(p.at), axis: monthly ? month(p.at) : day(p.at), value: p.value }));
   const latest = pts[pts.length - 1]?.value;
   if (pts.length < least)
     return <p className="py-4 text-center text-xs text-chestnut/60">{empty}</p>;
@@ -122,8 +134,8 @@ export function HistoryChart({
   const left = yAxis ? Math.max(AXIS, Math.ceil(longest * 3.9) + 4) : PAD.left;
   const x = (i: number) =>
     pts.length === 1
-      ? (left + W - PAD.right) / 2
-      : left + (i * (W - left - PAD.right)) / (pts.length - 1);
+      ? (left + w - PAD.right) / 2
+      : left + (i * (w - left - PAD.right)) / (pts.length - 1);
   const y = (v: number) => PAD.top + (1 - (v - lo) / (hi - lo)) * (H - PAD.top - PAD.bottom);
 
   // the line through the prices, and the same line closed down to the base for the fade
@@ -140,9 +152,9 @@ export function HistoryChart({
   // never wider than on the price card (300px less its padding): the drawing scales with its width, so a wider
   // card would blow up the dates and points; centred when there's more room
   return (
-    <figure className={`relative ${start ? "" : "mx-auto "}w-full max-w-[268px]`}>
+    <figure className={`relative ${start ? "" : "mx-auto "}w-full ${maxW}`}>
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${w} ${H}`}
         className="block h-auto w-full overflow-visible"
         role="img"
         aria-label={latest != null ? summary(rupees(latest)) : empty}
@@ -159,12 +171,12 @@ export function HistoryChart({
             </linearGradient>
           )}
           {lone && (
-            <mask id={tailId} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+            <mask id={tailId} maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={H}>
               <rect x={lone.x} y="0" width={TAIL} height={H} fill={`url(#${tailId}-g)`} />
             </mask>
           )}
         </defs>
-        <line x1={left} x2={W - PAD.right} y1={base} y2={base} className="stroke-chestnut/15" />
+        <line x1={left} x2={w - PAD.right} y1={base} y2={base} className="stroke-chestnut/15" />
         {/* the ₹ scale: the lowest, middle and highest of the range, each with a faint dashed line across */}
         {yAxis &&
           [lo, (lo + hi) / 2, hi].map((v, i) => (
@@ -172,7 +184,7 @@ export function HistoryChart({
               {i > 0 && (
                 <line
                   x1={left}
-                  x2={W - PAD.right}
+                  x2={w - PAD.right}
                   y1={y(v)}
                   y2={y(v)}
                   strokeDasharray="2 2"
@@ -198,7 +210,7 @@ export function HistoryChart({
             textAnchor="middle"
             className="tabular fill-chestnut/60 text-[7.5px] font-medium"
           >
-            {pts[0]!.label}
+            {pts[0]!.axis}
           </text>
         ) : (
           <>
@@ -208,7 +220,7 @@ export function HistoryChart({
               textAnchor="start"
               className="tabular fill-chestnut/60 text-[7.5px] font-medium"
             >
-              {pts[0]!.label}
+              {pts[0]!.axis}
             </text>
             <text
               x={x(last)}
@@ -216,7 +228,7 @@ export function HistoryChart({
               textAnchor="end"
               className="tabular fill-chestnut/60 text-[7.5px] font-medium"
             >
-              {pts[last]!.label}
+              {pts[last]!.axis}
             </text>
           </>
         )}
@@ -264,7 +276,7 @@ export function HistoryChart({
       {shown && tip != null && (
         <span
           className="tabular pointer-events-none absolute -translate-x-1/2 -translate-y-[120%] whitespace-nowrap rounded-[8px] bg-chestnut px-[7px] py-1 text-[11px] text-ivory"
-          style={{ left: `${(x(tip) / W) * 100}%`, top: `${(y(shown.value) / H) * 100}%` }}
+          style={{ left: `${(x(tip) / w) * 100}%`, top: `${(y(shown.value) / H) * 100}%` }}
         >
           {shown.label}: {rupees(shown.value)}
         </span>

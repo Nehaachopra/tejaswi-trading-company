@@ -376,6 +376,12 @@ export const accountsRouter = router({
     .output(groupTrendModel)
     .query(({ input }) => accountsService.ledgerTrend(input)),
 
+  // a sub-group page's balance at each month end from 1 April to this month, for its insights when it has no towns
+  groupMonths: adminProcedure
+    .input(groupLedgersInputModel)
+    .output(groupTrendModel)
+    .query(({ input }) => accountsService.groupMonths(input)),
+
   bank: bankRouter,
   party: partyRouter,
   landlord: landlordRouter,

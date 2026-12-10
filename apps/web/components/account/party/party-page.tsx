@@ -15,7 +15,7 @@ import { LedgerSection } from "../ledger-section";
 import { kindOf, PARTY_KINDS, partyLabel, type PartyType } from "./party-kinds";
 
 // a party's page in Accounts, admin only. The head (as a ledger group's): its name with Inactive, the full name under a
-// short one, phone and town; its balance over the last 5 days as a line; Edit details, which opens its edit form in
+// short one, phone and town; its balance at each month end from 1 April as a line; Edit details, which opens its edit form in
 // Entities. Then the list bar: how many transactions, a month and a search over number and remarks; then its ledger
 export function PartyPage({ partyId, type }: { partyId: string; type: PartyType }) {
   const t = useTranslations("accounts.party");

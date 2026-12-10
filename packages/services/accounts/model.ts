@@ -159,8 +159,9 @@ export const groupTrendInputModel = z.object({ master: z.string().min(1).max(40)
 
 export type GroupTrendInputModel = z.input<typeof groupTrendInputModel>;
 
-// one ledger's balance at the end of each of its last few months (this month's: today), for its page's line
-export const ledgerTrendInputModel = z.object({ ledgerId: idModel, months: z.number().int().min(2).max(24).default(6) });
+// one ledger's balance at the end of each month from 1 April, the financial year's start (this month's: today), for its
+// page's line
+export const ledgerTrendInputModel = z.object({ ledgerId: idModel });
 
 export type LedgerTrendInputModel = z.input<typeof ledgerTrendInputModel>;
 
@@ -184,7 +185,8 @@ export const groupLedgersInputModel = z.object({ master: z.enum(GROUP_PAGES) });
 export type GroupLedgersInputModel = z.infer<typeof groupLedgersInputModel>;
 
 // a ledger in such a sub-group: its summary and, for a party (a landlord), its full name
-export const groupLedgerModel = ledgerSummaryModel.extend({ fullName: z.string().nullable() });
+// a party's full name, phone and town (its default address's); null for any other ledger
+export const groupLedgerModel = ledgerSummaryModel.extend({ fullName: z.string().nullable(), phone: z.string().nullable(), city: z.string().nullable() });
 
 export type GroupLedgerModel = z.infer<typeof groupLedgerModel>;
 

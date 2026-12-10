@@ -43,17 +43,17 @@ export function LedgerSection({
   const statement = useLedgerStatement(statementInput(ledgerId, month, search));
   const count = statement.statement?.lines.filter((l) => l.type !== "opening_balance").length ?? null;
 
-  // an asset ledger's balance at the end of what's shown (the month picked, or every entry), signed by its head
+  // an asset or liability ledger's balance at the end of what's shown (the month picked, or every entry), signed by its head
   const closing = statement.statement?.closing ?? null;
   const shownBalance = closing ? signedValue(closing, head) : null;
 
   return (
     <>
-      {/* how many transactions (and an asset ledger's balance), then the month and the search */}
+      {/* how many transactions (and an asset or liability ledger's balance), then the month and the search */}
       <ListBar
         stats={[
           { value: count, label: th("transactions") },
-          ...(head === "asset"
+          ...(head === "asset" || head === "liability"
             ? [
                 {
                   value: shownBalance === null ? null : Math.abs(shownBalance),

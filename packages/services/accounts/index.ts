@@ -76,6 +76,23 @@ const tomorrowInIndia = () => {
   return new Date(new Date(`${today}T00:00:00+05:30`).getTime() + 24 * 60 * 60 * 1000);
 };
 
+// the close of each of the last `months` months, this month last: the start of the month after it, in India (this
+// month's: tomorrow's start)
+const monthCloses = (months: number) => {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).split("-").map(Number) as [number, number];
+  return Array.from({ length: months }, (_, i) => {
+    if (i === months - 1) return tomorrowInIndia();
+    const at = y * 12 + (m - 1) - (months - 1 - i) + 1;
+    return new Date(`${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}-01T00:00:00+05:30`);
+  });
+};
+
+// how many months from April (the financial year's start, in India) to this month, both counted: 1 in April, 12 in March
+const monthsSinceApril = () => {
+  const m = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).split("-")[1]);
+  return ((m - 4 + 12) % 12) + 1;
+};
+
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Ledger not found." });
 
 // the accounting structure, its fixed ledgers and masters, and opening balances; every entry goes
@@ -212,22 +229,16 @@ export default class AccountsService {
     return this.trendOf(ledgers, Array.from({ length: days }, (_, i) => new Date(tomorrow - (days - 1 - i) * 24 * 60 * 60 * 1000)));
   }
 
-  // one ledger's balance at the end of each of its last `months` months, this month's as of today (last)
+  // one ledger's balance at the end of each month from 1 April (the financial year's start), this month's as of today
+  // (last)
   async ledgerTrend(rawInput: LedgerTrendInputModel): Promise<GroupTrendModel> {
-    const { ledgerId, months } = ledgerTrendInputModel.parse(rawInput);
+    const { ledgerId } = ledgerTrendInputModel.parse(rawInput);
     const ledgers = await db
       .select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType })
       .from(ledgersTable)
       .where(eq(ledgersTable.id, ledgerId));
     if (ledgers.length === 0) throw notFound();
-    // each month's close: the start of the month after it, in India (this month's: tomorrow's start)
-    const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).split("-").map(Number) as [number, number];
-    const closes = Array.from({ length: months }, (_, i) => {
-      if (i === months - 1) return tomorrowInIndia();
-      const at = y * 12 + (m - 1) - (months - 1 - i) + 1;
-      return new Date(`${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}-01T00:00:00+05:30`);
-    });
-    return this.trendOf(ledgers, closes);
+    return this.trendOf(ledgers, monthCloses(monthsSinceApril()));
   }
 
   // the balance of some ledgers together at each close (the start of the day after): their balance now less what was
@@ -499,20 +510,43 @@ export default class AccountsService {
     }));
   }
 
+  // the ledgers of a sub-group page: GST payable and GST, the built-in GST ledgers in their own order; the rest, a
+  // sub-group's ledgers
+  private async groupMembers(master: GroupLedgersInputModel["master"]) {
+    const all = await this.summaries();
+    const gstKeys = master === "gstPayable" ? GST_PAYABLE_KEYS : master === "gstInput" ? GST_INPUT_KEYS : null;
+    return gstKeys ? gstKeys.flatMap((key) => all.filter((l) => l.key === key)) : all.filter((l) => l.masterKey === master);
+  }
+
   // one sub-group's ledgers (bank loans, rent payable, employees), with a party's full name (its ledger is named by
-  // its short name)
+  // its short name), phone and town (its default address's)
   async groupLedgers(rawInput: GroupLedgersInputModel): Promise<GroupLedgerModel[]> {
     const input = groupLedgersInputModel.parse(rawInput);
-    const all = await this.summaries();
-    // GST payable and GST: the built-in GST ledgers in their own order; the rest, a sub-group's ledgers
-    const gstKeys = input.master === "gstPayable" ? GST_PAYABLE_KEYS : input.master === "gstInput" ? GST_INPUT_KEYS : null;
-    const ledgers = gstKeys
-      ? gstKeys.flatMap((key) => all.filter((l) => l.key === key))
-      : all.filter((l) => l.masterKey === input.master);
+    const ledgers = await this.groupMembers(input.master);
     const partyIds = ledgers.map((l) => l.referenceId).filter((id): id is string => id !== null);
-    const parties = partyIds.length ? await db.select({ id: partiesTable.id, name: partiesTable.name }).from(partiesTable).where(inArray(partiesTable.id, partyIds)) : [];
-    const nameOf = new Map(parties.map((p) => [p.id, p.name]));
-    return ledgers.map((l) => ({ ...l, fullName: l.referenceId ? (nameOf.get(l.referenceId) ?? null) : null }));
+    const parties = partyIds.length
+      ? await db
+          .select({ id: partiesTable.id, name: partiesTable.name, phone: partiesTable.phone, city: partyAddressesTable.city })
+          .from(partiesTable)
+          .leftJoin(partyAddressesTable, and(eq(partyAddressesTable.partyId, partiesTable.id), eq(partyAddressesTable.isActive, true), eq(partyAddressesTable.isDefault, true)))
+          .where(inArray(partiesTable.id, partyIds))
+      : [];
+    const partyOf = new Map(parties.map((p) => [p.id, p]));
+    return ledgers.map((l) => {
+      const p = l.referenceId ? partyOf.get(l.referenceId) : undefined;
+      return { ...l, fullName: p?.name ?? null, phone: p?.phone ?? null, city: p?.city ?? null };
+    });
+  }
+
+  // a sub-group page's balance at the end of each month from 1 April (the financial year's start) to this month (as of
+  // today, last): every ledger in it, inactive ones too
+  async groupMonths(rawInput: GroupLedgersInputModel): Promise<GroupTrendModel> {
+    const input = groupLedgersInputModel.parse(rawInput);
+    const ids = (await this.groupMembers(input.master)).map((l) => l.id);
+    const ledgers = ids.length
+      ? await db.select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType }).from(ledgersTable).where(inArray(ledgersTable.id, ids))
+      : [];
+    return this.trendOf(ledgers, monthCloses(monthsSinceApril()));
   }
 
   // the six heads with their totals as of today

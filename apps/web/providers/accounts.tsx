@@ -136,9 +136,15 @@ export function useParties(filters: In["party"]["list"]) {
 }
 
 // one party
-// one ledger's balance at the close of each of its last 5 days, today last
+// one ledger's balance at the end of each month from 1 April, this month's (today's) last
 export function useLedgerTrend(ledgerId: string | null) {
   const q = trpc.accounts.ledgerTrend.useQuery({ ledgerId: ledgerId ?? "" }, { enabled: !!ledgerId });
+  return { trend: q.data, ...state(q) };
+}
+
+// a sub-group page's balance at each month end from 1 April to this month (today's, last)
+export function useGroupMonths(master: In["ledger"]["group"]["master"], enabled = true) {
+  const q = trpc.accounts.groupMonths.useQuery({ master }, { enabled });
   return { trend: q.data, ...state(q) };
 }
 
