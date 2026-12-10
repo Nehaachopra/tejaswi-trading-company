@@ -1,0 +1,2 @@
+ALTER TABLE "sale_order_products" ADD COLUMN "held_quantity" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "sale_order_products" ADD CONSTRAINT "sale_order_products_held_quantity_valid" CHECK ("sale_order_products"."held_quantity" >= 0 AND "sale_order_products"."held_quantity" <= "sale_order_products"."quantity_ordered" AND ("sale_order_products"."product_id" IS NOT NULL OR "sale_order_products"."held_quantity" = 0));

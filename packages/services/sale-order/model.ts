@@ -22,16 +22,20 @@ const a = partyAddressInputModel.shape;
 // someone not yet a customer: kept by name (no digits), a mobile number (so one already ours is found by it, not added
 // twice) and where to deliver on the order itself; they become a customer only if the sale turns out to be on credit
 export const orderCustomerInputModel = z.object({
-  // as a party's address: the line and landmark optional; the town, district, state and PIN not
-  address: z.object({
-    addressLine1: a.addressLine1,
-    landmark: a.landmark,
-    city: a.city,
-    district: a.district,
-    state: a.state,
-    stateCode: a.stateCode,
-    postalCode: a.postalCode,
-  }),
+  // as a party's address: the line and landmark optional; the town, district, state and PIN not. None: only a name and
+  // phone were taken (an order taken over the phone)
+  address: z
+    .object({
+      addressLine1: a.addressLine1,
+      landmark: a.landmark,
+      city: a.city,
+      district: a.district,
+      state: a.state,
+      stateCode: a.stateCode,
+      postalCode: a.postalCode,
+    })
+    .nullable()
+    .default(null),
   name: z.string().trim().min(1).max(150).regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces."),
   // optional: asked when the order is shared if left out
   phone: z
@@ -45,20 +49,47 @@ export const orderCustomerInputModel = z.object({
 // a new sale order: a customer picked, or a name (and phone) given (one of the two), an optional expected delivery (on or
 // after today, the order's own date), the items (each pack size once), one discount off the total after GST, and
 // remarks. Its date is the day it's made, never typed
+// one row of a new sale order: a product named (a brand picked), or open (no brand: the sub-category and pack size, the
+// brand picked when it's sold), how many, the rate per pack before GST and its own discount
+export const saleOrderLineInputModel = z
+  .object({
+    productId: idModel.nullable().default(null),
+    open: z
+      .object({
+        subCategoryId: idModel,
+        packSize: z.number().int().min(1).max(100_000),
+        packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
+        packCount: z.number().int().min(1).max(10_000),
+      })
+      .nullable()
+      .default(null),
+    quantity: z.number().int().min(1).max(99_999),
+    rateBeforeGst: rupeesModel.max(9_999_999.99),
+    discount: rupeesModel.default(0),
+  })
+  .refine((l) => (l.productId === null) !== (l.open === null), { message: "Pick the pack size.", path: ["productId"] })
+  .refine((l) => l.discount <= l.quantity * l.rateBeforeGst, { message: "The discount can't be more than the item's value.", path: ["discount"] });
+
+export type SaleOrderLineInputModel = z.infer<typeof saleOrderLineInputModel>;
+
+// an open line's pack size as a key (each one once on an order)
+export const openLineKey = (o: { subCategoryId: string; packSize: number; packSizeCode: string; packCount: number }) =>
+  `${o.subCategoryId}|${o.packSize}|${o.packSizeCode}|${o.packCount}`;
+
 export const createSaleOrderInputModel = z
   .object({
     partyId: idModel.nullable().default(null),
     customer: orderCustomerInputModel.nullable().default(null),
     expectedDeliveryDate: dayModel.nullable().default(null),
-    lines: z.array(orderLineInputModel).min(1, "Add an item.").max(100),
+    lines: z.array(saleOrderLineInputModel).min(1, "Add an item.").max(100),
     orderDiscount: rupeesModel.default(0),
     remarks: z.string().trim().max(1000).nullable().default(null),
     // made when the form opened: a second save with it (a retry, a double tap) gets the first one's result
     saveKey: z.string().uuid().nullable().default(null),
   })
   .superRefine((o, ctx) => {
-    const ids = o.lines.map((l) => l.productId);
-    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Each pack size once.", path: ["lines"] });
+    const keys = o.lines.map((l) => l.productId ?? `open:${openLineKey(l.open!)}`);
+    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", message: "Each pack size once.", path: ["lines"] });
   })
   .refine((o) => (o.partyId === null) !== (o.customer === null), { message: "Pick the customer, or give a name.", path: ["partyId"] });
 
@@ -87,7 +118,11 @@ export type SaleOrderIdInputModel = z.infer<typeof saleOrderIdInputModel>;
 
 // one item as saved: the pack size as it reads and the figures
 export const saleOrderLineModel = z.object({
-  productId: idModel,
+  // none on an open line (no brand): its sub-category and pack size stand for it
+  productId: idModel.nullable(),
+  // an open line's sub-category (none on a named product's line)
+  subCategoryId: idModel.nullable(),
+  // the brand and name; an open line's sub-category name
   title: z.string(),
   packSize: z.number(),
   packCount: z.number(),
@@ -103,6 +138,8 @@ export const saleOrderLineModel = z.object({
   total: z.number(),
   // how many have gone out through sales made from the order
   delivered: z.number(),
+  // how many it holds back from stock now (what it waits for beyond this is short); none on an open line
+  held: z.number(),
 });
 
 // who it's for: a customer (their party) or a name kept on the order, with the phone known for either

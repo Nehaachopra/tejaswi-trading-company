@@ -39,6 +39,8 @@ function EditEntry({ kind, id, onDiscard }: { kind: OrderKind; id: string; onDis
       </EntryNote>
     );
   if (read.doc.order.status !== "pending") return <EntryNote title={t("edit.title")}>{t("edit.notPending")}</EntryNote>;
+  // a sale order with rows of no brand can't be changed here yet
+  if (read.doc.order.lines.some((l) => l.productId === null)) return <EntryNote title={t("edit.title")}>{t("edit.hasOpen")}</EntryNote>;
   return <OrderEntry kind={kind} isAdmin onDiscard={onDiscard} edit={seedOf(kind, read.doc)} />;
 }
 
@@ -51,7 +53,7 @@ function seedOf(kind: OrderKind, d: OrderDoc): OrderEditSeed {
     id: o.id,
     orderDate: o.orderDate,
     lines: o.lines.map((l) =>
-      settleLine({ ...emptyLine(l.productId), price: asField(l.rateBeforeGst), from: "price", quantity: String(l.quantity) }, unitsIn(l), l.gstRate),
+      settleLine({ ...emptyLine(l.productId!), price: asField(l.rateBeforeGst), from: "price", quantity: String(l.quantity) }, unitsIn(l), l.gstRate),
     ),
     moved: Object.fromEntries(o.lines.map((l) => [l.productId, l.moved])),
     held: Object.fromEntries(o.lines.map((l) => [l.productId, l.quantity])),

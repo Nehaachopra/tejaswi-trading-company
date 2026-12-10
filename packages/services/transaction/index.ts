@@ -252,8 +252,8 @@ export default class TransactionService {
   }
 
   // a sale cancelled: each godown gets back what left it (free stock again), and its due is dropped. An order's
-  // dispatch: what the order waits for again is held back for it again (the rest is free), and an order it had
-  // completed is pending again
+  // dispatch: what came back is held for the order again, up to what it waits for beyond what it already holds (the
+  // rest is free), and an order it had completed is pending again
   private async undoSale(tx: Tx, transactionId: string) {
     const [sale] = await tx.select({ id: salesTable.id, orderId: salesTable.orderId }).from(salesTable).where(eq(salesTable.transactionId, transactionId));
     if (!sale) return;
@@ -269,15 +269,19 @@ export default class TransactionService {
       const [order] = await tx.select().from(saleOrdersTable).where(eq(saleOrdersTable.id, sale.orderId)).for("update");
       if (order && order.status !== "cancelled") {
         const ordered = await tx
-          .select({ productId: saleOrderProductsTable.productId, quantity: saleOrderProductsTable.quantityOrdered })
+          .select({ id: saleOrderProductsTable.id, productId: saleOrderProductsTable.productId, quantity: saleOrderProductsTable.quantityOrdered, held: saleOrderProductsTable.heldQuantity })
           .from(saleOrderProductsTable)
           .where(eq(saleOrderProductsTable.saleOrderId, order.id));
         // this sale still counts here: it's cancelled just after
         const went = await saleOrderDelivered(tx, order.id);
         for (const o of ordered) {
+          // (an open row, with no brand, holds nothing back)
+          if (!o.productId) continue;
           const mine = lines.filter((l) => l.productId === o.productId).reduce((a, l) => a + l.quantity, 0);
-          const gone = went.get(o.productId) ?? 0;
-          holdAgain.set(o.productId, Math.max(0, o.quantity - (gone - mine)) - Math.max(0, o.quantity - gone));
+          const waits = Math.max(0, o.quantity - ((went.get(o.productId) ?? 0) - mine));
+          const again = Math.min(mine, Math.max(0, waits - o.held));
+          holdAgain.set(o.productId, again);
+          if (again > 0) await tx.update(saleOrderProductsTable).set({ heldQuantity: o.held + again }).where(eq(saleOrderProductsTable.id, o.id));
         }
         if (order.status === "completed") await tx.update(saleOrdersTable).set({ status: "pending" }).where(eq(saleOrdersTable.id, order.id));
       }

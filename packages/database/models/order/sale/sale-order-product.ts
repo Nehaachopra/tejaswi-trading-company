@@ -3,7 +3,10 @@
 import { sql } from "drizzle-orm";
 import { integer, pgTable, uuid, text, check, index, uniqueIndex } from "drizzle-orm/pg-core";
 
+import { varchar } from "drizzle-orm/pg-core";
+
 import { money, percent, timestamps } from "../../../utils/common/column-type";
+import { unitQuantityCodeEnum } from "../../product/product";
 import { saleOrdersTable } from "./sale-order";
 
 export const saleOrderProductsTable = pgTable(
@@ -17,12 +20,26 @@ export const saleOrderProductsTable = pgTable(
         onDelete: "restrict",
       }),
 
-    // no link to products: a deleted pack size moves to deleted_products, and this keeps pointing to it there
+    // no link to products: a deleted pack size moves to deleted_products, and this keeps pointing to it there. None on
+    // an open line (no brand picked): only the sub-category and pack size below; the brand is picked when it's sold
+    productId: uuid("product_id"),
 
-    productId: uuid("product_id")
-      .notNull(),
+    // an open line's sub-category (its id, and its name as when ordered) and pack size; none when a product is named
+    subCategoryId: uuid("sub_category_id"),
+
+    subCategoryName: varchar("sub_category_name", { length: 50 }),
+
+    packSizeCode: unitQuantityCodeEnum("pack_size_code"),
+
+    packSize: integer("pack_size"),
+
+    packCount: integer("pack_count"),
 
     quantityOrdered: integer("quantity_ordered").notNull(),
+
+    // how many this line holds back (reserved) from stock right now: what was free when ordered, up to the quantity;
+    // a sale from the order takes from it first, an edit or cancel gives exactly this back. An open line holds none
+    heldQuantity: integer("held_quantity").notNull().default(0),
 
     // the agreed rate per pack before GST (from the product's price with GST, or typed)
     rateBeforeGst: money("rate_before_gst").notNull(),
@@ -50,9 +67,24 @@ export const saleOrderProductsTable = pgTable(
 
     index("sale_order_products_product_id_idx").on(table.productId),
 
+    // a product named, or (an open line) the sub-category and the whole pack size
+    check(
+      "sale_order_products_product_or_open",
+      sql`${table.productId} IS NOT NULL OR (
+        ${table.subCategoryId} IS NOT NULL AND ${table.subCategoryName} IS NOT NULL AND ${table.packSizeCode} IS NOT NULL
+        AND ${table.packSize} IS NOT NULL AND ${table.packCount} IS NOT NULL
+      )`,
+    ),
+
     check(
       "sale_order_products_quantity_ordered_positive",
       sql`${table.quantityOrdered} > 0`,
+    ),
+
+    // never more held than ordered, and none on an open line
+    check(
+      "sale_order_products_held_quantity_valid",
+      sql`${table.heldQuantity} >= 0 AND ${table.heldQuantity} <= ${table.quantityOrdered} AND (${table.productId} IS NOT NULL OR ${table.heldQuantity} = 0)`,
     ),
 
     check(

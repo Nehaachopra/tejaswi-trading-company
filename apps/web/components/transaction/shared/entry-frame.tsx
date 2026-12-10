@@ -304,12 +304,18 @@ export function SummaryLines<S extends string>({
                   {/* a small square photo first, when the line has one (an order's item) */}
                   {line.image && <span className="shrink-0">{line.image}</span>}
                   {/* the place (cash, a bank account) smaller; its amount as it is */}
-                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm">
-                    <span className="min-w-0 truncate">{line.name}</span>
-                    {/* right after the name, muted, when the line has one (a purchase item's ×quantity) */}
-                    {line.middle && (
-                      <span className="tabular shrink-0 font-normal opacity-60">{line.middle}</span>
-                    )}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    {/* over the name, small and muted, when the line has one (a sale order row's category) */}
+                    {line.above && <span className="truncate text-xs font-normal opacity-70">{line.above}</span>}
+                    <span className="flex min-w-0 items-baseline gap-1.5 text-sm">
+                      <span className="min-w-0 truncate">{line.name}</span>
+                      {/* beside the name, as strong (a sale order row's pack size) */}
+                      {line.nameEnd && <span className="tabular ml-1.5 shrink-0">{line.nameEnd}</span>}
+                      {/* right after the name, muted, when the line has one (a purchase item's ×quantity) */}
+                      {line.middle && (
+                        <span className="tabular shrink-0 font-normal opacity-60">{line.middle}</span>
+                      )}
+                    </span>
                   </span>
                   <span className="tabular shrink-0">{line.amount}</span>
                 </span>

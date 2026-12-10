@@ -30,7 +30,7 @@ import PartyService from "../party";
 import { BANK_MODE_DB } from "../payment/model";
 import ProductService from "../product";
 import SettingService from "../setting";
-import { saleOrderDelivered } from "../sale-order/delivered";
+import { saleOrderAllGone } from "../sale-order/delivered";
 import StockEngine, { type Tx } from "../stock/engine";
 import TransactionService from "../transaction";
 import { saleReturnLocks } from "../transaction/return-locks";
@@ -396,10 +396,11 @@ export default class SaleEditService {
       const [order] = sale.orderId ? await tx.select().from(saleOrdersTable).where(eq(saleOrdersTable.id, sale.orderId)).for("update") : [];
       // what an open order this sale dispatches still holds back of each item
       if (order?.status === "pending") {
-        const ordered = await tx.select({ productId: saleOrderProductsTable.productId, quantity: saleOrderProductsTable.quantityOrdered }).from(saleOrderProductsTable).where(eq(saleOrderProductsTable.saleOrderId, order.id));
-        const went = await saleOrderDelivered(tx, order.id);
-        for (const o of ordered) held.set(o.productId, Math.max(0, o.quantity - (went.get(o.productId) ?? 0)));
+        const ordered = await tx.select({ productId: saleOrderProductsTable.productId, held: saleOrderProductsTable.heldQuantity }).from(saleOrderProductsTable).where(eq(saleOrderProductsTable.saleOrderId, order.id));
+        // (an open row, with no brand, holds nothing back)
+        for (const o of ordered) if (o.productId) held.set(o.productId, o.held);
       }
+      const heldBefore = new Map(held);
       const keys = new Set([...was.keys(), ...now.keys()]);
       await this.stock.apply(
         tx,
@@ -415,6 +416,17 @@ export default class SaleEditService {
           ];
         }),
       );
+      // the order's lines hold that much less now
+      if (order?.status === "pending") {
+        for (const [productId, was] of heldBefore) {
+          const left = held.get(productId) ?? was;
+          if (left === was) continue;
+          await tx
+            .update(saleOrderProductsTable)
+            .set({ heldQuantity: left })
+            .where(and(eq(saleOrderProductsTable.saleOrderId, order.id), eq(saleOrderProductsTable.productId, productId)));
+        }
+      }
 
       // its lines: a godown part kept is changed in place (a return may point at it later), a new one added, one now
       // empty dropped
@@ -450,9 +462,8 @@ export default class SaleEditService {
 
       // an open order this sale dispatches: complete once everything ordered has gone out
       if (order?.status === "pending") {
-        const ordered = await tx.select({ productId: saleOrderProductsTable.productId, quantity: saleOrderProductsTable.quantityOrdered }).from(saleOrderProductsTable).where(eq(saleOrderProductsTable.saleOrderId, order.id));
-        const went = await saleOrderDelivered(tx, order.id);
-        if (ordered.every((o) => (went.get(o.productId) ?? 0) >= o.quantity)) await tx.update(saleOrdersTable).set({ status: "completed" }).where(eq(saleOrdersTable.id, order.id));
+        // (an open row counts any brand of its pack size)
+        if (await saleOrderAllGone(tx, order.id)) await tx.update(saleOrdersTable).set({ status: "completed" }).where(eq(saleOrdersTable.id, order.id));
       }
 
       // the sale as it now reads

@@ -43,6 +43,7 @@ export function CartStage({
   after,
   locked = false,
   cartOnly = false,
+  flowOnPhone = false,
   children,
 }: {
   idPrefix: string;
@@ -67,6 +68,9 @@ export function CartStage({
   locked?: boolean;
   // the cart alone, across the card, with no amounts (goods drawn: nothing to discount or charge)
   cartOnly?: boolean;
+  // on a phone the cards don't scroll in their own box: the page scrolls, and what's under them (+ Product, the
+  // breakup) follows them instead of staying in view (a sale order's rows)
+  flowOnPhone?: boolean;
   // the product details card
   children?: ReactNode;
 }) {
@@ -90,7 +94,7 @@ export function CartStage({
     <div className="grid items-start gap-6 sm:grid-cols-2 sm:gap-12">
       {/* the cart: its cards, or a note while it's empty */}
       <div className="flex min-w-0 flex-col gap-3">
-        <div className={SCROLL_BOX}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
+        <div className={cn(SCROLL_BOX, flowOnPhone && "max-sm:max-h-none max-sm:min-h-0 max-sm:overflow-visible")}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
         {children}
       </div>
 

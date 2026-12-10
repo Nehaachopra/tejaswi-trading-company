@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { DateInput, dayInWords } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -64,13 +64,20 @@ export function DetailsCard() {
 
 // Save with the order's total on it, and why a save failed
 export function SaveBlock() {
-  const { t, total, saving, save, saveError } = useOrderEntry();
+  const { total, saving, save, saveError } = useOrderEntry();
+  return <SaveTotalButton total={total} saving={saving} onSave={() => void save()} error={saveError} />;
+}
+
+// Save order with the total on it (Saving… while it works), and under it why a save failed: a purchase order's and a
+// sale order's
+export function SaveTotalButton({ total, saving, onSave, error }: { total: number; saving: boolean; onSave: () => void; error: string | null }) {
+  const t = useTranslations("orders");
   return (
     <>
       <button
         type="button"
         data-recheck
-        onClick={() => void save()}
+        onClick={onSave}
         disabled={saving}
         aria-busy={saving}
         className="mt-2 flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-chestnut font-heading text-lg font-bold text-ivory shadow-md transition-colors hover:bg-chestnut/90 aria-busy:opacity-80"
@@ -87,7 +94,7 @@ export function SaveBlock() {
           </>
         )}
       </button>
-      {saveError && <FieldMessage className="mt-0">{saveError}</FieldMessage>}
+      {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
     </>
   );
 }

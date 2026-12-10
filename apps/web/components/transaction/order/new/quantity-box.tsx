@@ -22,7 +22,7 @@ export function QuantityBox({
   name: string;
   max?: number;
   min?: number;
-  // required and not typed (after Add was tapped): a red ring
+  // required and not typed (after Add was tapped): a red ring and a red shadow round it
   invalid?: boolean;
   // the cursor starts here when its card opens
   autoFocus?: boolean;
@@ -31,7 +31,7 @@ export function QuantityBox({
   const quantity = Number(value) || 0;
   const set = (n: number) => onChange(String(Math.min(max, Math.max(min, n))), false);
   return (
-    <div className={cn("flex min-h-11 w-full shrink-0 items-center justify-between rounded-control bg-chestnut text-ivory", invalid && "ring-2 ring-danger")}>
+    <div className={cn("flex min-h-11 w-full shrink-0 items-center justify-between rounded-control bg-chestnut text-ivory", invalid && "shadow-[0_0_6px_1px] shadow-danger ring-2 ring-danger")}>
       <button
         type="button"
         aria-label={`${t("less")}: ${name}`}

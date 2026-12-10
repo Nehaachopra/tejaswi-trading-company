@@ -21,7 +21,11 @@ export const REFERENCE_MAX = 30;
 // a summary line: words, or a name with its amount on the right (an order's item: a small photo before the name and
 // its quantity on the right); a step can have several, one under another
 // `middle`: a muted figure right after the name (a purchase item's ×quantity)
-export type SummaryLine = string | { name: string; amount: string; middle?: string; image?: ReactNode };
+// (`above`: a small muted line over the name, a sale order row's category; `nameEnd`: beside the name, as strong, its
+// pack size)
+export type SummaryLine =
+  | string
+  | { name: string; amount: string; middle?: string; image?: ReactNode; above?: string; nameEnd?: string };
 
 // another bank account taking part of the bank's share: which account, its amount as typed, and how it went
 export type MorePart = {

@@ -99,8 +99,9 @@ export function OrderPage({
     { key: string; group: ProductGroup | null; lines: (typeof o.lines)[number][] }
   >();
   for (const l of o.lines) {
-    const group = packs.get(l.productId)?.group ?? null;
-    const key = group?.key ?? l.productId;
+    // an open row (a sale order's, no brand): a card of its own, by its sub-category
+    const group = l.productId ? (packs.get(l.productId)?.group ?? null) : null;
+    const key = group?.key ?? l.productId ?? `open:${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`;
     const it = byProduct.get(key) ?? { key, group, lines: [] };
     it.lines.push(l);
     byProduct.set(key, it);
@@ -278,6 +279,7 @@ export function OrderPage({
               deliveries={o.deliveries}
               emptyNote={t(kind === "sale" ? "nothingOut" : "nothingIn")}
               dayOf={(d) => dateThenDay(d, locale)}
+              showShort={kind === "sale" && o.status === "pending"}
             />
           ))}
         </ul>

@@ -39,8 +39,9 @@ export type OrderDoc = {
     | "createdAt"
     | "cancelledAt"
   > & {
-    // each item, with how many have moved (arrived on a purchase order, gone out on a sale order)
-    lines: (Omit<SaleDoc["order"]["lines"][number], "delivered"> & { moved: number })[];
+    // each item, with how many have moved (arrived on a purchase order, gone out on a sale order), and on a sale order
+    // how many it holds back from stock (null on a purchase order)
+    lines: (Omit<SaleDoc["order"]["lines"][number], "delivered" | "held"> & { moved: number; held: number | null })[];
     // the GST on it, in all
     gstAmount: number;
   };
@@ -53,7 +54,7 @@ export type OrderDoc = {
 
 const fromPurchase = (d: PurchaseDoc): OrderDoc => ({
   kind: "purchase",
-  order: { ...d.order, gstAmount: d.order.gst.total, lines: d.order.lines.map((l) => ({ ...l, moved: l.received })) },
+  order: { ...d.order, gstAmount: d.order.gst.total, lines: d.order.lines.map((l) => ({ ...l, subCategoryId: null, moved: l.received, held: null })) },
   toName: d.order.party.name,
   partyId: d.order.party.id,
   company: d.company,

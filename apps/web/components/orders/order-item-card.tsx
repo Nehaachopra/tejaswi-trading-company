@@ -26,18 +26,23 @@ export function OrderItemCard({
   deliveries,
   emptyNote,
   dayOf,
+  showShort = false,
 }: {
   group: ProductGroup | null;
   lines: Line[];
   deliveries: Delivery[];
   emptyNote: string;
   dayOf: (d: Date) => string;
+  // a pending sale order: show how many of a brand line aren't held from stock yet
+  showShort?: boolean;
 }) {
   const t = useTranslations("orders.page");
   const [selected, setSelected] = useState(lines[0]!.productId);
   const [open, setOpen] = useState(false);
   const line = lines.find((l) => l.productId === selected) ?? lines[0]!;
   const remaining = Math.max(0, line.quantity - line.moved);
+  // a pending sale order's brand line: what it waits for beyond what it holds back from stock
+  const short = showShort && line.productId && line.held !== null ? Math.max(0, remaining - line.held) : 0;
   // the sales or purchases that moved the picked pack size, each with its day and how many
   const moves = deliveries.flatMap((d) =>
     d.items.filter((x) => x.productId === line.productId).map((x) => ({ key: d.transactionId, at: new Date(d.dateTime), quantity: x.quantity })),
@@ -70,6 +75,13 @@ export function OrderItemCard({
         <span className="h-1.5 overflow-hidden rounded-full bg-chestnut/12">
           <span className="block h-full rounded-full bg-chestnut" style={{ width: `${Math.min(100, (line.moved / line.quantity) * 100)}%` }} />
         </span>
+        {/* how many aren't in stock for it yet */}
+        {short > 0 && (
+          <p className="flex min-w-0 items-baseline justify-between gap-2 text-sm">
+            <span className="min-w-0 truncate opacity-70">{t("short")}</span>
+            <span className="shrink-0 whitespace-nowrap text-base font-bold text-danger">{qty(short)}</span>
+          </p>
+        )}
       </div>
 
       {/* History: folded to its heading; open, each sale or purchase that moved it as a small pill */}

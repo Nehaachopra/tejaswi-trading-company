@@ -286,15 +286,34 @@ export function useSaleEntryState({
     }
     return now;
   };
-  // a dispatch on a sale order: how many of a pack size the order still waits for (what it holds back from stock)
-  const orderLine = (productId: string) =>
-    order?.lines.find((l) => l.productId === productId) ?? null;
+  // a dispatch on a sale order: the order's line for a pack size, its own, or an open row (no brand) of its sub-category
+  // and pack size, which any brand fills
+  const orderLine = (productId: string) => {
+    const named = order?.lines.find((l) => l.productId === productId);
+    if (named) return named;
+    const found = packOf(productId);
+    if (!found) return null;
+    const { group, pack } = found;
+    return (
+      order?.lines.find(
+        (l) =>
+          l.productId === null &&
+          l.subCategoryId === group.subCategoryId &&
+          l.packSize === pack.packSize &&
+          l.packSizeCode === pack.packSizeCode &&
+          l.packCount === pack.packCount,
+      ) ?? null
+    );
+  };
+  // how many of a pack size the order still waits for
   const orderLeft = (productId: string) => {
     const l = orderLine(productId);
     return l ? Math.max(0, l.quantity - l.delivered) : 0;
   };
+  // what the order holds back from stock for a pack size: only its own line's (an open row holds nothing)
+  const orderHeld = (productId: string) => order?.lines.find((x) => x.productId === productId)?.held ?? 0;
   // what of a pack size this sale can take: the free stock, and what its order holds back for it
-  const freeOf = (p: Pack) => p.unreservedQuantity + orderLeft(p.productId) + backQty(p.productId);
+  const freeOf = (p: Pack) => p.unreservedQuantity + orderHeld(p.productId) + backQty(p.productId);
   // the price a pack was ordered at (with GST, before the order's discount, which goes in the Discount box instead),
   // as a new price to start from; "" when it's the saved price, or the pack isn't waited for
   const orderPrice = (p: Pack) => {

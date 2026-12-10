@@ -39,7 +39,7 @@ import { productNameSnapshot } from "../stock/index";
 import TransactionService from "../transaction";
 import { settleLedger } from "../transaction/settle";
 import { tdsOn } from "../receipt/model";
-import { saleOrderDelivered } from "../sale-order/delivered";
+import { saleOrderAllGone } from "../sale-order/delivered";
 import { figureSale } from "./figures";
 import { type CreateSaleInputModel, createSaleInputModel, NAMED_BUYER_FROM, SALE_TDS_RATE, type SaleAddressInputModel, type SaleIdInputModel, type SaleInvoiceModel, type SaleSummaryModel, type SavedSaleModel } from "./model";
 
@@ -283,17 +283,13 @@ export default class SaleService {
           }
         }
         const ordered = await tx
-          .select({ productId: saleOrderProductsTable.productId, quantity: saleOrderProductsTable.quantityOrdered })
+          .select({ productId: saleOrderProductsTable.productId, held: saleOrderProductsTable.heldQuantity })
           .from(saleOrderProductsTable)
           .where(eq(saleOrderProductsTable.saleOrderId, order.id));
-        const went = await saleOrderDelivered(tx, order.id);
-        for (const o of ordered) held.set(o.productId, Math.max(0, o.quantity - (went.get(o.productId) ?? 0)));
-        const now = new Map<string, number>();
-        for (const l of input.lines) now.set(l.productId, (now.get(l.productId) ?? 0) + l.quantity);
-        if (ordered.every((o) => (now.get(o.productId) ?? 0) >= (held.get(o.productId) ?? 0))) {
-          await tx.update(saleOrdersTable).set({ status: "completed" }).where(eq(saleOrdersTable.id, order.id));
-        }
+        // (an open row, with no brand, holds nothing back)
+        for (const o of ordered) if (o.productId) held.set(o.productId, o.held);
       }
+      const heldBefore = new Map(held);
 
       // the stock leaves each godown: an order's dispatch takes what the order held back first (as much as it still
       // holds of that item), anything else comes from free stock
@@ -308,6 +304,17 @@ export default class SaleService {
           ];
         }),
       );
+      // the order's lines hold that much less now
+      if (input.saleOrderId) {
+        for (const [productId, was] of heldBefore) {
+          const left = held.get(productId) ?? was;
+          if (left === was) continue;
+          await tx
+            .update(saleOrderProductsTable)
+            .set({ heldQuantity: left })
+            .where(and(eq(saleOrderProductsTable.saleOrderId, input.saleOrderId), eq(saleOrderProductsTable.productId, productId)));
+        }
+      }
 
       // the sale as it reads: who, where, the figures
       const party = customer?.party ?? null;
@@ -376,6 +383,11 @@ export default class SaleService {
           gstAmount: fromPaise(priced.priced[i]!.gst),
         })),
       );
+
+      // a dispatch on a sale order: complete once every row has gone out (an open row by any brand of its pack size)
+      if (input.saleOrderId && (await saleOrderAllGone(tx, input.saleOrderId))) {
+        await tx.update(saleOrdersTable).set({ status: "completed" }).where(eq(saleOrdersTable.id, input.saleOrderId));
+      }
 
       // packs said to have left a godown before its count began: noted in the sale's Edits log
       await noteBeforeCount(

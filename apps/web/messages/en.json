@@ -3255,7 +3255,8 @@
       "totals": "Cart",
       "supplier": "Supplier",
       "details": "Details",
-      "customer": "Customer"
+      "customer": "Customer",
+      "party": "Party details"
     },
     "kinds": {
       "purchase": "Purchase",
@@ -3310,7 +3311,8 @@
       "supplier": "Pick the supplier.",
       "date": "Pick the order date.",
       "expected": "Delivery can't be before the order date.",
-      "customer": "Pick the customer, or add a new one."
+      "customer": "Pick the customer, or add a new one.",
+      "party": "Type the customer's phone and name."
     },
     "errors": {
       "network": "Can't reach the server. Check your connection.",
@@ -3376,11 +3378,14 @@
     },
     "available": "Available quantity",
     "onlyAvailable": "Only {n} are free to order.",
+    "shortNow": "Only {free} free now. {short} more to arrange.",
+    "tooMany": {"title": "Do you want to order more than is in stock?", "yes": "Yes, order", "no": "Go back", "ordered": "Ordered", "available": "Available", "difference": "Difference"},
     "arrived": "{n} have arrived.",
     "goneOut": "{n} have gone out.",
     "edit": {
       "title": "Edit order",
-      "notPending": "Only a pending order can be changed."
+      "notPending": "Only a pending order can be changed.",
+      "hasOpen": "An order with rows of no brand can't be changed yet."
     },
     "customer": {
       "name": "Full name",
@@ -3428,6 +3433,7 @@
       "search": "Search orders"
     },
     "page": {
+      "short": "Short",
       "items": "Items",
       "remaining": "Remaining",
       "nothingOut": "Nothing has gone out yet.",
@@ -3467,7 +3473,19 @@
     "typePurchase": "Purchase order",
     "typeSale": "Sale order",
     "cart": "Cart",
-    "cartEmpty": "Nothing in the cart yet."
+    "cartEmpty": "Nothing in the cart yet.",
+    "rows": {
+      "pick": "Pick",
+      "brand": "Brand",
+      "anyBrand": "Any brand",
+      "pack": "Pack size",
+      "add": "Product",
+      "remove": "Remove row",
+      "open": "Open {name}",
+      "missing": "Pick each row's category, sub-category and pack size, and fill in its price and quantity.",
+      "gstDiffers": "Brands here differ in GST %. Pick the brand.",
+      "twice": "This pack size is on the order twice."
+    }
   },
   "history": {
     "other": {
