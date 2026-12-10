@@ -100,11 +100,8 @@ export type LedgerIdInputModel = z.infer<typeof ledgerIdInputModel>;
 export const headModel = z.enum(["asset", "liability", "income", "expense", "profit", "loss"]);
 
 // one ledger with where it sits and its balance as of today
-// the TDS an expense head's payments carry: rent (194I), contract work like transport, labour and loading (194C),
-// brokerage or commission (194H)
-export const tdsTypeModel = z.enum(["rent", "contract", "brokerage"]);
-
-// the TDS a head carries: one of those, or professional fees, which only built-in heads have
+// the TDS a built-in expense head's payments carry (the website's, never picked): rent (194I), contract work like
+// transport and labour (194C), brokerage or commission (194H), professional and legal fees (194J)
 export const headTdsModel = z.enum(["rent", "contract", "brokerage", "professional"]);
 
 export type TdsType = z.infer<typeof headTdsModel>;
@@ -220,18 +217,18 @@ export const createLedgerInputModel = z
   .object({
     head: customHeadModel,
     name: ledgerNameModel,
-    tdsType: tdsTypeModel.nullable().default(null),
   })
-  .refine((l) => l.tdsType === null || l.head === "expense", { message: "Only an expense head carries TDS.", path: ["tdsType"] })
   .refine((l) => l.head !== "asset", { message: "An asset is added where its details are asked, not as a plain ledger.", path: ["head"] });
 
 export type CreateLedgerInputModel = z.input<typeof createLedgerInputModel>;
 
 // a new name for a ledger the admin added; an expense head (built-in ones too) can change its TDS
+// a ledger the admin added: its name and (left out: unchanged; null: none) its Balance, the opening balance on 1 April.
+// TDS is never picked: only built-in heads carry it (see BUILT_IN_TDS)
 export const updateLedgerInputModel = z.object({
   id: idModel,
   name: ledgerNameModel,
-  tdsType: tdsTypeModel.nullable().optional(),
+  openingBalance: z.object({ amount: amountModel, side: sideModel }).nullable().optional(),
 });
 
 export type UpdateLedgerInputModel = z.infer<typeof updateLedgerInputModel>;

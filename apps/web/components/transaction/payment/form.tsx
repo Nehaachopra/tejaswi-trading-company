@@ -102,7 +102,6 @@ export function PaymentEntryView({ title }: { title?: string }) {
     setTo,
     newParty,
     setNewParty,
-    setNewHeadTds,
     payee,
     setPayee,
     newPayee,
@@ -310,7 +309,6 @@ export function PaymentEntryView({ title }: { title?: string }) {
                     setTo(null);
                     setLoan(null);
                     setNewParty(emptyParty());
-                    setNewHeadTds(null);
                     setPayee(null);
                     setLandlordId(null);
                     setNewPayee(emptyParty());

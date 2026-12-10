@@ -38,7 +38,6 @@ import { refOkFor } from "../shared/bank-mode";
 import { emptyLoan, type LoanDraft, loanProblems } from "../loans/loan-terms";
 import { useOldLoan } from "../loans/old-loan-form";
 import { usePhoneMatches } from "../pickers/party-finder";
-import { type TdsType } from "../pickers/tds-type-picker";
 import { createContext, useContext } from "react";
 import { type PaymentForEdit } from "~/providers/payment-edit";
 import { earliestDay } from "../shared/form-basics";
@@ -205,8 +204,6 @@ export function usePaymentEntryState({
   };
   const to = withoutOwn(toPicked);
   const [newParty, setNewParty] = useState<PartyDraft>(() => emptyParty());
-  // an expense head added here: the TDS its payments carry
-  const [newHeadTds, setNewHeadTds] = useState<TdsType | null>(null);
   // an expense to a head with TDS: who was paid (a party found, or one added here)
   const [payee, setPayee] = useState<LedgerChoice>(seed?.payee ?? null);
   const [newPayee, setNewPayee] = useState<PartyDraft>(() => emptyParty());
@@ -338,15 +335,9 @@ export function usePaymentEntryState({
   const matched = to?.kind === "party" && phoneMatches.length > 0 ? phoneMatches[0]! : null;
   const tdsParty =
     kind === "supplier" && ((to?.kind === "ledger" && isParty(to.ledger)) || to?.kind === "party");
-  // an expense head's TDS (rent, transport and labour, brokerage): its payment then names who was paid
-  const headTds =
-    kind === "expense"
-      ? to?.kind === "ledger"
-        ? to.ledger.tdsType
-        : to?.kind === "new"
-          ? newHeadTds
-          : null
-      : null;
+  // an expense head's TDS (a built-in head's: rent, transport and labour, brokerage, professional fees): its payment then
+  // names who was paid. A head added here never carries any
+  const headTds = kind === "expense" && to?.kind === "ledger" ? to.ledger.tdsType : null;
   // rent is paid only to landlords
   const rent = headTds === "rent";
   // this payment can carry TDS (a supplier, an expense head with TDS, interest on a loan we took): the Amount box is
@@ -422,7 +413,6 @@ export function usePaymentEntryState({
   const { expenseTax, expenseTaxFailed, retryExpenseTax } = useExpenseTax(
     {
       paidToLedgerId: to?.kind === "ledger" ? to.ledger.id : null,
-      newHeadTdsType: to?.kind === "new" ? newHeadTds : null,
       payeeLedgerId: !rent && payee?.kind === "ledger" ? payee.ledger.id : null,
       payeeLandlordId: landlord?.id ?? null,
       newPayee: !rent && payee?.kind === "party",
@@ -1423,7 +1413,7 @@ export function usePaymentEntryState({
         dueId: loanOf ? loan!.id : null,
         newLedger:
           !loanOf && to?.kind === "new"
-            ? { name: to.name, tdsType: kind === "expense" ? newHeadTds : null }
+            ? { name: to.name }
             : null,
         newParty: !loanOf && to?.kind === "party" ? partyInput(partyNow) : null,
         payeeLedgerId: headTds && !rent && payee?.kind === "ledger" ? payee.ledger.id : null,
@@ -1539,8 +1529,6 @@ export function usePaymentEntryState({
     setTo,
     newParty,
     setNewParty,
-    newHeadTds,
-    setNewHeadTds,
     payee,
     setPayee,
     newPayee,

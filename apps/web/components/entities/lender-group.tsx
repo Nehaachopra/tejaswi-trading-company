@@ -2,7 +2,7 @@
 
 import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { RouterOutputs } from "@repo/trpc/client";
 
@@ -15,20 +15,28 @@ type Lender = RouterOutputs["accounts"]["lender"]["list"][number];
 // the Lender group: everyone we took a loan from, under sub-headings Individual (people, who are parties), Bank and
 // NBFC (apart from parties), each only when it has someone. A
 // person's tile opens their party form, a bank's or NBFC's its own edit popup
+// (`editId`: a bank or NBFC to open at once, from Edit details on its ledger page)
 export function LenderGroup({
   people,
   lenders,
   onEditPerson,
+  editId = null,
 }: {
   people: PartyRow[];
   lenders: Lender[];
   onEditPerson: (p: PartyRow) => void;
+  editId?: string | null;
 }) {
   const t = useTranslations("lenders");
   const tl = useTranslations("transactions.loan");
   const tf = useTranslations("accounts.party.form");
   // the bank or NBFC being edited
   const [open, setOpen] = useState<Lender | null>(null);
+  useEffect(() => {
+    const lender = editId ? lenders.find((l) => l.id === editId) : undefined;
+    if (lender) setOpen(lender);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
 
   const subs = [
     { key: "individual", rows: people.length },

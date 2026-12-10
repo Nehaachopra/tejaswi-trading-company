@@ -36,7 +36,6 @@ import { LoanTermsEdit } from "../loans/loan-terms-edit";
 import { OldLoanWho } from "../loans/old-loan-form";
 import { useLoanDueAside } from "../loans/loan-due-aside";
 import { PartyPick } from "../pickers/party-finder";
-import { TdsTypePicker } from "../pickers/tds-type-picker";
 import { Loan, chip } from "./shared";
 import { usePaymentEntry } from "./state";
 import { FailNote } from "./notes";
@@ -270,8 +269,6 @@ export function ToPicker() {
     setTo,
     newParty,
     setNewParty,
-    newHeadTds,
-    setNewHeadTds,
     setNewPayee,
     setPayeeSkipped,
     setGstMode,
@@ -415,11 +412,6 @@ export function ToPicker() {
           }}
           onClose={() => setEditingTo(false)}
         />
-      )}
-
-      {/* a new expense head: the TDS its payments carry */}
-      {kind === "expense" && to?.kind === "new" && (
-        <TdsTypePicker value={newHeadTds} onChange={setNewHeadTds} />
       )}
 
       {to?.kind === "party" && (

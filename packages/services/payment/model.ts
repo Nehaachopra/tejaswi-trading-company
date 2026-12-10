@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { amountModel, headTdsModel, ledgerNameModel, ledgerSummaryModel, LOAN_PAYMENT_KINDS, PARTY_PAYMENT_KINDS, type PaymentKind, paymentKindModel, type TdsType, tdsTypeModel } from "../accounts/model";
+import { amountModel, headTdsModel, ledgerNameModel, ledgerSummaryModel, LOAN_PAYMENT_KINDS, PARTY_PAYMENT_KINDS, type PaymentKind, paymentKindModel, type TdsType } from "../accounts/model";
 import { loanTermsInputModel } from "../due/model";
 import { createPartyInputModel, createPayeeInputModel, GSTIN_PATTERN, partyUpiIdModel } from "../party/model";
 import { appOfUpi } from "../bank/upi-handles";
@@ -99,7 +99,7 @@ export const createPaymentInputModel = z
     paidToLedgerId: idModel.nullable().default(null),
     dueId: idModel.nullable().default(null),
     // a new expense head, with the TDS its payments carry (rent, contract work, brokerage) if any
-    newLedger: z.object({ name: ledgerNameModel, tdsType: tdsTypeModel.nullable().default(null) }).nullable().default(null),
+    newLedger: z.object({ name: ledgerNameModel }).nullable().default(null),
     newParty: createPartyInputModel.nullable().default(null),
     // an expense to a head with TDS: who was paid, a party already added or a new one; a landlord for rent
     payeeLedgerId: idModel.nullable().default(null),
@@ -261,7 +261,6 @@ export function gstInBill(whole: number, taxable: number, rate: number, otherSta
 // GSTIN). The head is one already added or a new one with its TDS type; the payee one already added or a new one
 export const expenseTaxInputModel = z.object({
   paidToLedgerId: idModel.nullable().default(null),
-  newHeadTdsType: tdsTypeModel.nullable().default(null),
   payeeLedgerId: idModel.nullable().default(null),
   payeeLandlordId: idModel.nullable().default(null),
   // a new payee being added: its PAN, whether it has a GSTIN, and a small transporter's declaration

@@ -109,7 +109,7 @@ export default class PaymentService {
         input.paidToLedgerId ??
         (input.newParty
           ? (await this.parties.createIn(tx, input.newParty, input.paidFor === "supplier" ? "supplier" : null)).ledgerId
-          : await this.accounts.createLedgerIn(tx, { head: "expense", name: input.newLedger!.name, tdsType: input.newLedger!.tdsType }));
+          : await this.accounts.createLedgerIn(tx, { head: "expense", name: input.newLedger!.name }));
       const { ledger: to, party, lender } = await counterLedger(tx, this.accounts, toId);
       const place = await this.accounts.placeIn(tx, to.id);
       // and it must be a ledger of that kind: a party for a supplier or a loan, an expense head for an expense
@@ -590,7 +590,8 @@ export default class PaymentService {
     const input = expenseTaxInputModel.parse(rawInput);
     return db.transaction(async (tx) => {
       const place = input.paidToLedgerId ? await this.accounts.placeIn(tx, input.paidToLedgerId) : null;
-      const tdsType = place ? place.tdsType : input.newHeadTdsType;
+      // a new head is one the admin adds, so it never carries TDS
+      const tdsType = place ? place.tdsType : null;
       const party = tdsType && input.payeeLedgerId ? (await counterLedger(tx, this.accounts, input.payeeLedgerId)).party : null;
       const payee = !tdsType
         ? null

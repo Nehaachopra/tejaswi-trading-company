@@ -12,6 +12,7 @@ const PICK_LIMIT = 20;
 import type { Tx } from "../stock/engine";
 import AssignedIdCounter from "../transaction/assigned-id";
 import LedgerEngine from "./engine";
+import { fyStart } from "./fy-start";
 import { fromPaise, toPaise } from "./money";
 import {
   type ActorModel,
@@ -134,7 +135,8 @@ const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Ledger not f
 // through the ledger engine
 // an expense head's TDS: what it was set to, or what a built-in head carries
 const BUILT_IN_TDS: Record<string, TdsType> = { rent: "rent", transport: "contract", labour: "contract", brokerage: "brokerage", professionalFees: "professional", legalFees: "professional" };
-const tdsTypeOf = (l: { tdsType: TdsType | null }, key: string | null): TdsType | null => l.tdsType ?? (key ? (BUILT_IN_TDS[key] ?? null) : null);
+// a head's TDS: the website's, by the built-in head it is; a ledger the admin added never carries any
+const tdsTypeOf = (key: string | null): TdsType | null => (key ? (BUILT_IN_TDS[key] ?? null) : null);
 
 export default class AccountsService {
   // ids never change once created (ledgers and masters can't be deleted), so they are looked up once
@@ -516,7 +518,7 @@ export default class AccountsService {
       custom: l.referenceId === null && !masterName && !LEDGER_KEY.has(`${head}|${l.name}`),
       referenceId: l.referenceId,
       isActive: l.isActive,
-      tdsType: tdsTypeOf(l, l.referenceId === null && !masterName ? (LEDGER_KEY.get(`${head}|${l.name}`) ?? null) : null),
+      tdsType: tdsTypeOf(l.referenceId === null && !masterName ? (LEDGER_KEY.get(`${head}|${l.name}`) ?? null) : null),
       balance: balances.get(l.id)!,
     }));
   }
@@ -683,7 +685,7 @@ export default class AccountsService {
     await this.assertNameFree(tx, group.id, input.name);
     const [ledger] = await tx
       .insert(ledgersTable)
-      .values({ name: input.name, ledgerGroupId: group.id, balance: "0.00", tdsType: input.tdsType })
+      .values({ name: input.name, ledgerGroupId: group.id, balance: "0.00" })
       .returning({ id: ledgersTable.id });
     return ledger!.id;
   }
@@ -701,18 +703,20 @@ export default class AccountsService {
     await tx.update(ledgersTable).set({ name }).where(eq(ledgersTable.id, id));
   }
 
-  async updateLedger(rawInput: UpdateLedgerInputModel): Promise<LedgerModel> {
+  async updateLedger(rawInput: UpdateLedgerInputModel, actor: ActorModel): Promise<LedgerModel> {
     const input = updateLedgerInputModel.parse(rawInput);
     const current = await this.ledger({ id: input.id });
     if (!current.custom && input.name !== current.name) throw new TRPCError({ code: "BAD_REQUEST", message: "A built-in ledger keeps its name." });
-    if (input.tdsType != null && current.head !== "expense") throw new TRPCError({ code: "BAD_REQUEST", message: "Only an expense head carries TDS." });
+    if (input.openingBalance !== undefined && !current.custom) throw new TRPCError({ code: "BAD_REQUEST", message: "Only a ledger you added takes a balance here." });
     await db.transaction(async (tx) => {
       const [row] = await tx.select({ ledgerGroupId: ledgersTable.ledgerGroupId }).from(ledgersTable).where(eq(ledgersTable.id, input.id)).for("update");
       if (input.name !== current.name) {
         await this.assertNameFree(tx, row!.ledgerGroupId, input.name, input.id);
         await tx.update(ledgersTable).set({ name: input.name }).where(eq(ledgersTable.id, input.id));
       }
-      if (input.tdsType !== undefined) await tx.update(ledgersTable).set({ tdsType: input.tdsType }).where(eq(ledgersTable.id, input.id));
+      // the Balance: the opening balance on 1 April, changed (or taken off) and logged
+      if (input.openingBalance !== undefined)
+        await this.setOpeningBalance(tx, { id: input.id, name: input.name }, input.openingBalance && { ...input.openingBalance, date: fyStart() }, actor);
     });
     return this.ledger({ id: input.id });
   }
@@ -870,7 +874,7 @@ export default class AccountsService {
   // where a ledger sits (its head, sub-group and built-in key), read inside a save
   async placeIn(tx: Tx, ledgerId: string) {
     const [row] = await tx
-      .select({ name: ledgersTable.name, head: ledgerGroupsTable.type, masterName: ledgerMastersTable.name, referenceId: ledgersTable.referenceId, tdsType: ledgersTable.tdsType })
+      .select({ name: ledgersTable.name, head: ledgerGroupsTable.type, masterName: ledgerMastersTable.name, referenceId: ledgersTable.referenceId })
       .from(ledgersTable)
       .innerJoin(ledgerGroupsTable, eq(ledgerGroupsTable.id, ledgersTable.ledgerGroupId))
       .leftJoin(ledgerMastersTable, eq(ledgerMastersTable.id, ledgersTable.ledgerMasterId))
@@ -882,7 +886,7 @@ export default class AccountsService {
       masterKey: row.masterName ? (MASTER_KEY.get(`${row.head}|${row.masterName}`) ?? null) : null,
       key,
       referenceId: row.referenceId,
-      tdsType: tdsTypeOf(row, key),
+      tdsType: tdsTypeOf(key),
     };
   }
 

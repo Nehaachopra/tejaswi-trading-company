@@ -313,7 +313,7 @@ const ledgerRouter = router({
     .meta({ openapi: { method: "PATCH", path: "/accounts/ledgers/{id}", tags: ["accounts"] } })
     .input(updateLedgerInputModel)
     .output(ledgerModel)
-    .mutation(({ input }) => accountsService.updateLedger(input)),
+    .mutation(({ ctx, input }) => accountsService.updateLedger(input, ctx.session.user)),
 
   // only ledgers the admin added, at a zero balance
   setActive: adminProcedure

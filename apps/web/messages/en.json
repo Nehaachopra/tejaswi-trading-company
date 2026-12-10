@@ -1183,6 +1183,12 @@
       "edit": "Edit details"
     },
     "ledgerForm": {
+      "editTitle": "Edit ledger",
+      "details": "Ledger details",
+      "next": "Next",
+      "back": "Back",
+      "saveEdit": "Save",
+      "activeHint": "An inactive ledger is hidden from lists and can't take new entries. It can be made inactive only at zero balance.",
       "addTitle": "New ledger under {head}",
       "close": "Close",
       "save": "Save ledger",
