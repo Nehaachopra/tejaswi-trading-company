@@ -15,6 +15,8 @@ import LedgerEngine from "./engine";
 import { fromPaise, toPaise } from "./money";
 import {
   type ActorModel,
+  type HeadMonthsInputModel,
+  headMonthsInputModel,
   type LedgerDeletableModel,
   type BalanceModel,
   type CreateLedgerInputModel,
@@ -260,6 +262,18 @@ export default class AccountsService {
       .where(and(eq(ledgerGroupsTable.type, group), eq(ledgerMastersTable.name, name)));
     const tomorrow = tomorrowInIndia().getTime();
     return this.trendOf(ledgers, Array.from({ length: days }, (_, i) => new Date(tomorrow - (days - 1 - i) * 24 * 60 * 60 * 1000)));
+  }
+
+  // a head's balance (every ledger under it, inactive ones too; Trading only under Income, where it's kept) at the end
+  // of each month from 1 April (the financial year's start), this month's as of today (last)
+  async headMonths(rawInput: HeadMonthsInputModel): Promise<GroupTrendModel> {
+    const { head } = headMonthsInputModel.parse(rawInput);
+    const ledgers = await db
+      .select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType })
+      .from(ledgersTable)
+      .innerJoin(ledgerGroupsTable, eq(ledgerGroupsTable.id, ledgersTable.ledgerGroupId))
+      .where(eq(ledgerGroupsTable.type, head));
+    return this.trendOf(ledgers, monthCloses(monthsSinceApril()));
   }
 
   // one ledger's balance at the end of each month from 1 April (the financial year's start), this month's as of today

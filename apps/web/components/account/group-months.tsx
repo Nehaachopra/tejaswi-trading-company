@@ -2,26 +2,33 @@
 
 import { useTranslations } from "next-intl";
 
-import { useGroupMonths, useLedgerGroup } from "~/providers/accounts";
+import { useGroupMonths, useHeadMonths, useLedgerGroup } from "~/providers/accounts";
 
+import type { Balance, Head } from "./balance";
 import { HistoryChart } from "../product/products/price-chart";
 
 type Group = Parameters<typeof useLedgerGroup>[0];
 
-// a ledger group page's insights when its ledgers have no town (Bank loans, GST payable): the group's balance at the end
-// of each month from 1 April to this month (as of today, last) as a smooth line, the usual way for its head counted up
-// and the other way down
-export function GroupMonths({ master, usual }: { master: Group; usual: "debit" | "credit" }) {
+// a balance at each month end from 1 April to this month (as of today, last) as a smooth line, the usual way for its
+// head counted up and the other way down
+function MonthsLine({
+  trend,
+  loading,
+  usual,
+}: {
+  trend: { day: string; balance: Balance }[] | undefined;
+  loading: boolean;
+  usual: "debit" | "credit";
+}) {
   const t = useTranslations("accounts.party.ledgerHead");
-  const read = useGroupMonths(master);
-  const points = (read.trend ?? []).map((d) => ({
+  const points = (trend ?? []).map((d) => ({
     at: `${d.day}T12:00:00+05:30`,
     value: (d.balance.side === usual ? 1 : -1) * d.balance.amount,
   }));
   return (
     <section aria-label={t("title")}>
       <HistoryChart
-        pending={read.loading}
+        pending={loading}
         points={points}
         least={2}
         empty={t("empty")}
@@ -33,4 +40,16 @@ export function GroupMonths({ master, usual }: { master: Group; usual: "debit" |
       />
     </section>
   );
+}
+
+// a ledger group page's insights when its ledgers have no town (Bank loans, GST payable): the group's balance by month
+export function GroupMonths({ master, usual }: { master: Group; usual: "debit" | "credit" }) {
+  const read = useGroupMonths(master);
+  return <MonthsLine trend={read.trend} loading={read.loading} usual={usual} />;
+}
+
+// a head page's insights (Income, Expense): the head's balance by month
+export function HeadMonths({ head, usual }: { head: Head; usual: "debit" | "credit" }) {
+  const read = useHeadMonths(head);
+  return <MonthsLine trend={read.trend} loading={read.loading} usual={usual} />;
 }

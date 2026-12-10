@@ -182,6 +182,11 @@ export const GST_INPUT_KEYS = ["inputCgst", "inputSgst", "inputIgst"];
 
 export const groupLedgersInputModel = z.object({ master: z.enum(GROUP_PAGES) });
 
+// a head's balance at each month end from 1 April, for its page's line
+export const headMonthsInputModel = z.object({ head: z.enum(["asset", "liability", "income", "expense", "profit", "loss"]) });
+
+export type HeadMonthsInputModel = z.infer<typeof headMonthsInputModel>;
+
 export type GroupLedgersInputModel = z.infer<typeof groupLedgersInputModel>;
 
 // a ledger in such a sub-group: its summary and, for a party (a landlord), its full name

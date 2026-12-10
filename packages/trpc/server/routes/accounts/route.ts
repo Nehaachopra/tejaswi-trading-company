@@ -10,6 +10,7 @@ import {
   groupTrendInputModel,
   groupTrendModel,
   ledgerTrendInputModel,
+  headMonthsInputModel,
   overviewModel,
   saveOpeningInputModel,
   setLedgerActiveInputModel,
@@ -390,6 +391,12 @@ export const accountsRouter = router({
     .input(ledgerTrendInputModel)
     .output(groupTrendModel)
     .query(({ input }) => accountsService.ledgerTrend(input)),
+
+  // a head's balance at each month end from 1 April to this month, for its page's insights (Expense)
+  headMonths: adminProcedure
+    .input(headMonthsInputModel)
+    .output(groupTrendModel)
+    .query(({ input }) => accountsService.headMonths(input)),
 
   // a sub-group page's balance at each month end from 1 April to this month, for its insights when it has no towns
   groupMonths: adminProcedure

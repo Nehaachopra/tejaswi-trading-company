@@ -155,6 +155,12 @@ export function useLedgerTrend(ledgerId: string | null) {
   return { trend: q.data, ...state(q) };
 }
 
+// a head's balance at each month end from 1 April to this month (today's, last)
+export function useHeadMonths(head: In["headMonths"]["head"], enabled = true) {
+  const q = trpc.accounts.headMonths.useQuery({ head }, { enabled });
+  return { trend: q.data, ...state(q) };
+}
+
 // a sub-group page's balance at each month end from 1 April to this month (today's, last)
 export function useGroupMonths(master: In["ledger"]["group"]["master"], enabled = true) {
   const q = trpc.accounts.groupMonths.useQuery({ master }, { enabled });

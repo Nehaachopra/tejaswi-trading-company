@@ -15,6 +15,7 @@ import { toast } from "~/components/ui/toast";
 import { useAccountsOverview } from "~/providers/accounts";
 import type { RouterOutputs } from "@repo/trpc/client";
 
+import { HeadMonths } from "./group-months";
 import { HeadInsights } from "./head-insights";
 import { postDatedText, usualSide } from "./balance";
 import { HeadSearch } from "./head-search";
@@ -67,13 +68,14 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
   const needle = search.trim().toLowerCase();
   const fits = (name: string) => needle === "" || name.toLowerCase().includes(needle);
 
-  // the Asset and Liability pages' list bar (the others still have their old header): Show inactive and a balance range
-  const newLayout = only === "asset" || only === "liability";
+  // the Asset, Liability, Income and Expense pages' list bar (Profit and Loss still have their old header): Show
+  // inactive and a balance range
+  const newLayout = only === "asset" || only === "liability" || only === "income" || only === "expense";
   const tb = useTranslations("accounts.overview.listBar");
   const [showInactive, setShowInactive] = useState(false);
   const [range, setRange] = useState<AmountRange | null>(null);
   const [picked, setPicked] = useState({ min: "", max: "" });
-  // a head's sub-groups and ledgers the search (and on Asset and Liability, the filters) leave; the filters (inactive, balance) are
+  // a head's sub-groups and ledgers the search (and on the new-layout heads, the filters) leave; the filters (inactive, balance) are
   // for ledgers only, never sub-groups
   const shownOf = (h: Head) => ({
     masters: h.masters.filter((m) => fits(t(`masters.${m.key}`))),
@@ -84,13 +86,14 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
     ),
   });
   const listShown = newLayout && heads[0] ? shownOf(heads[0]) : null;
+  // (a ledger kept under another head and only listed here, Trading under Expense, isn't counted, as in the head's total)
   // the balance of what's listed together: the head's usual side adds (debit for Asset, credit for Liability), the
   // other takes off (an overdrawn bank), to the paisa
   const signed = (b: { amount: number; side: "debit" | "credit" }) =>
     only && b.side === usualSide(only) ? b.amount : -b.amount;
   const combined = listShown
     ? Math.round(
-        ([...listShown.masters.map((m) => signed(m.total)), ...listShown.ledgers.map((l) => signed(l.balance.today))].reduce(
+        ([...listShown.masters.map((m) => signed(m.total)), ...listShown.ledgers.filter((l) => l.head === only).map((l) => signed(l.balance.today))].reduce(
           (sum, v) => sum + v,
           0,
         )) * 100,
@@ -99,15 +102,22 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
 
   return (
     <main className={`${PAGE} pb-16`}>
-      {/* the Asset or Liability page's head, as Stock's: an ivory card, its name, then a pie of where its balance sits
-          (its name is the page's heading) */}
+      {/* the Asset, Liability, Income or Expense page's head, as Stock's: an ivory card, its name, then its insights (its name is
+          the page's heading) */}
       {newLayout ? (
         // (the list bar straight in the page, not in a box with the head, so it stays stuck down to the last tile)
         <>
           <div className="mt-3" />
           <PageHead
             name={t(`heads.${only}`)}
-            insights={!overview.loadFailed && <HeadInsights head={heads[0]} loading={overview.loading} />}
+            // Income and Expense: the total at each month end from April; Asset and Liability: a pie of where the balance sits
+            insights={
+              only === "income" || only === "expense" ? (
+                <HeadMonths head={only} usual={usualSide(only)} />
+              ) : (
+                !overview.loadFailed && <HeadInsights head={heads[0]} loading={overview.loading} />
+              )
+            }
           />
           {/* how many accounts are listed and their balance together, then Show inactive, the balance range and the
               search */}
@@ -208,7 +218,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
 
                 {/* its sub-groups */}
                 {/* its sub-groups: the name and how many ledgers, its total and the arrow that opens it */}
-                {/* Asset and Liability: the sub-groups under Ledger groups, each a tile as a sale order's */}
+                {/* Asset, Liability, Income and Expense: the sub-groups under Ledger groups, each a tile as a sale order's */}
                 {newLayout && masters.length > 0 && (
                   <section aria-label={tb("groupsTitle")} className="mb-3">
                     <GroupHead name={tb("groupsTitle")} />
@@ -255,7 +265,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
 
                 {/* the ledgers directly under it, the same cards; set apart from the sub-groups above by a line, so groups
                   and single ledgers read as two sets */}
-                {/* Asset and Liability: the ledgers under their own heading */}
+                {/* Asset, Liability, Income and Expense: the ledgers under their own heading */}
                 {newLayout && ledgers.length > 0 && <GroupHead name={tb("ledgersTitle")} />}
                 {ledgers.length > 0 && (
                   <ul
