@@ -10,6 +10,7 @@ import { serverRouter, createContext } from "@repo/trpc/server";
 
 import { env } from "./env";
 import { apiLimiter, signInLimiter } from "./rate-limit";
+import { mcpRouter } from "./mcp";
 import { uploadsRouter, uploadsStatic } from "./uploads";
 
 export const app = express();
@@ -39,7 +40,7 @@ if (env.NODE_ENV !== "prod") {
 // trust only that hop (loopback by default) so a visitor can't fake an IP to dodge the limits
 app.set("trust proxy", env.TRUST_PROXY);
 
-app.use(["/trpc", "/api", "/uploads"], signInLimiter, apiLimiter);
+app.use(["/trpc", "/api", "/uploads", "/mcp"], signInLimiter, apiLimiter);
 
 // photo uploads take the raw image, so they come before the JSON body parser; then the stored photos
 app.use("/uploads", uploadsRouter, uploadsStatic);
@@ -53,6 +54,9 @@ app.get("/", (req, res) => {
 app.get("/health", (req, res) => {
   return res.json({ message: "Tejaswi Trading Company API is healthy", healthy: true });
 });
+
+// the MCP endpoint, for an AI assistant to add, edit and delete products (on only with MCP_TOKEN set)
+app.use("/mcp", mcpRouter);
 
 logger.debug(`openapi.json: ${env.BASE_URL}/openapi.json`);
 app.get("/openapi.json", (req, res) => {

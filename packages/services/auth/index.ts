@@ -44,6 +44,9 @@ export function parseIndianPhone(raw: string): PhoneModel {
   return { countryCode: "+91", phone: digits };
 }
 
+// the MCP assistant's placeholder number (no real phone: it never receives a code)
+const ASSISTANT = { countryCode: "+00", phone: "assistant" };
+
 export default class AuthService {
   constructor(private readonly otpSender: OtpSender = new LogOtpSender()) {}
 
@@ -55,6 +58,18 @@ export default class AuthService {
     const phone = parseIndianPhone(rawPhone);
     await db.insert(usersTable).values({ name: "Admin", role: "admin", ...phone });
     logger.info(`Created the first admin for ${phone.countryCode}${phone.phone}`);
+  }
+
+  // the "Assistant" user that changes made through the MCP endpoint are saved under (History shows its name). An admin
+  // that can never log in: inactive (so it's off every people list and login refuses it) and with no real phone
+  async assistantUser() {
+    const where = and(eq(usersTable.countryCode, ASSISTANT.countryCode), eq(usersTable.phone, ASSISTANT.phone));
+    const [found] = await db.select().from(usersTable).where(where);
+    const user =
+      found ??
+      (await db.insert(usersTable).values({ name: "Assistant", role: "admin", isActive: false, ...ASSISTANT }).onConflictDoNothing().returning())[0] ??
+      (await db.select().from(usersTable).where(where))[0]!;
+    return { id: user.id, name: user.name, countryCode: user.countryCode, phone: user.phone, role: user.role, photoUrl: user.photoUrl };
   }
 
   private async findActiveUser(phone: PhoneModel) {

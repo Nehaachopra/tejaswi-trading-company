@@ -9,6 +9,8 @@ const envSchema = z.object({
   TRUST_PROXY: z.string().default("loopback"),
   // where uploaded photos are kept on disk until a CDN takes over
   UPLOADS_DIR: z.string().default("uploads"),
+  // the MCP endpoint's secret (Authorization: Bearer <token>); unset, /mcp is off
+  MCP_TOKEN: z.string().min(32).optional(),
 });
 
 function createEnv(env: NodeJS.ProcessEnv) {

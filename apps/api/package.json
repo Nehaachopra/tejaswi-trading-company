@@ -21,6 +21,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@repo/jobs": "workspace:^",
     "@repo/logger": "workspace:*",
     "@repo/trpc": "workspace:*",
