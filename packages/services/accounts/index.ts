@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { rolesOf } from "../party/model";
 import { and, asc, count, db, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, type SQL, sql } from "@repo/database";
-import { ledgerEntriesTable, ledgerGroupsTable, ledgerMastersTable, ledgersTable, partiesTable, partyAddressesTable, partyUpiIdsTable, paymentsTable, receiptsTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
+import { bankDetailsTable, bankUpiIdsTable, employeesTable, ledgerEntriesTable, ledgerGroupsTable, lendersTable, partyPaidBeforeTable, ledgerMastersTable, ledgersTable, partiesTable, partyAddressesTable, partyUpiIdsTable, paymentsTable, receiptsTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 
 // the picker: the ledgers used last when nothing is typed, and at most this many matches when something is
 const RECENT_PICKS = 14;
@@ -15,6 +15,7 @@ import LedgerEngine from "./engine";
 import { fromPaise, toPaise } from "./money";
 import {
   type ActorModel,
+  type LedgerDeletableModel,
   type BalanceModel,
   type CreateLedgerInputModel,
   createLedgerInputModel,
@@ -92,6 +93,38 @@ const monthsSinceApril = () => {
   const m = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()).split("-")[1]);
   return ((m - 4 + 12) % 12) + 1;
 };
+
+// a delete still pointed to by another table: that table's name, else null (any other error)
+const referrer = (err: unknown): string | null => {
+  const e = ((err as { cause?: unknown })?.cause ?? err) as { code?: string; table?: string; message?: string };
+  if (e?.code !== "23503" && e?.code !== "23001") return null;
+  return e.message?.match(/on table "([a-z_]+)"\s*$/)?.[1] ?? e.table ?? "";
+};
+
+// why a delete is refused, from the table still pointing to what it removes: a transaction (sale, payment, contra ...),
+// an order, a due, a godown rented from them, salary records, or anything else
+const reasonOf = (table: string): Exclude<LedgerDeletableModel["reason"], null> =>
+  /order/.test(table)
+    ? "orders"
+    : /^due/.test(table)
+      ? "dues"
+      : table === "godowns"
+        ? "godown"
+        : /salar/.test(table)
+          ? "salary"
+          : /^(ledger_entries|sales|purchases|payments|receipts|contras|drawings|others|transaction_|sale_|purchase_|return_)/.test(table)
+            ? "entries"
+            : "records";
+
+// a delete refused, and why (see ledgerDeletableModel)
+class Refused extends Error {
+  constructor(readonly reason: Exclude<LedgerDeletableModel["reason"], null>) {
+    super(reason);
+  }
+}
+
+// ends a trial delete, rolling it back
+class DryRun extends Error {}
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND", message: "Ledger not found." });
 
@@ -532,9 +565,16 @@ export default class AccountsService {
           .where(inArray(partiesTable.id, partyIds))
       : [];
     const partyOf = new Map(parties.map((p) => [p.id, p]));
+    // bank loans: each bank or NBFC's name and branch
+    const lenders =
+      input.master === "lenders" && partyIds.length
+        ? await db.select({ id: lendersTable.id, name: lendersTable.name, branch: lendersTable.branch }).from(lendersTable).where(inArray(lendersTable.id, partyIds))
+        : [];
+    const lenderOf = new Map(lenders.map(({ id, ...l }) => [id, l]));
     return ledgers.map((l) => {
       const p = l.referenceId ? partyOf.get(l.referenceId) : undefined;
-      return { ...l, fullName: p?.name ?? null, phone: p?.phone ?? null, city: p?.city ?? null };
+      const lender = l.referenceId ? (lenderOf.get(l.referenceId) ?? null) : null;
+      return { ...l, fullName: p?.name ?? null, phone: p?.phone ?? null, city: p?.city ?? null, lender };
     });
   }
 
@@ -892,6 +932,127 @@ export default class AccountsService {
       await tx.update(ledgersTable).set({ isActive: input.isActive }).where(eq(ledgersTable.id, input.id));
     });
     return this.ledger({ id: input.id });
+  }
+
+  // whether a ledger can be deleted, and if not why: the delete is tried and always rolled back, so every record that
+  // still points to it (or to its party, bank account or lender) is caught the same way the real delete would be
+  async ledgerDeletable(id: string, actor: ActorModel): Promise<LedgerDeletableModel> {
+    try {
+      await db.transaction(async (tx) => {
+        await this.removeLedger(tx, id, actor);
+        throw new DryRun();
+      });
+    } catch (err) {
+      if (err instanceof DryRun) return { ok: true, reason: null };
+      if (err instanceof Refused) return { ok: false, reason: err.reason };
+      throw err;
+    }
+    return { ok: true, reason: null };
+  }
+
+  // deletes a ledger with no transactions (its opening balance is removed with it), and the party, bank account or
+  // lender it belongs to; refused (PRECONDITION_FAILED, the reason as its message) when anything still uses them
+  async deleteLedger(id: string, actor: ActorModel): Promise<void> {
+    try {
+      await db.transaction((tx) => this.removeLedger(tx, id, actor));
+    } catch (err) {
+      if (err instanceof Refused) throw new TRPCError({ code: "PRECONDITION_FAILED", message: err.reason });
+      throw err;
+    }
+  }
+
+  // the delete itself, inside a transaction: refuses a built-in ledger or one with transactions, removes the opening
+  // balance (Capital takes it back, the OB stays cancelled in History), then the ledger and what it belongs to
+  private async removeLedger(tx: Tx, id: string, actor: ActorModel) {
+    const [ledger] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, id)).for("update");
+    if (!ledger) throw notFound();
+    // the admin's own ledgers (no master, no record behind it, not built in) and those of a party, bank account or lender
+    const builtIn = LEDGER_KEY.get(`${await this.headOf(tx, ledger.ledgerGroupId)}|${ledger.name}`) !== undefined;
+    const owner = ledger.referenceTable;
+    if (owner === null ? builtIn || ledger.ledgerMasterId !== null : !["parties", "bank_details", "lenders"].includes(owner))
+      throw new Refused("builtIn");
+    if ((await this.withEntries([id])).size > 0) throw new Refused("entries");
+    // every row the delete removes, by table: the ledger, then its party (and the party's addresses, UPI IDs, paid
+    // before, employee record), bank account (and its UPI IDs) or lender
+    const ref = ledger.referenceId;
+    const idsOf = async (table: string, column: string) =>
+      ref ? ((await tx.execute(sql`select id from ${sql.identifier(table)} where ${sql.identifier(column)} = ${ref}`)).rows as { id: string }[]).map((r) => r.id) : [];
+    const removed: { table: string; ids: string[] }[] = [{ table: "ledgers", ids: [id] }];
+    if (owner === "parties" && ref)
+      removed.push(
+        { table: "parties", ids: [ref] },
+        { table: "party_addresses", ids: await idsOf("party_addresses", "party_id") },
+        { table: "party_upi_ids", ids: await idsOf("party_upi_ids", "party_id") },
+        { table: "party_paid_before", ids: await idsOf("party_paid_before", "party_id") },
+        { table: "employees", ids: await idsOf("employees", "party_id") },
+      );
+    if (owner === "bank_details" && ref)
+      removed.push({ table: "bank_details", ids: [ref] }, { table: "bank_upi_ids", ids: await idsOf("bank_upi_ids", "bank_details_id") });
+    if (owner === "lenders" && ref) removed.push({ table: "lenders", ids: [ref] });
+    // a link that wouldn't refuse the delete (one that blanks itself or goes along: a godown's landlord, a sale's
+    // party or bill-to address) is checked here, read from the database itself so a new one is never missed; a link
+    // that refuses is caught by the delete below
+    await this.refuseSoftLinks(tx, removed);
+    // an employee who logs in: deleting them would leave the login behind
+    if (owner === "parties" && ref) {
+      const [login] = (await tx.execute(sql`select 1 from employees where party_id = ${ref} and user_id is not null limit 1`)).rows;
+      if (login) throw new Refused("login");
+    }
+
+    try {
+      // a savepoint, so a record still pointing to them is read as a refusal and nothing is left half done
+      await tx.transaction(async (sp) => {
+        await this.setOpeningBalance(sp, { id, name: ledger.name }, null, actor);
+        await sp.delete(ledgersTable).where(eq(ledgersTable.id, id));
+        if (owner === "parties" && ref) {
+          await sp.delete(partyAddressesTable).where(eq(partyAddressesTable.partyId, ref));
+          await sp.delete(partyUpiIdsTable).where(eq(partyUpiIdsTable.partyId, ref));
+          await sp.delete(partyPaidBeforeTable).where(eq(partyPaidBeforeTable.partyId, ref));
+          await sp.delete(employeesTable).where(eq(employeesTable.partyId, ref));
+          await sp.delete(partiesTable).where(eq(partiesTable.id, ref));
+        } else if (owner === "bank_details" && ref) {
+          await sp.delete(bankUpiIdsTable).where(eq(bankUpiIdsTable.bankDetailsId, ref));
+          await sp.delete(bankDetailsTable).where(eq(bankDetailsTable.id, ref));
+        } else if (owner === "lenders" && ref) {
+          await sp.delete(lendersTable).where(eq(lendersTable.id, ref));
+        }
+      });
+    } catch (err) {
+      const table = referrer(err);
+      if (table === null) throw err;
+      throw new Refused(reasonOf(table));
+    }
+  }
+
+  // refuses when a row still points to any row about to be removed through a foreign key that wouldn't stop the delete
+  // (SET NULL, CASCADE, SET DEFAULT): the godown rented from a landlord, the sale or purchase of a party paid in cash
+  private async refuseSoftLinks(tx: Tx, removed: { table: string; ids: string[] }[]) {
+    const targets = removed.filter((r) => r.ids.length > 0);
+    if (targets.length === 0) return;
+    const links = (
+      await tx.execute(sql`
+        select kcu.table_name as from_table, kcu.column_name as from_column, ccu.table_name as to_table
+        from information_schema.referential_constraints rc
+        join information_schema.key_column_usage kcu on kcu.constraint_name = rc.constraint_name and kcu.constraint_schema = rc.constraint_schema
+        join information_schema.constraint_column_usage ccu on ccu.constraint_name = rc.constraint_name and ccu.constraint_schema = rc.constraint_schema
+        where rc.constraint_schema = 'public' and rc.delete_rule <> 'RESTRICT' and rc.delete_rule <> 'NO ACTION'
+          and ccu.table_name in (${sql.join(targets.map((t) => sql`${t.table}`), sql`, `)})`)
+    ).rows as { from_table: string; from_column: string; to_table: string }[];
+    for (const link of links) {
+      // a link between rows that are all being removed (none today) doesn't count
+      if (targets.some((t) => t.table === link.from_table)) continue;
+      const ids = targets.find((t) => t.table === link.to_table)!.ids;
+      const used = await tx.execute(
+        sql`select 1 from ${sql.identifier(link.from_table)} where ${sql.identifier(link.from_column)} in (${sql.join(ids.map((x) => sql`${x}`), sql`, `)}) limit 1`,
+      );
+      if (used.rows.length > 0) throw new Refused(reasonOf(link.from_table));
+    }
+  }
+
+  // the head (asset, liability ...) a ledger group is
+  private async headOf(tx: Tx, ledgerGroupId: string) {
+    const [g] = await tx.select({ type: ledgerGroupsTable.type }).from(ledgerGroupsTable).where(eq(ledgerGroupsTable.id, ledgerGroupId));
+    return g?.type ?? null;
   }
 
   // a ledger's id from the record it belongs to (a bank account, party or employee)

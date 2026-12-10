@@ -63,6 +63,19 @@ export function useLedgerActions() {
   };
 }
 
+// whether a ledger can be deleted (and if not why), and its delete; after a delete everything is read again, as the
+// party, bank account or lender behind it goes too
+export function useLedgerDelete(id: string) {
+  const utils = trpc.useUtils();
+  const q = trpc.accounts.ledger.deletable.useQuery({ id });
+  return {
+    deletable: q.data,
+    ...state(q),
+    remove: trpc.accounts.ledger.delete.useMutation(),
+    refreshAll: () => void utils.invalidate(),
+  };
+}
+
 // whether a ledger already has this name (cash and banks too), asked fresh each time: a new ledger's popup checks it
 export function useLedgerNameUsed() {
   const utils = trpc.useUtils();

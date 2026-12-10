@@ -13,6 +13,7 @@ import {
   overviewModel,
   saveOpeningInputModel,
   setLedgerActiveInputModel,
+  ledgerDeletableModel,
   statementInputModel,
   statementModel,
   updateLedgerInputModel,
@@ -319,6 +320,20 @@ const ledgerRouter = router({
     .input(setLedgerActiveInputModel)
     .output(ledgerModel)
     .mutation(({ input }) => accountsService.setLedgerActive(input)),
+
+  // whether a ledger can be deleted, and if not why (for the hint under its Delete button)
+  deletable: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/accounts/ledgers/{id}/deletable", tags: ["accounts"] } })
+    .input(ledgerIdInputModel)
+    .output(ledgerDeletableModel)
+    .query(({ ctx, input }) => accountsService.ledgerDeletable(input.id, ctx.session.user)),
+
+  // a ledger with no transactions, with the party, bank account or lender it belongs to
+  delete: adminProcedure
+    .meta({ openapi: { method: "DELETE", path: "/accounts/ledgers/{id}", tags: ["accounts"] } })
+    .input(ledgerIdInputModel)
+    .output(z.void())
+    .mutation(({ ctx, input }) => accountsService.deleteLedger(input.id, ctx.session.user)),
 
   get: adminProcedure
     .meta({ openapi: { method: "GET", path: "/accounts/ledgers/{id}", tags: ["accounts"] } })

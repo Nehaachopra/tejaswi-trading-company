@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleAlert } from "lucide-react";
+import { ArrowLeft, CircleAlert, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -18,6 +18,7 @@ import { AccountCard, CARD_GRID, CardTag } from "./account-card";
 import { postDatedText, usualSide } from "./balance";
 import { GroupMonths } from "./group-months";
 import { useLedgerName } from "./ledger-name";
+import { LedgerTile } from "./ledger-tile";
 import { CityPie } from "./party/city-pie";
 import { PartyAccountTile } from "./party/party-account-tile";
 import { SignedAmount } from "./signed-amount";
@@ -159,7 +160,7 @@ export function GroupBoard({ master }: { master: Group }) {
         </p>
       ) : (
         // by name; GST payable and GST keep the server's order (output GST, then reverse charge; CGST, SGST, IGST). A
-        // ledger with details (a party's full name, phone or town) is a tile, as Creditors'; one with none (a bank loan,
+        // ledger with details (a party's full name, phone or town; a bank loan's bank and branch) is a tile, as Creditors'; one with none (a bank loan,
         // a GST ledger) a row, as Capital and Drawings on Liability
         (() => {
           const sorted = [...shown].sort((a, b) =>
@@ -168,7 +169,7 @@ export function GroupBoard({ master }: { master: Group }) {
           // a party's full name under its short name, when they differ
           const fullOf = (l: (typeof shown)[number]) =>
             l.fullName && titleCase(l.fullName.toLowerCase()) !== nameOf(l) ? l.fullName : null;
-          const detailed = (l: (typeof shown)[number]) => !!(fullOf(l) || l.phone || l.city);
+          const detailed = (l: (typeof shown)[number]) => !!(fullOf(l) || l.phone || l.city || l.lender);
           const tiles = sorted.filter(detailed);
           const rows = sorted.filter((l) => !detailed(l));
           const postDated = (l: (typeof shown)[number]) =>
@@ -178,6 +179,32 @@ export function GroupBoard({ master }: { master: Group }) {
               {tiles.length > 0 && (
                 <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {tiles.map((l) => {
+                    // a bank loan: the bank or NBFC's name, its branch under it with the location icon (as in Entities)
+                    if (l.lender)
+                      return (
+                        <LedgerTile
+                          key={l.id}
+                          label={l.lender.name}
+                          title={l.lender.name}
+                          active={l.isActive}
+                          inactiveLabel={tp("inactive")}
+                          href={`/account/ledgers/${l.id}`}
+                          amount={<SignedAmount balance={l.balance.today} head={head} className="tabular font-semibold" />}
+                          postDated={postDated(l)}
+                          details={
+                            <span className="flex min-w-0 items-center gap-1 text-xs opacity-70">
+                              {l.lender.branch ? (
+                                <>
+                                  <MapPin className="size-3 shrink-0" aria-hidden />
+                                  <span className="truncate">{l.lender.branch}</span>
+                                </>
+                              ) : (
+                                "—"
+                              )}
+                            </span>
+                          }
+                        />
+                      );
                     const full = fullOf(l);
                     return (
                       <PartyAccountTile

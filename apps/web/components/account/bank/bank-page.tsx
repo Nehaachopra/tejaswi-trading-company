@@ -12,6 +12,7 @@ import { titleCase } from "~/lib/format";
 import { useBank } from "~/providers/accounts";
 
 import { BalanceTrend } from "../balance-trend";
+import { DeleteLedger } from "../delete-ledger";
 import { LedgerSection } from "../ledger-section";
 
 // /account/bank/[account], admin only, as a party's page: the head (the bank with Inactive, the account's last digits
@@ -69,10 +70,14 @@ export function BankPage({ bankId }: { bankId: string }) {
                   </span>
                 }
                 insights={<BalanceTrend ledgerId={b.ledgerId} usual="debit" />}
+                // Edit details, then Delete (with why not under it)
                 actions={
-                  <Link href={`/entities?edit=${b.id}`} className={MAIN_ON_IVORY}>
-                    <Pencil className="size-4" aria-hidden /> {th("edit")}
-                  </Link>
+                  <>
+                    <Link href={`/entities?edit=${b.id}`} className={MAIN_ON_IVORY}>
+                      <Pencil className="size-4" aria-hidden /> {th("edit")}
+                    </Link>
+                    <DeleteLedger ledgerId={b.ledgerId} name={bankName(b.bankName)} backTo="/account/bank" />
+                  </>
                 }
               />
 

@@ -668,6 +668,26 @@
     }
   },
   "accounts": {
+    "deleteLedger": {
+      "button": "Delete",
+      "title": "Delete {name}?",
+      "body": "Ledger, opening balance and details will be removed. Once deleted, it can't be undone.",
+      "confirm": "Delete",
+      "cancel": "Cancel",
+      "done": "{name} deleted.",
+      "inUse": "It's in use now, so it can't be deleted.",
+      "failed": "Couldn't delete it. Try again.",
+      "network": "Couldn't reach the server. Check your connection and try again.",
+      "reasons": {
+        "entries": "Has transactions, so it can't be deleted.",
+        "orders": "Has orders, so it can't be deleted.",
+        "dues": "Has dues, so it can't be deleted.",
+        "godown": "Has a property leased from them, so it can't be deleted.",
+        "salary": "Has salary records, so it can't be deleted.",
+        "login": "Has a login, so it can't be deleted.",
+        "records": "Used in other records, so it can't be deleted."
+      }
+    },
     "adminOnly": "Only the admin can see accounts.",
     "types": {
       "sale": "Sale",

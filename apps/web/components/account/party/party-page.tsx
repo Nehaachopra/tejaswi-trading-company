@@ -11,6 +11,7 @@ import { titleCase } from "~/lib/format";
 import { useParty } from "~/providers/accounts";
 
 import { BalanceTrend } from "../balance-trend";
+import { DeleteLedger } from "../delete-ledger";
 import { LedgerSection } from "../ledger-section";
 import { kindOf, PARTY_KINDS, partyLabel, type PartyType } from "./party-kinds";
 
@@ -71,10 +72,14 @@ export function PartyPage({ partyId, type }: { partyId: string; type: PartyType 
                   </span>
                 }
                 insights={<BalanceTrend ledgerId={p.ledgerId} usual={kind.head === "asset" ? "debit" : "credit"} />}
+                // Edit details, then Delete (with why not under it)
                 actions={
-                  <Link href={`/entities?edit=${p.id}`} className={MAIN_ON_IVORY}>
-                    <Pencil className="size-4" aria-hidden /> {th("edit")}
-                  </Link>
+                  <>
+                    <Link href={`/entities?edit=${p.id}`} className={MAIN_ON_IVORY}>
+                      <Pencil className="size-4" aria-hidden /> {th("edit")}
+                    </Link>
+                    <DeleteLedger ledgerId={p.ledgerId} name={partyLabel(p)} backTo={kind.path} />
+                  </>
                 }
               />
 

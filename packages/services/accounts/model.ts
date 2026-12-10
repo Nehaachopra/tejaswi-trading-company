@@ -186,7 +186,13 @@ export type GroupLedgersInputModel = z.infer<typeof groupLedgersInputModel>;
 
 // a ledger in such a sub-group: its summary and, for a party (a landlord), its full name
 // a party's full name, phone and town (its default address's); null for any other ledger
-export const groupLedgerModel = ledgerSummaryModel.extend({ fullName: z.string().nullable(), phone: z.string().nullable(), city: z.string().nullable() });
+// (a bank loan's: the bank or NBFC's name and branch, apart, as its ledger is named by both)
+export const groupLedgerModel = ledgerSummaryModel.extend({
+  fullName: z.string().nullable(),
+  phone: z.string().nullable(),
+  city: z.string().nullable(),
+  lender: z.object({ name: z.string(), branch: z.string().nullable() }).nullable(),
+});
 
 export type GroupLedgerModel = z.infer<typeof groupLedgerModel>;
 
@@ -228,6 +234,16 @@ export type UpdateLedgerInputModel = z.infer<typeof updateLedgerInputModel>;
 export const setLedgerActiveInputModel = z.object({ id: idModel, isActive: z.boolean() });
 
 export type SetLedgerActiveInputModel = z.infer<typeof setLedgerActiveInputModel>;
+
+// whether a ledger can be deleted, and if not why: a built-in one (Cash, GST, Capital ...) never; one with transactions
+// (its opening balance aside) never; one whose party, bank account or lender still has orders, dues, a godown, salary,
+// a login or other records never
+export const ledgerDeletableModel = z.object({
+  ok: z.boolean(),
+  reason: z.enum(["builtIn", "entries", "orders", "dues", "godown", "salary", "login", "records"]).nullable(),
+});
+
+export type LedgerDeletableModel = z.infer<typeof ledgerDeletableModel>;
 
 // one row of the Opening balances page: a ledger that can have an opening balance (every one but Capital), where it
 // sits, and its opening balance
