@@ -265,14 +265,17 @@ export default class AccountsService {
   }
 
   // a head's balance (every ledger under it, inactive ones too; Trading only under Income, where it's kept) at the end
-  // of each month from 1 April (the financial year's start), this month's as of today (last)
+  // of each month from 1 April (the financial year's start), this month's as of today (last). Profit and Loss: the
+  // result worked out from income, expenses and their own ledgers together (credit is a profit, debit a loss), as
+  // their totals are
   async headMonths(rawInput: HeadMonthsInputModel): Promise<GroupTrendModel> {
     const { head } = headMonthsInputModel.parse(rawInput);
+    const heads: GroupType[] = head === "profit" || head === "loss" ? ["income", "expense", "profit", "loss"] : [head];
     const ledgers = await db
       .select({ id: ledgersTable.id, balance: ledgersTable.balance, balanceType: ledgersTable.balanceType })
       .from(ledgersTable)
       .innerJoin(ledgerGroupsTable, eq(ledgerGroupsTable.id, ledgersTable.ledgerGroupId))
-      .where(eq(ledgerGroupsTable.type, head));
+      .where(inArray(ledgerGroupsTable.type, heads));
     return this.trendOf(ledgers, monthCloses(monthsSinceApril()));
   }
 

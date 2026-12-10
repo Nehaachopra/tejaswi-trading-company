@@ -68,9 +68,9 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
   const needle = search.trim().toLowerCase();
   const fits = (name: string) => needle === "" || name.toLowerCase().includes(needle);
 
-  // the Asset, Liability, Income and Expense pages' list bar (Profit and Loss still have their old header): Show
-  // inactive and a balance range
-  const newLayout = only === "asset" || only === "liability" || only === "income" || only === "expense";
+  // a head's own page (all six) has the new layout: the head card, the list bar (Show inactive, a balance range) and its
+  // accounts; /account with every head keeps the old headers
+  const newLayout = !!only;
   const tb = useTranslations("accounts.overview.listBar");
   const [showInactive, setShowInactive] = useState(false);
   const [range, setRange] = useState<AmountRange | null>(null);
@@ -110,9 +110,10 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
           <div className="mt-3" />
           <PageHead
             name={t(`heads.${only}`)}
-            // Income and Expense: the total at each month end from April; Asset and Liability: a pie of where the balance sits
+            // Income, Expense, Profit and Loss: the total at each month end from April (Profit and Loss: the result worked
+            // out from everything); Asset and Liability: a pie of where the balance sits
             insights={
-              only === "income" || only === "expense" ? (
+              only !== "asset" && only !== "liability" ? (
                 <HeadMonths head={only} usual={usualSide(only)} />
               ) : (
                 !overview.loadFailed && <HeadInsights head={heads[0]} loading={overview.loading} />
@@ -159,7 +160,7 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
           <div className="mb-3" />
         </>
       ) : (
-        <h1 className="sr-only">{only ? t(`heads.${only}`) : t("title")}</h1>
+        <h1 className="sr-only">{t("title")}</h1>
       )}
 
       {overview.loading ? (
@@ -211,8 +212,9 @@ export function AccountsBoard({ only }: { only?: Head["head"] }) {
                 </header>
                 )}
 
-                {/* profit and loss: their total is worked out from everything; their own ledgers are listed under it */}
-                {(h.head === "profit" || h.head === "loss") && (
+                {/* profit and loss on /account: their total is worked out from everything; their own ledgers are listed under it (on
+                    their own page the line under the head shows that result) */}
+                {!newLayout && (h.head === "profit" || h.head === "loss") && (
                   <p className="text-sm text-ivory/70">{t("worked")}</p>
                 )}
 

@@ -48,7 +48,7 @@ export function GroupMonths({ master, usual }: { master: Group; usual: "debit" |
   return <MonthsLine trend={read.trend} loading={read.loading} usual={usual} />;
 }
 
-// a head page's insights (Income, Expense): the head's balance by month
+// a head page's insights (Income, Expense, Profit, Loss): the head's balance by month
 export function HeadMonths({ head, usual }: { head: Head; usual: "debit" | "credit" }) {
   const read = useHeadMonths(head);
   return <MonthsLine trend={read.trend} loading={read.loading} usual={usual} />;
