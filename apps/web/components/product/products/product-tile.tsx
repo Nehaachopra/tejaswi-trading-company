@@ -208,7 +208,7 @@ export function ProductTile({
     // on the page's ivory card, as a godown's product card: a soft chestnut outline; inactive, dashed
     <li
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-control border p-2.5",
+        "flex min-w-0 flex-col gap-2 rounded-control border p-2.5 bg-ivory text-chestnut",
         active ? "border-chestnut/20" : "border-dashed border-chestnut/40",
       )}
     >

@@ -58,7 +58,7 @@ export function OrderItemCard({
   const pack = shown?.packs.find((p) => p.productId === line.productId);
 
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/15 p-2.5">
+    <li className="flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/15 p-2.5 bg-ivory text-chestnut">
       {/* pack sizes on top, the name and sub-category, the photo; just the pack size and name until products load, and
           for a row of any brand */}
       {shown && pack ? (

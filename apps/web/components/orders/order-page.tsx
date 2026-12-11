@@ -344,7 +344,7 @@ export function OrderPage({
             </span>
           </div>
 
-          <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+          <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap mt-3">
             {o.status === "pending" && (
               <>
                 {/* Record dispatch (a sale order) or arrival (a purchase order): the main action, filled; its page comes next */}
@@ -366,12 +366,12 @@ export function OrderPage({
                       title={t("editOrder")}
                       className={cn(
                         action,
-                        iconOnPhone,
+                        
                         "border border-chestnut/40 hover:bg-chestnut/[0.06]",
                       )}
                     >
                       <Pencil className="size-4 shrink-0" aria-hidden />
-                      <span className="max-sm:sr-only">{t("editOrder")}</span>
+                      <span className="">{t("editOrder")}</span>
                     </Link>
                     {/* Cancel order, asked first */}
                     <button
@@ -381,12 +381,12 @@ export function OrderPage({
                       title={t("cancelOrder")}
                       className={cn(
                         action,
-                        iconOnPhone,
+                        
                         "border border-danger text-danger hover:bg-danger/[0.06]",
                       )}
                     >
                       <Ban className="size-4 shrink-0" aria-hidden />
-                      <span className="max-sm:sr-only">{t("cancelOrder")}</span>
+                      <span className="">{t("cancelOrder")}</span>
                     </button>
                   </>
                 )}
@@ -400,12 +400,12 @@ export function OrderPage({
               title={t("downloadOrder")}
               className={cn(
                 action,
-                iconOnPhone,
+                
                 "border border-chestnut/40 hover:bg-chestnut/[0.06]",
               )}
             >
               <Download className="size-4 shrink-0" aria-hidden />
-              <span className="max-sm:sr-only">{t("downloadOrder")}</span>
+              <span className="">{t("downloadOrder")}</span>
             </Link>
           </span>
         </div>
@@ -450,7 +450,7 @@ export function OrderPage({
               {typed.trim() ? t("noItemSearch", { search: typed.trim() }) : t("noItemMatch")}
             </p>
           ) : (
-            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-5">
+            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control sm:grid-cols-3 lg:grid-cols-5">
               {shownItems.map((it) => (
                 <OrderItemCard
                   key={it.key}

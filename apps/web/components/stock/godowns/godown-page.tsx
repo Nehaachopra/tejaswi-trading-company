@@ -169,7 +169,7 @@ export function GodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: b
           ) : shown.length === 0 ? (
             <p className="mt-16 text-center text-ivory/70">{t("noMatch")}</p>
           ) : (
-            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control sm:grid-cols-3 lg:grid-cols-5">
               {shown.map((group) => (
                 <GodownProductCard
                   key={group.key}

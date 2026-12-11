@@ -30,12 +30,12 @@ export function GodownProductCard({
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
   return (
-    <li className="on-ivory flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/20 p-2.5">
+    <li className="on-ivory flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/20 p-2.5 bg-ivory text-chestnut">
       <TileTop group={shown} pack={pack} onPack={setSelected} />
 
       {/* the picked pack size's quantity behind a sack, and Move for it */}
       <div className="flex items-center justify-center">
-        <div className="flex flex-1 items-center justify-center gap-1.5 truncate rounded-lg bg-chestnut py-1 tabular font-heading text-xl font-semibold text-ivory">
+        <div className="flex flex-1 items-center justify-start gap-2 truncate rounded-lg tabular font-heading text-xl font-bold p-1">
           {/* a sack before the count, as ₹ comes before a price */}
           <Box className="size-3.5" />
           {pack.quantity.toLocaleString("en-IN")}

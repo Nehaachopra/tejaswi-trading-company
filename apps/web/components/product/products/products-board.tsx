@@ -22,6 +22,7 @@ import { type ProductGroup, ProductTile } from "./product-tile";
 export function ProductsBoard() {
   const t = useTranslations("products.items");
   const tc = useTranslations("products.categories");
+  const tg = useTranslations("stock.godowns");
 
   // the filters: a category, then one of its sub-categories, and Show inactive
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -76,6 +77,12 @@ export function ProductsBoard() {
     return [...groups.values()].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
   }, [shown, categories.categories]);
 
+  // how many items (pack sizes) are listed: the active ones, the inactive too with Show inactive
+  const items = (shown ?? []).reduce(
+    (n, g) => n + g.packs.filter((p) => showInactive || p.isActive).length,
+    0,
+  );
+
   // the open product sheet, found again on every change: by any of its pack sizes (the key changes when
   // the brand or sub-category is edited), else by the key (when the pack shown was just hidden)
   const [open, setOpen] = useState<{ key: string; packIds: string[]; packId: string } | null>(null);
@@ -121,10 +128,14 @@ export function ProductsBoard() {
           }
         />
 
-        {/* how many are listed, then Filter (category, its sub-category, Show inactive in a popup) and the search */}
+        {/* how many products, categories and items (pack sizes) are listed, then Filter (category, its sub-category,
+            Show inactive in a popup) and the search */}
         <ListBar
-          count={shown ? shown.length : null}
-          countLabel={t("countLabel", { count: shown?.length ?? 0 })}
+          stats={[
+            { value: shown ? shown.length : null, label: t("countLabel", { count: shown?.length ?? 0 }) },
+            { value: shown ? byCategory.length : null, label: tc("countLabel", { count: byCategory.length }) },
+            { value: shown ? items : null, label: tg("itemsLabel") },
+          ]}
           filters={
             <>
               <FilterPick
@@ -184,7 +195,7 @@ export function ProductsBoard() {
             {byCategory.map((c) => (
               <section key={c.id} aria-label={titleCase(c.name)}>
                 {/* the name with Edit category beside it, stuck under the filters; a chestnut edge on top and sides hides the card scrolling under it */}
-                <div className="sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 flex items-center justify-between gap-3 bg-chestnut py-2 shadow-[0_-2px_0_var(--color-chestnut),-2px_0_0_var(--color-chestnut),2px_0_0_var(--color-chestnut)]">
+                <div className="sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 flex items-center justify-between gap-3 bg-chestnut border-b-1 py-2 shadow-[0_-2px_0_var(--color-chestnut),-2px_0_0_var(--color-chestnut),2px_0_0_var(--color-chestnut)]">
                   <h2 className="min-w-0 truncate font-heading text-lg font-bold">{titleCase(c.name)}</h2>
                   {c.id && (
                     <button
@@ -198,7 +209,7 @@ export function ProductsBoard() {
                     </button>
                   )}
                 </div>
-                <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-5">
+                <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control mt-3 sm:grid-cols-3 lg:grid-cols-5">
                   {c.products.map((group) => (
                     <ProductTile
                       key={group.key}
