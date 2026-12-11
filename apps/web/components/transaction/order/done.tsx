@@ -139,11 +139,8 @@ export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
                   link.key!,
                   (v) =>
                     t(
-                      sale
-                        ? d.order.totalAmount === null
-                          ? "doc.whatsAppMessageSaleItems"
-                          : "doc.whatsAppMessageSale"
-                        : "doc.whatsAppMessage",
+                      // (a sale order's: no amount, only its number)
+                      sale ? "doc.whatsAppMessageSaleItems" : "doc.whatsAppMessage",
                       v,
                     ),
                   d.to.phone ?? phone,

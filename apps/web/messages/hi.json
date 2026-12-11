@@ -3268,7 +3268,7 @@
     "save": "ऋणदाता सहेजें"
   },
   "orders": {
-    "editLog": {"item_added": "जोड़ा", "item_removed": "हटाया", "quantity": "मात्रा", "rate": "GST से पहले दर", "customer": "ग्राहक", "supplier": "सप्लायर", "expected_delivery": "अपेक्षित डिलीवरी", "discount": "छूट", "remarks": "टिप्पणी"},
+    "editLog": {"item_added": "जोड़ा", "item_removed": "हटाया", "quantity": "मात्रा", "rate": "GST से पहले दर", "priceGst": "कीमत + GST", "customer": "ग्राहक", "supplier": "सप्लायर", "expected_delivery": "अपेक्षित डिलीवरी", "discount": "छूट", "remarks": "टिप्पणी"},
     "titlePurchase": "नई ख़रीद पट्टी",
     "titleSale": "नई बिक्री पट्टी",
     "summary": "सारांश",
@@ -3400,7 +3400,6 @@
       "computerGenerated": "यह कंप्यूटर से बनी पट्टी है।",
       "signatory": "अधिकृत हस्ताक्षरकर्ता",
       "titleSale": "बिक्री पट्टी",
-      "whatsAppMessageSale": "{company} की बिक्री पट्टी {number}, ₹{amount}: {url}",
       "whatsAppMessageSaleItems": "{company} की बिक्री पट्टी {number}: {url}",
       "roundOff": "राउंड ऑफ"
     },

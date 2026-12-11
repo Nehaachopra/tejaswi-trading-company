@@ -3268,7 +3268,7 @@
     "save": "ಸಾಲದಾತರನ್ನು ಉಳಿಸಿ"
   },
   "orders": {
-    "editLog": {"item_added": "ಸೇರಿಸಲಾಗಿದೆ", "item_removed": "ತೆಗೆದುಹಾಕಲಾಗಿದೆ", "quantity": "ಪ್ರಮಾಣ", "rate": "GST ಮೊದಲು ದರ", "customer": "ಗ್ರಾಹಕ", "supplier": "ಪೂರೈಕೆದಾರ", "expected_delivery": "ನಿರೀಕ್ಷಿತ ವಿತರಣೆ", "discount": "ರಿಯಾಯಿತಿ", "remarks": "ಟಿಪ್ಪಣಿ"},
+    "editLog": {"item_added": "ಸೇರಿಸಲಾಗಿದೆ", "item_removed": "ತೆಗೆದುಹಾಕಲಾಗಿದೆ", "quantity": "ಪ್ರಮಾಣ", "rate": "GST ಮೊದಲು ದರ", "priceGst": "ಬೆಲೆ + GST", "customer": "ಗ್ರಾಹಕ", "supplier": "ಪೂರೈಕೆದಾರ", "expected_delivery": "ನಿರೀಕ್ಷಿತ ವಿತರಣೆ", "discount": "ರಿಯಾಯಿತಿ", "remarks": "ಟಿಪ್ಪಣಿ"},
     "titlePurchase": "ಹೊಸ ಖರೀದಿ ಪಟ್ಟಿ",
     "titleSale": "ಹೊಸ ಮಾರಾಟ ಪಟ್ಟಿ",
     "summary": "ಸಾರಾಂಶ",
@@ -3400,7 +3400,6 @@
       "computerGenerated": "ಇದು ಕಂಪ್ಯೂಟರ್‌ನಿಂದ ತಯಾರಾದ ಪಟ್ಟಿ.",
       "signatory": "ಅಧಿಕೃತ ಸಹಿದಾರ",
       "titleSale": "ಮಾರಾಟ ಪಟ್ಟಿ",
-      "whatsAppMessageSale": "{company} ಅವರ ಮಾರಾಟ ಪಟ್ಟಿ {number}, ₹{amount}: {url}",
       "whatsAppMessageSaleItems": "{company} ಅವರ ಮಾರಾಟ ಪಟ್ಟಿ {number}: {url}",
       "roundOff": "ರೌಂಡ್ ಆಫ್"
     },

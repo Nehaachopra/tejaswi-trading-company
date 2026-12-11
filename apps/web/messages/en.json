@@ -3269,7 +3269,7 @@
     "save": "Save lender"
   },
   "orders": {
-    "editLog": {"item_added": "Added", "item_removed": "Removed", "quantity": "Quantity", "rate": "Rate before GST", "customer": "Customer", "supplier": "Supplier", "expected_delivery": "Expected delivery", "discount": "Discount", "remarks": "Remarks"},
+    "editLog": {"item_added": "Added", "item_removed": "Removed", "quantity": "Quantity", "rate": "Rate before GST", "priceGst": "Price + GST", "customer": "Customer", "supplier": "Supplier", "expected_delivery": "Expected delivery", "discount": "Discount", "remarks": "Remarks"},
     "titlePurchase": "New purchase order",
     "titleSale": "New sale order",
     "summary": "Summary",
@@ -3401,7 +3401,6 @@
       "computerGenerated": "This is a computer generated order.",
       "signatory": "Authorised Signatory",
       "titleSale": "Sale Order",
-      "whatsAppMessageSale": "Sale order {number} for ₹{amount} from {company}: {url}",
       "whatsAppMessageSaleItems": "Sale order {number} from {company}: {url}",
       "roundOff": "Round off"
     },

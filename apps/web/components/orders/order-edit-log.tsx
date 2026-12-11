@@ -12,12 +12,12 @@ type Edit = OrderDoc["order"]["edits"][number];
 type Change = Edit["changes"][number];
 
 // an item as the order's document names it: "Category | Sub-category" on a small line (when known), then its name
-export type Particulars = { top: string | null; name: string };
+// (its GST %, when known: a sale order's price is shown with GST)
+export type Particulars = { top: string | null; name: string; gst: number | null };
 
 // the order's edits as a card like History's, newest first (not printed): by whom and when; each item changed with its
-// particulars on the left and on the right what changed, the old struck off and the new beside it (a quantity as a
-// number, a rate in rupees; an item added from 0, removed to 0); then who it's with, the expected day, the discount and
-// remarks, label left
+// particulars on top, then a row for each change (Quantity, Price + GST), label left and on the right the old struck
+// off and the new beside it; then who it's with, the expected day, the discount and remarks, a row each the same way
 export function OrderEditLog({
   edits,
   particulars,
@@ -52,10 +52,14 @@ export function OrderEditLog({
       <span>{now}</span>
     </span>
   );
-  // an item's change on the right, the old struck off and the new beside it: a rate in rupees, a quantity as a number
-  // (an item added: from 0; removed: to 0)
-  const itemChange = (c: Change) =>
-    c.field === "rate" ? change(money(c.from), money(c.to)) : change(count(c.from ?? "0"), count(c.to ?? "0"));
+  // an item's change, a row each, label left and the change right: Quantity (an item added from 0, removed to 0), and
+  // its price (a sale order's with GST, as Edit asks it, from the row's GST %; a purchase order's before GST)
+  const withGst = (v: string | null, gst: number | null) =>
+    v === null || gst === null ? v : (Math.round(Number(v) * (1 + gst / 100) * 100 + 1e-6) / 100).toFixed(2);
+  const itemRows = (c: Change, gst: number | null) =>
+    c.field === "rate"
+      ? { label: t(sale && gst !== null ? "priceGst" : "rate"), value: change(money(sale ? withGst(c.from, gst) : c.from), money(sale ? withGst(c.to, gst) : c.to)) }
+      : { label: t("quantity"), value: change(count(c.from ?? "0"), count(c.to ?? "0")) };
 
   return (
     <section className={className}>
@@ -69,22 +73,26 @@ export function OrderEditLog({
               {/* by whom, then when */}
               <ByWhen by={titleCase(e.byName)} at={when(e.at)} />
               <dl className="tabular flex flex-col gap-2 text-sm">
-                {/* each item: its particulars left, its changes right */}
+                {/* each item: its particulars on top, then a row for each change, label left and the change right */}
                 {items.map((first) => {
                   const p = particulars(first);
                   return (
-                    <div key={itemKey(first)} className="flex items-start justify-between gap-3">
-                      <dt className="min-w-0">
-                        {p.top && <span className="block text-xs opacity-70">{p.top}</span>}
+                    <div key={itemKey(first)} className="flex flex-col gap-1">
+                      <p className="min-w-0 font-semibold">
+                        {p.top && <span className="block text-xs font-normal opacity-70">{p.top}</span>}
                         {p.name}
-                      </dt>
-                      <dd className="flex shrink-0 flex-col items-end gap-0.5">
-                        {e.changes
-                          .filter((c) => ITEM.has(c.field) && itemKey(c) === itemKey(first))
-                          .map((c) => (
-                            <span key={c.field}>{itemChange(c)}</span>
-                          ))}
-                      </dd>
+                      </p>
+                      {e.changes
+                        .filter((c) => ITEM.has(c.field) && itemKey(c) === itemKey(first))
+                        .map((c) => {
+                          const row = itemRows(c, p.gst);
+                          return (
+                            <div key={c.field} className="flex items-baseline justify-between gap-3">
+                              <dt className="min-w-0 opacity-70">{row.label}</dt>
+                              <dd className="min-w-0 text-right">{row.value}</dd>
+                            </div>
+                          );
+                        })}
                     </div>
                   );
                 })}

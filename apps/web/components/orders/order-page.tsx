@@ -122,13 +122,15 @@ export function OrderPage({
     const both = (category: string, sub: string) => (category ? `${titleCase(category)}${sub ? ` | ${titleCase(sub)}` : ""}` : null);
     if (c.productId) {
       const line = o.lines.find((l) => l.productId === c.productId);
-      if (line) return { top: both(line.category, line.subCategory), name: `${titleCase(line.title)} ${packLabel(line.packSize, line.packSizeCode, line.packCount)}` };
+      if (line) return { top: both(line.category, line.subCategory), name: `${titleCase(line.title)} ${packLabel(line.packSize, line.packSizeCode, line.packCount)}`, gst: line.gstRate };
       const found = packs.get(c.productId);
-      return found ? { top: both(found.group.categoryName, found.group.subCategoryName), name: itemName(c.productId) } : { top: null, name: "—" };
+      return found
+        ? { top: both(found.group.categoryName, found.group.subCategoryName), name: itemName(c.productId), gst: found.pack.gstPercent ?? null }
+        : { top: null, name: "—", gst: null };
     }
     const named = (c.itemName ?? "").toLowerCase();
     const line = o.lines.find((l) => !l.productId && l.subCategory && named.startsWith(l.subCategory.toLowerCase()));
-    return { top: line ? both(line.category, line.subCategory) : null, name: c.itemName ? titleCase(c.itemName) : "—" };
+    return { top: line ? both(line.category, line.subCategory) : null, name: c.itemName ? titleCase(c.itemName) : "—", gst: line?.gstRate ?? null };
   };
   // History's events after the order was placed, newest first: a cancel, each sale or purchase, each edit
   const events = [
@@ -277,7 +279,7 @@ export function OrderPage({
             {/* Download order, whatever its status (a cancelled order's document says it was cancelled): its document,
                 which opens the print (save as PDF) by itself */}
             <Link
-              href={`${kind === "sale" ? `/transaction/order/sale/${id}` : `/transaction/order/${id}`}/view?download=1`}
+              href={kind === "sale" ? `/order/sale/${id}/document?download=1` : `/transaction/order/${id}/view?download=1`}
               aria-label={t("downloadOrder")}
               title={t("downloadOrder")}
               className={cn(action, iconOnPhone, "border border-chestnut/40 hover:bg-chestnut/[0.06]")}
@@ -378,12 +380,12 @@ export function OrderPage({
               ]}
               locale={locale}
               last
-              // a sale order: Original, beside Ordered: the order as first placed (its edits undone), which prints by
-              // itself
+              // a sale order: Original, beside Ordered: the order as first placed (its edits undone), to see (its Download
+              // prints it)
               action={
                 kind === "sale" ? (
                   <Link
-                    href={`/transaction/order/sale/${id}/view?original=1&download=1`}
+                    href={`/order/sale/${id}/document?original=1`}
                     title={t("downloadOriginal")}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-chestnut/40 px-2.5 py-1 text-xs font-semibold hover:bg-chestnut/[0.06]"
                   >

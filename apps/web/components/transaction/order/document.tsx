@@ -57,6 +57,7 @@ export function OrderDocument({
   shareKey,
   download = false,
   original = false,
+  backTo,
 }: {
   kind: OrderKind;
   id: string;
@@ -65,6 +66,8 @@ export function OrderDocument({
   download?: boolean;
   // a sale order as first placed (its edits undone): History's Download on Ordered
   original?: boolean;
+  // where Back goes (the order's page, from its voucher); else the order's own page under transactions
+  backTo?: string;
 }) {
   const t = useTranslations("orders.doc");
   const to = useTranslations("orders");
@@ -136,7 +139,7 @@ export function OrderDocument({
           <span className="hidden sm:block" />
         ) : (
           <Link
-            href={orderPath(kind, id)}
+            href={backTo ?? orderPath(kind, id)}
             className="flex min-h-11 items-center gap-1.5 text-sm font-medium"
           >
             <ArrowLeft className="size-4" aria-hidden /> {t("back")}
@@ -151,7 +154,8 @@ export function OrderDocument({
               onClick={() =>
                 window.open(
                   orderWhatsAppLink(d, link.key!, (v) =>
-                    t(kind === "sale" ? (o.totalAmount === null ? "whatsAppMessageSaleItems" : "whatsAppMessageSale") : "whatsAppMessage", v),
+                    // (a sale order's: no amount, only its number)
+                    t(kind === "sale" ? "whatsAppMessageSaleItems" : "whatsAppMessage", v),
                   ),
                   "_blank",
                   "noopener",
@@ -370,9 +374,10 @@ export function OrderDocument({
         </div>
       </article>
 
-      {/* our own copy of a sale order: the prices entered (they're not on the document) are kept, and fill in when it's
-          sold. Its own ivory card under the document; not printed, and not on the customer's copy */}
-      {sale && !shared && (
+      {/* our own copy of a sale order under transactions: the prices entered (they're not on the document) are kept, and
+          fill in when it's sold. Its own ivory card under the document; not printed, not on the customer's copy, and
+          not on the order's page document (opened with a way back there) */}
+      {sale && !shared && !backTo && (
         <div className="no-print on-ivory mt-3 rounded-control bg-ivory p-3 sm:px-5">
           <Hint className="text-xs">{to("pricesSaved")}</Hint>
         </div>
