@@ -53,6 +53,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     adding,
     startAdd,
     startEdit,
+    removeAdded,
     brandNeeded,
     isNew,
   } = useSaleOrder();
@@ -64,7 +65,8 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     brand: isNewBrand(row.groupKey) || !!row.groupKey?.startsWith(DRAFT),
     pack: isNew(i),
   };
-  // the one added on the row, in its dropdown: a pen on its line, its name popup again to change it
+  // the one added on the row, in its dropdown: a pen on its line, its name popup again to change it, and a bin beside
+  // it that takes it off the row (its + comes back)
   const withEdit = <O extends { id: string | null; name: string }>(
     list: O[],
     level: "category" | "sub" | "brand" | "pack",
@@ -73,7 +75,13 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     added[level]
       ? list.map((o) =>
           o.id === id
-            ? { ...o, onEdit: () => startEdit(row.key, level), editLabel: t("rows.edit") }
+            ? {
+                ...o,
+                onEdit: () => startEdit(row.key, level),
+                editLabel: t("rows.edit"),
+                onDelete: () => removeAdded(row.key, level),
+                deleteLabel: t("rows.deleteAdded"),
+              }
             : o,
         )
       : list;
@@ -122,7 +130,10 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
 
   return (
     // (data-row: Go back scrolls to it; scroll-mt keeps its top clear of the header)
-    <div data-row={row.key} className="flex scroll-mt-28 flex-col gap-3 rounded-control p-3 shadow-[0_0_5px_0] shadow-chestnut/25">
+    <div
+      data-row={row.key}
+      className="flex scroll-mt-28 flex-col gap-3 rounded-control p-3 shadow-[0_0_5px_0] shadow-chestnut/25"
+    >
       {/* a row already on the order (Edit): its picks as plain text, fixed; a new row: the picks, each under the last
           once that one is picked */}
       {row.fixed ? (
@@ -138,11 +149,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
               label={t("category")}
               current={catalog.categoryName(row.categoryId) || t("rows.pick")}
               options={withEdit(
-                withPicked(
-                  left.categories,
-                  row.categoryId,
-                  catalog.categoryName(row.categoryId),
-                ),
+                withPicked(left.categories, row.categoryId, catalog.categoryName(row.categoryId)),
                 "category",
                 row.categoryId,
               )}

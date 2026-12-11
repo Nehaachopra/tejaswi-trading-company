@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -46,8 +46,19 @@ export function PickMenu<T extends string | null>({
   currentHint?: string;
   // `sub` is a second line under the name, `hint` sits on the right
   // a disabled one shows muted and can't be picked
-  // (`onEdit`: a pen on that line, as for one added on a purchase order's row)
-  options: { id: T; name: string; sub?: string; hint?: string; disabled?: boolean; onEdit?: () => void; editLabel?: string }[];
+  // (`onEdit`: a pen on that line, as for one added on a purchase order's row; `onDelete`: a bin beside it, to take
+  // that one away)
+  options: {
+    id: T;
+    name: string;
+    sub?: string;
+    hint?: string;
+    disabled?: boolean;
+    onEdit?: () => void;
+    editLabel?: string;
+    onDelete?: () => void;
+    deleteLabel?: string;
+  }[];
   picked: T;
   onPick: (id: T) => void;
   disabled?: boolean;
@@ -175,36 +186,39 @@ export function PickMenu<T extends string | null>({
               around it and a small gap between */}
           {shown.slice(0, 100).map((option) =>
             option.onEdit ? (
-              // one with a pen: the choice, and the pen on its right
-              <div key={option.id ?? "none"} className="flex items-center gap-1 [&+&]:mt-1 [*+&]:mt-1">
+              // one with a pen: the choice, and the pen (and the bin) on its right
+              <div
+                key={option.id ?? "none"}
+                className="flex items-center gap-1 [&+&]:mt-1 [*+&]:mt-1"
+              >
                 <div className="min-w-0 flex-1">
-                <MenuItem
-                  selected={picked === option.id}
-                  disabled={option.disabled}
-                  className="py-2.5 [&+&]:mt-1"
-                  onClick={() => {
-                    onPick(option.id);
-                    setSearch("");
-                    close();
-                  }}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{option.name}</span>
-                    {option.sub && (
-                      <span className="tabular block text-xs opacity-70">{option.sub}</span>
-                    )}
-                  </span>
-                  {option.hint && (
-                    <span
-                      className={cn(
-                        "tabular shrink-0",
-                        moneyHints ? "font-heading text-lg font-bold" : "text-xs opacity-70",
+                  <MenuItem
+                    selected={picked === option.id}
+                    disabled={option.disabled}
+                    className="py-2.5 [&+&]:mt-1"
+                    onClick={() => {
+                      onPick(option.id);
+                      setSearch("");
+                      close();
+                    }}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{option.name}</span>
+                      {option.sub && (
+                        <span className="tabular block text-xs opacity-70">{option.sub}</span>
                       )}
-                    >
-                      {option.hint}
                     </span>
-                  )}
-                </MenuItem>
+                    {option.hint && (
+                      <span
+                        className={cn(
+                          "tabular shrink-0",
+                          moneyHints ? "font-heading text-lg font-bold" : "text-xs opacity-70",
+                        )}
+                      >
+                        {option.hint}
+                      </span>
+                    )}
+                  </MenuItem>
                 </div>
                 <button
                   type="button"
@@ -219,36 +233,51 @@ export function PickMenu<T extends string | null>({
                 >
                   <Pencil className="size-4" aria-hidden />
                 </button>
+                {option.onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      close();
+                      option.onDelete!();
+                    }}
+                    aria-label={option.deleteLabel}
+                    title={option.deleteLabel}
+                    className={cn(ICON_BUTTON, "size-10 shrink-0 text-danger")}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </button>
+                )}
               </div>
             ) : (
-            <MenuItem
-              key={option.id ?? "none"}
-              selected={picked === option.id}
-              disabled={option.disabled}
-              className="py-2.5 [&+&]:mt-1"
-              onClick={() => {
-                onPick(option.id);
-                setSearch("");
-                close();
-              }}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{option.name}</span>
-                {option.sub && (
-                  <span className="tabular block text-xs opacity-70">{option.sub}</span>
-                )}
-              </span>
-              {option.hint && (
-                <span
-                  className={cn(
-                    "tabular shrink-0",
-                    moneyHints ? "font-heading text-lg font-bold" : "text-xs opacity-70",
+              <MenuItem
+                key={option.id ?? "none"}
+                selected={picked === option.id}
+                disabled={option.disabled}
+                className="py-2.5 [&+&]:mt-1"
+                onClick={() => {
+                  onPick(option.id);
+                  setSearch("");
+                  close();
+                }}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{option.name}</span>
+                  {option.sub && (
+                    <span className="tabular block text-xs opacity-70">{option.sub}</span>
                   )}
-                >
-                  {option.hint}
                 </span>
-              )}
-            </MenuItem>
+                {option.hint && (
+                  <span
+                    className={cn(
+                      "tabular shrink-0",
+                      moneyHints ? "font-heading text-lg font-bold" : "text-xs opacity-70",
+                    )}
+                  >
+                    {option.hint}
+                  </span>
+                )}
+              </MenuItem>
             ),
           )}
           {shown.length === 0 && !onTyped && <p className="px-3 py-3 text-sm">{noMatch ?? "—"}</p>}

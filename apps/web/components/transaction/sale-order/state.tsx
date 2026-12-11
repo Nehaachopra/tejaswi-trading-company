@@ -176,7 +176,8 @@ export function useSaleOrderState({
   // order, moves them while it's open). The rows keep what they had when opened until Save, which asks about each
   // row that moved meanwhile
   const liveLines = edit?.lines;
-  const liveLine = (r: OrderRow) => (r.fixed ? liveLines?.find((x) => x.id === r.fixed!.lineId) : undefined);
+  const liveLine = (r: OrderRow) =>
+    r.fixed ? liveLines?.find((x) => x.id === r.fixed!.lineId) : undefined;
   // who it's for: the phone, the name, and one of ours used (Use them) when the phone is theirs
   const [phone, setPhoneRaw] = useState("");
   const [name, setName] = useState("");
@@ -305,9 +306,10 @@ export function useSaleOrderState({
     const free = (pick: RowPick) => !keysOf(pick).some((k) => blocked.has(k));
     const packs = (pick: RowPick) =>
       catalog.packs(pick).filter((p) => free({ ...pick, pack: p.id }));
-    // (none when the sub-category has one brand: Any brand would only be that brand)
+    // (none when the sub-category has one brand: Any brand would only be that brand. Only brands already made count:
+    // one added on a purchase order's row isn't in Any brand until the order is saved)
     const anyOpen = (sub: string | null) =>
-      catalog.brands(sub).length > 1 &&
+      catalog.brands(sub).filter((b) => !b.id.startsWith(DRAFT)).length > 1 &&
       packs({ categoryId: null, subCategoryId: sub, groupKey: null, pack: null }).length > 0;
     const brands = (sub: string | null) =>
       catalog
@@ -525,6 +527,31 @@ export function useSaleOrderState({
           : r,
       ),
     );
+    // (an Any brand row of the same size: asked, as a pick is)
+    askOverlap(a.key, {
+      categoryId: d.categoryId,
+      subCategoryId: d.subCategoryId,
+      groupKey: brand?.key ?? `${DRAFT}${d.subCategoryId}|${d.brand}|${d.name ?? ""}`,
+      pack: packKey(d),
+    });
+  }
+  // the bin beside the pen on one added on the row (category, sub-category, brand or pack size): taken off the row with
+  // everything under it (and the price and quantity), so its + comes back; a product kept on the order for it goes
+  // once no row uses it
+  function removeAdded(key: string, level: "category" | "sub" | "brand" | "pack") {
+    const clear =
+      level === "category"
+        ? { categoryId: null, subCategoryId: null, groupKey: null, pack: null }
+        : level === "sub"
+          ? { subCategoryId: null, groupKey: null, pack: null }
+          : level === "brand"
+            ? { groupKey: null, pack: null }
+            : { pack: null };
+    setRows((all) =>
+      all.map((r) =>
+        r.key === key ? { ...r, ...clear, priceGst: "", priceTyped: false, quantity: "" } : r,
+      ),
+    );
   }
   const rowOk = (i: number) => !Object.values(problems[i]!).some(Boolean);
 
@@ -571,7 +598,13 @@ export function useSaleOrderState({
     setRows((all) => all.map((x) => (x.key === key ? next : x)));
     // a pack size just picked that another row of the sub-category has too, with Any brand on one of them: asked
     // whether to add it (two brands picked are never asked)
-    if (next.pack && (next.pack !== r.pack || next.groupKey !== r.groupKey)) {
+    if (next.pack && (next.pack !== r.pack || next.groupKey !== r.groupKey)) askOverlap(key, next);
+  }
+  // a pack size just set on a row (picked, or added on a purchase order's row) that another row of the sub-category
+  // has too, with Any brand on one of them: asked whether to add it (two brands picked are never asked)
+  function askOverlap(key: string, next: RowPick) {
+    if (!next.pack) return;
+    {
       const others = rows
         .map((o, j) => ({ o, j }))
         .filter(
@@ -579,7 +612,7 @@ export function useSaleOrderState({
             o.key !== key &&
             o.subCategoryId === next.subCategoryId &&
             o.pack === next.pack &&
-            (anyBrand(o) || anyBrand(next)),
+            (anyBrand(o) || next.groupKey === null),
         );
       if (others.length > 0)
         setAskingOverlap({
@@ -861,7 +894,10 @@ export function useSaleOrderState({
         all.map((r) => {
           const l = liveLine(r);
           if (!r.fixed || !l) return r;
-          return { ...r, fixed: { ...r.fixed, gone: Math.max(0, l.moved - r.fixed.moved), held: l.held ?? 0 } };
+          return {
+            ...r,
+            fixed: { ...r.fixed, gone: Math.max(0, l.moved - r.fixed.moved), held: l.held ?? 0 },
+          };
         }),
       );
     askChanges(list, () => setRecheck((n) => ({ n: n.n + 1, go })));
@@ -881,7 +917,13 @@ export function useSaleOrderState({
   // to; free stock that went (a sale order's; only when a row now wants more than is free; not for a row that went out,
   // asked about already); and the price with GST (a row with a price: a sale order's selling price, a purchase order's
   // last purchase price)
-  type Change = { key: string; kind: "dispatch" | "stock" | "price"; was: number; now: number; yours: number };
+  type Change = {
+    key: string;
+    kind: "dispatch" | "stock" | "price";
+    was: number;
+    now: number;
+    yours: number;
+  };
   function changesNow(): Change[] {
     const now = rows.flatMap((r) => {
       const out: Change[] = [];
@@ -890,7 +932,8 @@ export function useSaleOrderState({
       if (r.fixed && l) {
         const gone = Math.max(0, l.moved - r.fixed.moved - r.fixed.gone);
         const was = r.fixed.left - r.fixed.gone;
-        if (gone > 0) out.push({ key: r.key, kind: "dispatch", was, now: Math.max(0, was - gone), yours: qty });
+        if (gone > 0)
+          out.push({ key: r.key, kind: "dispatch", was, now: Math.max(0, was - gone), yours: qty });
       }
       return out;
     });
@@ -905,7 +948,14 @@ export function useSaleOrderState({
         out.push({ key: r.key, kind: "stock", was: a.free, now: b.free, yours: qty });
       const yours = parseAmount(r.priceGst) ?? 0;
       // (a price changed on the products page, now different from the price entered)
-      if (!anyBrand(r) && yours > 0 && a.low !== null && b.low !== null && a.low !== b.low && yours !== b.low)
+      if (
+        !anyBrand(r) &&
+        yours > 0 &&
+        a.low !== null &&
+        b.low !== null &&
+        a.low !== b.low &&
+        yours !== b.low
+      )
         out.push({ key: r.key, kind: "price", was: a.low, now: b.low, yours });
       return out;
     });
@@ -918,7 +968,9 @@ export function useSaleOrderState({
       const r = rows.find((x) => x.key === c.key);
       if (!r || found.some((x) => x.key === c.key && x.kind === c.kind)) return false;
       if (c.kind === "dispatch") return true;
-      return c.kind === "stock" ? (Number(r.quantity) || 0) > c.now : (parseAmount(r.priceGst) ?? 0) === c.yours;
+      return c.kind === "stock"
+        ? (Number(r.quantity) || 0) > c.now
+        : (parseAmount(r.priceGst) ?? 0) === c.yours;
     });
     setLeftover([]);
     return [...found, ...left];
@@ -926,10 +978,16 @@ export function useSaleOrderState({
   const [leftover, setLeftover] = useState<Change[]>([]);
   // one popup per change, one after another: Continue keeps what was typed and goes on; Change stops there, the row open
   // alone (scrolled to) with the figures as they are now
-  const [askingChange, setAskingChange] = useState<(Change & { rest: Change[]; then: () => void }) | null>(null);
+  const [askingChange, setAskingChange] = useState<
+    (Change & { rest: Change[]; then: () => void }) | null
+  >(null);
   function askChanges(list: Change[], done: () => void) {
     if (list.length === 0) return done();
-    setAskingChange({ ...list[0]!, rest: list.slice(1), then: () => askChanges(list.slice(1), done) });
+    setAskingChange({
+      ...list[0]!,
+      rest: list.slice(1),
+      then: () => askChanges(list.slice(1), done),
+    });
   }
   function answerChange(cont: boolean) {
     const a = askingChange;
@@ -1150,6 +1208,7 @@ export function useSaleOrderState({
     startAdd,
     addPicked,
     startEdit,
+    removeAdded,
     renameAdded,
     draftOf,
     changeDraftPack,

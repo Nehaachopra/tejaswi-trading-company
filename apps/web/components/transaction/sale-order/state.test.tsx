@@ -6,7 +6,12 @@ import type { ProductGroup } from "../../product/products/product-tile";
 // ---- the outside world the form reads, faked: the products (changed by a test to act as a live update), routing,
 // words (the key itself), the leave guard, phone matches, cancelling, card moves
 
-const data = { products: [] as ProductGroup[], updateSaleOrder: vi.fn(async (input: unknown) => void input) };
+const data = {
+  products: [] as ProductGroup[],
+  // what a pack last came in at (a purchase order's Current price)
+  lastPrices: [] as { productId: string; priceAfterGst: number }[],
+  updateSaleOrder: vi.fn(async (input: unknown) => void input),
+};
 
 vi.mock("~/providers/purchase-order", () => ({
   usePurchaseOrderData: () => ({
@@ -14,7 +19,7 @@ vi.mock("~/providers/purchase-order", () => ({
     loading: false,
     loadFailed: false,
     retryLoad: () => {},
-    lastPrices: [],
+    lastPrices: data.lastPrices,
     saveOrder: vi.fn(),
     saveSaleOrder: vi.fn(),
     updateOrder: vi.fn(),
@@ -120,6 +125,7 @@ const addRow = (f: Form) => act(() => s(f).addRow());
 
 beforeEach(() => {
   data.products = catalogue();
+  data.lastPrices = [];
   data.updateSaleOrder.mockClear();
 });
 
@@ -408,5 +414,105 @@ describe("editing an order: nothing moves until Save", () => {
     live(0, 1200);
     act(() => void st(hook).save());
     expect(st(hook).changeRow).toMatchObject({ kind: "stock", was: 70, now: 30, yours: 50 });
+  });
+});
+
+describe("purchase orders", () => {
+  function poForm() {
+    const hook = renderHook(() => useSaleOrderState({ onDiscard: () => {}, kind: "purchase" }));
+    hook.rerender();
+    return hook;
+  }
+  // a product added on a row (kept on the order until it's saved)
+  const draft = (sub: string, brand: string, size: number) => ({
+    categoryId: "rice",
+    categoryName: "rice",
+    subCategoryId: sub,
+    subCategoryName: sub,
+    brand,
+    name: null,
+    packSizeCode: "KGS" as const,
+    packSize: size,
+    packCount: 1,
+    gstPercent: 5,
+  });
+  function addPack(f: Form, i: number, d: ReturnType<typeof draft>) {
+    act(() => s(f).startAdd(rowKey(f, i), "pack"));
+    act(() => s(f).keepDraft(d));
+  }
+
+  it("a brand added on the order doesn't bring Any brand to a one-brand sub-category", () => {
+    const f = poForm();
+    // (row 1 ends up on the new brand's 10 kg, so Kohinoor's 5 kg is still free for Any brand)
+    fill(f, 0, { sub: "basmati", brand: "kh", pack: "5|KGS|1" });
+    addPack(f, 0, draft("basmati", "daawat", 10));
+    act(() => s(f).setQuantity(rowKey(f, 0), "2"));
+    addRow(f);
+    expect(s(f).choicesFor(1).anyOpen("basmati")).toBe(false);
+  });
+
+  it("a pack size added beside an Any brand row of that size asks first; No, remove takes the row and the new product", () => {
+    const f = poForm();
+    fill(f, 0, { sub: "sona", brand: null, pack: K25, qty: "5" });
+    addRow(f);
+    act(() => s(f).pick(rowKey(f, 1), { categoryId: "rice" }));
+    act(() => s(f).pick(rowKey(f, 1), { subCategoryId: "sona" }));
+    addPack(f, 1, draft("sona", "tilda", 25));
+    expect(s(f).askingOverlap?.rows[0]).toMatchObject({ brand: "", quantity: 5 });
+    act(() => s(f).answerOverlap(false));
+    expect(s(f).rows[1]!.categoryId).toBeNull();
+    // (the product added there is gone: Tilda isn't offered any more)
+    expect(s(f).choicesFor(1).brands("sona").map((b) => b.name)).not.toContain("Tilda");
+  });
+
+  it("the bin on an added category takes it off the row, so its + comes back", () => {
+    const f = poForm();
+    act(() => s(f).startAdd(rowKey(f, 0), "category"));
+    act(() => s(f).addPicked({ categoryId: "new:pulses" }));
+    expect(s(f).rows[0]!.categoryId).toBe("new:pulses");
+    act(() => s(f).removeAdded(rowKey(f, 0), "category"));
+    expect(s(f).rows[0]).toMatchObject({ categoryId: null, subCategoryId: null, groupKey: null, pack: null });
+  });
+
+  it("the bin on an added pack size clears it and what's under it; the brand stays", () => {
+    const f = poForm();
+    fill(f, 0, { sub: "sona", brand: "dw", pack: K10, qty: "4" });
+    addPack(f, 0, draft("sona", "daawat", 50));
+    expect(s(f).rows[0]!.pack).toBe("50|KGS|1");
+    act(() => s(f).removeAdded(rowKey(f, 0), "pack"));
+    expect(s(f).rows[0]).toMatchObject({ groupKey: "dw", pack: null, quantity: "" });
+  });
+
+  it("never asks about stock: not more than in stock, not stock changed", () => {
+    const f = poForm();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "500" });
+    data.products = catalogue(0);
+    f.rerender();
+    act(() => s(f).next());
+    expect(s(f).changeRow).toBeNull();
+    expect(s(f).askingRows).toHaveLength(0);
+  });
+
+  it("a last purchase price that moved is asked only for a row with a price typed", () => {
+    data.lastPrices = [{ productId: "p1", priceAfterGst: 1000 }];
+    const f = poForm();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "5" });
+    // (no price typed: Current moves after Next, nothing asked)
+    data.lastPrices = [{ productId: "p1", priceAfterGst: 1050 }];
+    f.rerender();
+    act(() => s(f).next());
+    expect(s(f).changeRow).toBeNull();
+    expect(s(f).currents[0]).toMatchObject({ low: 1050 });
+  });
+
+  it("...and asked when a price was typed", () => {
+    data.lastPrices = [{ productId: "p1", priceAfterGst: 1000 }];
+    const f = poForm();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "5" });
+    act(() => s(f).setPrice(rowKey(f, 0), "990"));
+    data.lastPrices = [{ productId: "p1", priceAfterGst: 1050 }];
+    f.rerender();
+    act(() => s(f).next());
+    expect(s(f).changeRow).toMatchObject({ kind: "price", was: 1000, now: 1050, yours: 990 });
   });
 });

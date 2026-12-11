@@ -3586,6 +3586,7 @@
       "quantityMissing": "Please enter the quantity.",
       "fill": "Please fill in the highlighted fields.",
       "edit": "Edit",
+      "deleteAdded": "Delete",
       "save": "Save",
       "brandFirst": "Please select the brand.",
       "new": "New",
