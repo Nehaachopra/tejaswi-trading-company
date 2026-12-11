@@ -18,7 +18,7 @@ import { useState } from "react";
 
 import { DateRangeFilter, type Range, rangeDays } from "~/components/ui/date-range-filter";
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
-import { PAGE } from "~/components/ui/page-styles";
+import { ICON_SPOT, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { dateThenDay, titleCase } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
@@ -164,7 +164,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
               <li
                 key={o.id}
                 className={cn(
-                  "on-ivory relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut",
+                  "on-ivory group relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut",
                   o.status === "cancelled" && "opacity-65",
                   // a pending order: the summary ticket's zigzag along its bottom
                   o.status === "pending" && "ticket-bottom",
@@ -241,7 +241,10 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                         {t(kind === "sale" ? "page.recordDispatch" : "page.recordArrival")}
                       </Link>
                     )}
-                    <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+                    {/* an icon spot: it fills when the tile is hovered */}
+                    <span className={`${ICON_SPOT} size-9`}>
+                      <ChevronRight className="size-5" aria-hidden />
+                    </span>
                   </span>
                 </span>
               </li>

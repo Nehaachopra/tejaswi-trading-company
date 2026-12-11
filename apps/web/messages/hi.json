@@ -3484,6 +3484,7 @@
       "by": "{name} ने",
       "expected": "अपेक्षित {day}",
       "editOrder": "पट्टी बदलें",
+      "downloadOrder": "पट्टी डाउनलोड करें",
       "recordDispatch": "डिस्पैच दर्ज करें",
       "recordArrival": "माल आया दर्ज करें",
       "cancelOrder": "पट्टी रद्द करें",

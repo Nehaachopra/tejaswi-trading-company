@@ -3485,6 +3485,7 @@
       "by": "by {name}",
       "expected": "Expected {day}",
       "editOrder": "Edit order",
+      "downloadOrder": "Download order",
       "recordDispatch": "Record dispatch",
       "recordArrival": "Record arrival",
       "cancelOrder": "Cancel order",

@@ -3,6 +3,7 @@
 import { ArrowLeft, CircleAlert, Download, Flag, Mail, Phone } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 
 import { Hint } from "~/components/ui/hint";
 import { Spinner } from "~/components/ui/icons/spinner";
@@ -54,16 +55,28 @@ export function OrderDocument({
   kind,
   id,
   shareKey,
+  download = false,
 }: {
   kind: OrderKind;
   id: string;
   shareKey?: string;
+  // opened from the order page's Download order: the print (save as PDF) opens by itself once it has loaded
+  download?: boolean;
 }) {
   const t = useTranslations("orders.doc");
   const to = useTranslations("orders");
   const shared = shareKey !== undefined;
   const read = useOrderDoc(kind, id, shareKey);
   const link = useOrderShareKey(kind, id, !shared);
+  // (once only)
+  const printed = useRef(false);
+  const loaded = !!read.doc;
+  useEffect(() => {
+    if (!download || !loaded || printed.current) return;
+    printed.current = true;
+    const timer = setTimeout(() => window.print(), 300);
+    return () => clearTimeout(timer);
+  }, [download, loaded]);
 
   if (read.loading)
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Ban, Calendar, Check, CircleAlert, Hash, MapPin, Pencil, Phone, Truck } from "lucide-react";
+import { ArrowLeft, Ban, Calendar, Check, CircleAlert, Download, Hash, MapPin, Pencil, Phone, Truck } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -212,8 +212,9 @@ export function OrderPage({
                               </span>
           </div>
           
+          <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
           {o.status === "pending" && (
-            <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+            <>
               {/* Record dispatch (a sale order) or arrival (a purchase order): the main action, filled; its page comes next */}
               <Link
                 href={`/transaction/${kind === "sale" ? "sale" : "purchase"}?order=${id}`}
@@ -257,8 +258,19 @@ export function OrderPage({
                   </button>
                 </>
               )}
-            </span>
+            </>
           )}
+            {/* Download order, whatever its status: its document, which opens the print (save as PDF) by itself */}
+            <Link
+              href={`${kind === "sale" ? `/transaction/order/sale/${id}` : `/transaction/order/${id}`}/view?download=1`}
+              aria-label={t("downloadOrder")}
+              title={t("downloadOrder")}
+              className={cn(action, iconOnPhone, "border border-chestnut/40 hover:bg-chestnut/[0.06]")}
+            >
+              <Download className="size-4 shrink-0" aria-hidden />
+              <span className="max-sm:sr-only">{t("downloadOrder")}</span>
+            </Link>
+          </span>
         </div>
       </section>
 
