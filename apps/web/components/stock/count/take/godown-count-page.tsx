@@ -11,7 +11,7 @@ import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { PageHead } from "~/components/ui/page-head";
-import { PAGE } from "~/components/ui/page-styles";
+import { MAIN_ON_IVORY, PAGE, QUIET_ON_IVORY } from "~/components/ui/page-styles";
 import { toast } from "~/components/ui/toast";
 import { packLabel, titleCase } from "~/lib/format";
 import {
@@ -28,15 +28,15 @@ import { ResolveSheet } from "../resolve-sheet";
 
 import { AddCountProducts } from "./add-count-products";
 import { countError } from "./count-error";
+import { CountInsights } from "./count-insights";
 import { CountPackCard, groupLines } from "./count-pack-card";
 import { GODOWN_TAG } from "../../godowns/godown-shell";
 
 import { CountStatus, useIsPaused } from "./take-godown";
 
 // /stock/count/take/[godownId]: one godown or office counted on its own page, laid out as /stock/<godown>: back to
-// today's godowns, an ivory card with the name, its tags and its status, the list bar (category, sub-category
-// and the search), then its products with Counted on an ivory card, the dashed + Product card after them,
-// and Submit. No insights, no quantity (the count is blind). Counts save as typed (the first one begins the godown), so leaving keeps them; a
+// today's godowns, an ivory card with the name, its tags, its status, the pie of pack sizes counted, and Submit, + Product and Reset count; the list bar (category, sub-category
+// and the search), then its products with Counted on an ivory card. No quantity (the count is blind). Counts save as typed (the first one begins the godown), so leaving keeps them; a
 // submitted godown turns into the day page's card for it: App, Counted, Difference, and Resolve on each mismatch
 export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdmin: boolean }) {
   const t = useTranslations("stock.count.take");
@@ -48,8 +48,17 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
   const submittedNow = godown?.status === "submitted";
   const { compared, loadFailed: comparedFailed } = useSubmittedGodown(godownId, submittedNow);
   const [resolving, setResolving] = useState<CountLine | null>(null);
-  const { saveCount, submit, submitting, removeProduct, removing, cancelGodown, cancellingGodown, resumeGodown, resuming } =
-    useCountActions();
+  const {
+    saveCount,
+    submit,
+    submitting,
+    removeProduct,
+    removing,
+    cancelGodown,
+    cancellingGodown,
+    resumeGodown,
+    resuming,
+  } = useCountActions();
   const router = useRouter();
   // (Resolve shows for an admin, logged in to the app or to the count)
   const { counter } = useCountLogin();
@@ -183,10 +192,17 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
       });
   }, [groups, category, subCategory, typed]);
 
+  // how many pack sizes the list shows now (after the filters and search), the list bar's figure (worded Items, as a godown page's)
+  const shownPacks = shown.reduce((n, g) => n + g.packs.length, 0);
+
   const empty = lines.filter((l) => (values[l.productId] ?? "") === "").length;
   // Submit: every pack size counted, then asks first (counts can't change after). Some left: the filters and search
   // are cleared, so every one still empty shows, marked red
-  function askSubmit() {
+  // which Submit was tapped last (the head's or the one under the list): what's wrong shows under that one only;
+  // under the list's until one is tapped
+  const [submitFrom, setSubmitFrom] = useState<"head" | "foot">("foot");
+  function askSubmit(from: "head" | "foot") {
+    setSubmitFrom(from);
     setAttempt((n) => n + 1);
     setError(null);
     if (empty === 0) setConfirming(true);
@@ -268,26 +284,69 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
           )
         ) : (
           <>
-            {/* the name, Godown or Office before it, its Main tag, its count status, then how many pack sizes are counted */}
+            {/* the name, Godown or Office before it, its Main tag, its count status, then a pie of pack sizes counted and not counted;
+                Submit, + Product and Reset count on the right */}
             <PageHead
               kind={tags?.type && (tags.type === "office" ? tg("office") : tg("godown"))}
               name={godown.godownName}
               tags={tags?.isMain && <span className={GODOWN_TAG}>{tg("main")}</span>}
               status={
                 godown.status !== "not_started" && (
-                  <CountStatus status={godown.status} mismatched={false} lockedUntil={godown.lockedUntil} />
+                  <CountStatus
+                    status={godown.status}
+                    mismatched={false}
+                    lockedUntil={godown.lockedUntil}
+                  />
                 )
               }
-              progress={{
-                label: t("statusCounted"),
-                text: t("packsProgress", { counted: lines.length - empty, total: lines.length }),
-                done: lines.length - empty,
-                total: lines.length,
-              }}
+              insights={
+                <CountInsights
+                  counted={lines.length - empty}
+                  total={lines.length}
+                  emptyText={t("packsProgress", { counted: lines.length - empty, total: lines.length })}
+                />
+              }
+              actions={
+                <>
+                  {/* Submit, the main action (chestnut, as + Add godown on the Stock page), then + Product and Reset count */}
+                  <button
+                    type="button"
+                    onClick={() => askSubmit("head")}
+                    disabled={submitting}
+                    aria-busy={submitting}
+                    className={MAIN_ON_IVORY}
+                  >
+                    {submitting ? <Spinner /> : t("submit")}
+                  </button>
+                  <button type="button" onClick={() => setAdding(true)} className={QUIET_ON_IVORY}>
+                    <Plus className="size-5" aria-hidden /> {t("product")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCancelling(true)}
+                    disabled={!begun}
+                    className={QUIET_ON_IVORY}
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t("cancelGodown")}
+                  </button>
+                  {/* the one line saying what's wrong, under the buttons, when this Submit was tapped last */}
+                  {submitFrom === "head" && ((attempt > 0 && empty > 0) || error) ? (
+                    <div className="w-full sm:text-right">
+                      {attempt > 0 && empty > 0 && (
+                        <FieldMessage className="mt-0">{t("errors.countAll", { n: empty })}</FieldMessage>
+                      )}
+                      {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+                    </div>
+                  ) : null}
+                </>
+              }
             />
 
-            {/* the category, its sub-category and the search, as /stock/<godown>'s (no figures) */}
+            {/* how many pack sizes are listed (as Items), then the category, its sub-category and the search, as /stock/<godown>'s */}
             <ListBar
+              count={shownPacks}
+              countLabel={tg("itemsLabel")}
               filters={
                 <>
                   <FilterPick
@@ -316,8 +375,8 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
             />
 
             {/* the product cards on one ivory card, as /stock/<godown>'s */}
-            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-4">
-            {/* its products, the dashed + Product card, then Submit */}
+            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control sm:grid-cols-3 lg:grid-cols-5">
+              {/* its products */}
               {shown.length === 0 && (
                 <li className="col-span-full py-4 text-center text-sm text-chestnut/70">
                   {groups.length === 0 ? t("nothingListed") : tg("noMatch")}
@@ -325,6 +384,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
               )}
               {shown.map((g) => (
                 <CountPackCard
+                  place={`${tags?.type === "office" ? tg("office") : tg("godown")} ${godown.godownName}`}
                   key={g.key}
                   group={g}
                   values={values}
@@ -335,52 +395,32 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
                 />
               ))}
 
-              {/* + Product: the dashed card after the last product, as a sale's new product card */}
-              <li className="flex min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setAdding(true)}
-                  className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-2 rounded-control border border-dashed border-chestnut/40 p-3.5 text-sm font-semibold transition-colors hover:bg-chestnut/[0.04]"
-                >
-                  <Plus className="size-6" aria-hidden />
-                  {t("product")}
-                </button>
-              </li>
-
-              {/* Reset count (always there; dimmed till a first count is typed) and Submit, across the card (side by side
-                  from tablet up), then the one line saying what's wrong */}
-              <li className="col-span-full flex flex-col items-end gap-2 pt-1">
-                <div className="flex w-full flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => setCancelling(true)}
-                    disabled={!begun}
-                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut px-5 text-sm font-semibold disabled:opacity-40 sm:flex-1"
-                  >
-                    <RotateCcw className="size-4" aria-hidden />
-                    {t("cancelGodown")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={askSubmit}
-                    disabled={submitting}
-                    className="flex min-h-11 w-full items-center justify-center rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:flex-1"
-                  >
-                    {submitting ? <Spinner /> : t("submit")}
-                  </button>
-                </div>
-                {attempt > 0 && empty > 0 && (
-                  <FieldMessage className="mt-0">{t("errors.countAll", { n: empty })}</FieldMessage>
-                )}
-                {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
-                <AddCountProducts
-                  open={adding}
-                  godownId={godownId}
-                  listed={new Set(godown.lines.map((l) => l.productId))}
-                  onClose={() => setAdding(false)}
-                />
-              </li>
+              {/* + Product's popup */}
+              <AddCountProducts
+                open={adding}
+                godownId={godownId}
+                listed={new Set(godown.lines.map((l) => l.productId))}
+                onClose={() => setAdding(false)}
+              />
             </ul>
+
+            {/* Submit again under the last row, on its own ivory card so it and its error read clearly: a chestnut outline
+                button on the right (full width on a phone), then the one line saying what's wrong, when this Submit was tapped last */}
+            <div className="on-ivory flex flex-col items-end gap-2 rounded-control bg-ivory p-4 text-chestnut">
+              <button
+                type="button"
+                onClick={() => askSubmit("foot")}
+                disabled={submitting}
+                aria-busy={submitting}
+                className={`${QUIET_ON_IVORY} sm:min-w-40`}
+              >
+                {submitting ? <Spinner /> : t("submit")}
+              </button>
+              {submitFrom === "foot" && attempt > 0 && empty > 0 && (
+                <FieldMessage className="mt-0">{t("errors.countAll", { n: empty })}</FieldMessage>
+              )}
+              {submitFrom === "foot" && error && <FieldMessage className="mt-0">{error}</FieldMessage>}
+            </div>
           </>
         )}
       </div>
@@ -424,14 +464,18 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         onConfirm={() => void stopCounting()}
         onCancel={() => setCancelling(false)}
       />
+      {/* Submit tapped with every pack size counted: All the items in … are counted, Submit or Keep making changes */}
       <ConfirmDialog
         open={confirming}
         tone="plain"
         sideBySide
-        title={t("submitTitle", { godown: godown?.godownName ?? "" })}
-        body={<p>{t("submitBody")}</p>}
+        title={t("readyTitle", {
+          kind: tags?.type === "office" ? tg("office") : tg("godown"),
+          godown: godown?.godownName ?? "",
+        })}
+        body={<p>{t("readyBody")}</p>}
         confirmLabel={t("submit")}
-        cancelLabel={t("keep")}
+        cancelLabel={t("readyKeep")}
         busy={submitting}
         onConfirm={() => void submitGodown()}
         onCancel={() => setConfirming(false)}

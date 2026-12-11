@@ -15,12 +15,13 @@ import { toast } from "~/components/ui/toast";
 import { useCountActions, useTakeCount } from "~/providers/stock-count";
 
 import { countError } from "./count-error";
+import { CountInsights } from "./count-insights";
 import { TakeGodownCard } from "./take-godown";
 
 type Status = "not_started" | "counting" | "submitted";
 
 // /stock/count/take: counting today, full width as Stock: back to the calendar, the head (Today's count,
-// Reset count once begun, then the progress bar of godowns counted), then the count, Filter and search bar, then a tile per godown as on the Stock page, each opening its
+// Reset count once begun, then a pie of godowns counted and not counted), then the count, Filter and search bar, then a tile per godown as on the Stock page, each opening its
 // own counting page
 export function TakeCountBoard() {
   const t = useTranslations("stock.count.take");
@@ -63,11 +64,11 @@ export function TakeCountBoard() {
           </p>
         ) : (
           <>
-            {/* the head on an ivory card, as Stock's: Today's count, the progress bar (godowns counted of all) on the left,
+            {/* the head on an ivory card, as Stock's: Today's count, the insights pie (godowns counted, not counted) on the left,
                 Reset count on the right once begun and until a godown is submitted (asks first, then wipes today's count) */}
             <PageHead
               name={tc("today")}
-              progress={{ label: t("statusCounted"), text: tc("progress", { counted, total }), done: counted, total }}
+              insights={<CountInsights counted={counted} total={total} emptyText={tc("progress", { counted, total })} />}
               actions={
                 take.status === "counting" &&
                 counted === 0 && (
