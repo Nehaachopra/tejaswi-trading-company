@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, CircleAlert, CircleCheck, FileText, Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 

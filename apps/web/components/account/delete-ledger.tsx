@@ -1,10 +1,10 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useNavigate } from "~/lib/use-navigate";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { QUIET_ON_IVORY } from "~/components/ui/page-styles";
 import { Hint } from "~/components/ui/hint";
@@ -17,7 +17,8 @@ import { useLedgerDelete } from "~/providers/accounts";
 // login), why sits under the button as a hint (red once tapped)
 export function DeleteLedger({ ledgerId, name, backTo }: { ledgerId: string; name: string; backTo: string }) {
   const t = useTranslations("accounts.deleteLedger");
-  const router = useRouter();
+  // (the popup stays, busy, until the page it goes back to is on screen)
+  const router = useNavigate();
   const { deletable, remove, refreshAll } = useLedgerDelete(ledgerId);
   const [confirming, setConfirming] = useState(false);
   // tapped while it can't be deleted: the reason turns red
@@ -31,7 +32,6 @@ export function DeleteLedger({ ledgerId, name, backTo }: { ledgerId: string; nam
     try {
       await remove.mutateAsync({ id: ledgerId });
       toast.success(t("done", { name }));
-      setConfirming(false);
       router.replace(backTo);
       refreshAll();
     } catch (err) {
@@ -68,7 +68,7 @@ export function DeleteLedger({ ledgerId, name, backTo }: { ledgerId: string; nam
         body={t("body")}
         confirmLabel={t("confirm")}
         cancelLabel={t("cancel")}
-        busy={remove.isPending}
+        busy={remove.isPending || router.navigating}
         onConfirm={() => void onDelete()}
         onCancel={() => setConfirming(false)}
       />

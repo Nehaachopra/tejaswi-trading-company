@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, ClipboardCheck, ClipboardList } from "lucide-react";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
 import { PAGE } from "~/components/ui/page-styles";

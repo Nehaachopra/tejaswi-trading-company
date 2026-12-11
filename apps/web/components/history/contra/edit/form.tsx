@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -53,7 +53,8 @@ const text = (v: string | null | undefined) => (v ?? "").trim();
 // the form's own state, started from the saved one, with the edit's save in place of a new one's
 function EditEntry({ kind, saved, onDiscard }: { kind: EditableContraKind; saved: ContraForEdit; onDiscard: () => void }) {
   const te = useTranslations("history.contra.edit");
-  const router = useRouter();
+  // (Save stays busy until the next page is on screen)
+  const router = useNavigate();
   const { saveEdit, saving, saved: done } = useSaveContraEdit(kind);
   const state = useContraEntryState({
     kind,
@@ -61,7 +62,7 @@ function EditEntry({ kind, saved, onDiscard }: { kind: EditableContraKind; saved
     onDiscard,
     edit: {
       saved,
-      saving,
+      saving: saving || router.navigating,
       done,
       save: async (contra) => {
         // nothing changed: back to its page, nothing saved

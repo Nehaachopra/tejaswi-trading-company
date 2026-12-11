@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -53,13 +53,14 @@ const text = (v: string | null | undefined) => (v ?? "").trim();
 // the drawing form's own state, started from the saved one, with the edit's save in place of a new one's
 function EditEntry({ saved, onDiscard }: { saved: DrawingForEdit; onDiscard: () => void }) {
   const te = useTranslations("history.drawing.edit");
-  const router = useRouter();
+  // (Save stays busy until the next page is on screen)
+  const router = useNavigate();
   const { saveEdit, saving, saved: done } = useSaveDrawingEdit();
   const state = useDrawingEntryState({
     onDiscard,
     edit: {
       saved,
-      saving,
+      saving: saving || router.navigating,
       done,
       save: async (drawing) => {
         // goods as a key: each pack size with how many from each godown, in a fixed order

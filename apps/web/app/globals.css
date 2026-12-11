@@ -97,6 +97,13 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  /* a link whose page is on its way (AppLink): it can't be tapped again, and the spinner stands in for its icons */
+  a:has(> .link-spinner) {
+    pointer-events: none;
+  }
+  a:has(> .link-spinner) svg:not(.link-spinner) {
+    display: none;
+  }
   :focus-visible {
     outline: 2px solid var(--color-ivory);
     outline-offset: 2px;

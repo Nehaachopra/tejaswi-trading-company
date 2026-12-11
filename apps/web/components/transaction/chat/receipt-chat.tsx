@@ -1,10 +1,10 @@
 "use client";
 
 import { CalendarDays, Plus, SendHorizontal } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
+import { useNavigate } from "~/lib/use-navigate";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { MicButton } from "~/components/ui/mic-button";
 import { NumberInput } from "~/components/ui/number-input";
@@ -246,7 +246,8 @@ function MoneyChat({
     afterReceipt,
   } = useChatEntry(flow);
   const sameName = useSameNameConfirm();
-  const router = useRouter();
+  // (a chip that opens another page: disabled, its spinner in the icon's place, until that page is on screen)
+  const router = useNavigate();
   const nameOf = useLedgerName();
   const create = flow === "payment" ? createPayment : flow === "oldDue" ? addOldDue : createReceipt;
   const {
@@ -1023,9 +1024,9 @@ function MoneyChat({
             ))}
             {isAdmin && loanOf && (
               <Chips>
-                <Chip onClick={() => router.push(`/dues/old?kind=${loanOf}&back=${flow}`)}>
+                <Chip onClick={() => router.push(`/dues/old?kind=${loanOf}&back=${flow}`)} disabled={router.navigating} aria-busy={router.navigating}>
                   <span className="flex items-center gap-1.5">
-                    <Plus className="size-4" aria-hidden /> {t("oldLoan")}
+                    {router.navigating ? <Spinner /> : <Plus className="size-4" aria-hidden />} {t("oldLoan")}
                   </span>
                 </Chip>
               </Chips>

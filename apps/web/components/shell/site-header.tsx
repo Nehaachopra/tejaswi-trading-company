@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { getTranslations } from "next-intl/server";
 
 import { cn } from "~/lib/utils";

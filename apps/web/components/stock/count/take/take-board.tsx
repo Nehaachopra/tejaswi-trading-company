@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowLeft, RotateCcw } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
+import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -26,7 +26,8 @@ type Status = "not_started" | "counting" | "submitted";
 export function TakeCountBoard() {
   const t = useTranslations("stock.count.take");
   const tc = useTranslations("stock.count");
-  const router = useRouter();
+  // (the popup stays, busy, until the count page is on screen)
+  const router = useNavigate();
   const { take, loading, loadFailed } = useTakeCount();
   const { cancel, cancelling } = useCountActions();
   const [asking, setAsking] = useState(false);
@@ -132,11 +133,10 @@ export function TakeCountBoard() {
         body={<p>{t("cancelBody")}</p>}
         confirmLabel={t("wipe")}
         cancelLabel={t("keep")}
-        busy={cancelling}
+        busy={cancelling || router.navigating}
         onConfirm={() => {
           cancel().then(
             () => {
-              setAsking(false);
               toast.success(t("cancelled"));
               router.push("/stock/count");
             },

@@ -2,7 +2,7 @@
 
 import { ChevronDown, Menu as MenuIcon, Plus } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";

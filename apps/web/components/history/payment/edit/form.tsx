@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -51,14 +51,15 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
 // the payment form's own state, started from the saved payment, with the edit's save in place of a new one's
 function EditEntry({ saved, onDiscard }: { saved: PaymentForEdit; onDiscard: () => void }) {
   const te = useTranslations("history.payment.edit");
-  const router = useRouter();
+  // (Save stays busy until the next page is on screen)
+  const router = useNavigate();
   const { saveEdit, saving, saved: done } = useSavePaymentEdit();
   const state = usePaymentEntryState({
     isAdmin: true,
     onDiscard,
     edit: {
       saved,
-      saving,
+      saving: saving || router.navigating,
       done,
       save: async (payment) => {
         // nothing changed: back to its page, nothing saved

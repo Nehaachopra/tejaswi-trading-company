@@ -1,6 +1,6 @@
 import { CircleAlert, House } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { getTranslations } from "next-intl/server";
 
 import { AppFrame } from "~/components/shell/app-frame";

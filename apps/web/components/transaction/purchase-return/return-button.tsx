@@ -1,11 +1,12 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { Spinner } from "~/components/ui/icons/spinner";
+import { useNavigate } from "~/lib/use-navigate";
 import { usePurchaseForReturn } from "~/providers/purchase-return";
 
 import { indiaDay } from "../../account/balance";
@@ -20,7 +21,8 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 // tap opens the return form; a purchase more than 7 days old first asks, saying how long ago it was bought
 export function PurchaseReturnButton({ id, purchaseDay, className }: { id: string; purchaseDay: string; className: string }) {
   const t = useTranslations("transactions.purchaseReturn");
-  const router = useRouter();
+  // (the button stays disabled, its spinner in the icon's place, until the return form is on screen)
+  const router = useNavigate();
   const { purchase } = usePurchaseForReturn(id);
   const [asking, setAsking] = useState(false);
   if (!purchase || purchase.returnBlockedBy) return null;
@@ -28,8 +30,14 @@ export function PurchaseReturnButton({ id, purchaseDay, className }: { id: strin
   const open = () => router.push(`/history/${id}/return`);
   return (
     <>
-      <button type="button" onClick={() => (days > ASK_AFTER_DAYS ? setAsking(true) : open())} className={className}>
-        <Undo2 className="size-4" aria-hidden /> {t("returnPurchase")}
+      <button
+        type="button"
+        onClick={() => (days > ASK_AFTER_DAYS ? setAsking(true) : open())}
+        disabled={router.navigating}
+        aria-busy={router.navigating}
+        className={className}
+      >
+        {router.navigating ? <Spinner /> : <Undo2 className="size-4" aria-hidden />} {t("returnPurchase")}
       </button>
       {/* the shared yes / no popup: No and Yes side by side */}
       <ConfirmDialog
@@ -38,7 +46,7 @@ export function PurchaseReturnButton({ id, purchaseDay, className }: { id: strin
         body={t("ask.body", { days })}
         confirmLabel={t("ask.yes")}
         cancelLabel={t("ask.no")}
-        busy={false}
+        busy={router.navigating}
         onConfirm={open}
         onCancel={() => setAsking(false)}
       />

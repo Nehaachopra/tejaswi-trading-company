@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -48,13 +48,14 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
 // the salary stages' own state, started from the saved one, with the edit's save in place of a new one's
 function EditEntry({ saved, onDiscard }: { saved: SalaryForEdit; onDiscard: () => void }) {
   const te = useTranslations("history.payment.edit");
-  const router = useRouter();
+  // (Save stays busy until the next page is on screen)
+  const router = useNavigate();
   const { saveEdit, saving, saved: done } = useSaveSalaryEdit();
   const state = useSalaryEntryState({
     onDiscard,
     edit: {
       saved,
-      saving,
+      saving: saving || router.navigating,
       done,
       save: async (input) => {
         // nothing changed: back to its page, nothing saved

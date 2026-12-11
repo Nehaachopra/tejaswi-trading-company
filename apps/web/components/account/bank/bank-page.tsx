@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Building2, CircleAlert, CreditCard, Pencil, Wallet } from "lucide-react";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
 import { PageHead } from "~/components/ui/page-head";

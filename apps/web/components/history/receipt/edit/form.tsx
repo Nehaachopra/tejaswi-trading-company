@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -51,14 +51,15 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
 // the receipt form's own state, started from the saved receipt, with the edit's save in place of a new one's
 function EditEntry({ saved, onDiscard }: { saved: ReceiptForEdit; onDiscard: () => void }) {
   const te = useTranslations("history.receipt.edit");
-  const router = useRouter();
+  // (Save stays busy until the next page is on screen)
+  const router = useNavigate();
   const { saveEdit, saving, saved: done } = useSaveReceiptEdit();
   const state = useReceiptEntryState({
     isAdmin: true,
     onDiscard,
     edit: {
       saved,
-      saving,
+      saving: saving || router.navigating,
       done,
       save: async (receipt) => {
         // nothing changed: back to its page, nothing saved

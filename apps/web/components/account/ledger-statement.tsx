@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
+import { useNavigate } from "~/lib/use-navigate";
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees, titleCase } from "~/lib/format";
@@ -183,8 +183,14 @@ export function LedgerStatement({
   const what = (l: Line) =>
     `${tt(l.type as Parameters<typeof tt>[0])}${l.isReversal ? ` (${t("reversal")})` : ""}`;
   // tapping an entry opens its transaction in History
-  const router = useRouter();
-  const open = (transactionId: string) => router.push(`/history/${transactionId}`);
+  // (while it opens, every entry waits and the tapped one shows the spinner in place of its day)
+  const router = useNavigate();
+  const [opening, setOpening] = useState<string | null>(null);
+  const open = (transactionId: string) => {
+    setOpening(transactionId);
+    router.push(`/history/${transactionId}`);
+  };
+  const busy = (id: string | null | undefined) => router.navigating && id != null && opening === id;
 
   // every entry as a row; an opening balance reads as Balance b/f
   const rows = (read.statement?.lines ?? []).map((l) => {
@@ -444,6 +450,7 @@ export function LedgerStatement({
                         <button
                           type="button"
                           onClick={item.opens ? () => open(item.transactionId) : undefined}
+                          disabled={router.navigating}
                           className={cn(
                             phoneCols,
                             "w-full items-end py-2.5 text-left",
@@ -452,7 +459,7 @@ export function LedgerStatement({
                           )}
                         >
                           <span className="tabular self-start text-center font-heading text-lg font-bold">
-                            {indiaParts(item.at).day}
+                            {busy(item.transactionId) ? <Spinner className="mx-auto" /> : indiaParts(item.at).day}
                           </span>
                           {/* its number, then the other side of it; the amount on the last line, under Debit or Credit. A debit
                               entry is shaded. It starts level with the day, even when the amount column runs longer */}
@@ -575,6 +582,7 @@ export function LedgerStatement({
                             <button
                               type="button"
                               onClick={r.opens && r.transactionId ? () => open(r.transactionId!) : undefined}
+                              disabled={router.navigating}
                               className={cn(
                                 sideCols,
                                 "w-full py-2.5 text-left",
@@ -584,7 +592,7 @@ export function LedgerStatement({
                               )}
                             >
                               <span className="tabular self-start text-center font-heading text-base font-bold">
-                                {r.at ? indiaParts(r.at).day : ""}
+                                {busy(r.transactionId) ? <Spinner className="mx-auto" /> : r.at ? indiaParts(r.at).day : ""}
                               </span>
                               {particulars(r)}
                               {/* the amount sits level with the last account, set apart from their amounts by a line */}

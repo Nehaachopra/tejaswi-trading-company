@@ -14,7 +14,7 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
 import { HUB_GRID, HUB_TILE, PAGE } from "~/components/ui/page-styles";

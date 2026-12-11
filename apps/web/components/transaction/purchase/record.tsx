@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, CircleAlert, Flag, Pencil, Phone, Receipt } from "lucide-react";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
 import type { RouterOutputs } from "@repo/trpc/client";

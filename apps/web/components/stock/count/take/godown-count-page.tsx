@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowLeft, Plus, RotateCcw } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
+import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -59,7 +59,8 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
     resumeGodown,
     resuming,
   } = useCountActions();
-  const router = useRouter();
+  // (the popup stays, busy, until today's godowns are on screen)
+  const router = useNavigate();
   // (Resolve shows for an admin, logged in to the app or to the count)
   const { counter } = useCountLogin();
   // begun: the godown is locked till it's submitted or reset (closing the tab asks first)
@@ -220,7 +221,6 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
     try {
       await chain.current;
       await cancelGodown({ godownId });
-      setCancelling(false);
       router.push("/stock/count/take");
     } catch (err) {
       setCancelling(false);
@@ -449,7 +449,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         body={<p>{t("pausedBody", { godown: godown?.godownName ?? "" })}</p>}
         confirmLabel={t("pausedKeep")}
         cancelLabel={t("wipe")}
-        busy={resuming || cancellingGodown}
+        busy={resuming || cancellingGodown || router.navigating}
         onConfirm={() => void keepCounts()}
         onCancel={() => void stopCounting()}
       />
@@ -460,7 +460,7 @@ export function CountGodownPage({ godownId, isAdmin }: { godownId: string; isAdm
         body={<p>{t("cancelGodownBody")}</p>}
         confirmLabel={t("wipe")}
         cancelLabel={t("keep")}
-        busy={cancellingGodown}
+        busy={cancellingGodown || router.navigating}
         onConfirm={() => void stopCounting()}
         onCancel={() => setCancelling(false)}
       />

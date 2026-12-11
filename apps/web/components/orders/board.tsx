@@ -12,7 +12,7 @@ import {
   Phone,
   Truck,
 } from "lucide-react";
-import Link from "next/link";
+import Link from "~/components/ui/app-link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useNavigate } from "~/lib/use-navigate";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -64,14 +64,15 @@ const text = (v: string | null | undefined) => (v ?? "").trim();
 // the form's own state, started from the saved one, with the edit's save in place of a new one's
 function EditEntry({ saved, onDiscard }: { saved: OtherForEdit; onDiscard: () => void }) {
   const te = useTranslations("transactions.other.edit");
-  const router = useRouter();
+  // (Save stays busy until the next page is on screen)
+  const router = useNavigate();
   const { saveEdit, saving, saved: done } = useSaveOtherEdit();
   const [opened, setOpened] = useState<string | null>(null);
   const state = useOtherEntryState({
     onDiscard,
     edit: {
       saved,
-      saving,
+      saving: saving || router.navigating,
       done,
       save: async (other, rename) => {
         // nothing changed (no rename either): back to its page, nothing saved
