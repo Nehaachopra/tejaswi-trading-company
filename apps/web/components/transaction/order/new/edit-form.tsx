@@ -53,7 +53,7 @@ function seedOf(kind: OrderKind, d: OrderDoc): OrderEditSeed {
     id: o.id,
     orderDate: o.orderDate,
     lines: o.lines.map((l) =>
-      settleLine({ ...emptyLine(l.productId!), price: asField(l.rateBeforeGst), from: "price", quantity: String(l.quantity) }, unitsIn(l), l.gstRate),
+      settleLine({ ...emptyLine(l.productId!), price: l.rateBeforeGst === null ? "" : asField(l.rateBeforeGst), from: "price", quantity: String(l.quantity) }, unitsIn(l), l.gstRate),
     ),
     moved: Object.fromEntries(o.lines.map((l) => [l.productId, l.moved])),
     held: Object.fromEntries(o.lines.map((l) => [l.productId, l.quantity])),

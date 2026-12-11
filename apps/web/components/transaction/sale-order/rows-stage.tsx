@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { CartStage } from "../shared/cart-stage";
@@ -13,7 +14,7 @@ import { OpenRow } from "./order-row";
 import { useSaleOrder } from "./state";
 
 // the Products stage, on the shared cart stage: the rows on the left (on a phone, first), one open at a time, + Product
-// under them; on the right Items, Amount, the Discount box and the total. A row ordered at more than twice what's free
+// under them; on the right Items, and the Amount once every row has a price. A row ordered at more than twice what's free
 // is asked about first
 export function RowsStage() {
   const {
@@ -24,12 +25,10 @@ export function RowsStage() {
     addRow,
     askingRows,
     answerTooMany,
-    discount,
-    setDiscount,
-    itemsValue,
-    linesTotal,
-    roundOff,
     total,
+    itemsOnly,
+    lossRow,
+    answerLoss,
   } = useSaleOrder();
   const ts = useTranslations("transactions.sale");
   if (catalog.empty)
@@ -85,6 +84,28 @@ export function RowsStage() {
         onConfirm={() => answerTooMany(true)}
         onCancel={() => answerTooMany(false)}
       />
+      {/* a price below what a pack costs: asked as a sale's product details card asks (No on the left, Yes on the
+          right) */}
+      <ConfirmDialog
+        open={lossRow !== null}
+        tone="danger"
+        title={ts("sellBelowTitle")}
+        body={
+          lossRow && (
+            <>
+              <p>{ts("sellBelowFact", { price: rupees(lossRow.price), cost: rupees(lossRow.cost) })}</p>
+              <p className="mt-2 font-semibold text-chestnut">
+                {ts("sellBelowAsk", { loss: rupees(Math.round((lossRow.cost - lossRow.price) * 100) / 100) })}
+              </p>
+            </>
+          )
+        }
+        confirmLabel={ts("yes")}
+        cancelLabel={ts("no")}
+        busy={false}
+        onConfirm={() => answerLoss(true)}
+        onCancel={() => answerLoss(false)}
+      />
       <CartStage
         idPrefix="sale-order"
         flowOnPhone
@@ -96,13 +117,8 @@ export function RowsStage() {
           ),
         )}
         count={rows.length}
-        itemsTotal={linesTotal}
-        discount={discount}
-        setDiscount={setDiscount}
-        discountMax={itemsValue}
-        roundOff={roundOff}
-        total={total}
-        totalLabel={ts("edit.total")}
+        itemsTotal={itemsOnly ? null : total}
+        itemsOnly
       >
         <button type="button" onClick={addRow} className={cn(ADD_ON_IVORY, "sm:w-full")}>
           <Plus className="size-4" aria-hidden /> {t("rows.add")}

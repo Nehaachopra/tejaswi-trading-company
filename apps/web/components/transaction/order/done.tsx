@@ -98,10 +98,13 @@ export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
               <span className="text-sm font-semibold">{t("done.items")}</span>
               <span className="font-semibold">{d.order.itemCount}</span>
             </p>
-            <p className={cn(row, "border-t border-chestnut/15")}>
-              <span className="text-sm font-semibold">{t("done.amount")}</span>
-              <span className="font-heading text-xl font-bold">{rupees(d.order.totalAmount)}</span>
-            </p>
+            {/* (none while an item has no price) */}
+            {d.order.totalAmount !== null && (
+              <p className={cn(row, "border-t border-chestnut/15")}>
+                <span className="text-sm font-semibold">{t("done.amount")}</span>
+                <span className="font-heading text-xl font-bold">{rupees(d.order.totalAmount)}</span>
+              </p>
+            )}
           </div>
 
           {/* no phone kept: the supplier's WhatsApp number, asked once Share is tapped */}
@@ -134,7 +137,15 @@ export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
                 orderWhatsAppLink(
                   d,
                   link.key!,
-                  (v) => t(sale ? "doc.whatsAppMessageSale" : "doc.whatsAppMessage", v),
+                  (v) =>
+                    t(
+                      sale
+                        ? d.order.totalAmount === null
+                          ? "doc.whatsAppMessageSaleItems"
+                          : "doc.whatsAppMessageSale"
+                        : "doc.whatsAppMessage",
+                      v,
+                    ),
                   d.to.phone ?? phone,
                 ),
                 "_blank",

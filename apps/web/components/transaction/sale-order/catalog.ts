@@ -67,6 +67,8 @@ export function useCatalog(products: ProductGroup[]) {
       gst: gsts.size === 1 ? [...gsts][0]! : null,
       // the product, when a brand is picked
       productId: pick.groupKey ? (found[0]?.pack.productId ?? null) : null,
+      // what a pack of it costs us before GST, when a brand is picked (none: no cost yet)
+      cost: pick.groupKey ? (found[0]?.pack.weightedAverageCost ?? null) : null,
     };
   }
 

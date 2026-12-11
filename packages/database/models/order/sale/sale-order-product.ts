@@ -41,8 +41,9 @@ export const saleOrderProductsTable = pgTable(
     // a sale from the order takes from it first, an edit or cancel gives exactly this back. An open line holds none
     heldQuantity: integer("held_quantity").notNull().default(0),
 
-    // the agreed rate per pack before GST (from the product's price with GST, or typed)
-    rateBeforeGst: money("rate_before_gst").notNull(),
+    // the agreed rate per pack before GST (from the product's price with GST, or typed); none when no price was agreed
+    // (it's settled when the sale is made)
+    rateBeforeGst: money("rate_before_gst"),
 
     // this line's own discount, in rupees, for the whole quantity
     discountAmount: money("discount_amount").default("0.00").notNull(),

@@ -313,7 +313,6 @@ export function useOrderEntryState({
           customer: keptCustomer,
           expectedDeliveryDate: expected || null,
           lines: items,
-          orderDiscount: discountValue,
           remarks: remarks.trim() || null,
         });
         router.replace(`/transaction/order/sale/${order.id}`);

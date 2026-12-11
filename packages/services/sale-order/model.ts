@@ -47,10 +47,10 @@ export const orderCustomerInputModel = z.object({
 });
 
 // a new sale order: a customer picked, or a name (and phone) given (one of the two), an optional expected delivery (on or
-// after today, the order's own date), the items (each pack size once), one discount off the total after GST, and
-// remarks. Its date is the day it's made, never typed
+// after today, the order's own date), the items (each pack size once) and remarks; no discount. Its date is the day it's made, never typed
 // one row of a new sale order: a product named (a brand picked), or open (no brand: the sub-category and pack size, the
-// brand picked when it's sold), how many, the rate per pack before GST and its own discount
+// brand picked when it's sold), how many, the rate per pack before GST (none: no price agreed, settled at the sale) and
+// its own discount (none without a rate)
 export const saleOrderLineInputModel = z
   .object({
     productId: idModel.nullable().default(null),
@@ -64,11 +64,11 @@ export const saleOrderLineInputModel = z
       .nullable()
       .default(null),
     quantity: z.number().int().min(1).max(99_999),
-    rateBeforeGst: rupeesModel.max(9_999_999.99),
+    rateBeforeGst: rupeesModel.max(9_999_999.99).nullable().default(null),
     discount: rupeesModel.default(0),
   })
   .refine((l) => (l.productId === null) !== (l.open === null), { message: "Pick the pack size.", path: ["productId"] })
-  .refine((l) => l.discount <= l.quantity * l.rateBeforeGst, { message: "The discount can't be more than the item's value.", path: ["discount"] });
+  .refine((l) => l.discount <= l.quantity * (l.rateBeforeGst ?? 0), { message: "The discount can't be more than the item's value.", path: ["discount"] });
 
 export type SaleOrderLineInputModel = z.infer<typeof saleOrderLineInputModel>;
 
@@ -82,7 +82,6 @@ export const createSaleOrderInputModel = z
     customer: orderCustomerInputModel.nullable().default(null),
     expectedDeliveryDate: dayModel.nullable().default(null),
     lines: z.array(saleOrderLineInputModel).min(1, "Add an item.").max(100),
-    orderDiscount: rupeesModel.default(0),
     remarks: z.string().trim().max(1000).nullable().default(null),
     // made when the form opened: a second save with it (a retry, a double tap) gets the first one's result
     saveKey: z.string().uuid().nullable().default(null),
@@ -122,20 +121,24 @@ export const saleOrderLineModel = z.object({
   productId: idModel.nullable(),
   // an open line's sub-category (none on a named product's line)
   subCategoryId: idModel.nullable(),
+  // its category's and sub-category's names, shown over the title
+  category: z.string(),
+  subCategory: z.string(),
   // the brand and name; an open line's sub-category name
   title: z.string(),
   packSize: z.number(),
   packCount: z.number(),
   packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
   quantity: z.number(),
-  rateBeforeGst: z.number(),
+  // none: no price agreed (settled at the sale)
+  rateBeforeGst: z.number().nullable(),
   discount: z.number(),
   // this line's share of the whole-order discount
   orderDiscountShare: z.number(),
   gstRate: z.number(),
   gstAmount: z.number(),
-  // with GST, less its share of the order discount
-  total: z.number(),
+  // with GST, less its share of the order discount; none without a price
+  total: z.number().nullable(),
   // how many have gone out through sales made from the order
   delivered: z.number(),
   // how many it holds back from stock now (what it waits for beyond this is short); none on an open line
@@ -168,7 +171,8 @@ export const saleOrderSummaryModel = z.object({
   // the town: the customer's default address, or the one kept on the order for a name
   city: z.string().nullable(),
   itemCount: z.number(),
-  totalAmount: z.number(),
+  // none while an item has no price: only the items are shown
+  totalAmount: z.number().nullable(),
 });
 
 export type SaleOrderSummaryModel = z.infer<typeof saleOrderSummaryModel>;
@@ -193,7 +197,8 @@ export const saleOrderModel = z.object({
     })
     .nullable(),
   itemCount: z.number(),
-  totalAmount: z.number(),
+  // none while an item has no price: only the items are shown (no subtotal, discount, GST or total)
+  totalAmount: z.number().nullable(),
   lines: z.array(saleOrderLineModel),
   // before the order discount and GST
   subtotal: z.number(),

@@ -12,6 +12,7 @@ import {
   subCategoriesTable,
   transactionsTable,
   deletedProductsTable,
+  categoriesTable,
 } from "@repo/database/schema";
 import { anyProduct } from "../product/any-product";
 
@@ -64,7 +65,7 @@ export default class SaleOrderService {
   // each item's product, locked in id order (so two saves never wait on each other): active, not deleted, with a GST %
   // set; with how many are free (not held for any order), which is what the line can hold. More than that may be
   // ordered: the rest is short until stock comes in
-  private async productsIn(tx: Tx, lines: OrderLineInputModel[]) {
+  private async productsIn(tx: Tx, lines: { productId: string }[]) {
     const ids = [...lines.map((l) => l.productId)].sort();
     const rows = await tx
       .select({ id: productsTable.id, brand: productsTable.brand, isActive: productsTable.isActive, deletedAt: productsTable.deletedAt, free: productsTable.unreservedQuantity })
@@ -158,8 +159,10 @@ export default class SaleOrderService {
       // each named row holds what's free, up to its quantity; the rest is short
       const held = input.lines.map((l, i) => (l.productId ? Math.min(l.quantity, rows[i]!.free) : 0));
       const p = priceLines(
-        input.lines.map((l, i) => ({ quantity: l.quantity, rate: l.rateBeforeGst, discount: l.discount, gstRate: rates[i]! })),
-        input.orderDiscount,
+        // a row with no price counts as nothing in the totals
+        input.lines.map((l, i) => ({ quantity: l.quantity, rate: l.rateBeforeGst ?? 0, discount: l.discount, gstRate: rates[i]! })),
+        // no discount on a sale order
+        0,
       );
       const [order] = await tx
         .insert(saleOrdersTable)
@@ -204,7 +207,7 @@ export default class SaleOrderService {
           packCount: l.open?.packCount ?? null,
           quantityOrdered: l.quantity,
           heldQuantity: held[i]!,
-          rateBeforeGst: fromPaise(toPaise(l.rateBeforeGst)),
+          rateBeforeGst: l.rateBeforeGst == null ? null : fromPaise(toPaise(l.rateBeforeGst)),
           discountAmount: fromPaise(toPaise(l.discount)),
           gstRate: String(rates[i]),
           gstAmount: fromPaise(p.priced[i]!.gst),
@@ -308,7 +311,7 @@ export default class SaleOrderService {
           expected: order.expectedDeliveryDate,
           discount: Number(order.discountAmount),
           remarks: order.remarks,
-          lines: old.map((l) => ({ productId: l.productId!, quantity: l.quantity, rate: Number(l.rate) })),
+          lines: old.map((l) => ({ productId: l.productId!, quantity: l.quantity, rate: Number(l.rate ?? 0) })),
         },
         {
           party: "",
@@ -385,12 +388,17 @@ export default class SaleOrderService {
   // the orders, newest first (by status, customer and days ordered): number, status, who it's for and how many products
   async list(input: ListSaleOrdersInputModel): Promise<SaleOrderSummaryModel[]> {
     const items = db
-      .select({ saleOrderId: saleOrderProductsTable.saleOrderId, n: count().as("n") })
+      .select({
+        saleOrderId: saleOrderProductsTable.saleOrderId,
+        n: count().as("n"),
+        // its items with no price: then it has no total
+        unpriced: sql<number>`count(*) filter (where ${saleOrderProductsTable.rateBeforeGst} is null)`.mapWith(Number).as("unpriced"),
+      })
       .from(saleOrderProductsTable)
       .groupBy(saleOrderProductsTable.saleOrderId)
       .as("items");
     const rows = await db
-      .select({ o: saleOrdersTable, partyName: partiesTable.name, partyPhone: partiesTable.phone, partyCity: partyAddressesTable.city, n: items.n })
+      .select({ o: saleOrdersTable, partyName: partiesTable.name, partyPhone: partiesTable.phone, partyCity: partyAddressesTable.city, n: items.n, unpriced: items.unpriced })
       .from(saleOrdersTable)
       .leftJoin(partiesTable, eq(partiesTable.id, saleOrdersTable.partyId))
       // the customer's default address, for its town
@@ -408,7 +416,7 @@ export default class SaleOrderService {
         ),
       )
       .orderBy(desc(saleOrdersTable.orderDate), desc(saleOrdersTable.orderId));
-    return rows.map(({ o, partyName, partyPhone, partyCity, n }) => ({
+    return rows.map(({ o, partyName, partyPhone, partyCity, n, unpriced }) => ({
       id: o.id,
       orderId: o.orderId,
       orderDate: o.orderDate,
@@ -421,7 +429,7 @@ export default class SaleOrderService {
       },
       city: o.partyId ? (partyCity ?? null) : o.customerCity,
       itemCount: Number(n ?? 0),
-      totalAmount: Number(o.totalAmount),
+      totalAmount: Number(unpriced ?? 0) > 0 ? null : Number(o.totalAmount),
     }));
   }
 
@@ -435,11 +443,29 @@ export default class SaleOrderService {
     if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
     const { o } = row;
     const lines = await db
-      // each line's pack size, listed or deleted
-      .select({ l: saleOrderProductsTable, brand: anyProduct.brand, name: anyProduct.name, packSize: anyProduct.packSize, packCount: anyProduct.packCount, packSizeCode: anyProduct.packSizeCode })
+      // each line's pack size, listed or deleted, and its category's and sub-category's names (an open line's: its own
+      // sub-category, and that one's category)
+      .select({
+        l: saleOrderProductsTable,
+        brand: anyProduct.brand,
+        name: anyProduct.name,
+        packSize: anyProduct.packSize,
+        packCount: anyProduct.packCount,
+        packSizeCode: anyProduct.packSizeCode,
+        category: sql<string | null>`coalesce(${anyProduct.categoryName}, (
+          select c.name from ${subCategoriesTable} s join ${categoriesTable} c on c.id = s.category_id
+          where s.id = ${saleOrderProductsTable.subCategoryId}
+        ))`,
+        subCategory: sql<string | null>`coalesce(
+          (select s.name from ${subCategoriesTable} s where s.id = ${productsTable.subCategoryId}),
+          ${deletedProductsTable.subCategoryName},
+          ${saleOrderProductsTable.subCategoryName}
+        )`,
+      })
       .from(saleOrderProductsTable)
       .leftJoin(productsTable, eq(productsTable.id, saleOrderProductsTable.productId))
       .leftJoin(deletedProductsTable, eq(deletedProductsTable.id, saleOrderProductsTable.productId))
+      .leftJoin(categoriesTable, eq(categoriesTable.id, productsTable.categoryId))
       .where(eq(saleOrderProductsTable.saleOrderId, o.id))
       .orderBy(saleOrderProductsTable.createdAt, saleOrderProductsTable.id);
     // the sales made from it that still stand (each one dispatch), and what each carried
@@ -457,26 +483,30 @@ export default class SaleOrderService {
       : [];
     // the figures again, for each line's share of the order discount
     const p = priceLines(
-      lines.map(({ l }) => ({ quantity: l.quantityOrdered, rate: Number(l.rateBeforeGst), discount: Number(l.discountAmount), gstRate: Number(l.gstRate) })),
+      lines.map(({ l }) => ({ quantity: l.quantityOrdered, rate: Number(l.rateBeforeGst ?? 0), discount: Number(l.discountAmount), gstRate: Number(l.gstRate) })),
       Number(o.discountAmount),
     );
     // how many have gone out on each line (an open line counts any brand of its pack size)
     const progress = new Map((await saleOrderProgress(db, o.id)).map((x) => [x.id, x.went]));
-    const items = lines.map(({ l, brand, name, packSize, packCount, packSizeCode }, i) => ({
+    const items = lines.map(({ l, brand, name, packSize, packCount, packSizeCode, category, subCategory }, i) => ({
       productId: l.productId,
       subCategoryId: l.productId ? null : l.subCategoryId,
+      // its category, shown over the name
+      category: category ?? "",
+      subCategory: subCategory ?? "",
       // an open line: its sub-category, and its own pack size
       title: l.productId ? [brand, name].filter(Boolean).join(" ") : (l.subCategoryName ?? ""),
       packSize: l.productId ? packSize : l.packSize!,
       packCount: l.productId ? packCount : l.packCount!,
       packSizeCode: l.productId ? packSizeCode : l.packSizeCode!,
       quantity: l.quantityOrdered,
-      rateBeforeGst: Number(l.rateBeforeGst),
+      // none: no price agreed
+      rateBeforeGst: l.rateBeforeGst == null ? null : Number(l.rateBeforeGst),
       discount: Number(l.discountAmount),
       orderDiscountShare: p.priced[i]!.share / 100,
       gstRate: Number(l.gstRate),
       gstAmount: Number(l.gstAmount),
-      total: (p.priced[i]!.value - p.priced[i]!.share + p.priced[i]!.gst) / 100,
+      total: l.rateBeforeGst == null ? null : (p.priced[i]!.value - p.priced[i]!.share + p.priced[i]!.gst) / 100,
       delivered: progress.get(l.id) ?? 0,
       held: l.heldQuantity,
     }));
@@ -504,7 +534,7 @@ export default class SaleOrderService {
             }
           : null,
       itemCount: items.length,
-      totalAmount: Number(o.totalAmount),
+      totalAmount: items.some((l) => l.rateBeforeGst === null) ? null : Number(o.totalAmount),
       lines: items,
       subtotal: Number(o.subtotal),
       orderDiscount: Number(o.discountAmount),

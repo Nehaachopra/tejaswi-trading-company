@@ -318,7 +318,8 @@ export function useSaleEntryState({
   // as a new price to start from; "" when it's the saved price, or the pack isn't waited for
   const orderPrice = (p: Pack) => {
     const l = orderLine(p.productId);
-    if (!l || l.quantity === 0 || orderLeft(p.productId) === 0) return "";
+    // (none agreed on the order: the saved price)
+    if (!l || l.total === null || l.quantity === 0 || orderLeft(p.productId) === 0) return "";
     const each = round2((l.total + l.orderDiscountShare) / l.quantity);
     return each === p.priceAfterGst ? "" : String(each);
   };

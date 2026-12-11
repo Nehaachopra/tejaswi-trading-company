@@ -43,6 +43,7 @@ export function CartStage({
   after,
   locked = false,
   cartOnly = false,
+  itemsOnly = false,
   flowOnPhone = false,
   children,
 }: {
@@ -52,7 +53,8 @@ export function CartStage({
   count: number;
   // the Items figure when it isn't the number of cards (a return: how many items come back)
   itemCount?: number;
-  itemsTotal: number;
+  // (none: no Amount row, with `itemsOnly`)
+  itemsTotal: number | null;
   // (not with `cartOnly`)
   discount?: string;
   setDiscount?: (v: string) => void;
@@ -68,6 +70,9 @@ export function CartStage({
   locked?: boolean;
   // the cart alone, across the card, with no amounts (goods drawn: nothing to discount or charge)
   cartOnly?: boolean;
+  // only Items and the Amount beside the cart: no discount, charges or total (a sale order); no Amount while
+  // `itemsTotal` is none (a row with no price)
+  itemsOnly?: boolean;
   // on a phone the cards don't scroll in their own box: the page scrolls, and what's under them (+ Product, the
   // breakup) follows them instead of staying in view (a sale order's rows)
   flowOnPhone?: boolean;
@@ -105,10 +110,14 @@ export function CartStage({
           <span className="min-w-0">{t("items")}</span>
           <span className={figure}>{itemCount ?? count}</span>
         </div>
-        <div className={plainRow}>
-          <span className="min-w-0">{t("amount")}</span>
-          <span className={figure}>{rupees(itemsTotal)}</span>
-        </div>
+        {itemsTotal !== null && (
+          <div className={plainRow}>
+            <span className="min-w-0">{t("amount")}</span>
+            <span className={figure}>{rupees(itemsTotal)}</span>
+          </div>
+        )}
+        {!itemsOnly && (
+          <>
 
         {/* locked: the discount, then the charges, as plain figures */}
         {locked &&
@@ -167,6 +176,8 @@ export function CartStage({
             {rupees(total)}
           </span>
         </div>
+          </>
+        )}
         {after}
       </div>
     </div>

@@ -1,0 +1,1 @@
+ALTER TABLE "sale_order_products" ALTER COLUMN "rate_before_gst" DROP NOT NULL;

@@ -52,8 +52,8 @@ const timeOf = (d: Date, locale: string) =>
 // the amount; the history, newest first (each sale or purchase, each edit, the order placed, a cancel); and Cancel order for the admin while
 // it's pending. Each dispatch is its own sale (or arrival its own purchase), so there's no amount here
 // what rounding an order's total to the rupee added (+) or took off (−): the total less the items, discount and GST
-const roundOffOf = (o: { subtotal: number; orderDiscount: number; gstAmount: number; totalAmount: number }) =>
-  Math.round((o.totalAmount - (o.subtotal - o.orderDiscount + o.gstAmount)) * 100) / 100;
+const roundOffOf = (o: { subtotal: number; orderDiscount: number; gstAmount: number; totalAmount: number | null }) =>
+  Math.round(((o.totalAmount ?? 0) - (o.subtotal - o.orderDiscount + o.gstAmount)) * 100) / 100;
 
 export function OrderPage({
   kind,
@@ -318,7 +318,9 @@ export function OrderPage({
           </div>
         </section>
 
-        {/* the amount: the items' value, any discount, the GST, and the total, a labelled row each */}
+        {/* the amount: the items' value, any discount, the GST, and the total, a labelled row each (none while an item
+            has no price: only the items) */}
+        {o.totalAmount !== null && (
         <section className={card}>
           <h2 className={eyebrow}>{t("amount")}</h2>
           <div className="tabular flex flex-col gap-2.5 text-sm">
@@ -349,6 +351,7 @@ export function OrderPage({
             </p>
           </div>
         </section>
+        )}
 
         {/* history, newest first: a cancel, each sale or purchase (its number, items and vehicle) and each edit (who, and
             when; what changed is kept, not shown), then the order placed */}

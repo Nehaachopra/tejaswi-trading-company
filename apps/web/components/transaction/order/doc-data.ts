@@ -29,7 +29,6 @@ export type OrderDoc = {
     | "expectedDeliveryDate"
     | "remarks"
     | "orderedByName"
-    | "totalAmount"
     | "orderDiscount"
     | "subtotal"
     | "edits"
@@ -44,6 +43,8 @@ export type OrderDoc = {
     lines: (Omit<SaleDoc["order"]["lines"][number], "delivered" | "held"> & { moved: number; held: number | null })[];
     // the GST on it, in all
     gstAmount: number;
+    // none on a sale order with an item not priced: only its items are shown
+    totalAmount: number | null;
   };
   toName: string;
   // the party it's with; null for a sale's customer kept by name on the order
@@ -54,7 +55,7 @@ export type OrderDoc = {
 
 const fromPurchase = (d: PurchaseDoc): OrderDoc => ({
   kind: "purchase",
-  order: { ...d.order, gstAmount: d.order.gst.total, lines: d.order.lines.map((l) => ({ ...l, subCategoryId: null, moved: l.received, held: null })) },
+  order: { ...d.order, gstAmount: d.order.gst.total, lines: d.order.lines.map((l) => ({ ...l, subCategoryId: null, category: "", subCategory: "", moved: l.received, held: null })) },
   toName: d.order.party.name,
   partyId: d.order.party.id,
   company: d.company,

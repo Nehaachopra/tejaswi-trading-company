@@ -533,6 +533,13 @@
       "when": 1796906863078,
       "tag": "0075_mushy_baron_strucker",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796960006429,
+      "tag": "0076_oval_fantastic_four",
+      "breakpoints": true
     }
   ]
 }

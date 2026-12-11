@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
+import { RequiredMark } from "~/components/ui/required-mark";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -17,7 +18,12 @@ import { type OrderRow, useSaleOrder } from "./state";
 
 // the picks in order, each one's next: what opens by itself once it's picked
 type Field = "category" | "subCategory" | "brand" | "pack";
-const AFTER: Record<Field, Field | null> = { category: "subCategory", subCategory: "brand", brand: "pack", pack: null };
+const AFTER: Record<Field, Field | null> = {
+  category: "subCategory",
+  subCategory: "brand",
+  brand: "pack",
+  pack: null,
+};
 
 // the open row: Category, Sub-category, Brand (optional: none is any brand) and Pack size, each label left and dropdown
 // right, each appearing once the one above is picked, and opening by itself then (past any filled in by itself); then Basis | Current | New for the price with GST (Current: the
@@ -31,6 +37,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     setPrice,
     setQuantity,
     removeRow,
+    unpriced,
     currents,
     figures,
     problems,
@@ -45,7 +52,12 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
   const packs = catalog.packs(row);
   // a pick opens the next dropdown that's still to fill (one filled in by itself is passed over; Brand counts as to fill
   // unless a lone brand was picked by itself), once the row shows the pick
-  const [signals, setSignals] = useState<Record<Field, number>>({ category: 0, subCategory: 0, brand: 0, pack: 0 });
+  const [signals, setSignals] = useState<Record<Field, number>>({
+    category: 0,
+    subCategory: 0,
+    brand: 0,
+    pack: 0,
+  });
   const last = useRef<Field | null>(null);
   function picked(field: Field, patch: Parameters<typeof pick>[1]) {
     last.current = field;
@@ -72,7 +84,10 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     <div className="flex flex-col gap-3 rounded-control p-3 shadow-[0_0_5px_0] shadow-chestnut/25">
       {/* the picks, each under the last once that one is picked */}
       <div className={fieldRow}>
-        <span>{t("category")}</span>
+        <span>
+          {t("category")}
+          <RequiredMark />
+        </span>
         <PickMenu<string | null>
           label={t("category")}
           current={catalog.categoryName(row.categoryId) || t("rows.pick")}
@@ -86,7 +101,10 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
       </div>
       {row.categoryId && (
         <div className={fieldRow}>
-          <span>{t("subCategory")}</span>
+          <span>
+            {t("subCategory")}
+            <RequiredMark />
+          </span>
           <PickMenu<string | null>
             label={t("subCategory")}
             current={catalog.subCategoryName(row.categoryId, row.subCategoryId) || t("rows.pick")}
@@ -118,7 +136,10 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
             />
           </div>
           <div className={fieldRow}>
-            <span>{t("rows.pack")}</span>
+            <span>
+              {t("rows.pack")}
+              <RequiredMark />
+            </span>
             <PickMenu<string | null>
               label={t("rows.pack")}
               current={row.pack ? packKeyLabel(row.pack) : t("rows.pick")}
@@ -139,23 +160,38 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
         <FiguresTable
           headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
           rows={[
-            {
-              key: "price",
-              label: t("priceGst"),
-              current: c.low === c.high ? rupees(c.low) : `${rupees(c.low)}–${rupees(c.high)}`,
-              input: (
-                <MoneyBox
-                  value={row.priceGst}
-                  maxDigits={7}
-                  onChange={(v) => setPrice(row.key, v)}
-                  label={`${t("priceGst")}: ${name}`}
-                  invalid={shown && bad.price}
-                />
-              ),
-            },
+            // the price only for a brand (brands differ in price): a row of any brand is settled when it's sold
+            ...(row.groupKey === null
+              ? []
+              : [
+                  {
+                    key: "price",
+                    // optional: a row without a price is settled when it's sold
+                    label: (
+                      <span className="flex flex-wrap gap-x-1">
+                        {t("priceGst")}{" "}
+                        <span className="text-xs opacity-70">({t("optional")})</span>
+                      </span>
+                    ),
+                    current: rupees(c.low),
+                    input: (
+                      <MoneyBox
+                        value={row.priceGst}
+                        maxDigits={7}
+                        onChange={(v) => setPrice(row.key, v)}
+                        label={`${t("priceGst")}: ${name}`}
+                      />
+                    ),
+                  },
+                ]),
             {
               key: "quantity",
-              label: t("quantity"),
+              label: (
+                <span>
+                  {t("quantity")}
+                  <RequiredMark />
+                </span>
+              ),
               current: c.free.toLocaleString("en-IN"),
               input: (
                 <div className="flex w-full min-w-0 flex-col gap-1">
@@ -197,7 +233,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
           <Trash2 className="size-4" aria-hidden />
         </button>
         <span className="tabular font-heading text-xl font-bold">
-          {rupees(figures[i]!.total / 100)}
+          {unpriced(row) ? "–" : rupees(figures[i]!.total / 100)}
         </span>
       </div>
     </div>

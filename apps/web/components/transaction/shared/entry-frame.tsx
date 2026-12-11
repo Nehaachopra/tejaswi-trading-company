@@ -190,7 +190,8 @@ export function SummaryBar({
   children,
 }: {
   label: string;
-  total: number;
+  // none: only the lines (an order with an item not priced)
+  total: number | null;
   open: boolean;
   onToggle: () => void;
   children: React.ReactNode;
@@ -210,7 +211,7 @@ export function SummaryBar({
             {label}
           </span>
           <span className="flex items-center gap-3">
-            <span className={cn(money, "text-lg")}>{rupees(total)}</span>
+            {total !== null && <span className={cn(money, "text-lg")}>{rupees(total)}</span>}
             <ChevronDown
               className={cn("size-4 transition-transform", open && "rotate-180")}
               aria-hidden
@@ -230,7 +231,8 @@ export function SummaryCard({
   children,
 }: {
   label: string;
-  total: number;
+  // none: only the lines (an order with an item not priced)
+  total: number | null;
   children: React.ReactNode;
 }) {
   // a ticket out of its slot
@@ -241,7 +243,7 @@ export function SummaryCard({
         <h2 className="-mb-1 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">
           {label}
         </h2>
-        <p className={cn(money, "text-3xl")}>{rupees(total)}</p>
+        {total !== null && <p className={cn(money, "text-3xl")}>{rupees(total)}</p>}
         {children}
       </div>
     </div>

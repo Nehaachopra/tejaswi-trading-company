@@ -3313,6 +3313,7 @@
     "subCategory": "Sub-category",
     "allOnOrder": "Every product here is on the order.",
     "noProducts": "No products yet. Add them on the Products page.",
+    "pricesSaved": "The prices entered on this order are saved and filled in when it is sold.",
     "totals": {
       "items": "Price before GST",
       "discount": "Discount",
@@ -3399,6 +3400,7 @@
       "signatory": "Authorised Signatory",
       "titleSale": "Sale Order",
       "whatsAppMessageSale": "Sale order {number} for ₹{amount} from {company}: {url}",
+      "whatsAppMessageSaleItems": "Sale order {number} from {company}: {url}",
       "roundOff": "Round off"
     },
     "available": "Available quantity",

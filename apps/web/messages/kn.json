@@ -3312,6 +3312,7 @@
     "subCategory": "ಉಪವರ್ಗ",
     "allOnOrder": "ಇಲ್ಲಿನ ಎಲ್ಲಾ ಉತ್ಪನ್ನಗಳು ಪಟ್ಟಿಯಲ್ಲಿವೆ.",
     "noProducts": "ಇನ್ನೂ ಯಾವುದೇ ಉತ್ಪನ್ನವಿಲ್ಲ. ಉತ್ಪನ್ನಗಳ ಪುಟದಲ್ಲಿ ಸೇರಿಸಿ.",
+    "pricesSaved": "ಈ ಆರ್ಡರ್‌ನಲ್ಲಿ ನಮೂದಿಸಿದ ಬೆಲೆಗಳು ಉಳಿದಿವೆ ಮತ್ತು ಮಾರಾಟ ಮಾಡುವಾಗ ತಾವಾಗಿ ತುಂಬುತ್ತವೆ.",
     "totals": {
       "items": "GST ಮೊದಲು ಬೆಲೆ",
       "discount": "ರಿಯಾಯಿತಿ",
@@ -3398,6 +3399,7 @@
       "signatory": "ಅಧಿಕೃತ ಸಹಿದಾರ",
       "titleSale": "ಮಾರಾಟ ಪಟ್ಟಿ",
       "whatsAppMessageSale": "{company} ಅವರ ಮಾರಾಟ ಪಟ್ಟಿ {number}, ₹{amount}: {url}",
+      "whatsAppMessageSaleItems": "{company} ಅವರ ಮಾರಾಟ ಪಟ್ಟಿ {number}: {url}",
       "roundOff": "ರೌಂಡ್ ಆಫ್"
     },
     "available": "ಲಭ್ಯ ಪ್ರಮಾಣ",

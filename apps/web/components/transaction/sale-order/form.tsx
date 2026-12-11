@@ -45,7 +45,7 @@ function SaleOrderEntry({ onDiscard }: { onDiscard: () => void }) {
 
 // the page: what shows while it loads or can't, then the card on its own with the summary
 function SaleOrderView() {
-  const { t, loading, loadFailed, retryLoad, catalog, rows, name, picked, total, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
+  const { t, loading, loadFailed, retryLoad, catalog, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
   const title = t("titleSale");
 
   if (loading)
@@ -102,12 +102,12 @@ function SaleOrderView() {
       summaryLabel={t("summary")}
       showBar
       bar={
-        <SummaryBar label={t("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar label={t("summary")} total={itemsOnly ? null : total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
           {linesView}
         </SummaryBar>
       }
       summary={
-        <SummaryCard label={t("summary")} total={total}>
+        <SummaryCard label={t("summary")} total={itemsOnly ? null : total}>
           {linesView}
         </SummaryCard>
       }
@@ -131,6 +131,6 @@ function SaleOrderView() {
 
 // Save with the order's total on it, and why a save failed
 function SaveButton() {
-  const { total, saving, save, saveError } = useSaleOrder();
-  return <SaveTotalButton total={total} saving={saving} onSave={() => void save()} error={saveError} />;
+  const { total, itemsOnly, saving, save, saveError } = useSaleOrder();
+  return <SaveTotalButton total={itemsOnly ? null : total} saving={saving} onSave={() => void save()} error={saveError} />;
 }

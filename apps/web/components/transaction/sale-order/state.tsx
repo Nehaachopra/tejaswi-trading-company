@@ -59,8 +59,6 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
   // the rows (one to start with, open), and which one is open
   const [rows, setRows] = useState<OrderRow[]>(() => [newRow()]);
   const [openKey, setOpenKey] = useState<string | null>(() => rows[0]!.key);
-  // one discount on the whole order, in rupees, off the total after GST
-  const [discount, setDiscount] = useState("");
   // who it's for: the phone, the name, and one of ours used (Use them) when the phone is theirs
   const [phone, setPhoneRaw] = useState("");
   const [name, setName] = useState("");
@@ -98,18 +96,15 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
       c.gst,
     );
   });
-  // the rows' value before GST and the GST on it; the discount comes off (never more than the value before GST), and the
-  // total is rounded to the rupee, as the server works it out
-  const subtotal = figures.reduce((a, f) => a + f.value, 0);
-  const tax = figures.reduce((a, f) => a + f.tax, 0);
-  const off = Math.min(Math.round((parseAmount(discount) ?? 0) * 100), subtotal);
-  const figured = subtotal + tax - off;
-  const totalPaise = Math.round(figured / 100) * 100;
-  const roundOff = (totalPaise - figured) / 100;
+  // the order's amount: the rows' value with GST, rounded to the rupee, as the server works it out (no discount on a
+  // sale order)
+  const totalPaise = Math.round(figures.reduce((a, f) => a + f.value + f.tax, 0) / 100) * 100;
   const total = totalPaise / 100;
-  const itemsValue = subtotal / 100;
-  const discountValue = off / 100;
-  const linesTotal = figures.reduce((a, f) => a + f.total, 0) / 100;
+  // the price is optional: a row with none (blank or 0) is settled when it's sold. While any row has none the order
+  // shows only its items, no amount (an amount of some rows would mislead)
+  // (a row of any brand has no price: brands differ)
+  const unpriced = (r: OrderRow) => r.groupKey === null || (parseAmount(r.priceGst) ?? 0) <= 0;
+  const itemsOnly = rows.some(unpriced);
 
   // what's wrong with a row, field by field (shown once Next was tapped): each pick, the price, the quantity; brands
   // that differ in GST (any brand can't be ordered then); the same pack size twice
@@ -121,7 +116,6 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
       category: r.categoryId === null,
       subCategory: r.subCategoryId === null,
       pack: r.pack === null,
-      price: (Number(r.priceGst) || 0) <= 0,
       quantity: qty < 1,
       gst: c != null && c.gst === null,
       twice: r.pack !== null && rows.findIndex((o) => rowKey(o) === rowKey(r)) !== i,
@@ -157,8 +151,9 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
           if (packs.length === 1) next.pack = packs[0]!.id;
         }
         next = { ...next, priceGst: "", priceTyped: false };
+        // (any brand: no price)
         const c = catalog.current(next);
-        if (c && c.low === c.high) next.priceGst = String(c.low);
+        if (c && next.groupKey !== null) next.priceGst = String(c.low);
         return next;
       }),
     );
@@ -189,6 +184,45 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
       free: currents[i]?.free ?? 0,
     };
   });
+  // a price below what a pack costs us (a brand picked): asked about (No / Yes) before it folds or the stage moves on,
+  // as a sale's product details card asks; a yes holds for that price only
+  const [lossOk, setLossOk] = useState<Record<string, string>>({});
+  const belowCost = (r: OrderRow, i: number, accepted: string[] = []) => {
+    const c = currents[i];
+    return (
+      c?.cost != null &&
+      !unpriced(r) &&
+      figures[i]!.rate < Math.round(c.cost * 100) &&
+      lossOk[r.key] !== r.priceGst &&
+      !accepted.includes(r.key)
+    );
+  };
+  const [askingLoss, setAskingLoss] = useState<{ key: string; then: (accepted: string) => void } | null>(null);
+  // the row asked about: its price with GST and a pack's cost with GST
+  const lossRow = (() => {
+    const i = rows.findIndex((r) => r.key === askingLoss?.key);
+    if (i === -1) return null;
+    const c = currents[i]!;
+    const price = parseAmount(rows[i]!.priceGst) ?? 0;
+    const cost = Math.round((c.cost ?? 0) * (100 + (c.gst ?? 0))) / 100;
+    return { price, cost };
+  })();
+  function answerLoss(yes: boolean) {
+    if (!askingLoss) return;
+    const key = askingLoss.key;
+    if (yes) {
+      setLossOk((all) => ({ ...all, [key]: rows.find((r) => r.key === key)!.priceGst }));
+      askingLoss.then(key);
+    } else setOpenKey(key);
+    setAskingLoss(null);
+  }
+  // go on, or first ask about the rows (of `keys`) priced below cost (one at a time), then those ordered at more than
+  // twice what's free
+  function checkRows(keys: string[], then: () => void, accepted: string[] = []) {
+    const low = rows.find((r, i) => keys.includes(r.key) && belowCost(r, i, accepted));
+    if (low) return setAskingLoss({ key: low.key, then: (k) => checkRows(keys, then, [...accepted, k]) });
+    unlessTooMany(keys, then);
+  }
   // go on, or first ask about the rows (of `keys`) ordered at more than twice what's free
   function unlessTooMany(keys: string[], then: () => void) {
     const big = rows.filter((r, i) => keys.includes(r.key) && tooMany(r, i)).map((r) => r.key);
@@ -212,7 +246,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
   function addRow() {
     const i = rows.findIndex((r) => r.key === openKey);
     if (i !== -1 && !rowOk(i)) return setRowTried(openKey);
-    unlessTooMany(openKey ? [openKey] : [], openNewRow);
+    checkRows(openKey ? [openKey] : [], openNewRow);
   }
   function openNewRow() {
     const row = newRow();
@@ -241,7 +275,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
   const [at, setAt] = useState<SaleOrderStep>("products");
   const index = STEPS.indexOf(at);
   const reachable = (s: SaleOrderStep) =>
-    s === "products" || (complete.products && !rows.some(tooMany));
+    s === "products" || (complete.products && !rows.some(tooMany) && !rows.some((r, i) => belowCost(r, i)));
   // phones: the summary folded into a bar above the card
   const [summaryOpen, setSummaryOpen] = useState(false);
 
@@ -284,7 +318,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     if (!complete[at]) return guide();
     const then = () => show(STEPS[index + 1]!);
     if (at === "products")
-      unlessTooMany(
+      checkRows(
         rows.map((r) => r.key),
         then,
       );
@@ -323,7 +357,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
         productId: c.productId,
         open: c.productId ? null : { subCategoryId: r.subCategoryId!, ...packParts(r.pack!) },
         quantity: Number(r.quantity),
-        rateBeforeGst: figures[i]!.rate / 100,
+        rateBeforeGst: unpriced(r) ? null : figures[i]!.rate / 100,
         discount: 0,
       };
     });
@@ -334,7 +368,6 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
         customer: picked ? null : { name: name.trim(), phone, address: null },
         expectedDeliveryDate: null,
         lines,
-        orderDiscount: discountValue,
         remarks: null,
       });
       // on to its own page; replace, so going back doesn't land on the filled form
@@ -378,12 +411,11 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     figures,
     problems,
     rowTried,
-    discount,
-    setDiscount,
-    itemsValue,
-    linesTotal,
-    roundOff,
     total,
+    unpriced,
+    itemsOnly,
+    lossRow,
+    answerLoss,
     phone,
     setPhone,
     name,

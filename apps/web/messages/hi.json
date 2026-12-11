@@ -3312,6 +3312,7 @@
     "subCategory": "उप-श्रेणी",
     "allOnOrder": "यहाँ के सभी प्रोडक्ट पट्टी में हैं।",
     "noProducts": "अभी कोई प्रोडक्ट नहीं। प्रोडक्ट पेज पर जोड़ें।",
+    "pricesSaved": "इस ऑर्डर में डाले गए दाम सेव हैं और बिक्री के समय अपने आप भर जाते हैं।",
     "totals": {
       "items": "GST से पहले कीमत",
       "discount": "छूट",
@@ -3398,6 +3399,7 @@
       "signatory": "अधिकृत हस्ताक्षरकर्ता",
       "titleSale": "बिक्री पट्टी",
       "whatsAppMessageSale": "{company} की बिक्री पट्टी {number}, ₹{amount}: {url}",
+      "whatsAppMessageSaleItems": "{company} की बिक्री पट्टी {number}: {url}",
       "roundOff": "राउंड ऑफ"
     },
     "available": "उपलब्ध मात्रा",

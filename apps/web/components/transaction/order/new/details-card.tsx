@@ -70,7 +70,8 @@ export function SaveBlock() {
 
 // Save order with the total on it (Saving… while it works), and under it why a save failed: a purchase order's and a
 // sale order's
-export function SaveTotalButton({ total, saving, onSave, error }: { total: number; saving: boolean; onSave: () => void; error: string | null }) {
+// (no total: just Save, for an order with an item not priced)
+export function SaveTotalButton({ total, saving, onSave, error }: { total: number | null; saving: boolean; onSave: () => void; error: string | null }) {
   const t = useTranslations("orders");
   return (
     <>
@@ -90,7 +91,7 @@ export function SaveTotalButton({ total, saving, onSave, error }: { total: numbe
         ) : (
           <>
             <span>{t("save")}</span>
-            <span className="tabular">{rupees(total)}</span>
+            {total !== null && <span className="tabular">{rupees(total)}</span>}
           </>
         )}
       </button>

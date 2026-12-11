@@ -4,6 +4,7 @@ import { ArrowLeft, CircleAlert, Download, Flag, Mail, Phone } from "lucide-reac
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { Hint } from "~/components/ui/hint";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { amountInWords } from "~/lib/amount-words";
@@ -36,7 +37,7 @@ export function orderWhatsAppLink(
   const url = `${window.location.origin}${sharedOrderPath(d.kind, d.order.id)}?k=${encodeURIComponent(key)}`;
   const text = message({
     number: d.order.orderId,
-    amount: money(d.order.totalAmount),
+    amount: d.order.totalAmount === null ? "" : money(d.order.totalAmount),
     company: d.company.name,
     url,
   });
@@ -59,6 +60,7 @@ export function OrderDocument({
   shareKey?: string;
 }) {
   const t = useTranslations("orders.doc");
+  const to = useTranslations("orders");
   const shared = shareKey !== undefined;
   const read = useOrderDoc(kind, id, shareKey);
   const link = useOrderShareKey(kind, id, !shared);
@@ -79,25 +81,33 @@ export function OrderDocument({
   const d = read.doc!;
   const { order: o, company: c, to: s } = d;
   const a = s.address;
-  // each item, per pack: before GST, its GST and after GST; then the line's total (after GST × quantity)
+  // each item, per pack: before GST, its GST and after GST; then the line's total (after GST × quantity). A sale order's
+  // item with no price agreed: its figures blank (–)
   const rows = o.lines.map((l) => {
-    const gstPerPack = Math.round(l.rateBeforeGst * l.gstRate) / 100;
+    const rate = l.rateBeforeGst;
+    const gstPerPack = rate === null ? 0 : Math.round(rate * l.gstRate) / 100;
     return {
-      key: l.productId,
+      key: l.productId ?? `${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`,
+      category: l.category,
+      subCategory: l.subCategory,
       name: `${titleCase(l.title)} ${packLabel(l.packSize, l.packSizeCode, l.packCount)}`,
-      before: l.rateBeforeGst,
+      before: rate,
       rate: l.gstRate,
-      gst: gstPerPack,
-      after: Math.round((l.rateBeforeGst + gstPerPack) * 100) / 100,
+      gst: rate === null ? null : gstPerPack,
+      after: rate === null ? null : Math.round((rate + gstPerPack) * 100) / 100,
       quantity: l.quantity,
-      total: Math.round((l.rateBeforeGst * l.quantity - l.discount + l.gstAmount) * 100) / 100,
+      total: rate === null ? null : Math.round((rate * l.quantity - l.discount + l.gstAmount) * 100) / 100,
     };
   });
+  // a sale order lists only its items (Sl, Particulars with the category on top, Qty): no prices or amounts, which stay
+  // on its screen
+  const sale = kind === "sale";
+  const cellMoney = (v: number | null) => (v === null ? "–" : money(v));
   const gstTotal = Math.round(o.lines.reduce((sum, l) => sum + l.gstAmount, 0) * 100) / 100;
   const quantity = o.lines.reduce((sum, l) => sum + l.quantity, 0);
   // the items with GST, before the order's discount; then what rounding the total to the rupee added (+) or took off (−)
-  const withGst = Math.round(rows.reduce((sum, r) => sum + r.total, 0) * 100) / 100;
-  const roundOff = Math.round((o.totalAmount - (withGst - o.orderDiscount)) * 100) / 100;
+  const withGst = Math.round(rows.reduce((sum, r) => sum + (r.total ?? 0), 0) * 100) / 100;
+  const roundOff = Math.round(((o.totalAmount ?? 0) - (withGst - o.orderDiscount)) * 100) / 100;
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
@@ -125,7 +135,7 @@ export function OrderDocument({
               onClick={() =>
                 window.open(
                   orderWhatsAppLink(d, link.key!, (v) =>
-                    t(kind === "sale" ? "whatsAppMessageSale" : "whatsAppMessage", v),
+                    t(kind === "sale" ? (o.totalAmount === null ? "whatsAppMessageSaleItems" : "whatsAppMessageSale") : "whatsAppMessage", v),
                   ),
                   "_blank",
                   "noopener",
@@ -216,60 +226,85 @@ export function OrderDocument({
           {/* the items: per pack before GST, GST %, GST and after GST; then quantity and the line's total. Sideways on a
               phone */}
           <div className="overflow-x-auto">
-            <table className="tabular w-full min-w-[40rem] border-collapse">
+            <table className={cn("tabular w-full border-collapse", !sale && "min-w-[40rem]")}>
               <thead>
                 <tr className="border-b border-chestnut/40 text-left">
                   <th className={cn(cell, "w-10 border-r font-semibold")}>{t("sl")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>{t("particulars")}</th>
-                  <th className={cn(cell, "border-r text-right font-semibold")}>
-                    {t("beforeGst")}
-                  </th>
-                  <th className={cn(cell, "border-r text-right font-semibold")}>
-                    {t("gstPercent")}
-                  </th>
-                  <th className={cn(cell, "border-r text-right font-semibold")}>{t("gst")}</th>
-                  <th className={cn(cell, "border-r text-right font-semibold")}>{t("afterGst")}</th>
-                  <th className={cn(cell, "border-r text-right font-semibold")}>{t("qty")}</th>
-                  <th className={cn(cell, LAST_COL, "text-right font-semibold")}>{t("total")}</th>
+                  {sale ? (
+                    <th className={cn(cell, LAST_COL, "w-24 text-right font-semibold")}>{t("qty")}</th>
+                  ) : (
+                    <>
+                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("beforeGst")}</th>
+                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("gstPercent")}</th>
+                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("gst")}</th>
+                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("afterGst")}</th>
+                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("qty")}</th>
+                      <th className={cn(cell, LAST_COL, "text-right font-semibold")}>{t("total")}</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.key} className="align-top">
                     <td className={cn(cell, "border-r")}>{i + 1}</td>
-                    <td className={cn(cell, "border-r")}>{r.name}</td>
-                    <td className={cn(cell, "border-r text-right")}>{money(r.before)}</td>
-                    <td className={cn(cell, "border-r text-right")}>{r.rate}%</td>
-                    <td className={cn(cell, "border-r text-right")}>{money(r.gst)}</td>
-                    <td className={cn(cell, "border-r text-right")}>{money(r.after)}</td>
-                    <td className={cn(cell, "border-r text-right")}>{r.quantity}</td>
-                    <td className={cn(cell, "text-right")}>{money(r.total)}</td>
+                    {/* a sale order's: Category | Sub-category on top, then the brand (or sub-category) and pack size */}
+                    <td className={cn(cell, "border-r")}>
+                      {sale && r.category && (
+                        <span className="block text-xs opacity-70">
+                          {titleCase(r.category)}
+                          {r.subCategory && ` | ${titleCase(r.subCategory)}`}
+                        </span>
+                      )}
+                      {r.name}
+                    </td>
+                    {sale ? (
+                      <td className={cn(cell, "text-right")}>{r.quantity}</td>
+                    ) : (
+                      <>
+                        <td className={cn(cell, "border-r text-right")}>{cellMoney(r.before)}</td>
+                        <td className={cn(cell, "border-r text-right")}>{r.rate}%</td>
+                        <td className={cn(cell, "border-r text-right")}>{cellMoney(r.gst)}</td>
+                        <td className={cn(cell, "border-r text-right")}>{cellMoney(r.after)}</td>
+                        <td className={cn(cell, "border-r text-right")}>{r.quantity}</td>
+                        <td className={cn(cell, "text-right")}>{cellMoney(r.total)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
                 {/* room below the lines, as on the voucher */}
                 <tr aria-hidden>
-                  {Array.from({ length: 7 }, (_, i) => (
+                  {Array.from({ length: sale ? 2 : 7 }, (_, i) => (
                     <td key={i} className="h-14 border-r border-chestnut/40" />
                   ))}
                   <td />
                 </tr>
-                {/* the totals: all the GST, how many, and the total with GST */}
+                {/* the totals: all the GST, how many, and the total with GST (a sale order's: how many) */}
                 <tr className="border-t border-chestnut/40 font-bold">
                   <td className={cn(cell, "border-r")} />
                   <td className={cn(cell, "border-r")}>{t("total")}</td>
-                  <td className={cn(cell, "border-r")} />
-                  <td className={cn(cell, "border-r")} />
-                  <td className={cn(cell, "border-r text-right")}>{money(gstTotal)}</td>
-                  <td className={cn(cell, "border-r")} />
-                  <td className={cn(cell, "border-r text-right")}>{quantity}</td>
-                  <td className={cn(cell, "text-right")}>{money(withGst)}</td>
+                  {sale ? (
+                    <td className={cn(cell, "text-right")}>{quantity}</td>
+                  ) : (
+                    <>
+                      <td className={cn(cell, "border-r")} />
+                      <td className={cn(cell, "border-r")} />
+                      <td className={cn(cell, "border-r text-right")}>{money(gstTotal)}</td>
+                      <td className={cn(cell, "border-r")} />
+                      <td className={cn(cell, "border-r text-right")}>{quantity}</td>
+                      <td className={cn(cell, "text-right")}>{money(withGst)}</td>
+                    </>
+                  )}
                 </tr>
               </tbody>
             </table>
           </div>
 
           {/* the breakup at the right, its figures under the table's Total: Total and the discount off it (when there's
-              one), then the amount in chestnut */}
+              one), then the amount in chestnut (none on a sale order) */}
+          {!sale && o.totalAmount !== null && (
+          <>
           <div className="grid border-t border-chestnut/40 sm:grid-cols-[1fr_auto]">
             <span aria-hidden className="hidden sm:block" />
             <Breakup
@@ -292,6 +327,8 @@ export function OrderDocument({
             <span className={cn(cell, "font-semibold sm:border-r")}>{t("inWords")}</span>
             <span className={cell}>{amountInWords(o.totalAmount)}</span>
           </div>
+          </>
+          )}
         </div>
 
         {/* computer generated, and the signatures */}
@@ -303,6 +340,14 @@ export function OrderDocument({
           <p className="font-semibold">{t("signatory")}</p>
         </div>
       </article>
+
+      {/* our own copy of a sale order: the prices entered (they're not on the document) are kept, and fill in when it's
+          sold. Its own ivory card under the document; not printed, and not on the customer's copy */}
+      {sale && !shared && (
+        <div className="no-print on-ivory mt-3 rounded-control bg-ivory p-3 sm:px-5">
+          <Hint className="text-xs">{to("pricesSaved")}</Hint>
+        </div>
+      )}
     </main>
   );
 }
