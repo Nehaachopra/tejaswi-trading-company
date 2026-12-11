@@ -35,6 +35,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
   const {
     t,
     catalog,
+    choicesFor,
     pick,
     setPrice,
     setQuantity,
@@ -80,11 +81,13 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
   const add = (level: "category" | "sub" | "brand" | "pack", label: string) =>
     sale || added[level] ? {} : { addLabel: label, onAdd: () => startAdd(row.key, level) };
   const c = currents[i];
-  const shown = tried || rowTried === row.key;
+  const shown = tried || rowTried.includes(row.key);
   const bad = problems[i]!;
-  const subs = catalog.subCategories(row.categoryId);
-  const brands = catalog.brands(row.subCategoryId);
-  const packs = catalog.packs(row);
+  // only what's left for this row: a product (or pack size of any brand) on another row isn't offered again
+  const left = choicesFor(i);
+  const subs = left.subCategories(row.categoryId);
+  const brands = left.brands(row.subCategoryId);
+  const packs = left.packs(row);
   // a pick opens the next dropdown that's still to fill (one filled in by itself is passed over; Brand counts as to fill
   // unless a lone brand was picked by itself), once the row shows the pick
   // + Pack size tapped with no brand picked: Brand red, "Please select the brand." under it (gone once one is)
@@ -119,7 +122,8 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
   const name = `${names.sub} ${names.pack}`.trim();
 
   return (
-    <div className="flex flex-col gap-3 rounded-control p-3 shadow-[0_0_5px_0] shadow-chestnut/25">
+    // (data-row: Go back scrolls to it; scroll-mt keeps its top clear of the header)
+    <div data-row={row.key} className="flex scroll-mt-28 flex-col gap-3 rounded-control p-3 shadow-[0_0_5px_0] shadow-chestnut/25">
       {/* a row already on the order (Edit): its picks as plain text, fixed; a new row: the picks, each under the last
           once that one is picked */}
       {row.fixed ? (
@@ -136,7 +140,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
               current={catalog.categoryName(row.categoryId) || t("rows.pick")}
               options={withEdit(
                 withPicked(
-                  catalog.categories,
+                  left.categories,
                   row.categoryId,
                   catalog.categoryName(row.categoryId),
                 ),
@@ -331,15 +335,6 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
                       {t(sale ? "edit.justDispatched" : "edit.justReceived", {
                         gone: justGone(row)!.gone.toLocaleString("en-IN"),
                         left: justGone(row)!.left.toLocaleString("en-IN"),
-                      })}
-                    </FieldMessage>
-                  )}
-                  {/* a sale order: more than is free may be ordered, with how much is short */}
-                  {sale && (Number(row.quantity) || 0) > c.free && (
-                    <FieldMessage tone="warning" className="mt-0">
-                      {t("shortNow", {
-                        free: c.free.toLocaleString("en-IN"),
-                        short: ((Number(row.quantity) || 0) - c.free).toLocaleString("en-IN"),
                       })}
                     </FieldMessage>
                   )}

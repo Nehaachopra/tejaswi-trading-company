@@ -15,7 +15,20 @@ import { type Pickable } from "../pickers/ledger-picker";
 import { useAnyPartyPhoneMatches } from "../pickers/party-finder";
 import { lineFigures } from "../order/new/state";
 import { moveCard, useCardHistory } from "../shared/card-steps";
-import { type Catalog, DRAFT, type DraftProduct, isDraft, isNewBrand, NEW_BRAND, type OrderKind, packKey, packKeyLabel, packParts, type RowPick, useCatalog } from "./catalog";
+import {
+  type Catalog,
+  DRAFT,
+  type DraftProduct,
+  isDraft,
+  isNewBrand,
+  NEW_BRAND,
+  type OrderKind,
+  packKey,
+  packKeyLabel,
+  packParts,
+  type RowPick,
+  useCatalog,
+} from "./catalog";
 import { type FixedRow, type SaleOrderEditSeed, seedRows } from "./edit-seed";
 import { useCancelOrder } from "~/providers/orders";
 
@@ -47,7 +60,10 @@ const newRow = (): OrderRow => ({
 
 // the products with those added on the order's rows (a purchase order's): a new pack size of a brand already there joins
 // its brand; a new brand is a product of its own (keyed by its sub-category, brand and name, so it stays the same)
-function withDrafts(products: ProductGroup[], drafts: { id: string; d: DraftProduct }[]): ProductGroup[] {
+function withDrafts(
+  products: ProductGroup[],
+  drafts: { id: string; d: DraftProduct }[],
+): ProductGroup[] {
   if (drafts.length === 0) return products;
   const out = products.map((g) => ({ ...g, packs: [...g.packs] }));
   for (const { id, d } of drafts) {
@@ -68,7 +84,10 @@ function withDrafts(products: ProductGroup[], drafts: { id: string; d: DraftProd
       imageUrl: null,
       isActive: true,
     };
-    const brand = out.find((g) => g.subCategoryId === d.subCategoryId && g.brand === d.brand && (g.name ?? null) === d.name);
+    const brand = out.find(
+      (g) =>
+        g.subCategoryId === d.subCategoryId && g.brand === d.brand && (g.name ?? null) === d.name,
+    );
     if (brand) brand.packs.push(pack);
     else
       out.push({
@@ -121,13 +140,38 @@ export function useSaleOrderState({
   } = usePurchaseOrderData();
   // products added on the rows (a purchase order's): kept here, made only when the order is saved
   const [drafts, setDrafts] = useState<{ id: string; d: DraftProduct }[]>([]);
-  const allProducts = withDrafts(products ?? [], drafts);
-  const catalog: Catalog = useCatalog(allProducts, kind, lastPrices ?? []);
+  // the stock and prices the rows read: as they were when the form opened (or Next was last tapped), so nothing moves
+  // while the rows are typed in. Next compares them with now (`live`) and asks about each row that changed
+  type Seen = {
+    products: ProductGroup[];
+    lastPrices: { productId: string; priceAfterGst: number }[];
+  };
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const ready = products !== undefined && (sale || lastPrices !== undefined);
+  useEffect(() => {
+    if (!seen && ready) setSeen({ products: products!, lastPrices: lastPrices ?? [] });
+    // (once, when they first come)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  const allProducts = withDrafts(seen?.products ?? products ?? [], drafts);
+  const catalog: Catalog = useCatalog(allProducts, kind, seen?.lastPrices ?? lastPrices ?? []);
+  const liveCatalog: Catalog = useCatalog(
+    withDrafts(products ?? [], drafts),
+    kind,
+    lastPrices ?? [],
+  );
 
   // the rows (one to start with, open; Edit: the order's rows still waiting, all folded), and which one is open
-  const [seeded] = useState<OrderRow[] | null>(() => (edit ? seedRows(edit, products ?? []) : null));
+  const [seeded] = useState<OrderRow[] | null>(() =>
+    edit ? seedRows(edit, products ?? []) : null,
+  );
   const [rows, setRows] = useState<OrderRow[]>(() => seeded ?? [newRow()]);
-  const [openKey, setOpenKey] = useState<string | null>(() => (edit ? null : rows[0]!.key));
+  // (two at most: the row being filled, kept open while it has something missing, and the one opened after it)
+  const [openKeys, setOpenKeys] = useState<string[]>(() => (edit ? [] : [rows[0]!.key]));
+  const isOpen = (key: string) => openKeys.includes(key);
+  // a row opened beside the last one open (any other open row folds)
+  const openToo = (key: string) =>
+    setOpenKeys((ks) => (ks.includes(key) ? ks : [...ks.slice(-1), key]));
   // Edit, live: a sale dispatching from this order (a purchase arriving on a purchase order) while it's open. A row not
   // typed in shows what's left now (gone once nothing is); a typed row keeps its number, with a warning of how many went
   // out (or came in) just now
@@ -150,7 +194,9 @@ export function useSaleOrderState({
   }, [liveLines]);
   // a typed row's warning: how many of what was left went out just now (none on a row not typed in, or nothing new)
   const justGone = (r: OrderRow) =>
-    r.fixed && r.fixed.gone > 0 && r.quantity !== String(r.fixed.left - r.fixed.gone) ? r.fixed : null;
+    r.fixed && r.fixed.gone > 0 && r.quantity !== String(r.fixed.left - r.fixed.gone)
+      ? r.fixed
+      : null;
   // who it's for: the phone, the name, and one of ours used (Use them) when the phone is theirs
   const [phone, setPhoneRaw] = useState("");
   const [name, setName] = useState("");
@@ -171,21 +217,42 @@ export function useSaleOrderState({
   const matches = useAnyPartyPhoneMatches(phone);
   const match = !picked && matches.length > 0 ? matches[0]! : null;
 
-  // each row's Current (price, how many are free, GST %) and its figures, in paise. A row already on the order keeps
-  // its GST % as when ordered, and what it holds back counts as free for it
-  const currents = rows.map((r) => {
-    const c = catalog.current(r);
-    if (!r.fixed) return c;
-    const price = c?.low ?? (parseAmount(r.priceGst) ?? 0);
-    return {
-      low: c?.low ?? price,
-      high: c?.high ?? price,
-      free: (c?.free ?? 0) + r.fixed.held,
-      gst: r.fixed.gstRate,
-      productId: r.fixed.productId,
-      cost: c?.cost ?? null,
-    };
-  });
+  // a row of any brand (no brand picked; one on the order: no product)
+  const anyBrand = (r: OrderRow) => (r.fixed ? r.fixed.productId === null : r.groupKey === null);
+  // each row's Current (price, how many are free, GST %) from a catalogue (the one seen, or now's). A row already on
+  // the order keeps its GST % as when ordered, and what it holds back counts as free for it
+  const currentsOf = (cat: Catalog) => {
+    const own = rows.map((r) => {
+      const c = cat.current(r);
+      if (!r.fixed) return c;
+      const price = c?.low ?? parseAmount(r.priceGst) ?? 0;
+      return {
+        low: c?.low ?? price,
+        high: c?.high ?? price,
+        free: (c?.free ?? 0) + r.fixed.held,
+        gst: r.fixed.gstRate,
+        productId: r.fixed.productId,
+        cost: c?.cost ?? null,
+      };
+    });
+    // an Any brand row's free leaves out what this order's brand rows of the same sub-category and pack size take (each
+    // up to its own brand's free, less what it already holds back), so the two rows never count the same bags; worked
+    // out afresh on every change, so editing either row moves the other's figure at once. A brand row keeps its own
+    return own.map((c, i) => {
+      const r = rows[i]!;
+      if (!c || !anyBrand(r) || !r.subCategoryId || !r.pack) return c;
+      const taken = rows.reduce((sum, o, j) => {
+        if (j === i || anyBrand(o) || o.subCategoryId !== r.subCategoryId || o.pack !== r.pack)
+          return sum;
+        const held = o.fixed?.held ?? 0;
+        return sum + Math.max(0, Math.min(Number(o.quantity) || 0, own[j]?.free ?? 0) - held);
+      }, 0);
+      return { ...c, free: Math.max(0, c.free - taken) };
+    });
+  };
+  // the rows' figures as seen, and as they are now (asked about at Next)
+  const currents = currentsOf(catalog);
+  const fresh = currentsOf(liveCatalog);
   const figures = rows.map((r, i) => {
     const c = currents[i];
     if (!c || c.gst === null) return { rate: 0, value: 0, tax: 0, total: 0 };
@@ -209,7 +276,6 @@ export function useSaleOrderState({
   // the price is optional: a row with none (blank or 0) is settled when it's sold. While any row has none the order
   // shows only its items, no amount (an amount of some rows would mislead)
   // (a row of any brand has no price: brands differ)
-  const anyBrand = (r: OrderRow) => (r.fixed ? r.fixed.productId === null : r.groupKey === null);
   const unpriced = (r: OrderRow) => anyBrand(r) || (parseAmount(r.priceGst) ?? 0) <= 0;
   // a row's names as shown: an order's row as it was ordered, a new one from its picks
   const namesOf = (r: OrderRow) =>
@@ -223,11 +289,68 @@ export function useSaleOrderState({
 
   // what's wrong with a row, field by field (shown once Next was tapped): each pick, the price, the quantity; brands
   // that differ in GST (any brand can't be ordered then); the same pack size twice
-  // (the same product, or the same pack size of any brand)
-  const rowKey = (r: OrderRow, i: number) =>
-    r.fixed?.sameKey ?? (currents[i]?.productId ? `p:${currents[i]!.productId}` : `${r.subCategoryId}|any|${r.pack}`);
-  // a row under a category or sub-category added on the order: no brand there yet to stand in for, so one is needed
-  const brandNeeded = (r: OrderRow) => r.subCategoryId !== null && (isNewName(r.subCategoryId) || (r.categoryId !== null && isNewName(r.categoryId)));
+  // what a pick stands for, to tell two rows apart: its product (a brand picked), or any brand of the pack size (also
+  // that product when only one brand has the size: then it's the same thing). Two rows sharing a key are the same
+  // twice; a brand's pack size and any brand of that size (more than one brand has it) may both be on the order
+  function keysOf(pick: RowPick): string[] {
+    if (!pick.subCategoryId || !pick.pack) return [];
+    const ids = catalog.productIds(pick);
+    if (pick.groupKey) return ids[0] ? [`p:${ids[0]}`] : [];
+    return [`${pick.subCategoryId}|any|${pick.pack}`, ...(ids.length === 1 ? [`p:${ids[0]}`] : [])];
+  }
+  // each row's keys (a row already on the order: as it was ordered)
+  const keyed = rows.map((r): string[] => {
+    if (!r.fixed) return keysOf(r);
+    const k = r.fixed.sameKey;
+    const at = k.indexOf("|any|");
+    if (at === -1) return [k];
+    return [
+      k,
+      ...keysOf({
+        categoryId: null,
+        subCategoryId: k.slice(0, at),
+        groupKey: null,
+        pack: k.slice(at + 5),
+      }).slice(1),
+    ];
+  });
+
+  // what row i may still pick: nothing another row already has. A pack size another row has is gone from Pack size;
+  // a brand with none left, Any brand with none left, a sub-category with neither, a category with no sub-category left
+  // are gone from their dropdowns (one added on the order always stays)
+  function choicesFor(i: number) {
+    const blocked = new Set(keyed.flatMap((k, j) => (j === i ? [] : k)));
+    const free = (pick: RowPick) => !keysOf(pick).some((k) => blocked.has(k));
+    const packs = (pick: RowPick) =>
+      catalog.packs(pick).filter((p) => free({ ...pick, pack: p.id }));
+    // (none when the sub-category has one brand: Any brand would only be that brand)
+    const anyOpen = (sub: string | null) =>
+      catalog.brands(sub).length > 1 &&
+      packs({ categoryId: null, subCategoryId: sub, groupKey: null, pack: null }).length > 0;
+    const brands = (sub: string | null) =>
+      catalog
+        .brands(sub)
+        .filter(
+          (b) =>
+            packs({ categoryId: null, subCategoryId: sub, groupKey: b.id, pack: null }).length > 0,
+        );
+    const subOpen = (sub: string) => isNewName(sub) || anyOpen(sub) || brands(sub).length > 0;
+    const subCategories = (cat: string | null) =>
+      catalog.subCategories(cat).filter((s) => subOpen(s.id));
+    const categories = catalog.categories.filter(
+      (c) => isNewName(c.id) || subCategories(c.id).length > 0,
+    );
+    return { categories, subCategories, brands, anyOpen, packs };
+  }
+  // a row under a category or sub-category added on the order: no brand there yet to stand in for, so one is needed;
+  // so too when every pack size of any brand is on other rows already (only a brand's are left)
+  const brandNeeded = (r: OrderRow) => {
+    if (r.subCategoryId === null) return false;
+    if (isNewName(r.subCategoryId) || (r.categoryId !== null && isNewName(r.categoryId)))
+      return true;
+    const i = rows.findIndex((x) => x.key === r.key);
+    return !r.fixed && !choicesFor(i).anyOpen(r.subCategoryId);
+  };
   function problemsOf(r: OrderRow, i: number) {
     const c = currents[i];
     const qty = Number(r.quantity) || 0;
@@ -240,7 +363,7 @@ export function useSaleOrderState({
       pack: !fixed && r.pack === null,
       quantity: qty < 1,
       gst: !fixed && c != null && c.gst === null,
-      twice: (fixed || r.pack !== null) && rows.findIndex((o, j) => rowKey(o, j) === rowKey(r, i)) !== i,
+      twice: keyed.some((k, j) => j < i && k.some((x) => keyed[i]!.includes(x))),
     };
   }
   const problems = rows.map(problemsOf);
@@ -249,7 +372,8 @@ export function useSaleOrderState({
   // one no row uses any more (its row removed or picked again) goes: nothing added on the order lingers
   useEffect(() => {
     const used = new Set(rows.map((r) => catalog.current(r)?.productId));
-    if (drafts.some((x) => !used.has(`${DRAFT}${x.id}`))) setDrafts((all) => all.filter((x) => used.has(`${DRAFT}${x.id}`)));
+    if (drafts.some((x) => !used.has(`${DRAFT}${x.id}`)))
+      setDrafts((all) => all.filter((x) => used.has(`${DRAFT}${x.id}`)));
     // (on a row's change only)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows]);
@@ -258,9 +382,19 @@ export function useSaleOrderState({
   // A name's Add picks it on the row at once (nothing saved; the levels under it are added from their own dropdowns);
   // the pack size's Add keeps the product on the order, made when it's saved
   type AddStep = "category" | "sub" | "brand" | "pack";
-  type AddDraft = Partial<Pick<DraftProduct, "categoryId" | "categoryName" | "subCategoryId" | "subCategoryName" | "brand" | "name">>;
+  type AddDraft = Partial<
+    Pick<
+      DraftProduct,
+      "categoryId" | "categoryName" | "subCategoryId" | "subCategoryName" | "brand" | "name"
+    >
+  >;
   // (`edit`: the row's pen, the name added there changed)
-  const [adding, setAdding] = useState<{ key: string; step: AddStep; draft: AddDraft; edit?: boolean } | null>(null);
+  const [adding, setAdding] = useState<{
+    key: string;
+    step: AddStep;
+    draft: AddDraft;
+    edit?: boolean;
+  } | null>(null);
   const startEdit = (key: string, step: AddStep) => setAdding({ key, step, draft: {}, edit: true });
   // a product kept on the order, by its pack size's id
   const draftOf = (productId: string | null) => {
@@ -269,15 +403,23 @@ export function useSaleOrderState({
   };
   // the pen's Save on a pack size added: the same product kept, with the new pack size; every row that picked it moves
   // to it (its price and quantity kept)
-  function changeDraftPack(pack: Pick<DraftProduct, "packSizeCode" | "packSize" | "packCount" | "gstPercent">) {
+  function changeDraftPack(
+    pack: Pick<DraftProduct, "packSizeCode" | "packSize" | "packCount" | "gstPercent">,
+  ) {
     const a = adding!;
     setAdding(null);
     const i = rows.findIndex((r) => r.key === a.key);
     const kept = draftOf(currents[i]?.productId ?? null);
     if (!kept) return;
     const r = rows[i]!;
-    setDrafts((all) => all.map((x) => (`${DRAFT}${x.id}` === kept.productId ? { ...x, d: { ...x.d, ...pack } } : x)));
-    setRows((all) => all.map((x) => (x.groupKey === r.groupKey && x.pack === r.pack ? { ...x, pack: packKey(pack) } : x)));
+    setDrafts((all) =>
+      all.map((x) => (`${DRAFT}${x.id}` === kept.productId ? { ...x, d: { ...x.d, ...pack } } : x)),
+    );
+    setRows((all) =>
+      all.map((x) =>
+        x.groupKey === r.groupKey && x.pack === r.pack ? { ...x, pack: packKey(pack) } : x,
+      ),
+    );
   }
   // the pen's Save: the name added changed wherever it's used (the rows and the products kept on the order), the row's
   // other picks, price and quantity kept
@@ -290,21 +432,39 @@ export function useSaleOrderState({
       const was = r.categoryId!;
       const now = newNameId(name);
       setRows((all) => all.map((x) => (x.categoryId === was ? { ...x, categoryId: now } : x)));
-      setDrafts((all) => all.map((x) => (x.d.categoryId === was ? { ...x, d: { ...x.d, categoryId: now, categoryName: name } } : x)));
+      setDrafts((all) =>
+        all.map((x) =>
+          x.d.categoryId === was ? { ...x, d: { ...x.d, categoryId: now, categoryName: name } } : x,
+        ),
+      );
     } else if (a.step === "sub") {
       const was = r.subCategoryId!;
       const now = newNameId(name);
       setRows((all) =>
         all.map((x) =>
           x.subCategoryId === was
-            ? { ...x, subCategoryId: now, groupKey: x.groupKey?.startsWith(`${DRAFT}${was}|`) ? `${DRAFT}${now}|${x.groupKey.slice(`${DRAFT}${was}|`.length)}` : x.groupKey }
+            ? {
+                ...x,
+                subCategoryId: now,
+                groupKey: x.groupKey?.startsWith(`${DRAFT}${was}|`)
+                  ? `${DRAFT}${now}|${x.groupKey.slice(`${DRAFT}${was}|`.length)}`
+                  : x.groupKey,
+              }
             : x,
         ),
       );
-      setDrafts((all) => all.map((x) => (x.d.subCategoryId === was ? { ...x, d: { ...x.d, subCategoryId: now, subCategoryName: name } } : x)));
+      setDrafts((all) =>
+        all.map((x) =>
+          x.d.subCategoryId === was
+            ? { ...x, d: { ...x.d, subCategoryId: now, subCategoryName: name } }
+            : x,
+        ),
+      );
     } else if (isNewBrand(r.groupKey)) {
       // a brand with no pack size yet: only its key
-      setRows((all) => all.map((x) => (x.key === a.key ? { ...x, groupKey: `${NEW_BRAND}${name}` } : x)));
+      setRows((all) =>
+        all.map((x) => (x.key === a.key ? { ...x, groupKey: `${NEW_BRAND}${name}` } : x)),
+      );
     } else {
       // a brand kept with its pack sizes: the products' brand, and the key the rows pick it by
       const group = allProducts.find((g) => g.key === r.groupKey)!;
@@ -312,20 +472,41 @@ export function useSaleOrderState({
       setRows((all) => all.map((x) => (x.groupKey === r.groupKey ? { ...x, groupKey: now } : x)));
       setDrafts((all) =>
         all.map((x) =>
-          x.d.subCategoryId === group.subCategoryId && x.d.brand === group.brand && x.d.name === group.name ? { ...x, d: { ...x.d, brand: name } } : x,
+          x.d.subCategoryId === group.subCategoryId &&
+          x.d.brand === group.brand &&
+          x.d.name === group.name
+            ? { ...x, d: { ...x.d, brand: name } }
+            : x,
         ),
       );
     }
   }
   function startAdd(key: string, step: AddStep) {
     const r = rows.find((x) => x.key === key)!;
-    const group = r.groupKey && !isNewBrand(r.groupKey) ? allProducts.find((g) => g.key === r.groupKey) : undefined;
-    const category = { categoryId: r.categoryId!, categoryName: catalog.categoryName(r.categoryId).toLowerCase() };
-    const sub = { subCategoryId: r.subCategoryId!, subCategoryName: catalog.subCategoryName(r.categoryId, r.subCategoryId).toLowerCase() };
+    const group =
+      r.groupKey && !isNewBrand(r.groupKey)
+        ? allProducts.find((g) => g.key === r.groupKey)
+        : undefined;
+    const category = {
+      categoryId: r.categoryId!,
+      categoryName: catalog.categoryName(r.categoryId).toLowerCase(),
+    };
+    const sub = {
+      subCategoryId: r.subCategoryId!,
+      subCategoryName: catalog.subCategoryName(r.categoryId, r.subCategoryId).toLowerCase(),
+    };
     // (a brand added on the row: its name from its key)
-    const brand = isNewBrand(r.groupKey) ? { brand: r.groupKey!.slice(NEW_BRAND.length), name: null } : { brand: group?.brand ?? "", name: group?.name ?? null };
+    const brand = isNewBrand(r.groupKey)
+      ? { brand: r.groupKey!.slice(NEW_BRAND.length), name: null }
+      : { brand: group?.brand ?? "", name: group?.name ?? null };
     const draft: AddDraft =
-      step === "category" ? {} : step === "sub" ? category : step === "brand" ? { ...category, ...sub } : { ...category, ...sub, ...brand };
+      step === "category"
+        ? {}
+        : step === "sub"
+          ? category
+          : step === "brand"
+            ? { ...category, ...sub }
+            : { ...category, ...sub, ...brand };
     setAdding({ key, step, draft });
   }
   // a name's Add (category, sub-category, brand): picked on the row, as a pick from the dropdown is (what's under it
@@ -342,7 +523,10 @@ export function useSaleOrderState({
     setAdding(null);
     const id = crypto.randomUUID();
     setDrafts((all) => [...all, { id, d }]);
-    const brand = allProducts.find((g) => g.subCategoryId === d.subCategoryId && g.brand === d.brand && (g.name ?? null) === d.name);
+    const brand = allProducts.find(
+      (g) =>
+        g.subCategoryId === d.subCategoryId && g.brand === d.brand && (g.name ?? null) === d.name,
+    );
     setRows((all) =>
       all.map((r) =>
         r.key === a.key
@@ -362,58 +546,115 @@ export function useSaleOrderState({
   }
   const rowOk = (i: number) => !Object.values(problems[i]!).some(Boolean);
 
-  // change a row's picks: a pick clears every pick under it (and the price, which was for the old pack size); the price
+  // change a row's picks: a pick clears every pick under it (and the price and quantity, which were for the old pick); the price
   // with GST fills in when the row has one price (a brand, or every brand at the same price), until it's typed; a lone
   // sub-category, brand or pack size is picked by itself
   function pick(key: string, patch: Partial<RowPick>) {
-    setRows((all) =>
-      all.map((r) => {
-        if (r.key !== key) return r;
-        let next: OrderRow = { ...r, ...patch };
-        if ("categoryId" in patch)
-          next = { ...next, subCategoryId: null, groupKey: null, pack: null };
-        if ("subCategoryId" in patch) next = { ...next, groupKey: null, pack: null };
-        if ("groupKey" in patch) next = { ...next, pack: null };
-        // only one sub-category, brand or pack size to choose from: picked by itself, so the next row shows (a brand only
-        // when the user didn't just pick Any brand)
-        if (next.categoryId && !next.subCategoryId) {
-          const subs = catalog.subCategories(next.categoryId);
-          if (subs.length === 1) next.subCategoryId = subs[0]!.id;
-        }
-        if (next.subCategoryId && next.groupKey === null && !("groupKey" in patch)) {
-          const brands = catalog.brands(next.subCategoryId);
-          if (brands.length === 1) next.groupKey = brands[0]!.id;
-        }
-        if (next.subCategoryId && !next.pack) {
-          const packs = catalog.packs(next);
-          if (packs.length === 1) next.pack = packs[0]!.id;
-        }
-        next = { ...next, priceGst: "", priceTyped: false };
-        // (any brand: no price)
-        const c = catalog.current(next);
-        // (a row already on the order isn't picked again)
-        if (r.fixed) return r;
-        // (a sale order's only: a purchase order's New price is left for the price agreed, its Current showing the last)
-        if (sale && c && next.groupKey !== null && c.low !== null) next.priceGst = String(c.low);
-        return next;
-      }),
-    );
+    const i = rows.findIndex((r) => r.key === key);
+    const r = rows[i];
+    // (a row already on the order isn't picked again; the same choice picked again changes nothing)
+    if (!r || r.fixed) return;
+    if ((Object.keys(patch) as (keyof RowPick)[]).every((k) => r[k] === patch[k])) return;
+    // (only what's left for this row: nothing another row has)
+    const left = choicesFor(i);
+    let next: OrderRow = { ...r, ...patch };
+    if ("categoryId" in patch) next = { ...next, subCategoryId: null, groupKey: null, pack: null };
+    if ("subCategoryId" in patch) next = { ...next, groupKey: null, pack: null };
+    if ("groupKey" in patch) next = { ...next, pack: null };
+    // only one sub-category, brand or pack size to choose from: picked by itself, so the next row shows (a brand only
+    // when the user didn't just pick Any brand)
+    if (next.categoryId && !next.subCategoryId) {
+      const subs = left.subCategories(next.categoryId);
+      if (subs.length === 1) next.subCategoryId = subs[0]!.id;
+    }
+    // (also when there's no Any brand: one brand in the sub-category, or nothing of any brand left)
+    if (
+      next.subCategoryId &&
+      next.groupKey === null &&
+      !("groupKey" in patch && left.anyOpen(next.subCategoryId))
+    ) {
+      const brands = left.brands(next.subCategoryId);
+      if (brands.length === 1) next.groupKey = brands[0]!.id;
+    }
+    if (next.subCategoryId && !next.pack) {
+      const packs = left.packs(next);
+      if (packs.length === 1) next.pack = packs[0]!.id;
+    }
+    // every pick clears what's under it: the price and the quantity too
+    next = { ...next, priceGst: "", priceTyped: false, quantity: "" };
+    // (any brand: no price)
+    const c = catalog.current(next);
+    // (a sale order's only: a purchase order's New price is left for the price agreed, its Current showing the last)
+    if (sale && c && next.groupKey !== null && c.low !== null) next.priceGst = String(c.low);
+    setRows((all) => all.map((x) => (x.key === key ? next : x)));
+    // a pack size just picked that another row of the sub-category has too, with Any brand on one of them: asked
+    // whether to add it (two brands picked are never asked)
+    if (next.pack && (next.pack !== r.pack || next.groupKey !== r.groupKey)) {
+      const others = rows
+        .map((o, j) => ({ o, j }))
+        .filter(
+          ({ o }) =>
+            o.key !== key &&
+            o.subCategoryId === next.subCategoryId &&
+            o.pack === next.pack &&
+            (anyBrand(o) || anyBrand(next)),
+        );
+      if (others.length > 0)
+        setAskingOverlap({
+          key,
+          name: `${catalog.subCategoryName(next.categoryId, next.subCategoryId)} ${packKeyLabel(next.pack)}`,
+          rows: others.map(({ o }) => ({
+            key: o.key,
+            ...namesOf(o),
+            quantity: Number(o.quantity) || 0,
+          })),
+        });
+    }
+  }
+  // the overlap asked about: the row just picked, its sub-category and pack size, and the other rows that have it
+  const [askingOverlap, setAskingOverlap] = useState<{
+    key: string;
+    name: string;
+    rows: {
+      key: string;
+      category: string;
+      sub: string;
+      brand: string;
+      pack: string;
+      quantity: number;
+    }[];
+  } | null>(null);
+  // Yes keeps the pick; No, remove takes the row away, a new empty row (open) in its place
+  function answerOverlap(yes: boolean) {
+    const a = askingOverlap;
+    setAskingOverlap(null);
+    if (!a || yes) return;
+    const fresh = newRow();
+    setRows((all) => all.map((x) => (x.key === a.key ? fresh : x)));
+    setOpenKeys((ks) => ks.map((k) => (k === a.key ? fresh.key : k)));
+    setRowTried((ks) => ks.filter((k) => k !== a.key));
   }
   const setPrice = (key: string, v: string) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, priceGst: v, priceTyped: true } : r)));
   const setQuantity = (key: string, v: string) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, quantity: v } : r)));
 
-  // a row ordered at more than twice what's free: asked about (Go back / Yes, order) before it folds or the stage moves
-  // on; a yes holds for that quantity only
+  // a row ordered at more than what's free: asked about (Go back / Yes, order) before it folds or the stage moves
+  // on; a yes holds for that quantity and that free count only (another row's change that lowers it asks again)
   const [bigOk, setBigOk] = useState<Record<string, string>>({});
   // (a purchase order brings stock in: never asked)
   const tooMany = (r: OrderRow, i: number) => {
     const c = currents[i];
-    return sale && c != null && (Number(r.quantity) || 0) > 2 * c.free && bigOk[r.key] !== r.quantity;
+    return (
+      sale &&
+      c != null &&
+      (Number(r.quantity) || 0) > c.free &&
+      bigOk[r.key] !== `${r.quantity}|${c.free}`
+    );
   };
   const [asking, setAsking] = useState<{ keys: string[]; then: () => void } | null>(null);
-  // the rows asked about: each with its category, sub-category and pack size, the quantity and how many are free
+  // the rows asked about: each with its category, sub-category, brand (Any brand: none) and pack size, the quantity
+  // and how many are free
   const askingRows = (asking?.keys ?? []).map((key) => {
     const i = rows.findIndex((r) => r.key === key);
     const r = rows[i]!;
@@ -421,6 +662,7 @@ export function useSaleOrderState({
       key,
       category: catalog.categoryName(r.categoryId),
       sub: catalog.subCategoryName(r.categoryId, r.subCategoryId),
+      brand: namesOf(r).brand,
       pack: r.pack ? packKeyLabel(r.pack) : "",
       quantity: Number(r.quantity) || 0,
       free: currents[i]?.free ?? 0,
@@ -441,7 +683,10 @@ export function useSaleOrderState({
       !accepted.includes(r.key)
     );
   };
-  const [askingLoss, setAskingLoss] = useState<{ key: string; then: (accepted: string) => void } | null>(null);
+  const [askingLoss, setAskingLoss] = useState<{
+    key: string;
+    then: (accepted: string) => void;
+  } | null>(null);
   // the row asked about: its price with GST and a pack's cost with GST
   const lossRow = (() => {
     const i = rows.findIndex((r) => r.key === askingLoss?.key);
@@ -454,80 +699,114 @@ export function useSaleOrderState({
   function answerLoss(yes: boolean) {
     if (!askingLoss) return;
     const key = askingLoss.key;
+    // (closed first: going on may ask about the next row)
+    setAskingLoss(null);
     if (yes) {
       setLossOk((all) => ({ ...all, [key]: rows.find((r) => r.key === key)!.priceGst }));
       askingLoss.then(key);
-    } else setOpenKey(key);
-    setAskingLoss(null);
+    } else openToo(key);
   }
   // go on, or first ask about the rows (of `keys`) priced below cost (one at a time), then those ordered at more than
-  // twice what's free
+  // what's free
   function checkRows(keys: string[], then: () => void, accepted: string[] = []) {
     const low = rows.find((r, i) => keys.includes(r.key) && belowCost(r, i, accepted));
-    if (low) return setAskingLoss({ key: low.key, then: (k) => checkRows(keys, then, [...accepted, k]) });
+    if (low)
+      return setAskingLoss({ key: low.key, then: (k) => checkRows(keys, then, [...accepted, k]) });
     unlessTooMany(keys, then);
   }
-  // go on, or first ask about the rows (of `keys`) ordered at more than twice what's free
-  function unlessTooMany(keys: string[], then: () => void) {
-    const big = rows.filter((r, i) => keys.includes(r.key) && tooMany(r, i)).map((r) => r.key);
-    if (big.length === 0) return then();
-    setAsking({ keys: big, then });
+  // go on, or first ask about the rows (of `keys`) ordered at more than what's free, together with the other rows of
+  // the same sub-category and pack size (an Any brand row and a brand row share stock: one's change moves the other)
+  // (one popup per row, one after another: Yes, order goes on to the next; Go back stops there)
+  function unlessTooMany(keys: string[], then: () => void, accepted: string[] = []) {
+    const picked = rows.filter((r) => keys.includes(r.key));
+    const shares = (r: OrderRow) =>
+      picked.some(
+        (p) =>
+          p.subCategoryId !== null &&
+          p.pack !== null &&
+          p.subCategoryId === r.subCategoryId &&
+          p.pack === r.pack,
+      );
+    const big = rows.find(
+      (r, i) => (keys.includes(r.key) || shares(r)) && !accepted.includes(r.key) && tooMany(r, i),
+    );
+    if (!big) return then();
+    setAsking({ keys: [big.key], then: () => unlessTooMany(keys, then, [...accepted, big.key]) });
   }
   function answerTooMany(yes: boolean) {
     if (!asking) return;
+    // (closed first: going on may ask about the next row)
+    setAsking(null);
     if (yes) {
       setBigOk((all) => ({
         ...all,
-        ...Object.fromEntries(asking.keys.map((k) => [k, rows.find((r) => r.key === k)!.quantity])),
+        ...Object.fromEntries(
+          asking.keys.map((k) => {
+            const i = rows.findIndex((r) => r.key === k);
+            return [k, `${rows[i]!.quantity}|${currents[i]?.free ?? 0}`];
+          }),
+        ),
       }));
       asking.then();
-    } else setOpenKey(asking.keys[0]!);
-    setAsking(null);
+    } else {
+      // Go back: the row asked about opens alone, every other row folds, and the page scrolls to it (its top
+      // under the header) to change its quantity
+      const key = asking.keys[0]!;
+      setOpenKeys([key]);
+      setTimeout(
+        () =>
+          document
+            .querySelector(`[data-row="${key}"]`)
+            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        50,
+      );
+    }
   }
 
-  // + Product: the open row must be whole first (else it shows what's missing); then it folds and a new one opens
-  const [rowTried, setRowTried] = useState<string | null>(null);
-  // (every row, not only the open one: a row left with something missing opens, red)
+  // + Product: every row must be whole first (else the first with something missing opens, red); then the open ones
+  // fold and a new one opens
+  // (the rows that show what's missing: tapped to fold, or + Product with something missing)
+  const [rowTried, setRowTried] = useState<string[]>([]);
+  const markTried = (key: string) => setRowTried((ks) => (ks.includes(key) ? ks : [...ks, key]));
   function addRow() {
-    const i = rows.findIndex((r) => r.key === openKey);
-    if (i !== -1 && !rowOk(i)) return setRowTried(openKey);
     const bad = rows.findIndex((_, j) => !rowOk(j));
     if (bad !== -1) {
-      setOpenKey(rows[bad]!.key);
-      return setRowTried(rows[bad]!.key);
+      openToo(rows[bad]!.key);
+      return markTried(rows[bad]!.key);
     }
-    checkRows(openKey ? [openKey] : [], openNewRow);
+    checkRows(openKeys, openNewRow);
   }
   function openNewRow() {
     const row = newRow();
     setRows((all) => [...all, row]);
-    setOpenKey(row.key);
-    setRowTried(null);
+    setOpenKeys([row.key]);
+    setRowTried([]);
   }
-  // the up arrow: the open row folds once it's whole (else it shows what's missing), after the same questions as
-  // + Product (a price below cost, far more than is free)
+  // the up arrow: the row folds once it's whole (else it shows what's missing), after the same questions as + Product
+  // (a price below cost, far more than is free); other open rows stay open
   function foldRow(key: string) {
     const i = rows.findIndex((r) => r.key === key);
-    if (i !== -1 && !rowOk(i)) return setRowTried(key);
+    if (i !== -1 && !rowOk(i)) return markTried(key);
     checkRows([key], () => {
-      setOpenKey(null);
-      setRowTried(null);
+      setOpenKeys((ks) => ks.filter((k) => k !== key));
+      setRowTried((ks) => ks.filter((k) => k !== key));
     });
   }
-  // a folded row opened: the open one folds, once it's whole (else it stays open, showing what's missing)
-  const openRow = (key: string) => {
-    const i = rows.findIndex((r) => r.key === openKey);
-    if (i !== -1 && !rowOk(i)) return setRowTried(openKey);
-    setOpenKey(key);
-    setRowTried(null);
+  // a folded row opened: the row being filled stays open beside it while it has something missing (the latest such
+  // one); every other open row folds
+  const unfinished = (key: string) => {
+    const i = rows.findIndex((r) => r.key === key);
+    return i !== -1 && !rowOk(i);
   };
-  // the bin: the row goes (the last one gives way to an empty one; in Edit none may be left: Save then asks whether to
-  // cancel the order)
+  const openRow = (key: string) => setOpenKeys((ks) => [...ks.filter(unfinished).slice(-1), key]);
+  // the bin: the row goes (the last one gives way to an empty one, open; in Edit none may be left: Save then asks
+  // whether to cancel the order)
   function removeRow(key: string) {
     const left = rows.filter((r) => r.key !== key);
     const next = left.length > 0 || edit ? left : [newRow()];
     setRows(next);
-    if (openKey === key) setOpenKey(left.length > 0 ? null : next[0]!.key);
+    setOpenKeys((ks) => (left.length > 0 || edit ? ks.filter((k) => k !== key) : [next[0]!.key]));
+    setRowTried((ks) => ks.filter((k) => k !== key));
   }
 
   // when each stage is filled in
@@ -540,7 +819,8 @@ export function useSaleOrderState({
   const steps: SaleOrderStep[] = edit ? ["products"] : STEPS;
   const index = steps.indexOf(at);
   const reachable = (s: SaleOrderStep) =>
-    s === "products" || (complete.products && !rows.some(tooMany) && !rows.some((r, i) => belowCost(r, i)));
+    s === "products" ||
+    (complete.products && !rows.some(tooMany) && !rows.some((r, i) => belowCost(r, i)));
   // phones: the summary folded into a bar above the card
   const [summaryOpen, setSummaryOpen] = useState(false);
 
@@ -570,8 +850,8 @@ export function useSaleOrderState({
     if (at === "products") {
       const bad = rows.findIndex((_, i) => !rowOk(i));
       if (bad !== -1) {
-        setOpenKey(rows[bad]!.key);
-        setRowTried(rows[bad]!.key);
+        openToo(rows[bad]!.key);
+        markTried(rows[bad]!.key);
       }
     }
     setTimeout(
@@ -582,13 +862,96 @@ export function useSaleOrderState({
   function next() {
     if (!complete[at]) return guide();
     const then = () => show(steps[index + 1]!);
-    if (at === "products")
-      checkRows(
-        rows.map((r) => r.key),
-        then,
-      );
+    // the products stage: first each row whose stock or price changed meanwhile, then the rows' own questions (below
+    // cost, more than is free) with the figures as they are now
+    if (at === "products") afterChanges("next");
     else then();
   }
+  // first every row's Current turns to now's figures (stock and prices as they are now); then each row whose stock or
+  // price changed is asked about, one at a time; then the rows' own questions run before going on (Next: the next
+  // stage; Edit's Save: the edit is sent)
+  function afterChanges(go: "next" | "save") {
+    const list = changesNow();
+    if (products) setSeen({ products, lastPrices: lastPrices ?? [] });
+    askChanges(list, () => setRecheck((n) => ({ n: n.n + 1, go })));
+  }
+  const [recheck, setRecheck] = useState<{ n: number; go: "next" | "save" }>({ n: 0, go: "next" });
+  useEffect(() => {
+    if (recheck.n)
+      checkRows(
+        rows.map((r) => r.key),
+        recheck.go === "next" ? () => show(steps[index + 1]!) : () => void sendEdit(),
+      );
+    // (on Next or Save only)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recheck]);
+
+  // what changed for the rows since they were seen: free stock that went (a sale order's; only when a row now wants
+  // more than is free) and the price with GST (a row with a price: a sale order's selling price, a purchase order's
+  // last purchase price)
+  type Change = { key: string; kind: "stock" | "price"; was: number; now: number; yours: number };
+  function changesNow(): Change[] {
+    const now = rows.flatMap((r, i) => {
+      const a = currents[i];
+      const b = fresh[i];
+      if (!a || !b) return [];
+      const out: Change[] = [];
+      const qty = Number(r.quantity) || 0;
+      if (sale && b.free < a.free && qty > b.free)
+        out.push({ key: r.key, kind: "stock", was: a.free, now: b.free, yours: qty });
+      const yours = parseAmount(r.priceGst) ?? 0;
+      // (a price changed on the products page, now different from the price entered)
+      if (!anyBrand(r) && yours > 0 && a.low !== null && b.low !== null && a.low !== b.low && yours !== b.low)
+        out.push({ key: r.key, kind: "price", was: a.low, now: b.low, yours });
+      return out;
+    });
+    // (and those not asked yet when a Yes stopped the last round: still asked, while they still hold — the row there,
+    // its quantity still over what's free, or its price still the one typed)
+    const left = leftover.filter((c) => {
+      const r = rows.find((x) => x.key === c.key);
+      if (!r || now.some((x) => x.key === c.key && x.kind === c.kind)) return false;
+      return c.kind === "stock" ? (Number(r.quantity) || 0) > c.now : (parseAmount(r.priceGst) ?? 0) === c.yours;
+    });
+    setLeftover([]);
+    return [...now, ...left];
+  }
+  const [leftover, setLeftover] = useState<Change[]>([]);
+  // one popup per change, one after another: Continue keeps what was typed and goes on; Change stops there, the row open
+  // alone (scrolled to) with the figures as they are now
+  const [askingChange, setAskingChange] = useState<(Change & { rest: Change[]; then: () => void }) | null>(null);
+  function askChanges(list: Change[], done: () => void) {
+    if (list.length === 0) return done();
+    setAskingChange({ ...list[0]!, rest: list.slice(1), then: () => askChanges(list.slice(1), done) });
+  }
+  function answerChange(cont: boolean) {
+    const a = askingChange;
+    setAskingChange(null);
+    if (!a) return;
+    if (cont) {
+      // (more than is free, kept: not asked again for this quantity and free)
+      if (a.kind === "stock") setBigOk((all) => ({ ...all, [a.key]: `${a.yours}|${a.now}` }));
+      return a.then();
+    }
+    // (the changes not asked yet wait for the next Next; every row's figures are already now's)
+    setLeftover(a.rest);
+    // (a price filled in, not typed: the new one in its place)
+    if (a.kind === "price")
+      setRows((all) =>
+        all.map((r) => (r.key === a.key && !r.priceTyped ? { ...r, priceGst: String(a.now) } : r)),
+      );
+    setOpenKeys([a.key]);
+    setTimeout(
+      () =>
+        document
+          .querySelector(`[data-row="${a.key}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      50,
+    );
+  }
+  // the row asked about, as the popup names it
+  const changeRow = askingChange
+    ? { ...askingChange, names: namesOf(rows.find((r) => r.key === askingChange.key)!) }
+    : null;
 
   const stepName = (s: SaleOrderStep) => t(`steps.${s}`);
   // what the stage still needs, once Next or Save was tapped
@@ -603,7 +966,8 @@ export function useSaleOrderState({
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
   // (Edit: anything changed from the order)
-  const shape = (list: OrderRow[]) => JSON.stringify(list.map((r) => [r.key, r.pack, r.groupKey, r.priceGst, r.quantity]));
+  const shape = (list: OrderRow[]) =>
+    JSON.stringify(list.map((r) => [r.key, r.pack, r.groupKey, r.priceGst, r.quantity]));
   const dirty = seeded
     ? shape(rows) !== shape(seeded)
     : rows.some((r) => r.categoryId !== null) || phone !== "" || name !== "";
@@ -633,7 +997,14 @@ export function useSaleOrderState({
           ...categoryInput(d.categoryId, d.subCategoryId),
           brand: d.brand,
           ...(d.name ? { name: d.name } : {}),
-          packs: [{ packSizeCode: d.packSizeCode, packSize: d.packSize, packCount: d.packCount, gstPercent: d.gstPercent }],
+          packs: [
+            {
+              packSizeCode: d.packSizeCode,
+              packSize: d.packSize,
+              packCount: d.packCount,
+              gstPercent: d.gstPercent,
+            },
+          ],
         }
       : null;
   };
@@ -671,7 +1042,13 @@ export function useSaleOrderState({
           // (no discount on a purchase order)
           lines: lines.map((l) => {
             const newProduct = newProductOf(l.productId);
-            return { productId: newProduct ? null : l.productId, open: l.open, newProduct, quantity: l.quantity, rateBeforeGst: l.rateBeforeGst };
+            return {
+              productId: newProduct ? null : l.productId,
+              open: l.open,
+              newProduct,
+              quantity: l.quantity,
+              rateBeforeGst: l.rateBeforeGst,
+            };
           }),
           remarks: null,
         });
@@ -702,10 +1079,7 @@ export function useSaleOrderState({
   function saveEdit() {
     if (rows.length === 0) return setAskCancel(true);
     if (!complete.products) return guide();
-    checkRows(
-      rows.map((r) => r.key),
-      () => void sendEdit(),
-    );
+    afterChanges("save");
   }
   async function sendEdit() {
     setSaving(true);
@@ -754,8 +1128,9 @@ export function useSaleOrderState({
     loadFailed,
     retryLoad,
     catalog,
+    choicesFor,
     rows,
-    openKey,
+    isOpen,
     openRow,
     addRow,
     removeRow,
@@ -773,6 +1148,10 @@ export function useSaleOrderState({
     closeAdd,
     keepDraft,
     pick,
+    changeRow,
+    answerChange,
+    askingOverlap,
+    answerOverlap,
     setPrice,
     setQuantity,
     askingRows,

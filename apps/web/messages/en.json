@@ -1331,6 +1331,7 @@
     "title": "Bank accounts"
   },
   "common": {
+    "loading": "Loading…",
     "close": "Close",
     "active": "Active",
     "copy": "Copy",
@@ -3423,7 +3424,28 @@
     },
     "available": "Available quantity",
     "onlyAvailable": "Only {n} are free to order.",
-    "shortNow": "Only {free} free now. {short} more to arrange.",
+    "changed": {
+      "stock": {
+        "title": "Stock changed",
+        "ask": "Available quantity has changed. Do you want to make changes to the ordered quantity?"
+      },
+      "price": {
+        "title": "Price changed",
+        "body": "The selling price changed from {was} to {now} while taking this order.",
+        "bodyPurchase": "The last purchase price changed from {was} to {now} while taking this order."
+      },
+      "ask": "Do you want to continue with {yours} or change?",
+      "continue": "Continue",
+      "change": "Change",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "overlap": {
+      "title": "{name} is already added",
+      "ask": "Do you want to go ahead and add?",
+      "yes": "Yes, add",
+      "no": "No, remove"
+    },
     "tooMany": {
       "title": "Do you want to order more than is in stock?",
       "yes": "Yes, order",
@@ -3436,7 +3458,8 @@
     "goneOut": "{n} have gone out.",
     "edit": {
       "title": "Edit order",
-      "notPending": "Only a pending order can be changed.",
+      "notPending": "Only a pending order can be changed.",
+
       "emptyTitle": "Cancel this order?",
       "justDispatched": "{gone} out of {left} are just dispatched",
       "justReceived": "{gone} out of {left} are just received",
@@ -3502,8 +3525,13 @@
       "phone": "Phone",
       "addressLine": "Address",
       "history": "History",
-      "cancelled": "Cancelled",
-      "ordered": "Ordered",
+      "cancelled": "Cancelled",
+
+
+
+      "ordered": "Ordered",
+
+
       "editOrder": "Edit order",
       "downloadOrder": "Download order",
       "downloadOriginal": "Download original order",

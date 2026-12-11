@@ -89,6 +89,9 @@ export function useCatalog(products: ProductGroup[], kind: OrderKind = "sale", l
           .flatMap((g) => g.packs.filter((p) => packKey(p) === pick.pack).map((p) => ({ group: g, pack: p })))
       : [];
 
+  // the products the row stands for: the brand's one, or every brand's with that pack size (any brand)
+  const productIds = (pick: RowPick) => matching(pick).map((f) => f.pack.productId);
+
   // what the row's Current shows: the price with GST (a sale order's: the selling price; a purchase order's: what a pack
   // last came in at, none before its first purchase), one or lowest to highest across brands, and how many are free
   // (the brand's, or every brand's together), and the GST % (null when brands differ)
@@ -121,7 +124,7 @@ export function useCatalog(products: ProductGroup[], kind: OrderKind = "sale", l
   const brandName = (subCategoryId: string | null, key: string | null) =>
     isNewBrand(key) ? titleCase(key!.slice(NEW_BRAND.length)) : (brands(subCategoryId).find((b) => b.id === key)?.name ?? "");
 
-  return { empty: groups.length === 0, categories, subCategories, brands, packs, current, categoryName, subCategoryName, brandName };
+  return { empty: groups.length === 0, categories, subCategories, brands, packs, productIds, current, categoryName, subCategoryName, brandName };
 }
 
 export type Catalog = ReturnType<typeof useCatalog>;
