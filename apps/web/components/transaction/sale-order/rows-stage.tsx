@@ -33,6 +33,7 @@ export function RowsStage() {
     answerOverlap,
     changeRow,
     answerChange,
+    removeInactive,
     sale,
   } = useSaleOrder();
   const ts = useTranslations("transactions.sale");
@@ -97,7 +98,28 @@ export function RowsStage() {
           the new figures, No goes on. Price: the row, what changed, Continue (keep the price) or Change */}
       {/* (Edit: a row that went out meanwhile, laid out the same: Left to dispatch with the old figure struck through
           and the new one beside it, and the row's quantity) */}
-      {changeRow?.kind === "dispatch" ? (
+      {/* a product made inactive meanwhile: the row, and why it can't be ordered; Remove takes the row off and goes on,
+          Go back opens it */}
+      {changeRow?.kind === "inactive" ? (
+        <ConfirmDialog
+          open
+          tone="plain"
+          sideBySide
+          mustAnswer
+          title={t("changed.inactive.title")}
+          body={
+            <span className="flex flex-col gap-3">
+              <RowName names={changeRow.names} />
+              <span className="font-semibold">{t("changed.inactive.body")}</span>
+            </span>
+          }
+          confirmLabel={t("changed.inactive.remove")}
+          cancelLabel={t("changed.inactive.back")}
+          busy={false}
+          onConfirm={removeInactive}
+          onCancel={() => answerChange(false)}
+        />
+      ) : changeRow?.kind === "dispatch" ? (
         <ConfirmDialog
           open
           tone="plain"
@@ -110,7 +132,9 @@ export function RowsStage() {
                 <span className="truncate text-xs opacity-70">{changeRow.names.category}</span>
                 <span className="flex min-w-0 flex-wrap gap-x-3 font-semibold">
                   <span className="min-w-0 truncate">{changeRow.names.sub}</span>
-                  <span className="min-w-0 truncate">{changeRow.names.brand || t("rows.anyBrand")}</span>
+                  <span className="min-w-0 truncate">
+                    {changeRow.names.brand || t("rows.anyBrand")}
+                  </span>
                   <span className="tabular shrink-0">{changeRow.names.pack}</span>
                 </span>
                 <span className="mt-2 flex flex-col gap-1">
@@ -154,7 +178,9 @@ export function RowsStage() {
                 <span className="truncate text-xs opacity-70">{changeRow.names.category}</span>
                 <span className="flex min-w-0 flex-wrap gap-x-3 font-semibold">
                   <span className="min-w-0 truncate">{changeRow.names.sub}</span>
-                  <span className="min-w-0 truncate">{changeRow.names.brand || t("rows.anyBrand")}</span>
+                  <span className="min-w-0 truncate">
+                    {changeRow.names.brand || t("rows.anyBrand")}
+                  </span>
                   <span className="tabular shrink-0">{changeRow.names.pack}</span>
                 </span>
                 <span className="mt-2 flex flex-col gap-1">
@@ -187,7 +213,7 @@ export function RowsStage() {
       ) : (
         <ConfirmDialog
           open={changeRow !== null}
-        mustAnswer
+          mustAnswer
           tone="plain"
           sideBySide
           title={t("changed.price.title")}
@@ -201,7 +227,9 @@ export function RowsStage() {
                     now: rupees(changeRow.now),
                   })}
                 </span>
-                <span className="font-semibold">{t("changed.ask", { yours: rupees(changeRow.yours) })}</span>
+                <span className="font-semibold">
+                  {t("changed.ask", { yours: rupees(changeRow.yours) })}
+                </span>
               </span>
             )
           }
@@ -255,9 +283,13 @@ export function RowsStage() {
         body={
           lossRow && (
             <>
-              <p>{ts("sellBelowFact", { price: rupees(lossRow.price), cost: rupees(lossRow.cost) })}</p>
+              <p>
+                {ts("sellBelowFact", { price: rupees(lossRow.price), cost: rupees(lossRow.cost) })}
+              </p>
               <p className="mt-2 font-semibold text-chestnut">
-                {ts("sellBelowAsk", { loss: rupees(Math.round((lossRow.cost - lossRow.price) * 100) / 100) })}
+                {ts("sellBelowAsk", {
+                  loss: rupees(Math.round((lossRow.cost - lossRow.price) * 100) / 100),
+                })}
               </p>
             </>
           )
@@ -292,7 +324,11 @@ export function RowsStage() {
 
 // a row as a popup names it: the category, a line, the sub-category (small); under them the brand (with its name; Any
 // brand when none) and the pack size
-function RowName({ names }: { names: { category: string; sub: string; brand: string; pack: string } }) {
+function RowName({
+  names,
+}: {
+  names: { category: string; sub: string; brand: string; pack: string };
+}) {
   const { t } = useSaleOrder();
   return (
     <span className="flex min-w-0 flex-col gap-0.5">

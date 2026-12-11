@@ -3425,6 +3425,12 @@
     "available": "Available quantity",
     "onlyAvailable": "Only {n} are free to order.",
     "changed": {
+      "inactive": {
+        "title": "Product inactive",
+        "body": "This product has been made inactive, so no sale or purchase order can be taken for it.",
+        "remove": "Remove",
+        "back": "Go back"
+      },
       "dispatch": {
         "title": "Dispatched while editing",
         "left": "Left to dispatch",

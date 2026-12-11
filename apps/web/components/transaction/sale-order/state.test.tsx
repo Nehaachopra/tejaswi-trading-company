@@ -516,3 +516,61 @@ describe("purchase orders", () => {
     expect(s(f).changeRow).toMatchObject({ kind: "price", was: 1000, now: 1050, yours: 990 });
   });
 });
+
+describe("a product made inactive while the order is filled", () => {
+  // the products page switches India Gate 25 kg off
+  const switchOff = (f: { rerender: () => void }) => {
+    data.products = catalogue();
+    data.products[0]!.packs[0]!.isActive = false;
+    f.rerender();
+  };
+
+  it("Next asks about it first, with the row as it read; nothing else of that row is asked", () => {
+    const f = form();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "30" });
+    act(() => s(f).setPrice(rowKey(f, 0), "1150"));
+    switchOff(f);
+    act(() => s(f).next());
+    expect(s(f).changeRow).toMatchObject({ kind: "inactive", names: { brand: "India Gate", pack: "25 kg" } });
+    act(() => s(f).answerChange(true));
+    expect(s(f).changeRow).toBeNull();
+  });
+
+  it("Remove takes the row off and the next question comes", () => {
+    const f = form();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "30" });
+    addRow(f);
+    fill(f, 1, { sub: "sona", brand: "dw", pack: K10, qty: "4" });
+    act(() => s(f).setPrice(rowKey(f, 1), "480"));
+    data.products = catalogue();
+    data.products[0]!.packs[0]!.isActive = false;
+    data.products[1]!.packs[1]!.priceAfterGst = 520;
+    f.rerender();
+    act(() => s(f).next());
+    expect(s(f).changeRow?.kind).toBe("inactive");
+    act(() => s(f).removeInactive());
+    expect(s(f).rows).toHaveLength(1);
+    expect(s(f).changeRow).toMatchObject({ kind: "price", was: 500, now: 520 });
+  });
+
+  it("Go back opens that row alone", () => {
+    const f = form();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "30" });
+    addRow(f);
+    fill(f, 1, { sub: "sona", brand: "dw", pack: K10, qty: "4" });
+    switchOff(f);
+    act(() => s(f).next());
+    act(() => s(f).answerChange(false));
+    expect(s(f).isOpen(rowKey(f, 0))).toBe(true);
+    expect(s(f).isOpen(rowKey(f, 1))).toBe(false);
+  });
+
+  it("a purchase order asks too", () => {
+    const f = renderHook(() => useSaleOrderState({ onDiscard: () => {}, kind: "purchase" }));
+    f.rerender();
+    fill(f, 0, { sub: "sona", brand: "ig", pack: K25, qty: "30" });
+    switchOff(f);
+    act(() => s(f).next());
+    expect(s(f).changeRow?.kind).toBe("inactive");
+  });
+});

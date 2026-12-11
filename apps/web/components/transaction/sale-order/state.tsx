@@ -917,16 +917,38 @@ export function useSaleOrderState({
   // to; free stock that went (a sale order's; only when a row now wants more than is free; not for a row that went out,
   // asked about already); and the price with GST (a row with a price: a sale order's selling price, a purchase order's
   // last purchase price)
+  // (`names`: the row as it read when asked, for a product that's gone from the dropdowns since)
   type Change = {
     key: string;
-    kind: "dispatch" | "stock" | "price";
+    kind: "inactive" | "dispatch" | "stock" | "price";
     was: number;
     now: number;
     yours: number;
+    names?: ReturnType<typeof namesOf>;
+  };
+  // a row whose product (each of them, for any brand) was made inactive on the products page meanwhile: no order can
+  // take it, so it's asked about first and nothing else of it is
+  const livePack = (id: string) =>
+    products?.flatMap((g) => g.packs).find((p) => p.productId === id);
+  const madeInactive = (r: OrderRow) => {
+    const ids = r.fixed ? (r.fixed.productId ? [r.fixed.productId] : []) : catalog.productIds(r);
+    return ids.length > 0 && ids.every((id) => livePack(id)?.isActive === false);
   };
   function changesNow(): Change[] {
+    const off = rows
+      .filter(madeInactive)
+      .map((r): Change => ({
+        key: r.key,
+        kind: "inactive",
+        was: 0,
+        now: 0,
+        yours: 0,
+        names: namesOf(r),
+      }));
+    const isOff = (key: string) => off.some((c) => c.key === key);
     const now = rows.flatMap((r) => {
       const out: Change[] = [];
+      if (isOff(r.key)) return out;
       const qty = Number(r.quantity) || 0;
       const l = liveLine(r);
       if (r.fixed && l) {
@@ -943,7 +965,8 @@ export function useSaleOrderState({
       if (!a || !b) return [];
       const out: Change[] = [];
       const qty = Number(r.quantity) || 0;
-      const went = now.some((c) => c.key === r.key);
+      const went = now.some((c) => c.key === r.key) || isOff(r.key);
+      if (isOff(r.key)) return out;
       if (sale && !went && b.free < a.free && qty > b.free)
         out.push({ key: r.key, kind: "stock", was: a.free, now: b.free, yours: qty });
       const yours = parseAmount(r.priceGst) ?? 0;
@@ -961,13 +984,13 @@ export function useSaleOrderState({
     });
     // (row by row: each row's changes together, in the rows' order)
     const order = (c: Change) => rows.findIndex((r) => r.key === c.key);
-    const found = [...now, ...more].sort((x, y) => order(x) - order(y));
+    const found = [...off, ...now, ...more].sort((x, y) => order(x) - order(y));
     // (and those not asked yet when a Yes stopped the last round: still asked, while they still hold — the row there,
     // its quantity still over what's free, or its price still the one typed)
     const left = leftover.filter((c) => {
       const r = rows.find((x) => x.key === c.key);
       if (!r || found.some((x) => x.key === c.key && x.kind === c.kind)) return false;
-      if (c.kind === "dispatch") return true;
+      if (c.kind === "dispatch" || c.kind === "inactive") return true;
       return c.kind === "stock"
         ? (Number(r.quantity) || 0) > c.now
         : (parseAmount(r.priceGst) ?? 0) === c.yours;
@@ -988,6 +1011,14 @@ export function useSaleOrderState({
       rest: list.slice(1),
       then: () => askChanges(list.slice(1), done),
     });
+  }
+  // (an inactive product's Remove: the row goes, and the next question comes)
+  function removeInactive() {
+    const a = askingChange;
+    setAskingChange(null);
+    if (!a) return;
+    removeRow(a.key);
+    a.then();
   }
   function answerChange(cont: boolean) {
     const a = askingChange;
@@ -1016,7 +1047,10 @@ export function useSaleOrderState({
   }
   // the row asked about, as the popup names it
   const changeRow = askingChange
-    ? { ...askingChange, names: namesOf(rows.find((r) => r.key === askingChange.key)!) }
+    ? {
+        ...askingChange,
+        names: askingChange.names ?? namesOf(rows.find((r) => r.key === askingChange.key)!),
+      }
     : null;
 
   const stepName = (s: SaleOrderStep) => t(`steps.${s}`);
@@ -1217,6 +1251,7 @@ export function useSaleOrderState({
     pick,
     changeRow,
     answerChange,
+    removeInactive,
     askingOverlap,
     answerOverlap,
     setPrice,
