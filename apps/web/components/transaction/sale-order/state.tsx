@@ -172,31 +172,11 @@ export function useSaleOrderState({
   // a row opened beside the last one open (any other open row folds)
   const openToo = (key: string) =>
     setOpenKeys((ks) => (ks.includes(key) ? ks : [...ks.slice(-1), key]));
-  // Edit, live: a sale dispatching from this order (a purchase arriving on a purchase order) while it's open. A row not
-  // typed in shows what's left now (gone once nothing is); a typed row keeps its number, with a warning of how many went
-  // out (or came in) just now
+  // Edit: the order's lines as they are now (a sale dispatching from this order, or a purchase arriving on a purchase
+  // order, moves them while it's open). The rows keep what they had when opened until Save, which asks about each
+  // row that moved meanwhile
   const liveLines = edit?.lines;
-  useEffect(() => {
-    if (!liveLines) return;
-    setRows((all) =>
-      all.flatMap((r) => {
-        const l = r.fixed && liveLines.find((x) => x.id === r.fixed!.lineId);
-        if (!r.fixed || !l) return [r];
-        const gone = Math.max(0, l.moved - r.fixed.moved);
-        if (gone === r.fixed.gone) return [r];
-        const fixed = { ...r.fixed, gone, held: l.held ?? 0 };
-        const typed = r.quantity !== String(r.fixed.left - r.fixed.gone);
-        if (typed) return [{ ...r, fixed }];
-        const left = r.fixed.left - gone;
-        return left > 0 ? [{ ...r, quantity: String(left), fixed }] : [];
-      }),
-    );
-  }, [liveLines]);
-  // a typed row's warning: how many of what was left went out just now (none on a row not typed in, or nothing new)
-  const justGone = (r: OrderRow) =>
-    r.fixed && r.fixed.gone > 0 && r.quantity !== String(r.fixed.left - r.fixed.gone)
-      ? r.fixed
-      : null;
+  const liveLine = (r: OrderRow) => (r.fixed ? liveLines?.find((x) => x.id === r.fixed!.lineId) : undefined);
   // who it's for: the phone, the name, and one of ours used (Use them) when the phone is theirs
   const [phone, setPhoneRaw] = useState("");
   const [name, setName] = useState("");
@@ -221,15 +201,17 @@ export function useSaleOrderState({
   const anyBrand = (r: OrderRow) => (r.fixed ? r.fixed.productId === null : r.groupKey === null);
   // each row's Current (price, how many are free, GST %) from a catalogue (the one seen, or now's). A row already on
   // the order keeps its GST % as when ordered, and what it holds back counts as free for it
-  const currentsOf = (cat: Catalog) => {
+  // (`live`: what a row already on the order holds back as it is now, not as when it was seen)
+  const currentsOf = (cat: Catalog, live = false) => {
     const own = rows.map((r) => {
       const c = cat.current(r);
       if (!r.fixed) return c;
+      const held = live ? (liveLine(r)?.held ?? r.fixed.held) : r.fixed.held;
       const price = c?.low ?? parseAmount(r.priceGst) ?? 0;
       return {
         low: c?.low ?? price,
         high: c?.high ?? price,
-        free: (c?.free ?? 0) + r.fixed.held,
+        free: (c?.free ?? 0) + held,
         gst: r.fixed.gstRate,
         productId: r.fixed.productId,
         cost: c?.cost ?? null,
@@ -252,7 +234,7 @@ export function useSaleOrderState({
   };
   // the rows' figures as seen, and as they are now (asked about at Next)
   const currents = currentsOf(catalog);
-  const fresh = currentsOf(liveCatalog);
+  const fresh = currentsOf(liveCatalog, true);
   const figures = rows.map((r, i) => {
     const c = currents[i];
     if (!c || c.gst === null) return { rate: 0, value: 0, tax: 0, total: 0 };
@@ -873,6 +855,15 @@ export function useSaleOrderState({
   function afterChanges(go: "next" | "save") {
     const list = changesNow();
     if (products) setSeen({ products, lastPrices: lastPrices ?? [] });
+    // (Edit: each row already on the order takes its line as it is now: what went out meanwhile, what it holds back)
+    if (liveLines)
+      setRows((all) =>
+        all.map((r) => {
+          const l = liveLine(r);
+          if (!r.fixed || !l) return r;
+          return { ...r, fixed: { ...r.fixed, gone: Math.max(0, l.moved - r.fixed.moved), held: l.held ?? 0 } };
+        }),
+      );
     askChanges(list, () => setRecheck((n) => ({ n: n.n + 1, go })));
   }
   const [recheck, setRecheck] = useState<{ n: number; go: "next" | "save" }>({ n: 0, go: "next" });
@@ -886,18 +877,31 @@ export function useSaleOrderState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recheck]);
 
-  // what changed for the rows since they were seen: free stock that went (a sale order's; only when a row now wants
-  // more than is free) and the price with GST (a row with a price: a sale order's selling price, a purchase order's
+  // what changed for the rows since they were seen: Edit, what of a row went out (came in) meanwhile, of what was left
+  // to; free stock that went (a sale order's; only when a row now wants more than is free; not for a row that went out,
+  // asked about already); and the price with GST (a row with a price: a sale order's selling price, a purchase order's
   // last purchase price)
-  type Change = { key: string; kind: "stock" | "price"; was: number; now: number; yours: number };
+  type Change = { key: string; kind: "dispatch" | "stock" | "price"; was: number; now: number; yours: number };
   function changesNow(): Change[] {
-    const now = rows.flatMap((r, i) => {
+    const now = rows.flatMap((r) => {
+      const out: Change[] = [];
+      const qty = Number(r.quantity) || 0;
+      const l = liveLine(r);
+      if (r.fixed && l) {
+        const gone = Math.max(0, l.moved - r.fixed.moved - r.fixed.gone);
+        const was = r.fixed.left - r.fixed.gone;
+        if (gone > 0) out.push({ key: r.key, kind: "dispatch", was, now: Math.max(0, was - gone), yours: qty });
+      }
+      return out;
+    });
+    const more = rows.flatMap((r, i) => {
       const a = currents[i];
       const b = fresh[i];
       if (!a || !b) return [];
       const out: Change[] = [];
       const qty = Number(r.quantity) || 0;
-      if (sale && b.free < a.free && qty > b.free)
+      const went = now.some((c) => c.key === r.key);
+      if (sale && !went && b.free < a.free && qty > b.free)
         out.push({ key: r.key, kind: "stock", was: a.free, now: b.free, yours: qty });
       const yours = parseAmount(r.priceGst) ?? 0;
       // (a price changed on the products page, now different from the price entered)
@@ -905,15 +909,19 @@ export function useSaleOrderState({
         out.push({ key: r.key, kind: "price", was: a.low, now: b.low, yours });
       return out;
     });
+    // (row by row: each row's changes together, in the rows' order)
+    const order = (c: Change) => rows.findIndex((r) => r.key === c.key);
+    const found = [...now, ...more].sort((x, y) => order(x) - order(y));
     // (and those not asked yet when a Yes stopped the last round: still asked, while they still hold — the row there,
     // its quantity still over what's free, or its price still the one typed)
     const left = leftover.filter((c) => {
       const r = rows.find((x) => x.key === c.key);
-      if (!r || now.some((x) => x.key === c.key && x.kind === c.kind)) return false;
+      if (!r || found.some((x) => x.key === c.key && x.kind === c.kind)) return false;
+      if (c.kind === "dispatch") return true;
       return c.kind === "stock" ? (Number(r.quantity) || 0) > c.now : (parseAmount(r.priceGst) ?? 0) === c.yours;
     });
     setLeftover([]);
-    return [...now, ...left];
+    return [...found, ...left];
   }
   const [leftover, setLeftover] = useState<Change[]>([]);
   // one popup per change, one after another: Continue keeps what was typed and goes on; Change stops there, the row open
@@ -1188,7 +1196,6 @@ export function useSaleOrderState({
     saving: saving || creating,
     editing: edit !== null,
     sale,
-    justGone,
     namesOf,
     anyBrand,
     askCancel,

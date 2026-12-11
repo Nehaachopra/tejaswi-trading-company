@@ -160,6 +160,7 @@ function SaleOrderView() {
       {/* Edit's Save with no rows left: cancel the order? */}
       <ConfirmDialog
         open={askCancel}
+        mustAnswer
         tone="danger"
         title={t("edit.emptyTitle")}
         body={t("edit.emptyBody")}

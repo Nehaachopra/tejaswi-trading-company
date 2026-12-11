@@ -41,7 +41,6 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     setQuantity,
     removeRow,
     foldRow,
-    justGone,
     sale,
     unpriced,
     anyBrand,
@@ -328,15 +327,6 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
                   />
                   {shown && bad.quantity && (
                     <FieldMessage className="mt-0">{t("rows.quantityMissing")}</FieldMessage>
-                  )}
-                  {/* Edit: a sale sent some of this row out while it was typed in */}
-                  {justGone(row) && (
-                    <FieldMessage tone="warning" className="mt-0">
-                      {t(sale ? "edit.justDispatched" : "edit.justReceived", {
-                        gone: justGone(row)!.gone.toLocaleString("en-IN"),
-                        left: justGone(row)!.left.toLocaleString("en-IN"),
-                      })}
-                    </FieldMessage>
                   )}
                 </div>
               ),

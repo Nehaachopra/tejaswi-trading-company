@@ -43,6 +43,7 @@ export function RowsStage() {
       {/* a row ordered at more than is free: asked before it goes on */}
       <ConfirmDialog
         open={askingRows.length > 0}
+        mustAnswer
         tone="plain"
         sideBySide
         title={t("tooMany.title")}
@@ -94,7 +95,53 @@ export function RowsStage() {
           Stock: laid out as "more than is in stock" (the product, then Ordered, Available with the old figure struck
           through and the new one beside it, Difference), then whether to change the quantity: Yes opens the row with
           the new figures, No goes on. Price: the row, what changed, Continue (keep the price) or Change */}
-      {changeRow?.kind === "stock" ? (
+      {/* (Edit: a row that went out meanwhile, laid out the same: Left to dispatch with the old figure struck through
+          and the new one beside it, and the row's quantity) */}
+      {changeRow?.kind === "dispatch" ? (
+        <ConfirmDialog
+          open
+          tone="plain"
+          sideBySide
+          mustAnswer
+          title={t(sale ? "changed.dispatch.title" : "changed.receive.title")}
+          body={
+            <span className="flex flex-col gap-3">
+              <span className="flex flex-col gap-1">
+                <span className="truncate text-xs opacity-70">{changeRow.names.category}</span>
+                <span className="flex min-w-0 flex-wrap gap-x-3 font-semibold">
+                  <span className="min-w-0 truncate">{changeRow.names.sub}</span>
+                  <span className="min-w-0 truncate">{changeRow.names.brand || t("rows.anyBrand")}</span>
+                  <span className="tabular shrink-0">{changeRow.names.pack}</span>
+                </span>
+                <span className="mt-2 flex flex-col gap-1">
+                  <span className="tabular flex items-baseline justify-between gap-4">
+                    <span>{t(sale ? "changed.dispatch.left" : "changed.receive.left")}</span>
+                    <span className="flex items-baseline gap-2">
+                      <s className="opacity-60">{changeRow.was.toLocaleString("en-IN")}</s>
+                      <b>{changeRow.now.toLocaleString("en-IN")}</b>
+                    </span>
+                  </span>
+                  <span className="tabular flex items-baseline justify-between gap-4">
+                    <span>{t("changed.dispatch.quantity")}</span>
+                    <b>{changeRow.yours.toLocaleString("en-IN")}</b>
+                  </span>
+                </span>
+              </span>
+              <span className="font-semibold">
+                {t(sale ? "changed.dispatch.ask" : "changed.receive.ask", {
+                  gone: (changeRow.was - changeRow.now).toLocaleString("en-IN"),
+                  was: changeRow.was.toLocaleString("en-IN"),
+                })}
+              </span>
+            </span>
+          }
+          confirmLabel={t("changed.yes")}
+          cancelLabel={t("changed.no")}
+          busy={false}
+          onConfirm={() => answerChange(false)}
+          onCancel={() => answerChange(true)}
+        />
+      ) : changeRow?.kind === "stock" ? (
         <ConfirmDialog
           open
           tone="plain"
@@ -140,6 +187,7 @@ export function RowsStage() {
       ) : (
         <ConfirmDialog
           open={changeRow !== null}
+        mustAnswer
           tone="plain"
           sideBySide
           title={t("changed.price.title")}
@@ -169,6 +217,7 @@ export function RowsStage() {
           the right how many */}
       <ConfirmDialog
         open={askingOverlap !== null}
+        mustAnswer
         tone="plain"
         sideBySide
         title={askingOverlap ? t("overlap.title", { name: askingOverlap.name }) : ""}
@@ -200,6 +249,7 @@ export function RowsStage() {
           right) */}
       <ConfirmDialog
         open={lossRow !== null}
+        mustAnswer
         tone="danger"
         title={ts("sellBelowTitle")}
         body={

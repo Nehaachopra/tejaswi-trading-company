@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProductGroup } from "../../product/products/product-tile";
@@ -6,7 +6,7 @@ import type { ProductGroup } from "../../product/products/product-tile";
 // ---- the outside world the form reads, faked: the products (changed by a test to act as a live update), routing,
 // words (the key itself), the leave guard, phone matches, cancelling, card moves
 
-const data: { products: ProductGroup[] } = { products: [] };
+const data = { products: [] as ProductGroup[], updateSaleOrder: vi.fn(async (input: unknown) => void input) };
 
 vi.mock("~/providers/purchase-order", () => ({
   usePurchaseOrderData: () => ({
@@ -18,7 +18,7 @@ vi.mock("~/providers/purchase-order", () => ({
     saveOrder: vi.fn(),
     saveSaleOrder: vi.fn(),
     updateOrder: vi.fn(),
-    updateSaleOrder: vi.fn(),
+    updateSaleOrder: data.updateSaleOrder,
     saving: false,
     saved: false,
   }),
@@ -120,6 +120,7 @@ const addRow = (f: Form) => act(() => s(f).addRow());
 
 beforeEach(() => {
   data.products = catalogue();
+  data.updateSaleOrder.mockClear();
 });
 
 describe("no product twice", () => {
@@ -316,5 +317,96 @@ describe("stock and prices stay put until Next", () => {
     f.rerender();
     act(() => s(f).next());
     expect(s(f).changeRow).toBeNull();
+  });
+});
+
+describe("editing an order: nothing moves until Save", () => {
+  // the order: India Gate 25 kg × 30 (holding 30, ₹1,200 agreed) and Daawat 10 kg × 5 (holding 5, ₹500), nothing out yet
+  const line = (id: string, productId: string, size: number, brand: string, quantity: number, moved: number, held: number, price: number) => ({
+    id,
+    productId,
+    subCategoryId: "sona",
+    packSize: size,
+    packSizeCode: "KGS",
+    packCount: 1,
+    category: "rice",
+    subCategory: "sona masoori",
+    title: brand,
+    quantity,
+    moved,
+    held,
+    gstRate: 5,
+    rateBeforeGst: price / 1.05,
+  });
+  const order = (igOut = 0, igHeld = 30) => ({
+    id: "o1",
+    lines: [line("l1", "p1", 25, "india gate", 30, igOut, igHeld, 1200), line("l2", "p3", 10, "daawat", 5, 0, 5, 500)],
+  });
+  function editForm() {
+    // (cast: only the fields the form reads)
+    type Edit = Parameters<typeof useSaleOrderState>[0]["edit"];
+    const hook = renderHook((p: { edit: unknown }) => useSaleOrderState({ onDiscard: () => {}, edit: p.edit as Edit }), {
+      initialProps: { edit: order() as unknown },
+    });
+    hook.rerender({ edit: order() });
+    return {
+      hook,
+      // a sale dispatching from this order while it's open
+      dispatch: (out: number) => hook.rerender({ edit: order(out, 30 - out) }),
+      // a live product change while it's open
+      live: (igFree: number, igPrice: number) => {
+        data.products = catalogue(igFree, igPrice);
+        hook.rerender({ edit: order() });
+      },
+    };
+  }
+  const st = (h: { result: { current: ReturnType<typeof useSaleOrderState> } }) => h.result.current;
+
+  it("a dispatch while editing doesn't move the rows", () => {
+    const { hook, dispatch } = editForm();
+    dispatch(10);
+    expect(st(hook).rows[0]!.quantity).toBe("30");
+    expect(st(hook).rows).toHaveLength(2);
+  });
+
+  it("Save asks about the dispatch (left 30 → 20); No keeps the quantity and saves", async () => {
+    const { hook, dispatch } = editForm();
+    dispatch(10);
+    act(() => void st(hook).save());
+    expect(st(hook).changeRow).toMatchObject({ kind: "dispatch", was: 30, now: 20, yours: 30 });
+    act(() => st(hook).answerChange(true));
+    await waitFor(() => expect(data.updateSaleOrder).toHaveBeenCalledTimes(1));
+    expect(data.updateSaleOrder.mock.calls[0]![0]).toMatchObject({ id: "o1", lines: [{ lineId: "l1", quantity: 30 }, { lineId: "l2", quantity: 5 }] });
+  });
+
+  it("Yes opens that row and saves nothing; the next Save doesn't ask again", async () => {
+    const { hook, dispatch } = editForm();
+    dispatch(10);
+    act(() => void st(hook).save());
+    act(() => st(hook).answerChange(false));
+    expect(st(hook).isOpen("l1")).toBe(true);
+    expect(data.updateSaleOrder).not.toHaveBeenCalled();
+    act(() => st(hook).setQuantity("l1", "20"));
+    act(() => void st(hook).save());
+    expect(st(hook).changeRow).toBeNull();
+    await waitFor(() => expect(data.updateSaleOrder).toHaveBeenCalledTimes(1));
+    expect(data.updateSaleOrder.mock.calls[0]![0]).toMatchObject({ lines: [{ lineId: "l1", quantity: 20 }, { lineId: "l2", quantity: 5 }] });
+  });
+
+  it("a price changed on the products page while editing is asked at Save", () => {
+    const { hook, live } = editForm();
+    live(40, 1250);
+    expect(st(hook).currents[0]).toMatchObject({ low: 1200 });
+    act(() => void st(hook).save());
+    expect(st(hook).changeRow).toMatchObject({ kind: "price", was: 1200, now: 1250, yours: 1200 });
+  });
+
+  it("free stock that went while editing is asked at Save when the row no longer fits", () => {
+    const { hook, live } = editForm();
+    // (India Gate: 40 free + the 30 the order holds = 70 for this row; then 0 + 30 = 30)
+    act(() => st(hook).setQuantity("l1", "50"));
+    live(0, 1200);
+    act(() => void st(hook).save());
+    expect(st(hook).changeRow).toMatchObject({ kind: "stock", was: 70, now: 30, yours: 50 });
   });
 });

@@ -3425,6 +3425,17 @@
     "available": "Available quantity",
     "onlyAvailable": "Only {n} are free to order.",
     "changed": {
+      "dispatch": {
+        "title": "Dispatched while editing",
+        "left": "Left to dispatch",
+        "quantity": "Your quantity",
+        "ask": "{gone} out of {was} have been dispatched while editing this order. Do you want to make changes to the quantity?"
+      },
+      "receive": {
+        "title": "Received while editing",
+        "left": "Left to receive",
+        "ask": "{gone} out of {was} have been received while editing this order. Do you want to make changes to the quantity?"
+      },
       "stock": {
         "title": "Stock changed",
         "ask": "Available quantity has changed. Do you want to make changes to the ordered quantity?"
@@ -3461,8 +3472,6 @@
       "notPending": "Only a pending order can be changed.",
 
       "emptyTitle": "Cancel this order?",
-      "justDispatched": "{gone} out of {left} are just dispatched",
-      "justReceived": "{gone} out of {left} are just received",
       "emptyBody": "No products are left on this order. Do you want to cancel it?",
       "emptyYes": "Yes, cancel order",
       "emptyNo": "No"
