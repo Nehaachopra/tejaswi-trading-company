@@ -128,6 +128,12 @@ export function useSaleOrderDocument(id: string, enabled = true) {
   return { doc: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
+// the sale order as first placed (its edits undone), as a document
+export function useSaleOrderOriginal(id: string, enabled = true) {
+  const q = trpc.orders.sale.original.useQuery({ id }, { enabled });
+  return { doc: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
 export function useSaleOrderShareKey(id: string, enabled = true) {
   const q = trpc.orders.sale.shareKey.useQuery({ id }, { enabled });
   return { key: q.data?.key };

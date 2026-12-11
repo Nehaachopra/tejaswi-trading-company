@@ -4,7 +4,7 @@ import type { RouterOutputs } from "@repo/trpc/client";
 import {
   usePurchaseOrderDocument,
   usePurchaseOrderShareKey,
-  useSaleOrderDocument,
+  useSaleOrderDocument, useSaleOrderOriginal,
   useSaleOrderShareKey,
   useSaveCustomerPhone,
   useSaveSupplierPhone,
@@ -71,11 +71,14 @@ const fromSale = (d: SaleDoc): OrderDoc => ({
 });
 
 // the order's document: ours (with a share key, the other side's copy from a shared link); only the kind asked is fetched
-export function useOrderDoc(kind: OrderKind, id: string, shareKey?: string) {
+// `original`: a sale order as first placed (its edits undone)
+export function useOrderDoc(kind: OrderKind, id: string, shareKey?: string, original = false) {
   const shared = shareKey !== undefined;
   const purchaseOwn = usePurchaseOrderDocument(id, kind === "purchase" && !shared);
   const purchaseTheirs = useSharedPurchaseOrder(id, shareKey ?? "", kind === "purchase" && shared);
-  const saleOwn = useSaleOrderDocument(id, kind === "sale" && !shared);
+  const saleNow = useSaleOrderDocument(id, kind === "sale" && !shared && !original);
+  const saleFirst = useSaleOrderOriginal(id, kind === "sale" && !shared && original);
+  const saleOwn = original ? saleFirst : saleNow;
   const saleTheirs = useSharedSaleOrder(id, shareKey ?? "", kind === "sale" && shared);
   const q = kind === "purchase" ? (shared ? purchaseTheirs : purchaseOwn) : shared ? saleTheirs : saleOwn;
   const doc = q.doc ? (kind === "purchase" ? fromPurchase(q.doc as PurchaseDoc) : fromSale(q.doc as SaleDoc)) : undefined;

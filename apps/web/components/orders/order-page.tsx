@@ -3,7 +3,7 @@
 import { ArrowLeft, Ban, Calendar, Check, CircleAlert, Download, Hash, MapPin, Pencil, Phone, Truck } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { CopyButton } from "~/components/ui/copy-button";
@@ -317,9 +317,9 @@ export function OrderPage({
 
       <div className="grid items-start gap-3 lg:grid-cols-3">
 
-        {/* the amount: the items' value, any discount, the GST, and the total, a labelled row each (none while an item
-            has no price: only the items) */}
-        {o.totalAmount !== null && (
+        {/* a purchase order's amount: the items' value, any discount, the GST, and the total, a labelled row each (none
+            on a sale order) */}
+        {kind === "purchase" && o.totalAmount !== null && (
         <section className={card}>
           <h2 className={eyebrow}>{t("amount")}</h2>
           <div className="tabular flex flex-col gap-2.5 text-sm">
@@ -378,6 +378,20 @@ export function OrderPage({
               ]}
               locale={locale}
               last
+              // a sale order: Original, beside Ordered: the order as first placed (its edits undone), which prints by
+              // itself
+              action={
+                kind === "sale" ? (
+                  <Link
+                    href={`/transaction/order/sale/${id}/view?original=1&download=1`}
+                    title={t("downloadOriginal")}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-chestnut/40 px-2.5 py-1 text-xs font-semibold hover:bg-chestnut/[0.06]"
+                  >
+                    <Download className="size-3.5" aria-hidden />
+                    {t("original")}
+                  </Link>
+                ) : null
+              }
             />
           </ol>
         </section>
@@ -418,12 +432,15 @@ function HistoryRow({
   lines,
   locale,
   last = false,
+  action = null,
 }: {
   at: Date;
   title: string;
   lines: string[];
   locale: string;
   last?: boolean;
+  // a button beside what happened (Ordered's Original)
+  action?: ReactNode;
 }) {
   return (
     <li className="relative grid grid-cols-[0.875rem_minmax(0,1fr)_auto] gap-2.5 py-2">
@@ -435,7 +452,11 @@ function HistoryRow({
       )}
       <span className="mt-1 size-3 rounded-full bg-chestnut" aria-hidden />
       <span className="flex min-w-0 flex-col">
-        <span className="text-sm font-semibold">{title}</span>
+        {/* what happened, and beside it its button (Ordered's Original) */}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-semibold">{title}</span>
+          {action}
+        </span>
         {lines.map((line, i) => (
           <span key={i} className="text-xs opacity-70">
             {line}

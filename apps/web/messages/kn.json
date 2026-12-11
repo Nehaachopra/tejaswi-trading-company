@@ -3493,6 +3493,8 @@
       "expected": "ನಿರೀಕ್ಷಿತ {day}",
       "editOrder": "ಪಟ್ಟಿ ತಿದ್ದಿ",
       "downloadOrder": "ಪಟ್ಟಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+      "downloadOriginal": "ಮೂಲ ಆರ್ಡರ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+      "original": "ಮೂಲ",
       "recordDispatch": "ರವಾನೆ ದಾಖಲಿಸಿ",
       "recordArrival": "ಬಂದ ಮಾಲು ದಾಖಲಿಸಿ",
       "cancelOrder": "ಪಟ್ಟಿ ರದ್ದುಮಾಡಿ",

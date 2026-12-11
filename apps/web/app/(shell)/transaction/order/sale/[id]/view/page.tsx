@@ -10,8 +10,10 @@ export default async function SaleOrderViewPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ download?: string }>;
+  searchParams: Promise<{ download?: string; original?: string }>;
 }) {
   const { id } = await params;
-  return <OrderDocument kind="sale" id={id} download={(await searchParams).download === "1"} />;
+  const query = await searchParams;
+  // ?original=1: the order as first placed (its edits undone)
+  return <OrderDocument kind="sale" id={id} download={query.download === "1"} original={query.original === "1"} />;
 }

@@ -3493,6 +3493,8 @@
       "expected": "अपेक्षित {day}",
       "editOrder": "पट्टी बदलें",
       "downloadOrder": "पट्टी डाउनलोड करें",
+      "downloadOriginal": "मूल ऑर्डर डाउनलोड करें",
+      "original": "मूल",
       "recordDispatch": "डिस्पैच दर्ज करें",
       "recordArrival": "माल आया दर्ज करें",
       "cancelOrder": "पट्टी रद्द करें",

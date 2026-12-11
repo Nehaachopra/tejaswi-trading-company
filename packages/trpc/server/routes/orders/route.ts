@@ -135,6 +135,13 @@ const saleOrderRouter = router({
     .output(sharedSaleOrderModel)
     .query(({ input }) => saleOrderService.document(input)),
 
+  // the order as first placed (its edits undone), as a document: History's Download on Ordered
+  original: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/orders/sale/{id}/original", tags: ["orders"] } })
+    .input(saleOrderIdInputModel)
+    .output(sharedSaleOrderModel)
+    .query(({ input }) => saleOrderService.original(input)),
+
   // the customer's WhatsApp number typed when sharing, kept on the customer (or the order) if they have none
   saveCustomerPhone: protectedProcedure
     .meta({ openapi: { method: "POST", path: "/orders/sale/{id}/customer-phone", tags: ["orders"] } })

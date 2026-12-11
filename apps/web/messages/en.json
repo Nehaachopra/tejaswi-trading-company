@@ -3494,6 +3494,8 @@
       "expected": "Expected {day}",
       "editOrder": "Edit order",
       "downloadOrder": "Download order",
+      "downloadOriginal": "Download original order",
+      "original": "Original",
       "recordDispatch": "Record dispatch",
       "recordArrival": "Record arrival",
       "cancelOrder": "Cancel order",

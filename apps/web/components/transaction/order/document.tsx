@@ -56,17 +56,20 @@ export function OrderDocument({
   id,
   shareKey,
   download = false,
+  original = false,
 }: {
   kind: OrderKind;
   id: string;
   shareKey?: string;
   // opened from the order page's Download order: the print (save as PDF) opens by itself once it has loaded
   download?: boolean;
+  // a sale order as first placed (its edits undone): History's Download on Ordered
+  original?: boolean;
 }) {
   const t = useTranslations("orders.doc");
   const to = useTranslations("orders");
   const shared = shareKey !== undefined;
-  const read = useOrderDoc(kind, id, shareKey);
+  const read = useOrderDoc(kind, id, shareKey, original);
   const link = useOrderShareKey(kind, id, !shared);
   // (once only)
   const printed = useRef(false);
