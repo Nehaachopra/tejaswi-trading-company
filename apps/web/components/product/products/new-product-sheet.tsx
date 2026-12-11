@@ -36,6 +36,7 @@ import {
   packProblems,
   type PackDraft,
   settle,
+  subCategoryUnits,
   wholeAbove0,
 } from "./pack-draft";
 import { PackCountInput } from "./pack-count-input";
@@ -259,24 +260,17 @@ export function NewProductSheet({
   const brandsOf = (sub: string) =>
     [...new Set((all.products ?? []).filter((g) => g.subCategoryId === sub).map((g) => g.brand.toLowerCase()))].sort();
 
-  // an existing brand picked: its unit is the one its products are sold in (kg, ltr ...), and can't be changed; a brand
-  // sold in more than one unit offers only those
-  const brandUnits = [
-    ...new Set(
-      (all.products ?? [])
-        .filter((g) => g.subCategoryId === subCategoryId && brand.trim() !== "" && same(g.brand, brand))
-        .map((g) => g.packs[0]?.packSizeCode)
-        .filter((c): c is PackDraft["packSizeCode"] => !!c),
-    ),
-  ];
-  const lockedUnit = fixedUnit ?? (brandUnits.length === 1 ? brandUnits[0] : undefined);
-  const unitChoices = brandUnits.length > 1 ? brandUnits : CODES;
-  // (picking such a brand sets that unit at once)
+  // an existing sub-category picked: its unit is the one its products are sold in (kg, ltr ...), and can't be changed;
+  // a sub-category sold in more than one unit offers only those
+  const subUnits = subCategoryUnits(all.products ?? [], subCategoryId);
+  const lockedUnit = fixedUnit ?? (subUnits.length === 1 ? subUnits[0] : undefined);
+  const unitChoices = subUnits.length > 1 ? subUnits : CODES;
+  // (picking such a sub-category sets that unit at once)
   useEffect(() => {
-    const to = lockedUnit ?? (brandUnits.length > 1 && !brandUnits.includes(pack.packSizeCode) ? brandUnits[0] : undefined);
+    const to = lockedUnit ?? (subUnits.length > 1 && !subUnits.includes(pack.packSizeCode) ? subUnits[0] : undefined);
     if (to && to !== pack.packSizeCode) update({ packSizeCode: to });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the brand's units change
-  }, [lockedUnit, brandUnits.join("|")]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the sub-category's units change, or the pack is emptied
+  }, [lockedUnit, subUnits.join("|"), pack.packSizeCode]);
 
   // opened from a product (or editing one), and the category, sub-category or brand is no longer that product's
   const base = was ?? from;
@@ -615,7 +609,7 @@ export function NewProductSheet({
                           aria-invalid={(tried && wrong.size) || duplicate || undefined}
                           className={cn(input((tried && wrong.size) || duplicate), "tabular")}
                         />
-                        {/* the unit: plain text, a little apart, when it's the product's or an existing brand's; a
+                        {/* the unit: plain text, a little apart, when it's the product's or an existing sub-category's; a
                             dropdown for a new product */}
                         {lockedUnit ? (
                           <span className="ml-2 grid min-h-11 shrink-0 place-items-center text-base">

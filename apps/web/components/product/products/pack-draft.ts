@@ -66,3 +66,13 @@ export const packInput = (packs: PackDraft[]) =>
     gstPercent: Number(p.gstPercent),
     priceAfterGst: Number(p.priceAfterGst),
   }));
+
+// the units (kg, ltr ...) a sub-category's products are already sold in, every pack size's: one locks a new product's
+// unit to it; more than one (older products) offers only those; none (a new sub-category) offers every unit
+export function subCategoryUnits(products: { subCategoryId: string; packs: { packSizeCode: string }[] }[], subCategoryId: string | null) {
+  if (!subCategoryId) return [];
+  const found = new Set(
+    products.filter((g) => g.subCategoryId === subCategoryId).flatMap((g) => g.packs.map((p) => p.packSizeCode)),
+  );
+  return CODES.filter((c) => found.has(c));
+}

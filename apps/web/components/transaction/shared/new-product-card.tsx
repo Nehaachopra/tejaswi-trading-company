@@ -19,7 +19,7 @@ import { useProductActions, useProducts } from "~/providers/products";
 import { categoryError } from "../../product/categories/category-errors";
 import { CategoryFields } from "../../product/products/category-fields";
 import { GstPicker } from "../../product/products/gst-picker";
-import { CODES, type Code, percent, wholeAbove0 } from "../../product/products/pack-draft";
+import { CODES, type Code, percent, subCategoryUnits, wholeAbove0 } from "../../product/products/pack-draft";
 import { brandChars } from "../../product/products/product-details";
 import { type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { similarProducts } from "../../product/products/similar";
@@ -115,11 +115,19 @@ export function NewProductCard({
     };
   }, [open, untouched, onClose]);
 
-  // a sub-category picked: its usual GST % fills in (changeable)
+  // an existing sub-category's unit (kg, ltr ...) is the one its products are sold in, and can't be changed; one sold
+  // in more than one unit offers only those
+  const subUnits = subCategoryUnits(all.products ?? [], subCategoryId);
+  const lockedUnit = subUnits.length === 1 ? subUnits[0] : undefined;
+  const unitChoices = subUnits.length > 1 ? subUnits : CODES;
+
+  // a sub-category picked: its usual GST % fills in (changeable), and its unit is set
   function pickSub(id: string | null) {
     setSubCategoryId(id);
     const usual = id ? usualGst(all.products ?? [], id) : null;
     if (usual != null) setGst(String(usual));
+    const units = subCategoryUnits(all.products ?? [], id);
+    if (units.length > 0 && !units.includes(unit)) setUnit(units[0]!);
   }
 
   const bad = {
@@ -300,17 +308,24 @@ export function NewProductCard({
                       aria-invalid={(tried && bad.size) || undefined}
                       className={cn(input(tried && bad.size), "tabular px-2")}
                     />
-                    <div className="w-16 shrink-0">
-                      <PickMenu
-                        label={t("form.packUnit")}
-                        current={t(`form.units.${unit}`)}
-                        options={CODES.map((c) => ({ id: c, name: t(`form.units.${c}`) }))}
-                        picked={unit}
-                        onPick={(c) => setUnit(c as Code)}
-                        matchWidth
-                        valueEnd
-                      />
-                    </div>
+                    {/* the unit: plain text when the sub-category's products already have one; else a dropdown */}
+                    {lockedUnit ? (
+                      <span className="grid min-h-11 shrink-0 place-items-center px-1 text-base">
+                        {t(`form.units.${unit}`)}
+                      </span>
+                    ) : (
+                      <div className="w-16 shrink-0">
+                        <PickMenu
+                          label={t("form.packUnit")}
+                          current={t(`form.units.${unit}`)}
+                          options={unitChoices.map((c) => ({ id: c, name: t(`form.units.${c}`) }))}
+                          picked={unit}
+                          onPick={(c) => setUnit(c as Code)}
+                          matchWidth
+                          valueEnd
+                        />
+                      </div>
+                    )}
                     <PackCountInput value={packCount} onChange={setPackCount} invalid={tried && bad.size} />
                   </div>
                 </div>
