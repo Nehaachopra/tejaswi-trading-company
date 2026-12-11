@@ -19,7 +19,7 @@ import { useProductActions, useProducts } from "~/providers/products";
 import { categoryError } from "../../product/categories/category-errors";
 import { CategoryFields } from "../../product/products/category-fields";
 import { GstPicker } from "../../product/products/gst-picker";
-import { CODES, type Code, percent, subCategoryUnits, wholeAbove0 } from "../../product/products/pack-draft";
+import { categoryUnits, CODES, type Code, percent, wholeAbove0 } from "../../product/products/pack-draft";
 import { brandChars } from "../../product/products/product-details";
 import { type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { similarProducts } from "../../product/products/similar";
@@ -115,19 +115,22 @@ export function NewProductCard({
     };
   }, [open, untouched, onClose]);
 
-  // an existing sub-category's unit (kg, ltr ...) is the one its products are sold in, and can't be changed; one sold
-  // in more than one unit offers only those
-  const subUnits = subCategoryUnits(all.products ?? [], subCategoryId);
+  // an existing category's unit (kg, ltr ...) is the one its products are sold in, in every sub-category, and can't be
+  // changed; one sold in more than one unit offers only those
+  const subUnits = categoryUnits(all.products ?? [], categoryId);
   const lockedUnit = subUnits.length === 1 ? subUnits[0] : undefined;
   const unitChoices = subUnits.length > 1 ? subUnits : CODES;
 
-  // a sub-category picked: its usual GST % fills in (changeable), and its unit is set
+  // a category picked: its unit is set (one of its own)
+  useEffect(() => {
+    if (subUnits.length > 0 && !subUnits.includes(unit)) setUnit(subUnits[0]!);
+  }, [subUnits, unit]);
+
+  // a sub-category picked: its usual GST % fills in (changeable)
   function pickSub(id: string | null) {
     setSubCategoryId(id);
     const usual = id ? usualGst(all.products ?? [], id) : null;
     if (usual != null) setGst(String(usual));
-    const units = subCategoryUnits(all.products ?? [], id);
-    if (units.length > 0 && !units.includes(unit)) setUnit(units[0]!);
   }
 
   const bad = {

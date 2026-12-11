@@ -44,6 +44,13 @@ const purchaseOrderRouter = router({
     .output(purchaseOrderModel)
     .query(({ input }) => purchaseOrderService.get(input)),
 
+  // the price one pack of each product last came in at, with GST: a new order's rows show it as Current
+  lastPrices: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/orders/purchase/last-prices", tags: ["orders"] } })
+    .input(z.void())
+    .output(z.array(z.object({ productId: z.string().uuid(), priceAfterGst: z.number() })))
+    .query(() => purchaseOrderService.lastPrices()),
+
   // a second save with the same key (a retry, a double tap) gets the first one's result
   create: adminProcedure
     .meta({ openapi: { method: "POST", path: "/orders/purchase", tags: ["orders"] } })
@@ -68,6 +75,13 @@ const purchaseOrderRouter = router({
     .input(purchaseOrderIdInputModel)
     .output(sharedPurchaseOrderModel)
     .query(({ input }) => purchaseOrderService.document(input)),
+
+  // the order as first placed (its edits undone), as a document: History's Original beside Ordered
+  original: adminProcedure
+    .meta({ openapi: { method: "GET", path: "/orders/purchase/{id}/original", tags: ["orders"] } })
+    .input(purchaseOrderIdInputModel)
+    .output(sharedPurchaseOrderModel)
+    .query(({ input }) => purchaseOrderService.original(input)),
 
   // the supplier's WhatsApp number typed when sharing, kept on the supplier if they have none
   saveSupplierPhone: adminProcedure
@@ -98,7 +112,7 @@ const purchaseOrderRouter = router({
     .meta({ openapi: { method: "POST", path: "/orders/purchase/{id}/cancel", tags: ["orders"] } })
     .input(purchaseOrderIdInputModel)
     .output(purchaseOrderModel)
-    .mutation(({ input }) => purchaseOrderService.cancel(input)),
+    .mutation(({ ctx, input }) => purchaseOrderService.cancel(input, ctx.session.user)),
 });
 
 // Sale orders: what a customer has asked us for, its quantities held back from stock; admin and staff take them, the
@@ -178,7 +192,7 @@ const saleOrderRouter = router({
     .meta({ openapi: { method: "POST", path: "/orders/sale/{id}/cancel", tags: ["orders"] } })
     .input(saleOrderIdInputModel)
     .output(saleOrderModel)
-    .mutation(({ input }) => saleOrderService.cancel(input)),
+    .mutation(({ ctx, input }) => saleOrderService.cancel(input, ctx.session.user)),
 });
 
 export const ordersRouter = router({

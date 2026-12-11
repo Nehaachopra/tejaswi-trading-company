@@ -39,3 +39,15 @@ export function similarProducts(
     .filter((g) => close(plain(g.brand), brand) || close(plain(g.brand + (g.name ?? "")), whole))
     .slice(0, 5);
 }
+
+// a name typed in a + popup (category, sub-category, brand) against those already there: the same one (exact), or else
+// one close to it ("Rajia Begum" for "Razia Begum"). `match` is each one's name as saved
+export type NameChoice = { id: string; match: string; name: string };
+export function nameMatch(typed: string, choices: NameChoice[]): { choice: NameChoice; exact: boolean } | null {
+  const lower = typed.trim().replace(/\s+/g, " ").toLowerCase();
+  if (lower === "") return null;
+  const same = choices.find((c) => c.match === lower);
+  if (same) return { choice: same, exact: true };
+  const near = choices.find((c) => close(plain(c.match), plain(lower)));
+  return near ? { choice: near, exact: false } : null;
+}

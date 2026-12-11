@@ -1,7 +1,8 @@
-import { asc, eq } from "@repo/database";
-import { orderEditsTable } from "@repo/database/schema";
+import { asc, eq, sql } from "@repo/database";
+import { categoriesTable, deletedProductsTable, orderEditsTable, productPricesTable, productsTable, subCategoriesTable } from "@repo/database/schema";
 
 import type { ActorModel } from "../accounts/model";
+import { anyProduct } from "../product/any-product";
 import { toPaise } from "../accounts/money";
 import type { Tx } from "../stock/engine";
 import type { OrderEditField, OrderEditModel } from "./model";
@@ -85,10 +86,47 @@ export default class OrderEditService {
       .from(orderEditsTable)
       .where(order.kind === "purchase" ? eq(orderEditsTable.purchaseOrderId, order.id) : eq(orderEditsTable.saleOrderId, order.id))
       .orderBy(asc(orderEditsTable.createdAt), asc(orderEditsTable.id));
+    // each product the edits name, listed or deleted: its category, sub-category, brand and name, pack size and GST %
+    const ids = [...new Set(rows.flatMap((r) => (r.productId ? [r.productId] : [])))];
+    const found = ids.length
+      ? await q
+          .select({
+            id: sql<string>`coalesce(${productsTable.id}, ${deletedProductsTable.id})`,
+            brand: anyProduct.brand,
+            name: anyProduct.name,
+            packSize: anyProduct.packSize,
+            packCount: anyProduct.packCount,
+            packSizeCode: anyProduct.packSizeCode,
+            category: anyProduct.categoryName,
+            subCategory: sql<string | null>`coalesce(${subCategoriesTable.name}, ${deletedProductsTable.subCategoryName})`,
+            gst: productPricesTable.gstPercent,
+          })
+          .from(deletedProductsTable)
+          .fullJoin(productsTable, eq(productsTable.id, deletedProductsTable.id))
+          .leftJoin(categoriesTable, eq(categoriesTable.id, productsTable.categoryId))
+          .leftJoin(subCategoriesTable, eq(subCategoriesTable.id, productsTable.subCategoryId))
+          .leftJoin(productPricesTable, eq(productPricesTable.productId, productsTable.id))
+          .where(sql`coalesce(${productsTable.id}, ${deletedProductsTable.id}) in ${ids}`)
+      : [];
+    const items = new Map(
+      found.map((p) => [
+        p.id,
+        {
+          category: p.category ?? "",
+          subCategory: p.subCategory ?? "",
+          title: [p.brand, p.name].filter(Boolean).join(" "),
+          packSize: p.packSize,
+          packSizeCode: p.packSizeCode,
+          packCount: p.packCount,
+          gstRate: p.gst === null ? null : Number(p.gst),
+        },
+      ]),
+    );
     const saves = new Map<string, OrderEditModel>();
     for (const r of rows) {
       const save = saves.get(r.editId) ?? { editId: r.editId, at: r.createdAt, byName: r.editedByName, changes: [] };
-      save.changes.push({ field: r.field, productId: r.productId, itemName: r.itemName, from: r.fromValue, to: r.toValue });
+      const item = r.productId ? (items.get(r.productId) ?? null) : null;
+      save.changes.push({ field: r.field, productId: r.productId, itemName: r.itemName, item, from: r.fromValue, to: r.toValue });
       saves.set(r.editId, save);
     }
     return [...saves.values()];

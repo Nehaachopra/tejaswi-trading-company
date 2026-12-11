@@ -67,6 +67,33 @@ export async function saleOrderProgress(tx: Pick<Tx, "select">, orderId: string)
     .leftJoin(deletedProductsTable, eq(deletedProductsTable.id, saleProductsTable.productId))
     .where(and(eq(salesTable.orderId, orderId), eq(transactionsTable.status, "active")));
 
+  return progressOf(lines, sold);
+}
+
+// an order's lines, each with how many have gone out (or come in) on it, from what its standing sales (or purchases)
+// carried: a named product's line counts every one of that product; an open line (no brand) counts what was carried of
+// any product of its sub-category and pack size beyond what a named line of that product took. Sale and purchase
+// orders both count this way
+export type ProgressLine = {
+  id: string;
+  productId: string | null;
+  subCategoryId: string | null;
+  subCategoryName: string | null;
+  packSize: number | null;
+  packSizeCode: Code | null;
+  packCount: number | null;
+  quantity: number;
+};
+export type Carried = {
+  productId: string;
+  quantity: number;
+  subCategoryId: string | null;
+  subCategoryName: string | null;
+  packSize: number;
+  packCount: number;
+  packSizeCode: Code;
+};
+export function progressOf<L extends ProgressLine>(lines: L[], sold: Carried[]) {
   // each product's total, then what's left of it after its own named line
   const byProduct = new Map<string, (typeof sold)[number] & { quantity: number }>();
   for (const s of sold) {

@@ -22,7 +22,8 @@ function usePurchaseDataState(orderId: string | null) {
   // the order's supplier as the Supplier card picks one (their ledger, with what we owe them), while it's pending
   const orderPartyId = order.data?.status === "pending" ? order.data.party.id : null;
   const orderLedger = trpc.accounts.ledger.pickable.useQuery(
-    { purpose: "payment", paymentKind: "supplier", partyId: orderPartyId },
+    // (their ledger whatever they are to us yet: an order may be with anyone; the purchase makes them a supplier)
+    { purpose: "receipt", receiptKind: "loanTaken", partyId: orderPartyId },
     { enabled: !!orderPartyId },
   );
   const create = trpc.transactions.purchase.create.useMutation();

@@ -3,6 +3,7 @@
 import type { RouterOutputs } from "@repo/trpc/client";
 import {
   usePurchaseOrderDocument,
+  usePurchaseOrderOriginal,
   usePurchaseOrderShareKey,
   useSaleOrderDocument, useSaleOrderOriginal,
   useSaleOrderShareKey,
@@ -37,6 +38,7 @@ export type OrderDoc = {
     | "deliveries"
     | "createdAt"
     | "cancelledAt"
+    | "cancelledByName"
   > & {
     // each item, with how many have moved (arrived on a purchase order, gone out on a sale order), and on a sale order
     // how many it holds back from stock (null on a purchase order)
@@ -55,7 +57,7 @@ export type OrderDoc = {
 
 const fromPurchase = (d: PurchaseDoc): OrderDoc => ({
   kind: "purchase",
-  order: { ...d.order, gstAmount: d.order.gst.total, lines: d.order.lines.map((l) => ({ ...l, id: l.productId, subCategoryId: null, category: "", subCategory: "", moved: l.received, held: null })) },
+  order: { ...d.order, gstAmount: d.order.gst.total, lines: d.order.lines.map(({ received, ...l }) => ({ ...l, moved: received, held: null })) },
   toName: d.order.party.name,
   partyId: d.order.party.id,
   company: d.company,
@@ -71,10 +73,12 @@ const fromSale = (d: SaleDoc): OrderDoc => ({
 });
 
 // the order's document: ours (with a share key, the other side's copy from a shared link); only the kind asked is fetched
-// `original`: a sale order as first placed (its edits undone)
+// `original`: the order as first placed (its edits undone)
 export function useOrderDoc(kind: OrderKind, id: string, shareKey?: string, original = false) {
   const shared = shareKey !== undefined;
-  const purchaseOwn = usePurchaseOrderDocument(id, kind === "purchase" && !shared);
+  const purchaseNow = usePurchaseOrderDocument(id, kind === "purchase" && !shared && !original);
+  const purchaseFirst = usePurchaseOrderOriginal(id, kind === "purchase" && !shared && original);
+  const purchaseOwn = original ? purchaseFirst : purchaseNow;
   const purchaseTheirs = useSharedPurchaseOrder(id, shareKey ?? "", kind === "purchase" && shared);
   const saleNow = useSaleOrderDocument(id, kind === "sale" && !shared && !original);
   const saleFirst = useSaleOrderOriginal(id, kind === "sale" && !shared && original);

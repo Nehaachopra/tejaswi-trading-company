@@ -3,7 +3,7 @@ import { z } from "zod";
 import { orderEditModel } from "../order-edit/model";
 
 import { partyAddressInputModel } from "../party/model";
-import { orderDeliveryModel, orderStatusModel, sharedPurchaseOrderModel } from "../purchase-order/model";
+import { openLineKey, openLineModel, orderDeliveryModel, orderStatusModel, sharedPurchaseOrderModel } from "../purchase-order/model";
 
 const idModel = z.string().uuid();
 
@@ -51,16 +51,6 @@ export const orderCustomerInputModel = z.object({
 // one row of a new sale order: a product named (a brand picked), or open (no brand: the sub-category and pack size, the
 // brand picked when it's sold), how many, the rate per pack before GST (none: no price agreed, settled at the sale) and
 // its own discount (none without a rate)
-// an open row (no brand): the sub-category and pack size
-const openLineModel = z
-  .object({
-    subCategoryId: idModel,
-    packSize: z.number().int().min(1).max(100_000),
-    packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
-    packCount: z.number().int().min(1).max(10_000),
-  })
-  .nullable()
-  .default(null);
 
 export const saleOrderLineInputModel = z
   .object({
@@ -75,9 +65,7 @@ export const saleOrderLineInputModel = z
 
 export type SaleOrderLineInputModel = z.infer<typeof saleOrderLineInputModel>;
 
-// an open line's pack size as a key (each one once on an order)
-export const openLineKey = (o: { subCategoryId: string; packSize: number; packSizeCode: string; packCount: number }) =>
-  `${o.subCategoryId}|${o.packSize}|${o.packSizeCode}|${o.packCount}`;
+export { openLineKey };
 
 export const createSaleOrderInputModel = z
   .object({
@@ -230,6 +218,8 @@ export const saleOrderModel = z.object({
   edits: z.array(orderEditModel),
   createdAt: z.date(),
   cancelledAt: z.date().nullable(),
+  // who cancelled it (none for one cancelled before this was kept)
+  cancelledByName: z.string().nullable(),
 });
 
 export type SaleOrderModel = z.infer<typeof saleOrderModel>;

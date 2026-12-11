@@ -233,6 +233,14 @@ export default class ProductService {
     const input = createProductInputModel.parse(rawInput);
     const { categoryId, subCategoryId } = await this.categoriesIn(tx, input);
     await this.assertActiveSubCategory(tx, categoryId, subCategoryId);
+    // a category sold in one unit (kg, ltr ...) takes only that unit, in every sub-category
+    const units = await tx
+      .selectDistinct({ code: productsTable.packSizeCode })
+      .from(productsTable)
+      .where(eq(productsTable.categoryId, categoryId));
+    if (units.length === 1 && input.packs.some((p) => p.packSizeCode !== units[0]!.code)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This category's products are sold in another unit." });
+    }
     const ids: string[] = [];
     for (const pack of input.packs) {
       const [product] = await tx

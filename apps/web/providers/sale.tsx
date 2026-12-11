@@ -23,7 +23,8 @@ function useSaleDataState(orderId: string | null, exchangePartyId: string | null
   // the order's customer as the Customer card picks one (their ledger, with what they owe), when it's for a customer
   const orderPartyId = order.data?.status === "pending" ? order.data.customer.partyId : null;
   const orderLedger = trpc.accounts.ledger.pickable.useQuery(
-    { purpose: "receipt", receiptKind: "customer", partyId: orderPartyId },
+    // (their ledger whatever they are to us yet: an order may be with anyone; the sale makes them a customer)
+    { purpose: "receipt", receiptKind: "loanTaken", partyId: orderPartyId },
     { enabled: !!orderPartyId },
   );
   const create = trpc.transactions.sale.create.useMutation();

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { OrderEditForm } from "~/components/transaction/order/new/edit-form";
 import { SaleOrderEditForm } from "~/components/transaction/sale-order/form";
 import { getSession } from "~/lib/session";
 
@@ -13,6 +12,6 @@ export default async function OrderEditPage({ params }: { params: Promise<{ kind
   if (kind !== "purchase" && kind !== "sale") notFound();
   const session = await getSession();
   if (session!.user.role !== "admin") redirect(`/order/${kind}/${id}`);
-  // a sale order: the sale order form, started from it; a purchase order: the order form
-  return kind === "sale" ? <SaleOrderEditForm id={id} /> : <OrderEditForm kind={kind} id={id} />;
+  // the order's form (a sale order's or a purchase order's), started from it
+  return <SaleOrderEditForm id={id} kind={kind} />;
 }

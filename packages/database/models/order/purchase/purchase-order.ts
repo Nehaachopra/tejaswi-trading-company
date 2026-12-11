@@ -19,17 +19,29 @@ export const purchaseOrdersTable = pgTable(
 
     orderId: varchar("order_id", { length: 30 }).notNull(),
 
+    // the supplier when one is picked; someone not yet a supplier is kept by name and phone on the order instead, and
+    // becomes a supplier when the purchase from the order is recorded
     partyId: uuid("party_id")
-      .notNull()
       .references(() => partiesTable.id, {
         onDelete: "no action",
       }),
+
+    supplierName: varchar("supplier_name", { length: 150 }),
+
+    supplierPhone: varchar("supplier_phone", { length: 10 }),
 
     orderedById: uuid("ordered_by_id").references(() => usersTable.id, {
       onDelete: "set null",
     }),
 
     orderedByName: varchar("ordered_by_name", {length: 255}).notNull(),
+
+    // who cancelled it (none while it isn't cancelled, or cancelled before this was kept)
+    cancelledById: uuid("cancelled_by_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+
+    cancelledByName: varchar("cancelled_by_name", {length: 255}),
 
     expectedDeliveryDate: date("expected_delivery_date"),
 
@@ -53,6 +65,12 @@ export const purchaseOrdersTable = pgTable(
     uniqueIndex("purchase_orders_order_id_unique_idx").on(table.orderId),
     index("purchase_orders_party_id_idx").on(table.partyId),
     index("purchase_orders_status_idx").on(table.status),
+
+    // a supplier picked, or a name given (never both, never neither)
+    check(
+      "purchase_orders_supplier_or_name",
+      sql`(${table.partyId} IS NULL) <> (${table.supplierName} IS NULL)`,
+    ),
 
     check(
       "purchase_orders_amounts_non_negative",

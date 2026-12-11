@@ -47,6 +47,7 @@ import {
   type PurchaseModel,
   type SavedPurchaseModel,
 } from "./model";
+import { syncPurchaseOrderReceived } from "../purchase-order/received";
 
 // the day a moment falls on in India, as YYYY-MM-DD
 const indiaDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(at);
@@ -367,23 +368,22 @@ export default class PurchaseService {
     return { transactionId: t.id, assignedId: t.assignedId, total: total / 100, purchaseId: purchase!.id };
   }
 
-  // a purchase order an arrival is recorded on: pending and the supplier's own; done once every item has fully come
-  // (this purchase counted, as it's saved already)
+  // a purchase order an arrival is recorded on: pending and the supplier's own (one kept by name on the order becomes
+  // this purchase's supplier); each row's arrived count kept up to date (an open row counts any brand of its pack
+  // size); done once every row has fully come (this purchase counted, as it's saved already)
   private async arrivedOn(tx: Tx, orderId: string, partyId: string) {
     const [order] = await tx.select().from(purchaseOrdersTable).where(eq(purchaseOrdersTable.id, orderId)).for("update");
     if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
     if (order.status !== "pending") throw new TRPCError({ code: "PRECONDITION_FAILED", message: `This order is ${order.status}.` });
-    if (order.partyId !== partyId) throw new TRPCError({ code: "BAD_REQUEST", message: "This order is from another supplier." });
-    const ordered = await tx
-      .select({ productId: purchaseOrderProductsTable.productId, quantity: purchaseOrderProductsTable.quantityOrdered })
-      .from(purchaseOrderProductsTable)
-      .where(eq(purchaseOrderProductsTable.purchaseOrderId, orderId));
-    const came = await arrivedFor(tx, orderId);
+    if (order.partyId === null)
+      await tx.update(purchaseOrdersTable).set({ partyId, supplierName: null, supplierPhone: null }).where(eq(purchaseOrdersTable.id, orderId));
+    else if (order.partyId !== partyId) throw new TRPCError({ code: "BAD_REQUEST", message: "This order is from another supplier." });
+    const lines = await syncPurchaseOrderReceived(tx, orderId);
     // never more of an ordered item than was ordered (products not on the order may come along freely)
-    if (ordered.some((o) => (came.get(o.productId) ?? 0) > o.quantity)) {
+    if (lines.some((l) => l.went > l.quantity)) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "More of an item has arrived than was ordered." });
     }
-    if (ordered.every((o) => (came.get(o.productId) ?? 0) >= o.quantity)) {
+    if (lines.every((l) => l.went >= l.quantity)) {
       await tx.update(purchaseOrdersTable).set({ status: "completed" }).where(eq(purchaseOrdersTable.id, orderId));
     }
   }
@@ -503,17 +503,4 @@ export default class PurchaseService {
       );
     return rows.reduce((a, r) => a + toPaise(Number(r.amount)), 0) / 100;
   }
-}
-
-// how many of each item have come on a purchase order, from its purchases that still stand
-export async function arrivedFor(q: Pick<Tx, "select">, orderId: string) {
-  const rows = await q
-    .select({ productId: purchaseProductsTable.productId, quantity: purchaseProductsTable.quantity })
-    .from(purchaseProductsTable)
-    .innerJoin(purchasesTable, eq(purchasesTable.id, purchaseProductsTable.purchaseId))
-    .innerJoin(transactionsTable, eq(transactionsTable.id, purchasesTable.transactionId))
-    .where(and(eq(purchasesTable.orderId, orderId), eq(transactionsTable.status, "active")));
-  const out = new Map<string, number>();
-  for (const r of rows) out.set(r.productId, (out.get(r.productId) ?? 0) + r.quantity);
-  return out;
 }

@@ -10,6 +10,7 @@ import { LEDGERS } from "../accounts/structure";
 import { queueCancelled } from "../document/queue";
 import { undoPurchase } from "../purchase/undo";
 import { saleOrderDelivered, syncSaleOrderDispatched } from "../sale-order/delivered";
+import { syncPurchaseOrderReceived } from "../purchase-order/received";
 import StockEngine, { type Tx } from "../stock/engine";
 import AssignedIdCounter, { type Prefix } from "./assigned-id";
 import { purchaseReturnLocks, saleReturnLocks } from "./return-locks";
@@ -253,6 +254,11 @@ export default class TransactionService {
       if (t.type === "sale") {
         const [sale] = await tx.select({ orderId: salesTable.orderId }).from(salesTable).where(eq(salesTable.transactionId, t.id));
         if (sale?.orderId) await syncSaleOrderDispatched(tx, sale.orderId);
+      }
+      // a purchase on an order: the order's arrived counts without it
+      if (t.type === "purchase") {
+        const [purchase] = await tx.select({ orderId: purchasesTable.orderId }).from(purchasesTable).where(eq(purchasesTable.transactionId, t.id));
+        if (purchase?.orderId) await syncPurchaseOrderReceived(tx, purchase.orderId);
       }
       // anything stored for it gets a cancelled version; the first stays as issued
       await queueCancelled(tx, t.id);

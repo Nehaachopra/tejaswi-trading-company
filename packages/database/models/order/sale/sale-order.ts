@@ -52,6 +52,13 @@ export const saleOrdersTable = pgTable(
 
     orderedByName: varchar("ordered_by_name", {length: 255}).notNull(),
 
+    // who cancelled it (none while it isn't cancelled, or cancelled before this was kept)
+    cancelledById: uuid("cancelled_by_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+
+    cancelledByName: varchar("cancelled_by_name", {length: 255}),
+
     expectedDeliveryDate: date("expected_delivery_date"),
 
     status: orderStatusEnum("status").default("pending").notNull(),

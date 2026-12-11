@@ -3,6 +3,7 @@
 import { ChevronDown, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
 // a place money comes into or goes out of (cash, a bank account ...): its name, a second line under it (an account's last
@@ -63,7 +64,7 @@ export function PlacePicker<Id extends string>({
   const picked = places.find((p) => p.id === value) ?? null;
   const expanded = !picked || open;
 
-  // opened again from the pick: it collapses on a tap anywhere else, or Escape
+  // opened again from the pick: it collapses on a tap anywhere else, or Escape (hooks first: the + alone returns below)
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) =>
@@ -76,6 +77,19 @@ export function PlacePicker<Id extends string>({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  // nothing to pick and a + to add one: the + button straight away, in place of the list
+  if (places.length === 0 && onAdd && addLabel)
+    return (
+      <button
+        type="button"
+        onClick={onAdd}
+        aria-invalid={invalid || undefined}
+        className={cn(ADD_ON_IVORY, "sm:w-full", invalid && "border-danger text-danger")}
+      >
+        <Plus className="size-4 shrink-0" aria-hidden /> {addLabel}
+      </button>
+    );
 
   return (
     <div
@@ -131,22 +145,21 @@ export function PlacePicker<Id extends string>({
             );
           })}
           {/* + New ..., under the choices */}
+          {/* (a chestnut-edged button, as the add button in every dropdown) */}
           {addLabel && onAdd && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onAdd();
-              }}
-              className={cn(
-                "flex min-h-12 w-full items-center gap-2 px-3.5 py-2 text-base font-medium hover:bg-chestnut/[0.06]",
-                LINE,
-                alignEnd ? "justify-end text-right" : "text-left",
-              )}
-            >
-              <Plus className="size-4 shrink-0" aria-hidden />
-              {addLabel}
-            </button>
+            <div className={cn("flex px-3 py-2.5", LINE, alignEnd ? "justify-end" : "justify-start")}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onAdd();
+                }}
+                className={ADD_ON_IVORY}
+              >
+                <Plus className="size-4 shrink-0" aria-hidden />
+                {addLabel}
+              </button>
+            </div>
           )}
         </div>
       ) : (

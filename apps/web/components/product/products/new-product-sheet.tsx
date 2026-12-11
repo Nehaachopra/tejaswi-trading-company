@@ -37,7 +37,7 @@ import {
   packProblems,
   type PackDraft,
   settle,
-  subCategoryUnits,
+  categoryUnits,
   wholeAbove0,
 } from "./pack-draft";
 import { PackCountInput } from "./pack-count-input";
@@ -270,16 +270,16 @@ export function NewProductSheet({
   const brandsOf = (sub: string) =>
     [...new Set((all.products ?? []).filter((g) => g.subCategoryId === sub).map((g) => g.brand.toLowerCase()))].sort();
 
-  // an existing sub-category picked: its unit is the one its products are sold in (kg, ltr ...), and can't be changed;
-  // a sub-category sold in more than one unit offers only those
-  const subUnits = subCategoryUnits(all.products ?? [], subCategoryId);
+  // an existing category picked: its unit is the one its products are sold in (kg, ltr ...), in every sub-category, and
+  // can't be changed; a category sold in more than one unit offers only those
+  const subUnits = categoryUnits(all.products ?? [], categoryId);
   const lockedUnit = fixedUnit ?? (subUnits.length === 1 ? subUnits[0] : undefined);
   const unitChoices = subUnits.length > 1 ? subUnits : CODES;
-  // (picking such a sub-category sets that unit at once)
+  // (picking such a category sets that unit at once)
   useEffect(() => {
     const to = lockedUnit ?? (subUnits.length > 1 && !subUnits.includes(pack.packSizeCode) ? subUnits[0] : undefined);
     if (to && to !== pack.packSizeCode) update({ packSizeCode: to });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the sub-category's units change, or the pack is emptied
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the category's units change, or the pack is emptied
   }, [lockedUnit, subUnits.join("|"), pack.packSizeCode]);
 
   // opened from a product (or editing one), and the category, sub-category or brand is no longer that product's

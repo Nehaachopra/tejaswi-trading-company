@@ -71,9 +71,8 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
     orderId: o.orderId,
     status: o.status,
     orderDate: o.orderDate,
-    itemCount: o.itemCount,
-    // a sale order's products still to go out (a purchase order: all its products)
-    left: "remainingCount" in o ? o.remainingCount : o.itemCount,
+    // its products still to go out (a sale order) or to come (a purchase order)
+    left: o.remainingCount,
     who: o.who,
     phone: o.phone,
     city: o.city,
@@ -158,7 +157,8 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
             <CircleAlert className="size-4" aria-hidden /> {tl("loadError")}
           </p>
         ) : shown.length === 0 ? (
-          <p className="mt-16 text-center text-ivory/70">{tl("empty")}</p>
+          // (Pending picked: "No pending orders.")
+          <p className="mt-16 text-center text-ivory/70">{tl(status === "pending" ? "emptyPending" : "empty")}</p>
         ) : (
           <ul className={cn("grid gap-3 sm:grid-cols-3", list.stale && "opacity-60")}>
             {shown.map((o) => (
@@ -227,14 +227,9 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                 </span>
                 {/* how many products; at the right end, while pending, Record arrival (purchase) or dispatch (sale), then the arrow */}
                 <span className="flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
-                  {/* a sale order: how many products still have something to go out, only while it's pending (none
-                      once completed or cancelled); a purchase order: how many products */}
-                  {kind === "purchase" ? (
-                    <span className="flex items-baseline gap-2">
-                      <span className="opacity-70">{tl("products")}</span>
-                      <span className="tabular font-semibold">{o.itemCount}</span>
-                    </span>
-                  ) : o.status === "pending" ? (
+                  {/* how many products still have something to go out (a sale order) or to come (a purchase order),
+                      only while it's pending (none once completed or cancelled) */}
+                  {o.status === "pending" ? (
                     <span className="flex items-baseline gap-2">
                       <span className="opacity-70">{tl("remainingItems")}</span>
                       <span className="tabular font-semibold">{o.left}</span>

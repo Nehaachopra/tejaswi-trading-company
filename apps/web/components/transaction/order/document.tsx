@@ -8,12 +8,11 @@ import { useEffect, useRef } from "react";
 import { Hint } from "~/components/ui/hint";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
-import { amountInWords } from "~/lib/amount-words";
 import { packLabel, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { Breakup, DocHead, LAST_COL, Remarks } from "../done/document-parts";
-import { band, cell, dated, Detail, money } from "../done/voucher";
+import { DocHead, LAST_COL, Remarks } from "../done/document-parts";
+import { band, cell, dated, Detail } from "../done/voucher";
 import {
   type OrderDoc,
   type OrderKind,
@@ -38,7 +37,6 @@ export function orderWhatsAppLink(
   const url = `${window.location.origin}${sharedOrderPath(d.kind, d.order.id)}?k=${encodeURIComponent(key)}`;
   const text = message({
     number: d.order.orderId,
-    amount: d.order.totalAmount === null ? "" : money(d.order.totalAmount),
     company: d.company.name,
     url,
   });
@@ -100,33 +98,17 @@ export function OrderDocument({
   const d = read.doc!;
   const { order: o, company: c, to: s } = d;
   const a = s.address;
-  // each item, per pack: before GST, its GST and after GST; then the line's total (after GST × quantity). A sale order's
-  // item with no price agreed: its figures blank (–)
-  const rows = o.lines.map((l) => {
-    const rate = l.rateBeforeGst;
-    const gstPerPack = rate === null ? 0 : Math.round(rate * l.gstRate) / 100;
-    return {
-      key: l.productId ?? `${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`,
-      category: l.category,
-      subCategory: l.subCategory,
-      name: `${titleCase(l.title)} ${packLabel(l.packSize, l.packSizeCode, l.packCount)}`,
-      before: rate,
-      rate: l.gstRate,
-      gst: rate === null ? null : gstPerPack,
-      after: rate === null ? null : Math.round((rate + gstPerPack) * 100) / 100,
-      quantity: l.quantity,
-      total: rate === null ? null : Math.round((rate * l.quantity - l.discount + l.gstAmount) * 100) / 100,
-    };
-  });
-  // a sale order lists only its items (Sl, Particulars with the category on top, Qty): no prices or amounts, which stay
-  // on its screen
+  // every order (a sale order's and a purchase order's) lists only its items: Sl, Particulars with the category on top,
+  // Qty. No prices or amounts: they stay on the order's screen
+  const rows = o.lines.map((l) => ({
+    key: l.productId ?? `${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`,
+    category: l.category,
+    subCategory: l.subCategory,
+    name: `${titleCase(l.title)} ${packLabel(l.packSize, l.packSizeCode, l.packCount)}`,
+    quantity: l.quantity,
+  }));
   const sale = kind === "sale";
-  const cellMoney = (v: number | null) => (v === null ? "–" : money(v));
-  const gstTotal = Math.round(o.lines.reduce((sum, l) => sum + l.gstAmount, 0) * 100) / 100;
   const quantity = o.lines.reduce((sum, l) => sum + l.quantity, 0);
-  // the items with GST, before the order's discount; then what rounding the total to the rupee added (+) or took off (−)
-  const withGst = Math.round(rows.reduce((sum, r) => sum + (r.total ?? 0), 0) * 100) / 100;
-  const roundOff = Math.round(((o.totalAmount ?? 0) - (withGst - o.orderDiscount)) * 100) / 100;
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
@@ -154,7 +136,7 @@ export function OrderDocument({
               onClick={() =>
                 window.open(
                   orderWhatsAppLink(d, link.key!, (v) =>
-                    // (a sale order's: no amount, only its number)
+                    // (no amount, only its number)
                     t(kind === "sale" ? "whatsAppMessageSaleItems" : "whatsAppMessage", v),
                   ),
                   "_blank",
@@ -256,35 +238,23 @@ export function OrderDocument({
             </div>
           </div>
 
-          {/* the items: per pack before GST, GST %, GST and after GST; then quantity and the line's total. Sideways on a
-              phone */}
+          {/* the items: Sl, Particulars and Qty */}
           <div className="overflow-x-auto">
-            <table className={cn("tabular w-full border-collapse", !sale && "min-w-[40rem]")}>
+            <table className="tabular w-full border-collapse">
               <thead>
                 <tr className="border-b border-chestnut/40 text-left">
                   <th className={cn(cell, "w-10 border-r font-semibold")}>{t("sl")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>{t("particulars")}</th>
-                  {sale ? (
-                    <th className={cn(cell, LAST_COL, "w-24 text-right font-semibold")}>{t("qty")}</th>
-                  ) : (
-                    <>
-                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("beforeGst")}</th>
-                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("gstPercent")}</th>
-                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("gst")}</th>
-                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("afterGst")}</th>
-                      <th className={cn(cell, "border-r text-right font-semibold")}>{t("qty")}</th>
-                      <th className={cn(cell, LAST_COL, "text-right font-semibold")}>{t("total")}</th>
-                    </>
-                  )}
+                  <th className={cn(cell, LAST_COL, "w-24 text-right font-semibold")}>{t("qty")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.key} className="align-top">
                     <td className={cn(cell, "border-r")}>{i + 1}</td>
-                    {/* a sale order's: Category | Sub-category on top, then the brand (or sub-category) and pack size */}
+                    {/* Category | Sub-category on top, then the brand (or sub-category) and pack size */}
                     <td className={cn(cell, "border-r")}>
-                      {sale && r.category && (
+                      {r.category && (
                         <span className="block text-xs opacity-70">
                           {titleCase(r.category)}
                           {r.subCategory && ` | ${titleCase(r.subCategory)}`}
@@ -292,76 +262,26 @@ export function OrderDocument({
                       )}
                       {r.name}
                     </td>
-                    {sale ? (
-                      <td className={cn(cell, "text-right")}>{r.quantity}</td>
-                    ) : (
-                      <>
-                        <td className={cn(cell, "border-r text-right")}>{cellMoney(r.before)}</td>
-                        <td className={cn(cell, "border-r text-right")}>{r.rate}%</td>
-                        <td className={cn(cell, "border-r text-right")}>{cellMoney(r.gst)}</td>
-                        <td className={cn(cell, "border-r text-right")}>{cellMoney(r.after)}</td>
-                        <td className={cn(cell, "border-r text-right")}>{r.quantity}</td>
-                        <td className={cn(cell, "text-right")}>{cellMoney(r.total)}</td>
-                      </>
-                    )}
+                    <td className={cn(cell, "text-right")}>{r.quantity}</td>
                   </tr>
                 ))}
                 {/* room below the lines, as on the voucher */}
                 <tr aria-hidden>
-                  {Array.from({ length: sale ? 2 : 7 }, (_, i) => (
+                  {Array.from({ length: 2 }, (_, i) => (
                     <td key={i} className="h-14 border-r border-chestnut/40" />
                   ))}
                   <td />
                 </tr>
-                {/* the totals: all the GST, how many, and the total with GST (a sale order's: how many) */}
+                {/* the total: how many */}
                 <tr className="border-t border-chestnut/40 font-bold">
                   <td className={cn(cell, "border-r")} />
                   <td className={cn(cell, "border-r")}>{t("total")}</td>
-                  {sale ? (
-                    <td className={cn(cell, "text-right")}>{quantity}</td>
-                  ) : (
-                    <>
-                      <td className={cn(cell, "border-r")} />
-                      <td className={cn(cell, "border-r")} />
-                      <td className={cn(cell, "border-r text-right")}>{money(gstTotal)}</td>
-                      <td className={cn(cell, "border-r")} />
-                      <td className={cn(cell, "border-r text-right")}>{quantity}</td>
-                      <td className={cn(cell, "text-right")}>{money(withGst)}</td>
-                    </>
-                  )}
+                  <td className={cn(cell, "text-right")}>{quantity}</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          {/* the breakup at the right, its figures under the table's Total: Total and the discount off it (when there's
-              one), then the amount in chestnut (none on a sale order) */}
-          {!sale && o.totalAmount !== null && (
-          <>
-          <div className="grid border-t border-chestnut/40 sm:grid-cols-[1fr_auto]">
-            <span aria-hidden className="hidden sm:block" />
-            <Breakup
-              rows={
-                o.orderDiscount > 0 || roundOff !== 0
-                  ? [
-                      { key: "total", label: t("total"), value: `₹${money(withGst)}` },
-                      ...(o.orderDiscount > 0 ? [{ key: "discount", label: t("lessDiscount"), value: `− ₹${money(o.orderDiscount)}` }] : []),
-                      ...(roundOff !== 0 ? [{ key: "roundOff", label: t("roundOff"), value: `${roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(roundOff))}` }] : []),
-                    ]
-                  : []
-              }
-              label={t("amount")}
-              amount={`₹${money(o.totalAmount)}`}
-            />
-          </div>
-
-          {/* the amount in words */}
-          <div className="grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]">
-            <span className={cn(cell, "font-semibold sm:border-r")}>{t("inWords")}</span>
-            <span className={cell}>{amountInWords(o.totalAmount)}</span>
-          </div>
-          </>
-          )}
         </div>
 
         {/* computer generated, and the signatures */}

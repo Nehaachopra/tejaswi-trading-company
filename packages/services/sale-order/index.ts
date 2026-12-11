@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, db, desc, eq, gte, inArray, lte, sql } from "@repo/database";
 import {
@@ -22,6 +21,7 @@ import { fromPaise, toPaise } from "../accounts/money";
 import PartyService from "../party";
 import { priceLines } from "../purchase-order";
 import OrderEditService from "../order-edit";
+import { undoEdits } from "../order-edit/original";
 import SettingService from "../setting";
 import type { Tx } from "../stock/engine";
 import { saleOrderDelivered, syncSaleOrderDispatched } from "./delivered";
@@ -372,7 +372,8 @@ export default class SaleOrderService {
         {
           party: "",
           expected: order.expectedDeliveryDate,
-          discount: 0,
+          // (no discount on an order: not logged)
+          discount,
           remarks: order.remarks,
           lines: snapshot(
             after.map((a) =>
@@ -388,7 +389,7 @@ export default class SaleOrderService {
   }
 
   // a pending order called off: what it still holds back goes back to stock
-  async cancel(input: SaleOrderIdInputModel): Promise<SaleOrderModel> {
+  async cancel(input: SaleOrderIdInputModel, actor: ActorModel): Promise<SaleOrderModel> {
     await db.transaction(async (tx) => {
       const [order] = await tx.select().from(saleOrdersTable).where(eq(saleOrdersTable.id, input.id)).for("update");
       if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
@@ -403,7 +404,10 @@ export default class SaleOrderService {
       if (named.length > 0) await tx.select({ id: productsTable.id }).from(productsTable).where(inArray(productsTable.id, named.map((l) => l.productId))).orderBy(asc(productsTable.id)).for("update");
       await this.hold(tx, named, -1);
       await tx.update(saleOrderProductsTable).set({ heldQuantity: 0 }).where(eq(saleOrderProductsTable.saleOrderId, order.id));
-      await tx.update(saleOrdersTable).set({ status: "cancelled" }).where(eq(saleOrdersTable.id, order.id));
+      await tx
+        .update(saleOrdersTable)
+        .set({ status: "cancelled", cancelledById: actor.id, cancelledByName: actor.name.slice(0, 255) })
+        .where(eq(saleOrdersTable.id, order.id));
     });
     return this.get(input);
   }
@@ -447,70 +451,13 @@ export default class SaleOrderService {
     };
   }
 
-  // the order as first placed, as a document: today's order with its edits undone, newest first (an item added taken
-  // off, one removed put back, each quantity, rate, expected day and remarks as it was before). A removed product is
-  // named as it is now (listed or deleted); a removed row of any brand from the name its edit kept
+  // the order as first placed, as a document: today's order with its edits undone (see undoEdits)
   async original(input: SaleOrderIdInputModel): Promise<SharedSaleOrderModel> {
     const doc = await this.document(input);
     const o = doc.order;
-    type Line = (typeof o.lines)[number];
-    const openName = (l: Pick<Line, "title" | "packSize" | "packSizeCode" | "packCount">) =>
-      `${l.title} ${l.packSize} ${UNIT[l.packSizeCode]}${l.packCount > 1 ? ` × ${l.packCount}` : ""}`.trim();
-    const keyOf = (l: Line) => l.productId ?? `name:${openName(l).toLowerCase()}`;
-    const changeKey = (c: { productId: string | null; itemName: string | null }) => c.productId ?? `name:${(c.itemName ?? "").toLowerCase()}`;
     // a line put back: bare figures (the document shows only its names and quantity)
-    const bare = { discount: 0, orderDiscountShare: 0, gstRate: 0, gstAmount: 0, total: null, delivered: 0, held: 0 };
-    const productLine = async (productId: string, quantity: number, rate: number | null): Promise<Line | null> => {
-      const [p] = await db
-        .select({
-          brand: anyProduct.brand,
-          name: anyProduct.name,
-          packSize: anyProduct.packSize,
-          packCount: anyProduct.packCount,
-          packSizeCode: anyProduct.packSizeCode,
-          category: anyProduct.categoryName,
-          subCategory: sql<string | null>`coalesce((select s.name from ${subCategoriesTable} s where s.id = ${productsTable.subCategoryId}), ${deletedProductsTable.subCategoryName})`,
-        })
-        .from(sql`(select ${productId}::uuid as id) as wanted`)
-        .leftJoin(productsTable, sql`${productsTable.id} = wanted.id`)
-        .leftJoin(deletedProductsTable, sql`${deletedProductsTable.id} = wanted.id`)
-        .leftJoin(categoriesTable, eq(categoriesTable.id, productsTable.categoryId));
-      if (!p?.brand) return null;
-      return { ...bare, id: randomUUID(), productId, subCategoryId: null, category: p.category ?? "", subCategory: p.subCategory ?? "", title: [p.brand, p.name].filter(Boolean).join(" "), packSize: p.packSize, packCount: p.packCount, packSizeCode: p.packSizeCode, quantity, rateBeforeGst: rate };
-    };
-    // a row of any brand put back, from its kept name ("Sona masoori 25 kg × 2"): its sub-category (and that one's
-    // category, when it's still listed) and pack size
-    const openLine = async (itemName: string, quantity: number, rate: number | null): Promise<Line | null> => {
-      const m = /^(.*) (\d+(?:\.\d+)?) (kg|ltr|box|pcs)(?: × (\d+))?$/.exec(itemName);
-      if (!m) return null;
-      const code = (Object.keys(UNIT) as (keyof typeof UNIT)[]).find((k) => UNIT[k] === m[3])!;
-      const [sub] = await db
-        .select({ id: subCategoriesTable.id, category: categoriesTable.name })
-        .from(subCategoriesTable)
-        .innerJoin(categoriesTable, eq(categoriesTable.id, subCategoriesTable.categoryId))
-        .where(sql`lower(${subCategoriesTable.name}) = lower(${m[1]!})`);
-      return { ...bare, id: randomUUID(), productId: null, subCategoryId: sub?.id ?? null, category: sub?.category ?? "", subCategory: m[1]!, title: m[1]!, packSize: Number(m[2]), packCount: Number(m[4] ?? 1), packSizeCode: code, quantity, rateBeforeGst: rate };
-    };
-
-    let lines: Line[] = o.lines.map((l) => ({ ...l }));
-    let expected = o.expectedDeliveryDate;
-    let remarks = o.remarks;
-    for (const e of [...o.edits].reverse()) {
-      for (const c of e.changes) {
-        const at = lines.findIndex((l) => keyOf(l) === changeKey(c));
-        const num = (v: string | null) => (v === null ? null : Number(v));
-        if (c.field === "item_added") lines = lines.filter((_, i) => i !== at);
-        else if (c.field === "item_removed" && at === -1) {
-          const rate = num(e.changes.find((x) => x.field === "rate" && changeKey(x) === changeKey(c))?.from ?? null);
-          const back = c.productId ? await productLine(c.productId, Number(c.from ?? 0), rate) : await openLine(c.itemName ?? "", Number(c.from ?? 0), rate);
-          if (back) lines.push(back);
-        } else if (c.field === "quantity" && at !== -1) lines[at] = { ...lines[at]!, quantity: Number(c.from ?? 0) };
-        else if (c.field === "rate" && at !== -1) lines[at] = { ...lines[at]!, rateBeforeGst: num(c.from) };
-        else if (c.field === "expected_delivery") expected = c.from;
-        else if (c.field === "remarks") remarks = c.from;
-      }
-    }
-    return { ...doc, order: { ...o, lines, itemCount: lines.length, expectedDeliveryDate: expected, remarks, totalAmount: null } };
+    const first = await undoEdits(o, { discount: 0, orderDiscountShare: 0, gstRate: 0, gstAmount: 0, total: null, delivered: 0, held: 0 });
+    return { ...doc, order: { ...o, ...first, itemCount: first.lines.length, totalAmount: null } };
   }
 
   // the orders, newest first (by status, customer and days ordered): number, status, who it's for and how many products
@@ -602,7 +549,7 @@ export default class SaleOrderService {
       .orderBy(saleOrderProductsTable.createdAt, saleOrderProductsTable.id);
     // the sales made from it that still stand (each one dispatch), and what each carried
     const sales = await db
-      .select({ saleId: salesTable.id, transactionId: transactionsTable.id, assignedId: transactionsTable.assignedId, dateTime: transactionsTable.dateTime, vehicleNumber: salesTable.vehicleNumber })
+      .select({ saleId: salesTable.id, transactionId: transactionsTable.id, assignedId: transactionsTable.assignedId, dateTime: transactionsTable.dateTime, vehicleNumber: salesTable.vehicleNumber, byName: transactionsTable.createdByName })
       .from(salesTable)
       .innerJoin(transactionsTable, eq(transactionsTable.id, salesTable.transactionId))
       .where(and(eq(salesTable.orderId, o.id), eq(transactionsTable.status, "active")))
@@ -681,6 +628,7 @@ export default class SaleOrderService {
           dateTime: x.dateTime,
           quantity: mine.reduce((a, c) => a + c.quantity, 0),
           vehicleNumber: x.vehicleNumber,
+          byName: x.byName,
           items: mine.map((c) => ({ productId: c.productId, quantity: c.quantity })),
         };
       }),
@@ -688,6 +636,7 @@ export default class SaleOrderService {
       createdAt: o.createdAt,
       // a cancel is the order's last change
       cancelledAt: o.status === "cancelled" ? o.updatedAt : null,
+      cancelledByName: o.status === "cancelled" ? o.cancelledByName : null,
     };
   }
 }

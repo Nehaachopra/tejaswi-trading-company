@@ -13,7 +13,9 @@ import { PickMenu } from "../../stock/pick-menu";
 import { QuantityBox } from "../order/new/quantity-box";
 import { FiguresTable, MoneyBox } from "../shared/figures-table";
 import { fieldRow } from "../shared/form-basics";
-import { packKeyLabel } from "./catalog";
+import { isNewName } from "~/providers/categories";
+import { RowAddPopups } from "./add-popups";
+import { DRAFT, isNewBrand, packKeyLabel, withPicked } from "./catalog";
 import { type OrderRow, useSaleOrder } from "./state";
 
 // the picks in order, each one's next: what opens by itself once it's picked
@@ -39,6 +41,7 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     removeRow,
     foldRow,
     justGone,
+    sale,
     unpriced,
     anyBrand,
     namesOf,
@@ -47,7 +50,35 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
     problems,
     tried,
     rowTried,
+    adding,
+    startAdd,
+    startEdit,
+    brandNeeded,
+    isNew,
   } = useSaleOrder();
+  // a purchase order: each dropdown ends with a + row, a product added there kept on the order until it's saved
+  // (once one is added on the row, its dropdown has no + any more: the one added is the row's)
+  const added = {
+    category: row.categoryId !== null && isNewName(row.categoryId),
+    sub: row.subCategoryId !== null && isNewName(row.subCategoryId),
+    brand: isNewBrand(row.groupKey) || !!row.groupKey?.startsWith(DRAFT),
+    pack: isNew(i),
+  };
+  // the one added on the row, in its dropdown: a pen on its line, its name popup again to change it
+  const withEdit = <O extends { id: string | null; name: string }>(
+    list: O[],
+    level: "category" | "sub" | "brand" | "pack",
+    id: string | null,
+  ) =>
+    added[level]
+      ? list.map((o) =>
+          o.id === id
+            ? { ...o, onEdit: () => startEdit(row.key, level), editLabel: t("rows.edit") }
+            : o,
+        )
+      : list;
+  const add = (level: "category" | "sub" | "brand" | "pack", label: string) =>
+    sale || added[level] ? {} : { addLabel: label, onAdd: () => startAdd(row.key, level) };
   const c = currents[i];
   const shown = tried || rowTried === row.key;
   const bad = problems[i]!;
@@ -56,6 +87,9 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
   const packs = catalog.packs(row);
   // a pick opens the next dropdown that's still to fill (one filled in by itself is passed over; Brand counts as to fill
   // unless a lone brand was picked by itself), once the row shows the pick
+  // + Pack size tapped with no brand picked: Brand red, "Please select the brand." under it (gone once one is)
+  const [brandFirstRaw, setBrandFirst] = useState(false);
+  const brandFirst = brandFirstRaw && row.groupKey === null;
   const [signals, setSignals] = useState<Record<Field, number>>({
     category: 0,
     subCategory: 0,
@@ -100,73 +134,146 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
             <PickMenu<string | null>
               label={t("category")}
               current={catalog.categoryName(row.categoryId) || t("rows.pick")}
-              options={catalog.categories}
+              options={withEdit(
+                withPicked(
+                  catalog.categories,
+                  row.categoryId,
+                  catalog.categoryName(row.categoryId),
+                ),
+                "category",
+                row.categoryId,
+              )}
               picked={row.categoryId}
               onPick={(id) => picked("category", { categoryId: id })}
+              {...add("category", t("category"))}
               invalid={shown && bad.category}
               inFlow
               matchWidth
             />
+            {shown && bad.category && (
+              <FieldMessage className="mt-0">{t("rows.categoryMissing")}</FieldMessage>
+            )}
           </div>
           {row.categoryId && (
-            <div className={fieldRow}>
-              <span>
-                {t("subCategory")}
-                <RequiredMark />
-              </span>
-              <PickMenu<string | null>
-                label={t("subCategory")}
-                current={
-                  catalog.subCategoryName(row.categoryId, row.subCategoryId) || t("rows.pick")
-                }
-                options={subs}
-                picked={row.subCategoryId}
-                onPick={(id) => picked("subCategory", { subCategoryId: id })}
-                invalid={shown && bad.subCategory}
-                openSignal={signals.subCategory}
-                inFlow
-                matchWidth
-              />
-            </div>
+            <>
+              <div className={fieldRow}>
+                <span>
+                  {t("subCategory")}
+                  <RequiredMark />
+                </span>
+                <PickMenu<string | null>
+                  label={t("subCategory")}
+                  current={
+                    catalog.subCategoryName(row.categoryId, row.subCategoryId) || t("rows.pick")
+                  }
+                  options={withEdit(
+                    withPicked(
+                      subs,
+                      row.subCategoryId,
+                      catalog.subCategoryName(row.categoryId, row.subCategoryId),
+                    ),
+                    "sub",
+                    row.subCategoryId,
+                  )}
+                  picked={row.subCategoryId}
+                  onPick={(id) => picked("subCategory", { subCategoryId: id })}
+                  {...add("sub", t("subCategory"))}
+                  invalid={shown && bad.subCategory}
+                  openSignal={signals.subCategory}
+                  inFlow
+                  matchWidth
+                />
+                {shown && bad.subCategory && (
+                  <FieldMessage className="mt-0">{t("rows.subMissing")}</FieldMessage>
+                )}
+              </div>
+            </>
           )}
           {row.subCategoryId && (
             <>
               <div className={fieldRow}>
                 <span className="flex-wrap gap-x-1">
-                  {t("rows.brand")} <span className="text-xs opacity-70">({t("optional")})</span>
+                  {/* optional (none is any brand), but needed under a category or sub-category added on the order: no
+                      brand there yet */}
+                  {t("rows.brand")}
+                  {brandNeeded(row) ? (
+                    <RequiredMark />
+                  ) : (
+                    <span className="text-xs opacity-70">({t("optional")})</span>
+                  )}
                 </span>
                 <PickMenu<string | null>
                   label={t("rows.brand")}
-                  current={catalog.brandName(row.subCategoryId, row.groupKey) || t("rows.anyBrand")}
-                  options={[{ id: null, name: t("rows.anyBrand") }, ...brands]}
+                  // (a sub-category added on the row has no Any brand: Select until a brand is added)
+                  current={
+                    catalog.brandName(row.subCategoryId, row.groupKey) ||
+                    t(brandNeeded(row) ? "rows.pick" : "rows.anyBrand")
+                  }
+                  // (a sub-category added on the order has no brand yet to stand in for: no Any brand)
+                  options={withEdit(
+                    withPicked(
+                      [
+                        ...(brandNeeded(row) ? [] : [{ id: null, name: t("rows.anyBrand") }]),
+                        ...brands,
+                      ],
+                      row.groupKey,
+                      catalog.brandName(row.subCategoryId, row.groupKey),
+                    ),
+                    "brand",
+                    row.groupKey,
+                  )}
                   picked={row.groupKey}
                   onPick={(id) => picked("brand", { groupKey: id })}
+                  {...add("brand", t("rows.brand"))}
                   openSignal={signals.brand}
+                  invalid={(shown && bad.brand) || brandFirst}
                   inFlow
                   matchWidth
                 />
+                {(brandFirst || (shown && bad.brand)) && (
+                  <FieldMessage className="mt-0">{t("rows.brandFirst")}</FieldMessage>
+                )}
               </div>
-              <div className={fieldRow}>
-                <span>
-                  {t("rows.pack")}
-                  <RequiredMark />
-                </span>
-                <PickMenu<string | null>
-                  label={t("rows.pack")}
-                  current={row.pack ? packKeyLabel(row.pack) : t("rows.pick")}
-                  options={packs}
-                  picked={row.pack}
-                  onPick={(id) => picked("pack", { pack: id })}
-                  invalid={shown && bad.pack}
-                  openSignal={signals.pack}
-                  inFlow
-                  matchWidth
-                />
-              </div>
+              {/* pack size: under a category or sub-category added on the order, once its brand is added */}
+              {(!brandNeeded(row) || row.groupKey !== null) && (
+                <>
+                  <div className={fieldRow}>
+                    <span>
+                      {t("rows.pack")}
+                      <RequiredMark />
+                    </span>
+                    <PickMenu<string | null>
+                      label={t("rows.pack")}
+                      current={row.pack ? packKeyLabel(row.pack) : t("rows.pick")}
+                      options={withEdit(packs, "pack", row.pack)}
+                      picked={row.pack}
+                      onPick={(id) => picked("pack", { pack: id })}
+                      // (a new pack size needs its brand: tapped before one is picked, Brand goes red with a line under it)
+                      // (once one is added on the row: no + any more, the pen on its line instead)
+                      {...(sale || added.pack
+                        ? {}
+                        : {
+                            addLabel: t("rows.pack"),
+                            onAdd: () =>
+                              row.groupKey ? startAdd(row.key, "pack") : setBrandFirst(true),
+                          })}
+                      invalid={shown && bad.pack}
+                      openSignal={signals.pack}
+                      inFlow
+                      matchWidth
+                    />
+                    {shown && bad.pack && (
+                      <FieldMessage className="mt-0">{t("rows.packMissing")}</FieldMessage>
+                    )}
+                  </div>
+                </>
+              )}
             </>
           )}
         </>
       )}
+      {/* a + row tapped: Add product's popups, from that level on */}
+      {adding?.key === row.key && <RowAddPopups />}
       {/* the price and quantity, once the pack size is picked */}
       {c && (
         <FiguresTable
@@ -181,17 +288,19 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
                     // optional: a row without a price is settled when it's sold
                     label: (
                       <span className="flex flex-wrap gap-x-1">
-                        {t("priceGst")}{" "}
+                        {/* (a purchase order's: what we pay, so it isn't read as the selling price) */}
+                        {t(sale ? "priceGst" : "purchasePriceGst")}{" "}
                         <span className="text-xs opacity-70">({t("optional")})</span>
                       </span>
                     ),
-                    current: rupees(c.low),
+                    // (a purchase order's before the first purchase: none known)
+                    current: c.low === null ? "–" : rupees(c.low),
                     input: (
                       <MoneyBox
                         value={row.priceGst}
                         maxDigits={7}
                         onChange={(v) => setPrice(row.key, v)}
-                        label={`${t("priceGst")}: ${name}`}
+                        label={`${t(sale ? "priceGst" : "purchasePriceGst")}: ${name}`}
                       />
                     ),
                   },
@@ -213,17 +322,20 @@ export function OpenRow({ row, i }: { row: OrderRow; i: number }) {
                     name={name}
                     invalid={shown && bad.quantity}
                   />
+                  {shown && bad.quantity && (
+                    <FieldMessage className="mt-0">{t("rows.quantityMissing")}</FieldMessage>
+                  )}
                   {/* Edit: a sale sent some of this row out while it was typed in */}
                   {justGone(row) && (
                     <FieldMessage tone="warning" className="mt-0">
-                      {t("edit.justDispatched", {
+                      {t(sale ? "edit.justDispatched" : "edit.justReceived", {
                         gone: justGone(row)!.gone.toLocaleString("en-IN"),
                         left: justGone(row)!.left.toLocaleString("en-IN"),
                       })}
                     </FieldMessage>
                   )}
-                  {/* more than is free may be ordered: how much is short */}
-                  {(Number(row.quantity) || 0) > c.free && (
+                  {/* a sale order: more than is free may be ordered, with how much is short */}
+                  {sale && (Number(row.quantity) || 0) > c.free && (
                     <FieldMessage tone="warning" className="mt-0">
                       {t("shortNow", {
                         free: c.free.toLocaleString("en-IN"),

@@ -19,6 +19,7 @@ import {
 } from "../shared/entry-frame";
 import { SaveTotalButton } from "../order/new/details-card";
 import { useOrderDoc } from "../order/doc-data";
+import type { OrderKind } from "./catalog";
 import type { SaleOrderEditSeed } from "./edit-seed";
 import { PartyStage } from "./party-stage";
 import { RowsStage } from "./rows-stage";
@@ -28,31 +29,34 @@ import { type SaleOrderStep, SaleOrderProvider, useSaleOrder, useSaleOrderState 
 // beside it (a bar above it on a phone): 1 Products, a row per item (category, sub-category, optional brand, pack size,
 // price, quantity) beside the amounts; 2 Party, the phone and name, then Save. A save goes to the order's own page;
 // discarding to open a menu starts the form again
-export function SaleOrderForm({ isAdmin }: { isAdmin: boolean }) {
+// `kind` purchase: /transaction/purchase-order, a purchase order the same way (the supplier on the Party stage; each
+// row's Current price what a pack last came in at)
+export function SaleOrderForm({ isAdmin, kind = "sale" }: { isAdmin: boolean; kind?: OrderKind }) {
   const [round, setRound] = useState(0);
   return (
-    <PurchaseOrderDataProvider isAdmin={isAdmin}>
-      <SaleOrderEntry key={round} onDiscard={() => setRound((r) => r + 1)} />
+    <PurchaseOrderDataProvider isAdmin={isAdmin} lastPrices={kind === "purchase"}>
+      <SaleOrderEntry key={round} kind={kind} onDiscard={() => setRound((r) => r + 1)} />
     </PurchaseOrderDataProvider>
   );
 }
 
-// /order/sale/[id]/edit, from Edit order on the order's page: the same form started from the order. Its rows still
-// waiting for something, folded, each with only its price and how many are still to go out to change; rows can be added
-// and deleted; the customer stays. One stage, then Save, back to its page. Only while it's pending
-export function SaleOrderEditForm({ id }: { id: string }) {
+// /order/sale/[id]/edit and /order/purchase/[id]/edit, from Edit order on the order's page: the same form started from
+// the order. Its rows still waiting for something, folded, each with only its price and how many are still to go out
+// (or come in) to change; rows can be added (a purchase order's with + Category … + Pack size, as in Add) and deleted;
+// the customer (or supplier) stays. One stage, then Save, back to its page. Only while it's pending
+export function SaleOrderEditForm({ id, kind = "sale" }: { id: string; kind?: OrderKind }) {
   const [round, setRound] = useState(0);
   return (
-    <PurchaseOrderDataProvider isAdmin>
-      <SaleOrderEditGate key={round} id={id} onDiscard={() => setRound((r) => r + 1)} />
+    <PurchaseOrderDataProvider isAdmin lastPrices={kind === "purchase"}>
+      <SaleOrderEditGate key={round} id={id} kind={kind} onDiscard={() => setRound((r) => r + 1)} />
     </PurchaseOrderDataProvider>
   );
 }
 
 // the order and the products first; then the form, started from the order
-function SaleOrderEditGate({ id, onDiscard }: { id: string; onDiscard: () => void }) {
+function SaleOrderEditGate({ id, kind, onDiscard }: { id: string; kind: OrderKind; onDiscard: () => void }) {
   const t = useTranslations("orders");
-  const read = useOrderDoc("sale", id);
+  const read = useOrderDoc(kind, id);
   const data = usePurchaseOrderData();
   const title = t("edit.title");
   if (read.loading || data.loading)
@@ -68,11 +72,11 @@ function SaleOrderEditGate({ id, onDiscard }: { id: string; onDiscard: () => voi
       </EntryNote>
     );
   if (read.doc.order.status !== "pending") return <EntryNote title={title}>{t("edit.notPending")}</EntryNote>;
-  return <SaleOrderEntry onDiscard={onDiscard} edit={{ id, lines: read.doc.order.lines }} />;
+  return <SaleOrderEntry onDiscard={onDiscard} kind={kind} edit={{ id, lines: read.doc.order.lines }} />;
 }
 
-function SaleOrderEntry({ onDiscard, edit = null }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null }) {
-  const state = useSaleOrderState({ onDiscard, edit });
+function SaleOrderEntry({ onDiscard, edit = null, kind = "sale" }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null; kind?: OrderKind }) {
+  const state = useSaleOrderState({ onDiscard, edit, kind });
   return (
     <SaleOrderProvider value={state}>
       <SaleOrderView />
@@ -82,8 +86,8 @@ function SaleOrderEntry({ onDiscard, edit = null }: { onDiscard: () => void; edi
 
 // the page: what shows while it loads or can't, then the card on its own with the summary
 function SaleOrderView() {
-  const { t, editing, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
-  const title = t(editing ? "edit.title" : "titleSale");
+  const { t, editing, sale, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
+  const title = t(editing ? "edit.title" : sale ? "titleSale" : "titlePurchase");
 
   if (loading)
     return (

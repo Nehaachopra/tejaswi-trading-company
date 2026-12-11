@@ -139,7 +139,7 @@ export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
                   link.key!,
                   (v) =>
                     t(
-                      // (a sale order's: no amount, only its number)
+                      // (no amount, only its number)
                       sale ? "doc.whatsAppMessageSaleItems" : "doc.whatsAppMessage",
                       v,
                     ),

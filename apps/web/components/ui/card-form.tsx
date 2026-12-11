@@ -12,15 +12,20 @@ export const fieldClass = (invalid: boolean) =>
 export function SubmitButton({
   busy,
   disabled,
+  keepFocus = false,
   children,
 }: {
   busy: boolean;
   disabled?: boolean;
+  // (a popup centred on a phone) the box typed in keeps its focus when it's pressed: otherwise the first tap only
+  // closes the keyboard, the popup moves, and the tap misses
+  keepFocus?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="submit"
+      onPointerDown={keepFocus ? (e) => e.preventDefault() : undefined}
       disabled={busy || disabled}
       aria-busy={busy}
       className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-chestnut font-heading text-lg font-bold text-ivory transition-opacity disabled:not-aria-busy:opacity-40 aria-busy:opacity-80"

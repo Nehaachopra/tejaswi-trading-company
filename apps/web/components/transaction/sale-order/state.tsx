@@ -6,13 +6,16 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 import { parseAmount } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
+import { categoryInput, isNewName, newNameId } from "~/providers/categories";
 import { usePurchaseOrderData } from "~/providers/purchase-order";
 
+import type { ProductGroup } from "../../product/products/product-tile";
+
 import { type Pickable } from "../pickers/ledger-picker";
-import { usePhoneMatches } from "../pickers/party-finder";
+import { useAnyPartyPhoneMatches } from "../pickers/party-finder";
 import { lineFigures } from "../order/new/state";
 import { moveCard, useCardHistory } from "../shared/card-steps";
-import { type Catalog, packKeyLabel, packParts, type RowPick, useCatalog } from "./catalog";
+import { type Catalog, DRAFT, type DraftProduct, isDraft, isNewBrand, NEW_BRAND, type OrderKind, packKey, packKeyLabel, packParts, type RowPick, useCatalog } from "./catalog";
 import { type FixedRow, type SaleOrderEditSeed, seedRows } from "./edit-seed";
 import { useCancelOrder } from "~/providers/orders";
 
@@ -42,12 +45,65 @@ const newRow = (): OrderRow => ({
   fixed: null,
 });
 
+// the products with those added on the order's rows (a purchase order's): a new pack size of a brand already there joins
+// its brand; a new brand is a product of its own (keyed by its sub-category, brand and name, so it stays the same)
+function withDrafts(products: ProductGroup[], drafts: { id: string; d: DraftProduct }[]): ProductGroup[] {
+  if (drafts.length === 0) return products;
+  const out = products.map((g) => ({ ...g, packs: [...g.packs] }));
+  for (const { id, d } of drafts) {
+    const pack = {
+      productId: `${DRAFT}${id}`,
+      packSizeCode: d.packSizeCode,
+      packSize: d.packSize,
+      packCount: d.packCount,
+      hsn8Digit: null,
+      quantity: 0,
+      reservedQuantity: 0,
+      unreservedQuantity: 0,
+      quantitySold: 0,
+      priceAfterGst: null,
+      priceBeforeGst: null,
+      gstPercent: d.gstPercent,
+      weightedAverageCost: null,
+      imageUrl: null,
+      isActive: true,
+    };
+    const brand = out.find((g) => g.subCategoryId === d.subCategoryId && g.brand === d.brand && (g.name ?? null) === d.name);
+    if (brand) brand.packs.push(pack);
+    else
+      out.push({
+        key: `${DRAFT}${d.subCategoryId}|${d.brand}|${d.name ?? ""}`,
+        categoryId: d.categoryId,
+        categoryName: d.categoryName,
+        subCategoryId: d.subCategoryId,
+        subCategoryName: d.subCategoryName,
+        brand: d.brand,
+        name: d.name,
+        hsn4Digit: null,
+        imageUrl: null,
+        packs: [pack],
+      });
+  }
+  return out;
+}
+
 // a phone as a mobile number: 10 digits, 6 to 9 first
 const mobileOk = (phone: string) => /^[6-9]\d{9}$/.test(phone);
 
-// everything the sale order form holds and works out. Made once in SaleOrderForm; every part reads it with
-// useSaleOrder()
-export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null }) {
+// everything the order form holds and works out, a sale order's or (`kind` purchase) a purchase order's: the same
+// rows and party, with a purchase order's price basis what a pack last came in at, its party a supplier, no question
+// about a price below cost or far more than is free, and its own save. Made once in SaleOrderForm; every part reads it
+// with useSaleOrder()
+export function useSaleOrderState({
+  onDiscard,
+  edit = null,
+  kind = "sale",
+}: {
+  onDiscard: () => void;
+  edit?: SaleOrderEditSeed | null;
+  kind?: OrderKind;
+}) {
+  const sale = kind === "sale";
   const t = useTranslations("orders");
   const router = useRouter();
   const {
@@ -55,19 +111,26 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     loading,
     loadFailed,
     retryLoad,
+    lastPrices,
+    saveOrder,
     saveSaleOrder,
+    updateOrder,
     updateSaleOrder,
     saving: creating,
     saved,
   } = usePurchaseOrderData();
-  const catalog: Catalog = useCatalog(products ?? []);
+  // products added on the rows (a purchase order's): kept here, made only when the order is saved
+  const [drafts, setDrafts] = useState<{ id: string; d: DraftProduct }[]>([]);
+  const allProducts = withDrafts(products ?? [], drafts);
+  const catalog: Catalog = useCatalog(allProducts, kind, lastPrices ?? []);
 
   // the rows (one to start with, open; Edit: the order's rows still waiting, all folded), and which one is open
   const [seeded] = useState<OrderRow[] | null>(() => (edit ? seedRows(edit, products ?? []) : null));
   const [rows, setRows] = useState<OrderRow[]>(() => seeded ?? [newRow()]);
   const [openKey, setOpenKey] = useState<string | null>(() => (edit ? null : rows[0]!.key));
-  // Edit, live: a sale dispatching from this order while it's open. A row not typed in shows what's left now (gone once
-  // nothing is); a typed row keeps its number, with a warning of how many went out just now
+  // Edit, live: a sale dispatching from this order (a purchase arriving on a purchase order) while it's open. A row not
+  // typed in shows what's left now (gone once nothing is); a typed row keeps its number, with a warning of how many went
+  // out (or came in) just now
   const liveLines = edit?.lines;
   useEffect(() => {
     if (!liveLines) return;
@@ -103,8 +166,9 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     if (v !== phone) setPicked(null);
     setPhoneRaw(v);
   };
-  // a phone one of ours already has: shown with Use them / Change phone, the name hidden until then
-  const matches = usePhoneMatches(phone, "customer");
+  // a phone any party of ours already has (a customer, a supplier, anyone): shown with Use them / Change phone, the name
+  // hidden until then
+  const matches = useAnyPartyPhoneMatches(phone);
   const match = !picked && matches.length > 0 ? matches[0]! : null;
 
   // each row's Current (price, how many are free, GST %) and its figures, in paise. A row already on the order keeps
@@ -162,6 +226,8 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
   // (the same product, or the same pack size of any brand)
   const rowKey = (r: OrderRow, i: number) =>
     r.fixed?.sameKey ?? (currents[i]?.productId ? `p:${currents[i]!.productId}` : `${r.subCategoryId}|any|${r.pack}`);
+  // a row under a category or sub-category added on the order: no brand there yet to stand in for, so one is needed
+  const brandNeeded = (r: OrderRow) => r.subCategoryId !== null && (isNewName(r.subCategoryId) || (r.categoryId !== null && isNewName(r.categoryId)));
   function problemsOf(r: OrderRow, i: number) {
     const c = currents[i];
     const qty = Number(r.quantity) || 0;
@@ -169,6 +235,8 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     return {
       category: !fixed && r.categoryId === null,
       subCategory: !fixed && r.subCategoryId === null,
+      // (a category or sub-category added on the order has no Any brand: its brand is needed)
+      brand: !fixed && brandNeeded(r) && r.groupKey === null,
       pack: !fixed && r.pack === null,
       quantity: qty < 1,
       gst: !fixed && c != null && c.gst === null,
@@ -176,6 +244,122 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     };
   }
   const problems = rows.map(problemsOf);
+  // a row's product added on this order (shown as New)
+  const isNew = (i: number) => isDraft(currents[i]?.productId);
+  // one no row uses any more (its row removed or picked again) goes: nothing added on the order lingers
+  useEffect(() => {
+    const used = new Set(rows.map((r) => catalog.current(r)?.productId));
+    if (drafts.some((x) => !used.has(`${DRAFT}${x.id}`))) setDrafts((all) => all.filter((x) => used.has(`${DRAFT}${x.id}`)));
+    // (on a row's change only)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows]);
+
+  // a row's + Category / + Sub-category / + Brand / + Pack size (a purchase order's): Add product's popup for that level.
+  // A name's Add picks it on the row at once (nothing saved; the levels under it are added from their own dropdowns);
+  // the pack size's Add keeps the product on the order, made when it's saved
+  type AddStep = "category" | "sub" | "brand" | "pack";
+  type AddDraft = Partial<Pick<DraftProduct, "categoryId" | "categoryName" | "subCategoryId" | "subCategoryName" | "brand" | "name">>;
+  // (`edit`: the row's pen, the name added there changed)
+  const [adding, setAdding] = useState<{ key: string; step: AddStep; draft: AddDraft; edit?: boolean } | null>(null);
+  const startEdit = (key: string, step: AddStep) => setAdding({ key, step, draft: {}, edit: true });
+  // a product kept on the order, by its pack size's id
+  const draftOf = (productId: string | null) => {
+    const x = drafts.find((y) => `${DRAFT}${y.id}` === productId);
+    return x ? { productId: `${DRAFT}${x.id}`, d: x.d } : null;
+  };
+  // the pen's Save on a pack size added: the same product kept, with the new pack size; every row that picked it moves
+  // to it (its price and quantity kept)
+  function changeDraftPack(pack: Pick<DraftProduct, "packSizeCode" | "packSize" | "packCount" | "gstPercent">) {
+    const a = adding!;
+    setAdding(null);
+    const i = rows.findIndex((r) => r.key === a.key);
+    const kept = draftOf(currents[i]?.productId ?? null);
+    if (!kept) return;
+    const r = rows[i]!;
+    setDrafts((all) => all.map((x) => (`${DRAFT}${x.id}` === kept.productId ? { ...x, d: { ...x.d, ...pack } } : x)));
+    setRows((all) => all.map((x) => (x.groupKey === r.groupKey && x.pack === r.pack ? { ...x, pack: packKey(pack) } : x)));
+  }
+  // the pen's Save: the name added changed wherever it's used (the rows and the products kept on the order), the row's
+  // other picks, price and quantity kept
+  function renameAdded(typed: string) {
+    const a = adding!;
+    setAdding(null);
+    const name = typed.trim().replace(/\s+/g, " ").toLowerCase();
+    const r = rows.find((x) => x.key === a.key)!;
+    if (a.step === "category") {
+      const was = r.categoryId!;
+      const now = newNameId(name);
+      setRows((all) => all.map((x) => (x.categoryId === was ? { ...x, categoryId: now } : x)));
+      setDrafts((all) => all.map((x) => (x.d.categoryId === was ? { ...x, d: { ...x.d, categoryId: now, categoryName: name } } : x)));
+    } else if (a.step === "sub") {
+      const was = r.subCategoryId!;
+      const now = newNameId(name);
+      setRows((all) =>
+        all.map((x) =>
+          x.subCategoryId === was
+            ? { ...x, subCategoryId: now, groupKey: x.groupKey?.startsWith(`${DRAFT}${was}|`) ? `${DRAFT}${now}|${x.groupKey.slice(`${DRAFT}${was}|`.length)}` : x.groupKey }
+            : x,
+        ),
+      );
+      setDrafts((all) => all.map((x) => (x.d.subCategoryId === was ? { ...x, d: { ...x.d, subCategoryId: now, subCategoryName: name } } : x)));
+    } else if (isNewBrand(r.groupKey)) {
+      // a brand with no pack size yet: only its key
+      setRows((all) => all.map((x) => (x.key === a.key ? { ...x, groupKey: `${NEW_BRAND}${name}` } : x)));
+    } else {
+      // a brand kept with its pack sizes: the products' brand, and the key the rows pick it by
+      const group = allProducts.find((g) => g.key === r.groupKey)!;
+      const now = `${DRAFT}${group.subCategoryId}|${name}|${group.name ?? ""}`;
+      setRows((all) => all.map((x) => (x.groupKey === r.groupKey ? { ...x, groupKey: now } : x)));
+      setDrafts((all) =>
+        all.map((x) =>
+          x.d.subCategoryId === group.subCategoryId && x.d.brand === group.brand && x.d.name === group.name ? { ...x, d: { ...x.d, brand: name } } : x,
+        ),
+      );
+    }
+  }
+  function startAdd(key: string, step: AddStep) {
+    const r = rows.find((x) => x.key === key)!;
+    const group = r.groupKey && !isNewBrand(r.groupKey) ? allProducts.find((g) => g.key === r.groupKey) : undefined;
+    const category = { categoryId: r.categoryId!, categoryName: catalog.categoryName(r.categoryId).toLowerCase() };
+    const sub = { subCategoryId: r.subCategoryId!, subCategoryName: catalog.subCategoryName(r.categoryId, r.subCategoryId).toLowerCase() };
+    // (a brand added on the row: its name from its key)
+    const brand = isNewBrand(r.groupKey) ? { brand: r.groupKey!.slice(NEW_BRAND.length), name: null } : { brand: group?.brand ?? "", name: group?.name ?? null };
+    const draft: AddDraft =
+      step === "category" ? {} : step === "sub" ? category : step === "brand" ? { ...category, ...sub } : { ...category, ...sub, ...brand };
+    setAdding({ key, step, draft });
+  }
+  // a name's Add (category, sub-category, brand): picked on the row, as a pick from the dropdown is (what's under it
+  // cleared), and the popup closes
+  function addPicked(patch: Partial<RowPick>) {
+    const a = adding!;
+    setAdding(null);
+    pick(a.key, patch);
+  }
+  const closeAdd = () => setAdding(null);
+  // the pack size's Add: the product kept on the order and picked on the row
+  function keepDraft(d: DraftProduct) {
+    const a = adding!;
+    setAdding(null);
+    const id = crypto.randomUUID();
+    setDrafts((all) => [...all, { id, d }]);
+    const brand = allProducts.find((g) => g.subCategoryId === d.subCategoryId && g.brand === d.brand && (g.name ?? null) === d.name);
+    setRows((all) =>
+      all.map((r) =>
+        r.key === a.key
+          ? {
+              ...r,
+              categoryId: d.categoryId,
+              subCategoryId: d.subCategoryId,
+              groupKey: brand?.key ?? `${DRAFT}${d.subCategoryId}|${d.brand}|${d.name ?? ""}`,
+              pack: packKey(d),
+              // (no price known yet)
+              priceGst: "",
+              priceTyped: false,
+            }
+          : r,
+      ),
+    );
+  }
   const rowOk = (i: number) => !Object.values(problems[i]!).some(Boolean);
 
   // change a row's picks: a pick clears every pick under it (and the price, which was for the old pack size); the price
@@ -209,7 +393,8 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
         const c = catalog.current(next);
         // (a row already on the order isn't picked again)
         if (r.fixed) return r;
-        if (c && next.groupKey !== null) next.priceGst = String(c.low);
+        // (a sale order's only: a purchase order's New price is left for the price agreed, its Current showing the last)
+        if (sale && c && next.groupKey !== null && c.low !== null) next.priceGst = String(c.low);
         return next;
       }),
     );
@@ -222,9 +407,10 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
   // a row ordered at more than twice what's free: asked about (Go back / Yes, order) before it folds or the stage moves
   // on; a yes holds for that quantity only
   const [bigOk, setBigOk] = useState<Record<string, string>>({});
+  // (a purchase order brings stock in: never asked)
   const tooMany = (r: OrderRow, i: number) => {
     const c = currents[i];
-    return c != null && (Number(r.quantity) || 0) > 2 * c.free && bigOk[r.key] !== r.quantity;
+    return sale && c != null && (Number(r.quantity) || 0) > 2 * c.free && bigOk[r.key] !== r.quantity;
   };
   const [asking, setAsking] = useState<{ keys: string[]; then: () => void } | null>(null);
   // the rows asked about: each with its category, sub-category and pack size, the quantity and how many are free
@@ -243,9 +429,11 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
   // a price below what a pack costs us (a brand picked): asked about (No / Yes) before it folds or the stage moves on,
   // as a sale's product details card asks; a yes holds for that price only
   const [lossOk, setLossOk] = useState<Record<string, string>>({});
+  // (a purchase order's price is what we pay: never asked)
   const belowCost = (r: OrderRow, i: number, accepted: string[] = []) => {
     const c = currents[i];
     return (
+      sale &&
       c?.cost != null &&
       !unpriced(r) &&
       figures[i]!.rate < Math.round(c.cost * 100) &&
@@ -299,9 +487,15 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
 
   // + Product: the open row must be whole first (else it shows what's missing); then it folds and a new one opens
   const [rowTried, setRowTried] = useState<string | null>(null);
+  // (every row, not only the open one: a row left with something missing opens, red)
   function addRow() {
     const i = rows.findIndex((r) => r.key === openKey);
     if (i !== -1 && !rowOk(i)) return setRowTried(openKey);
+    const bad = rows.findIndex((_, j) => !rowOk(j));
+    if (bad !== -1) {
+      setOpenKey(rows[bad]!.key);
+      return setRowTried(rows[bad]!.key);
+    }
     checkRows(openKey ? [openKey] : [], openNewRow);
   }
   function openNewRow() {
@@ -320,8 +514,10 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
       setRowTried(null);
     });
   }
-  // a folded row opened (the open one folds)
+  // a folded row opened: the open one folds, once it's whole (else it stays open, showing what's missing)
   const openRow = (key: string) => {
+    const i = rows.findIndex((r) => r.key === openKey);
+    if (i !== -1 && !rowOk(i)) return setRowTried(openKey);
     setOpenKey(key);
     setRowTried(null);
   };
@@ -402,8 +598,8 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
         ? t("rows.gstDiffers")
         : problems.some((p) => p.twice)
           ? t("rows.twice")
-          : t("rows.missing")
-      : t("missing.party");
+          : t("rows.fill")
+      : t(sale ? "missing.party" : "missing.partySupplier");
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
   // (Edit: anything changed from the order)
@@ -429,6 +625,19 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     );
   }
 
+  // a product added on a row (a purchase order's): sent to be made with the order
+  const newProductOf = (productId: string | null) => {
+    const d = drafts.find((x) => `${DRAFT}${x.id}` === productId)?.d;
+    return d
+      ? {
+          ...categoryInput(d.categoryId, d.subCategoryId),
+          brand: d.brand,
+          ...(d.name ? { name: d.name } : {}),
+          packs: [{ packSizeCode: d.packSizeCode, packSize: d.packSize, packCount: d.packCount, gstPercent: d.gstPercent }],
+        }
+      : null;
+  };
+
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
   async function save() {
@@ -452,6 +661,23 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
       };
     });
     try {
+      // a purchase order: the supplier picked, or a name and phone kept on the order
+      if (!sale) {
+        const order = await saveOrder({
+          saveKey,
+          partyId: picked?.referenceId ?? null,
+          supplier: picked ? null : { name: name.trim(), phone },
+          expectedDeliveryDate: null,
+          // (no discount on a purchase order)
+          lines: lines.map((l) => {
+            const newProduct = newProductOf(l.productId);
+            return { productId: newProduct ? null : l.productId, open: l.open, newProduct, quantity: l.quantity, rateBeforeGst: l.rateBeforeGst };
+          }),
+          remarks: null,
+        });
+        router.replace(`/transaction/order/${order.id}`);
+        return;
+      }
       const order = await saveSaleOrder({
         saveKey,
         partyId: picked?.referenceId ?? null,
@@ -471,8 +697,8 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
   // Edit's Save: no rows left asks whether to cancel the order; else the rows must be whole, then a price below cost
   // or a quantity far over what's free is asked about, then it's saved over the order and back to its page
   const [askCancel, setAskCancel] = useState(false);
-  const cancelOrder = useCancelOrder("sale", edit?.id ?? "");
-  const orderPage = () => router.replace(`/order/sale/${edit!.id}`);
+  const cancelOrder = useCancelOrder(kind, edit?.id ?? "");
+  const orderPage = () => router.replace(`/order/${kind}/${edit!.id}`);
   function saveEdit() {
     if (rows.length === 0) return setAskCancel(true);
     if (!complete.products) return guide();
@@ -484,21 +710,25 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
   async function sendEdit() {
     setSaving(true);
     setSaveError(null);
-    // a row already on the order: its id, how many are still to go out and its price; a new one as when made
+    // a row already on the order: its id, how many are still to go out (or come in) and its price; a new one as when
+    // made (a product added on the row, a purchase order's: sent to be made with the edit)
     const lines = rows.map((r, i) => {
       const rateBeforeGst = unpriced(r) ? null : figures[i]!.rate / 100;
       const quantity = Number(r.quantity);
       if (r.fixed) return { lineId: r.fixed.lineId, quantity, rateBeforeGst };
       const c = currents[i]!;
+      const newProduct = sale ? null : newProductOf(c.productId);
       return {
-        productId: c.productId,
+        productId: newProduct ? null : c.productId,
         open: c.productId ? null : { subCategoryId: r.subCategoryId!, ...packParts(r.pack!) },
+        ...(sale ? {} : { newProduct }),
         quantity,
         rateBeforeGst,
       };
     });
     try {
-      await updateSaleOrder({ id: edit!.id, lines });
+      if (sale) await updateSaleOrder({ id: edit!.id, lines });
+      else await updateOrder({ id: edit!.id, lines });
       orderPage();
     } catch (err) {
       setSaving(false);
@@ -530,6 +760,18 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     addRow,
     removeRow,
     foldRow,
+    isNew,
+    brandNeeded,
+    allProducts,
+    adding,
+    startAdd,
+    addPicked,
+    startEdit,
+    renameAdded,
+    draftOf,
+    changeDraftPack,
+    closeAdd,
+    keepDraft,
     pick,
     setPrice,
     setQuantity,
@@ -566,6 +808,7 @@ export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () =>
     next,
     saving: saving || creating,
     editing: edit !== null,
+    sale,
     justGone,
     namesOf,
     anyBrand,

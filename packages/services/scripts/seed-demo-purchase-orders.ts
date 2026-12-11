@@ -66,7 +66,7 @@ async function main() {
       { partyId: supplier.id, newSupplier: null, expectedDeliveryDate: plan.expected, lines: plan.lines, orderDiscount: 0, remarks: plan.remarks } as never,
       actor,
     );
-    if (plan.cancel) await service.cancel({ id: order.id });
+    if (plan.cancel) await service.cancel({ id: order.id }, actor);
     ids.push(order.id);
     console.log(`${order.orderId}: ${supplier.name}, ${plan.lines.length} items${plan.cancel ? ", cancelled" : ""}`);
   }

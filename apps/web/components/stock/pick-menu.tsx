@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronDown, Plus, Search } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ClearButton } from "~/components/ui/clear-button";
 import { Menu, MenuItem } from "~/components/ui/menu";
-import { ADD_ON_IVORY, PICK_NEW } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON, PICK_NEW } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
 // a dropdown on an ivory sheet: the trigger shows the current choice, the panel lists the options. A long list
@@ -46,7 +46,8 @@ export function PickMenu<T extends string | null>({
   currentHint?: string;
   // `sub` is a second line under the name, `hint` sits on the right
   // a disabled one shows muted and can't be picked
-  options: { id: T; name: string; sub?: string; hint?: string; disabled?: boolean }[];
+  // (`onEdit`: a pen on that line, as for one added on a purchase order's row)
+  options: { id: T; name: string; sub?: string; hint?: string; disabled?: boolean; onEdit?: () => void; editLabel?: string }[];
   picked: T;
   onPick: (id: T) => void;
   disabled?: boolean;
@@ -82,6 +83,19 @@ export function PickMenu<T extends string | null>({
   const tc = useTranslations("common");
   const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
+
+  // nothing to pick and a + to add one: the + button straight away, in place of the dropdown
+  if (options.length === 0 && onAdd && addLabel)
+    return (
+      <button
+        type="button"
+        onClick={onAdd}
+        aria-invalid={invalid || undefined}
+        className={cn(ADD_ON_IVORY, "sm:w-full", invalid && "border-danger text-danger")}
+      >
+        <Plus className="size-4 shrink-0" aria-hidden /> {addLabel}
+      </button>
+    );
   const shown =
     needle === ""
       ? options
@@ -159,7 +173,54 @@ export function PickMenu<T extends string | null>({
           )}
           {/* a long list shows its first 100; the search reaches the rest. Each choice is a rounded row with room
               around it and a small gap between */}
-          {shown.slice(0, 100).map((option) => (
+          {shown.slice(0, 100).map((option) =>
+            option.onEdit ? (
+              // one with a pen: the choice, and the pen on its right
+              <div key={option.id ?? "none"} className="flex items-center gap-1 [&+&]:mt-1 [*+&]:mt-1">
+                <div className="min-w-0 flex-1">
+                <MenuItem
+                  selected={picked === option.id}
+                  disabled={option.disabled}
+                  className="py-2.5 [&+&]:mt-1"
+                  onClick={() => {
+                    onPick(option.id);
+                    setSearch("");
+                    close();
+                  }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{option.name}</span>
+                    {option.sub && (
+                      <span className="tabular block text-xs opacity-70">{option.sub}</span>
+                    )}
+                  </span>
+                  {option.hint && (
+                    <span
+                      className={cn(
+                        "tabular shrink-0",
+                        moneyHints ? "font-heading text-lg font-bold" : "text-xs opacity-70",
+                      )}
+                    >
+                      {option.hint}
+                    </span>
+                  )}
+                </MenuItem>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    close();
+                    option.onEdit!();
+                  }}
+                  aria-label={option.editLabel}
+                  title={option.editLabel}
+                  className={cn(ICON_BUTTON, "size-10 shrink-0")}
+                >
+                  <Pencil className="size-4" aria-hidden />
+                </button>
+              </div>
+            ) : (
             <MenuItem
               key={option.id ?? "none"}
               selected={picked === option.id}
@@ -188,7 +249,8 @@ export function PickMenu<T extends string | null>({
                 </span>
               )}
             </MenuItem>
-          ))}
+            ),
+          )}
           {shown.length === 0 && !onTyped && <p className="px-3 py-3 text-sm">{noMatch ?? "—"}</p>}
           {onTyped && needle !== "" && !options.some((o) => o.name.toLowerCase() === needle) && (
             <MenuItem

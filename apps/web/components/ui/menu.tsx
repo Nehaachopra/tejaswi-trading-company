@@ -50,7 +50,11 @@ export function Menu({
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // (only a number new since it appeared: one it was shown with, as when a + button gives way to it, opens nothing)
+  const seenSignal = useRef(openSignal);
   useEffect(() => {
+    if (openSignal === seenSignal.current) return;
+    seenSignal.current = openSignal;
     if (openSignal > 0) setOpen(true);
   }, [openSignal]);
   useEffect(() => {

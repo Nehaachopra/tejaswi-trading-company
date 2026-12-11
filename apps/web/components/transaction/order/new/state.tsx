@@ -10,7 +10,7 @@ import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { usePurchaseOrderData } from "~/providers/purchase-order";
 
 import { indiaDay } from "../../../account/balance";
-import { addressProblems, type AddressDraft, draftInput, draftOk, emptyAddress, emptyDraft, type PartyDraft } from "../../../account/party/party-fields";
+import { addressProblems, type AddressDraft, draftOk, emptyAddress, emptyDraft, type PartyDraft } from "../../../account/party/party-fields";
 import { type PickedLedger, useSameNameConfirm } from "../../../account/party/same-name";
 import type { LedgerChoice } from "../../pickers/ledger-picker";
 import { usePhoneMatches } from "../../pickers/party-finder";
@@ -95,7 +95,7 @@ export function useOrderEntryState({
 }) {
   const t = useTranslations("orders");
   const router = useRouter();
-  const { products, categories, suppliers, loading, loadFailed, retryLoad, saveOrder, saveSaleOrder, updateOrder, saving: creating, saved } = usePurchaseOrderData();
+  const { products, categories, suppliers, loading, loadFailed, retryLoad, updateOrder, saving: creating, saved } = usePurchaseOrderData();
   // the cards: an order being changed keeps who it's with, so it has no Supplier (Customer) card
   const STEPS: OrderStep[] = edit ? ALL_STEPS.filter((s) => s !== "supplier") : ALL_STEPS;
 
@@ -117,8 +117,6 @@ export function useOrderEntryState({
   const [remarks, setRemarks] = useState(edit?.remarks ?? "");
   // one discount on the whole order, in rupees, off the total after GST
   const [discount, setDiscount] = useState(edit?.discount ?? "");
-  // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
-  const [saveKey] = useState(() => crypto.randomUUID());
   const [saveError, setSaveError] = useState<string | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
@@ -279,23 +277,6 @@ export function useOrderEntryState({
     setSaving(true);
     setSaveError(null);
     const items = lines.map((l, i) => ({ productId: l.productId, quantity: Number(l.quantity), rateBeforeGst: figures[i]!.rate / 100, discount: 0 }));
-    // the customer as a sale order keeps it: a name (and phone) with where to deliver, for someone not one of ours
-    const keptCustomer =
-      supplierPick?.kind === "party"
-        ? {
-            name: newCustomer.name.trim(),
-            phone: customer.phone === "" ? null : customer.phone,
-            address: {
-              addressLine1: newCustomer.address.addressLine1.trim(),
-              landmark: newCustomer.address.landmark.trim(),
-              city: newCustomer.address.city.trim(),
-              district: newCustomer.address.district.trim(),
-              state: newCustomer.address.state.trim(),
-              stateCode: newCustomer.address.stateCode!,
-              postalCode: newCustomer.address.postalCode,
-            },
-          }
-        : null;
     try {
       // an order being changed: saved over, then back to its own page (replace, so Back doesn't land on the form)
       if (edit) {
@@ -305,30 +286,7 @@ export function useOrderEntryState({
         router.replace(`/order/${edit.kind}/${edit.id}`);
         return;
       }
-      // a sale: to the customer picked, or a name (and phone) kept on the order; on to its own page
-      if (sale) {
-        const order = await saveSaleOrder({
-          saveKey,
-          partyId: supplierId,
-          customer: keptCustomer,
-          expectedDeliveryDate: expected || null,
-          lines: items,
-          remarks: remarks.trim() || null,
-        });
-        router.replace(`/transaction/order/sale/${order.id}`);
-        return;
-      }
-      const order = await saveOrder({
-        saveKey,
-        partyId: supplierId,
-        newSupplier: supplierPick?.kind === "party" ? draftInput(supplierNow) : null,
-        expectedDeliveryDate: expected || null,
-        lines: items,
-        orderDiscount: discountValue,
-        remarks: remarks.trim() || null,
-      });
-      // on to its own page; replace, so going back doesn't land on the filled form
-      router.replace(`/transaction/order/${order.id}`);
+      // (new orders are made on the sale order form, both kinds: this form only changes a purchase order now)
     } catch (err) {
       setSaving(false);
       const code = (err as { data?: { code?: string } })?.data?.code;

@@ -1,6 +1,20 @@
 "use client";
 
-import { ArrowLeft, Ban, Calendar, Check, CircleAlert, Download, Hash, MapPin, Pencil, Phone, Truck } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  Calendar,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Download,
+  Hash,
+  MapPin,
+  Pencil,
+  Phone,
+  Truck,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
@@ -9,10 +23,11 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { CopyButton } from "~/components/ui/copy-button";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { useSideScroll } from "~/components/ui/use-side-scroll";
 import { toast } from "~/components/ui/toast";
-import { packLabel, rupees, titleCase } from "~/lib/format";
+import { packLabel, titleCase } from "~/lib/format";
 import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
+import { FilterPick, ListBar } from "~/components/ui/list-bar";
+import { Reveal } from "~/components/ui/reveal";
 import { cn } from "~/lib/utils";
 import { useCancelOrder, useOrderProducts } from "~/providers/orders";
 
@@ -20,7 +35,7 @@ import { type Pack, type ProductGroup, productTitle } from "../product/products/
 import { OrderItemCard } from "./order-item-card";
 import { type OrderKind, useOrderDoc } from "../transaction/order/doc-data";
 import { useLocalLetters } from "~/lib/use-local-letters";
-import { OrderEditLog, type Particulars } from "./order-edit-log";
+import { EditChanges, type Particulars } from "./order-edit-log";
 
 // each status's colour, for its sign and word
 const STATUS_TONE = {
@@ -50,11 +65,9 @@ const timeOf = (d: Date, locale: string) =>
 // /order/purchase/[id] and /order/sale/[id], opened from a card on the Orders page: the number (with Copy) and the day
 // ordered, its status and who it's with; the items as product cards in one sideways-scrolling row (the ordered pack
 // sizes, Remaining over a bar, and a History fold of each sale or purchase that moved it); the address (name, phone, address);
-// the amount; the history, newest first (each sale or purchase, each edit, the order placed, a cancel); and Cancel order for the admin while
-// it's pending. Each dispatch is its own sale (or arrival its own purchase), so there's no amount here
-// what rounding an order's total to the rupee added (+) or took off (−): the total less the items, discount and GST
-const roundOffOf = (o: { subtotal: number; orderDiscount: number; gstAmount: number; totalAmount: number | null }) =>
-  Math.round(((o.totalAmount ?? 0) - (o.subtotal - o.orderDiscount + o.gstAmount)) * 100) / 100;
+// the history, newest first (each sale or purchase, each edit, the order placed with Original beside it, a cancel), and
+// the Edits log; Edit and Cancel order for the admin while it's pending. No amount (each dispatch is its own sale, each
+// arrival its own purchase)
 
 export function OrderPage({
   kind,
@@ -69,8 +82,11 @@ export function OrderPage({
   const tl = useTranslations("orders.list");
   const locale = useLocale();
   const read = useOrderDoc(kind, id);
-  // the items row: re-measured as the cards come in
-  const side = useSideScroll<HTMLUListElement>(read.doc?.order.lines.length ?? 0);
+  // the items' filters, as the Products page's: a category, then one of its sub-categories
+  const tp = useTranslations("products.items");
+  const [categoryPick, setCategoryPick] = useState<string | null>(null);
+  const [subPick, setSubPick] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
   const catalog = useOrderProducts();
   const cancel = useCancelOrder(kind, id);
   const [asking, setAsking] = useState(false);
@@ -102,12 +118,47 @@ export function OrderPage({
   for (const l of o.lines) {
     // an open row (a sale order's, no brand): a card of its own, by its sub-category
     const group = l.productId ? (packs.get(l.productId)?.group ?? null) : null;
-    const key = group?.key ?? l.productId ?? `open:${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`;
+    const key =
+      group?.key ??
+      l.productId ??
+      `open:${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`;
     const it = byProduct.get(key) ?? { key, group, lines: [] };
     it.lines.push(l);
     byProduct.set(key, it);
   }
   const items = [...byProduct.values()];
+  // each item's category and sub-category (as named on its rows), for the filters and the category sections
+  const catOf = (it: (typeof items)[number]) => it.lines[0]!.category.toLowerCase();
+  const subOf = (it: (typeof items)[number]) => it.lines[0]!.subCategory.toLowerCase();
+  const categoriesOn = [
+    ...new Map(items.map((it) => [catOf(it), titleCase(it.lines[0]!.category)])).entries(),
+  ];
+  const subsOn = [
+    ...new Map(
+      items
+        .filter((it) => catOf(it) === categoryPick)
+        .map((it) => [subOf(it), titleCase(it.lines[0]!.subCategory)]),
+    ).entries(),
+  ];
+  // the items the filters and search leave, in the order first ordered. The search: every word typed must appear in the
+  // brand and name, category, sub-category or a pack size ("5 ltr"), as the Products page's
+  const words = typed.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const textOf = (it: (typeof items)[number]) =>
+    it.lines
+      .flatMap((l) => [
+        l.title,
+        l.category,
+        l.subCategory,
+        packLabel(l.packSize, l.packSizeCode, l.packCount),
+      ])
+      .join(" ")
+      .toLowerCase();
+  const shownItems = items.filter(
+    (it) =>
+      (!categoryPick || catOf(it) === categoryPick) &&
+      (!subPick || subOf(it) === subPick) &&
+      words.every((w) => textOf(it).includes(w)),
+  );
   const recordLabel = t(kind === "sale" ? "recordDispatch" : "recordArrival");
   // an item's name with its pack size, as History reads it
   const itemName = (productId: string) => {
@@ -118,47 +169,109 @@ export function OrderPage({
   };
   // an edited item as the order's document names it: "Category | Sub-category" on top, then its name (a product's from
   // its row, or from the products once its row is gone; a row of any brand by the name the edit kept)
-  const particularsOf = (c: { productId: string | null; itemName: string | null }): Particulars => {
-    const both = (category: string, sub: string) => (category ? `${titleCase(category)}${sub ? ` | ${titleCase(sub)}` : ""}` : null);
+  const particularsOf = (c: (typeof o.edits)[number]["changes"][number]): Particulars => {
+    const both = (category: string, sub: string) =>
+      category ? `${titleCase(category)}${sub ? ` | ${titleCase(sub)}` : ""}` : null;
     if (c.productId) {
       const line = o.lines.find((l) => l.productId === c.productId);
-      if (line) return { top: both(line.category, line.subCategory), name: `${titleCase(line.title)} ${packLabel(line.packSize, line.packSizeCode, line.packCount)}`, gst: line.gstRate };
+      if (line)
+        return {
+          top: both(line.category, line.subCategory),
+          name: `${titleCase(line.title)} ${packLabel(line.packSize, line.packSizeCode, line.packCount)}`,
+          gst: line.gstRate,
+        };
+      // (its row gone: the product as it is now, listed or deleted)
+      if (c.item)
+        return {
+          top: both(c.item.category, c.item.subCategory),
+          name: `${titleCase(c.item.title)} ${packLabel(c.item.packSize, c.item.packSizeCode, c.item.packCount)}`,
+          gst: c.item.gstRate,
+        };
       const found = packs.get(c.productId);
       return found
-        ? { top: both(found.group.categoryName, found.group.subCategoryName), name: itemName(c.productId), gst: found.pack.gstPercent ?? null }
+        ? {
+            top: both(found.group.categoryName, found.group.subCategoryName),
+            name: itemName(c.productId),
+            gst: found.pack.gstPercent ?? null,
+          }
         : { top: null, name: "—", gst: null };
     }
     const named = (c.itemName ?? "").toLowerCase();
-    const line = o.lines.find((l) => !l.productId && l.subCategory && named.startsWith(l.subCategory.toLowerCase()));
-    return { top: line ? both(line.category, line.subCategory) : null, name: c.itemName ? titleCase(c.itemName) : "—", gst: line?.gstRate ?? null };
+    const line = o.lines.find(
+      (l) => !l.productId && l.subCategory && named.startsWith(l.subCategory.toLowerCase()),
+    );
+    return {
+      top: line ? both(line.category, line.subCategory) : null,
+      name: c.itemName ? titleCase(c.itemName) : "—",
+      gst: line?.gstRate ?? null,
+    };
   };
-  // History's events after the order was placed, newest first: a cancel, each sale or purchase, each edit
-  const events = [
+  // a stage's row under who: label left, value right
+  const fact = (label: string, value: ReactNode) => ({ label, value });
+  // what an edit changed that History shows (no discount: orders have none now)
+  const shownChanges = (e: (typeof o.edits)[number]) => ({
+    ...e,
+    changes: e.changes.filter((c) => c.field !== "discount"),
+  });
+  // History's stages after the order was placed, newest first: a cancel, each sale or purchase (Dispatched / Received,
+  // its transaction ID linked to its History folded under it), each edit (what it changed folded under it)
+  type Stage = {
+    key: string;
+    at: Date;
+    title: string;
+    by: string | null;
+    facts: { label: string; value: ReactNode }[];
+    details?: ReactNode;
+  };
+  const events: Stage[] = [
     ...(o.cancelledAt
       ? [
           {
             key: "cancel",
             at: new Date(o.cancelledAt),
             title: t("cancelled"),
-            lines: [] as string[],
+            by: o.cancelledByName,
+            facts: [],
           },
         ]
       : []),
     ...o.deliveries.map((d) => ({
       key: d.transactionId,
       at: new Date(d.dateTime),
-      title: t(kind === "sale" ? "sale" : "purchase", { number: d.assignedId }),
-      lines: [
-        ...d.items.map((x) => `${itemName(x.productId)}: ${x.quantity}`),
-        ...(d.vehicleNumber ? [t("vehicle", { number: d.vehicleNumber })] : []),
-      ],
+      title: t(kind === "sale" ? "dispatched" : "received"),
+      by: d.byName,
+      facts: [],
+      // (its transaction ID, linked to its History, folded under it as an edit's changes are)
+      details: (
+        <dl className="tabular mt-1.5 flex flex-col border-t border-chestnut/15 text-sm">
+          <div className="flex items-baseline justify-between gap-3 py-2">
+            <dt className="min-w-0 opacity-70">{t("transactionId")}</dt>
+            <dd className="min-w-0 text-right">
+              <Link
+                href={`/history/${d.transactionId}`}
+                className="font-semibold underline underline-offset-2"
+              >
+                {d.assignedId}
+              </Link>
+            </dd>
+          </div>
+        </dl>
+      ),
     })),
-    ...o.edits.map((e) => ({
-      key: e.editId,
-      at: new Date(e.at),
-      title: t("edited", { name: titleCase(e.byName) }),
-      lines: [] as string[],
-    })),
+    ...o.edits.map((e) => {
+      const shown = shownChanges(e);
+      return {
+        key: e.editId,
+        at: new Date(e.at),
+        title: t("edited"),
+        by: e.byName,
+        facts: [],
+        details:
+          shown.changes.length > 0 ? (
+            <EditChanges edit={shown} particulars={particularsOf} sale={kind === "sale"} />
+          ) : undefined,
+      };
+    }),
   ].sort((x, y) => y.at.getTime() - x.at.getTime());
   const created = new Date(o.createdAt);
 
@@ -183,7 +296,10 @@ export function OrderPage({
             </span>
             {/* the number with Copy right beside it */}
             <span className="flex items-center">
-              <span className="flex gap-1 items-center"><Hash className="size-3.5" aria-hidden />{o.orderId}</span>
+              <span className="flex gap-1 items-center">
+                <Hash className="size-3.5" aria-hidden />
+                {o.orderId}
+              </span>
               <CopyButton value={o.orderId} />
             </span>
           </span>
@@ -208,81 +324,85 @@ export function OrderPage({
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p
-            className="min-w-0 truncate font-heading text-2xl font-extrabold leading-tight"
-            title={titleCase(toName)}
-          >
-            {titleCase(toName)}
-          </p>
+              className="min-w-0 truncate font-heading text-2xl font-extrabold leading-tight"
+              title={titleCase(toName)}
+            >
+              {titleCase(toName)}
+            </p>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-70">
-                                {to.phone && (
-                                  <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
-                                    <Phone className="size-3" aria-hidden /> +91 {to.phone}
-                                  </span>
-                                )}
-                                {to.address?.city && (
-                                  <span className="inline-flex min-w-0 items-center gap-1">
-                                    <MapPin className="size-3 shrink-0" aria-hidden />{" "}
-                                    <span className="truncate leading-normal">{local(to.address.city)}</span>
-                                  </span>
-                                )}
-                              </span>
-          </div>
-          
-          <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
-          {o.status === "pending" && (
-            <>
-              {/* Record dispatch (a sale order) or arrival (a purchase order): the main action, filled; its page comes next */}
-              <Link
-                href={`/transaction/${kind === "sale" ? "sale" : "purchase"}?order=${id}`}
-                aria-label={recordLabel}
-                title={recordLabel}
-                className={cn(action, "bg-chestnut text-ivory")}
-              >
-                <Truck className="size-4 shrink-0" aria-hidden />
-                {recordLabel}
-              </Link>
-              {isAdmin && (
-                <>
-                  {/* Edit order: the order's form, started from it */}
-                  <Link
-                    href={`/order/${kind}/${id}/edit`}
-                    aria-label={t("editOrder")}
-                    title={t("editOrder")}
-                    className={cn(
-                      action,
-                      iconOnPhone,
-                      "border border-chestnut/40 hover:bg-chestnut/[0.06]",
-                    )}
-                  >
-                    <Pencil className="size-4 shrink-0" aria-hidden />
-                    <span className="max-sm:sr-only">{t("editOrder")}</span>
-                  </Link>
-                  {/* Cancel order, asked first */}
-                  <button
-                    type="button"
-                    onClick={() => setAsking(true)}
-                    aria-label={t("cancelOrder")}
-                    title={t("cancelOrder")}
-                    className={cn(
-                      action,
-                      iconOnPhone,
-                      "border border-danger text-danger hover:bg-danger/[0.06]",
-                    )}
-                  >
-                    <Ban className="size-4 shrink-0" aria-hidden />
-                    <span className="max-sm:sr-only">{t("cancelOrder")}</span>
-                  </button>
-                </>
+              {to.phone && (
+                <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
+                  <Phone className="size-3" aria-hidden /> +91 {to.phone}
+                </span>
               )}
-            </>
-          )}
+              {to.address?.city && (
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <MapPin className="size-3 shrink-0" aria-hidden />{" "}
+                  <span className="truncate leading-normal">{local(to.address.city)}</span>
+                </span>
+              )}
+            </span>
+          </div>
+
+          <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+            {o.status === "pending" && (
+              <>
+                {/* Record dispatch (a sale order) or arrival (a purchase order): the main action, filled; its page comes next */}
+                <Link
+                  href={`/transaction/${kind === "sale" ? "sale" : "purchase"}?order=${id}`}
+                  aria-label={recordLabel}
+                  title={recordLabel}
+                  className={cn(action, "bg-chestnut text-ivory")}
+                >
+                  <Truck className="size-4 shrink-0" aria-hidden />
+                  {recordLabel}
+                </Link>
+                {isAdmin && (
+                  <>
+                    {/* Edit order: the order's form, started from it */}
+                    <Link
+                      href={`/order/${kind}/${id}/edit`}
+                      aria-label={t("editOrder")}
+                      title={t("editOrder")}
+                      className={cn(
+                        action,
+                        iconOnPhone,
+                        "border border-chestnut/40 hover:bg-chestnut/[0.06]",
+                      )}
+                    >
+                      <Pencil className="size-4 shrink-0" aria-hidden />
+                      <span className="max-sm:sr-only">{t("editOrder")}</span>
+                    </Link>
+                    {/* Cancel order, asked first */}
+                    <button
+                      type="button"
+                      onClick={() => setAsking(true)}
+                      aria-label={t("cancelOrder")}
+                      title={t("cancelOrder")}
+                      className={cn(
+                        action,
+                        iconOnPhone,
+                        "border border-danger text-danger hover:bg-danger/[0.06]",
+                      )}
+                    >
+                      <Ban className="size-4 shrink-0" aria-hidden />
+                      <span className="max-sm:sr-only">{t("cancelOrder")}</span>
+                    </button>
+                  </>
+                )}
+              </>
+            )}
             {/* Download order, whatever its status (a cancelled order's document says it was cancelled): its document,
                 which opens the print (save as PDF) by itself */}
             <Link
-              href={kind === "sale" ? `/order/sale/${id}/document?download=1` : `/transaction/order/${id}/view?download=1`}
+              href={`/order/${kind}/${id}/document?download=1`}
               aria-label={t("downloadOrder")}
               title={t("downloadOrder")}
-              className={cn(action, iconOnPhone, "border border-chestnut/40 hover:bg-chestnut/[0.06]")}
+              className={cn(
+                action,
+                iconOnPhone,
+                "border border-chestnut/40 hover:bg-chestnut/[0.06]",
+              )}
             >
               <Download className="size-4 shrink-0" aria-hidden />
               <span className="max-sm:sr-only">{t("downloadOrder")}</span>
@@ -291,120 +411,109 @@ export function OrderPage({
         </div>
       </section>
 
-      {/* the items: one product card per product, in one row that scrolls sideways so what's below stays in view (none
-          once cancelled) */}
+      {/* the items, as the Products page lists products: the bar (how many items the order has, the filters: category,
+          then its sub-category; the search) on top, then a single ivory card of the cards, as many to a row as fit (two
+          on a phone). None once cancelled */}
       {o.status !== "cancelled" && (
-      <section className={card}>
-        <h2 className={eyebrow}>{t("items")}</h2>
-        <ul
-          ref={side.ref}
-          onScroll={side.onScroll}
-          style={side.style}
-          className="-mx-1 flex touch-pan-x snap-x gap-2.5 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {items.map((it) => (
-            <OrderItemCard
-              key={it.key}
-              group={it.group}
-              lines={it.lines}
-              deliveries={o.deliveries}
-              emptyNote={t(kind === "sale" ? "nothingOut" : "nothingIn")}
-              dayOf={(d) => dateThenDay(d, locale)}
-              showShort={kind === "sale" && o.status === "pending"}
-            />
-          ))}
-        </ul>
-      </section>
+        <section aria-label={t("items")} className="flex flex-col gap-3">
+          <ListBar
+            count={items.length}
+            countLabel={t("itemCount", { count: items.length })}
+            filters={
+              <>
+                <FilterPick
+                  label={tp("category")}
+                  allLabel={tp("allCategories")}
+                  value={categoryPick}
+                  options={categoriesOn.map(([key, label]) => ({ key, label }))}
+                  onPick={(key) => {
+                    setCategoryPick(key);
+                    setSubPick(null);
+                  }}
+                />
+                {/* its sub-categories, once a category with more than one is picked */}
+                {subsOn.length > 1 && (
+                  <FilterPick
+                    label={tp("subCategory")}
+                    allLabel={tp("allSubCategories")}
+                    value={subPick}
+                    options={subsOn.map(([key, label]) => ({ key, label }))}
+                    onPick={setSubPick}
+                  />
+                )}
+              </>
+            }
+            search={{ label: t("searchItems"), value: typed, onChange: setTyped, maxLength: 100 }}
+          />
+          {shownItems.length === 0 ? (
+            <p className="my-8 text-center text-ivory/70">
+              {typed.trim() ? t("noItemSearch", { search: typed.trim() }) : t("noItemMatch")}
+            </p>
+          ) : (
+            <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control bg-ivory p-3 text-chestnut sm:grid-cols-3 lg:grid-cols-5">
+              {shownItems.map((it) => (
+                <OrderItemCard
+                  key={it.key}
+                  group={it.group}
+                  lines={it.lines}
+                  deliveries={o.deliveries}
+                  emptyNote={t(kind === "sale" ? "nothingOut" : "nothingIn")}
+                  dayOf={(d) => dateThenDay(d, locale)}
+                  showShort={kind === "sale" && o.status === "pending"}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       <div className="grid items-start gap-3 lg:grid-cols-3">
-
-        {/* a purchase order's amount: the items' value, any discount, the GST, and the total, a labelled row each (none
-            on a sale order) */}
-        {kind === "purchase" && o.totalAmount !== null && (
-        <section className={card}>
-          <h2 className={eyebrow}>{t("amount")}</h2>
-          <div className="tabular flex flex-col gap-2.5 text-sm">
-            <p className="flex items-baseline justify-between gap-3">
-              <span className="opacity-70">{t("itemsValue")}</span>
-              <span className="font-semibold">{rupees(o.subtotal)}</span>
-            </p>
-            {o.orderDiscount > 0 && (
-              <p className="flex items-baseline justify-between gap-3">
-                <span className="opacity-70">{t("discount")}</span>
-                <span className="font-semibold">− {rupees(o.orderDiscount)}</span>
-              </p>
-            )}
-            <p className="flex items-baseline justify-between gap-3">
-              <span className="opacity-70">{t("gst")}</span>
-              <span className="font-semibold">{rupees(o.gstAmount)}</span>
-            </p>
-            {/* the total is rounded to the rupee: what that added or took off */}
-            {roundOffOf(o) !== 0 && (
-              <p className="flex items-baseline justify-between gap-3">
-                <span className="opacity-70">{t("roundOff")}</span>
-                <span className="font-semibold">{roundOffOf(o) > 0 ? "+" : "−"} {rupees(Math.abs(roundOffOf(o)))}</span>
-              </p>
-            )}
-            <p className="flex items-baseline justify-between gap-3 border-t border-chestnut/15 pt-2.5">
-              <span className="font-semibold">{t("total")}</span>
-              <span className="font-heading text-lg font-bold">{rupees(o.totalAmount)}</span>
-            </p>
-          </div>
-        </section>
-        )}
-
-        {/* history, newest first: a cancel, each sale or purchase (its number, items and vehicle) and each edit (who, and
-            when; what changed is in the Edits log below), then the order placed */}
+        {/* history, newest first: each stage one word (Cancelled, Dispatched / Received, Edited, Ordered) with who did it
+            under it, and its day and time on the right */}
         <section className={card}>
           <h2 className={eyebrow}>{t("history")}</h2>
           <ol className="flex flex-col">
             {events.map((e) => (
-              <HistoryRow key={e.key} at={e.at} title={e.title} lines={e.lines} locale={locale} />
+              <HistoryRow
+                key={e.key}
+                at={e.at}
+                title={e.title}
+                by={e.by}
+                facts={e.facts}
+                details={e.details}
+                locale={locale}
+              />
             ))}
             <HistoryRow
               at={created}
               title={t("ordered")}
-              lines={[
-                t("by", { name: titleCase(o.orderedByName) }),
-                ...(o.expectedDeliveryDate
+              by={o.orderedByName}
+              facts={
+                o.expectedDeliveryDate
                   ? [
-                      t("expected", {
-                        day: dateThenDay(
-                          new Date(`${o.expectedDeliveryDate}T12:00:00+05:30`),
-                          locale,
-                        ),
-                      }),
+                      fact(
+                        t("expectedDelivery"),
+                        dateThenDay(new Date(`${o.expectedDeliveryDate}T12:00:00+05:30`), locale),
+                      ),
                     ]
-                  : []),
-              ]}
+                  : []
+              }
               locale={locale}
               last
-              // a sale order: Original, beside Ordered: the order as first placed (its edits undone), to see (its Download
-              // prints it)
+              // Original, beside Ordered: the order as first placed (its edits undone), to see (its Download prints it)
               action={
-                kind === "sale" ? (
-                  <Link
-                    href={`/order/sale/${id}/document?original=1`}
-                    title={t("downloadOriginal")}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-chestnut/40 px-2.5 py-1 text-xs font-semibold hover:bg-chestnut/[0.06]"
-                  >
-                    <Download className="size-3.5" aria-hidden />
-                    {t("original")}
-                  </Link>
-                ) : null
+                <Link
+                  href={`/order/${kind}/${id}/document?original=1`}
+                  title={t("downloadOriginal")}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-chestnut/40 px-2.5 py-1 text-xs font-semibold hover:bg-chestnut/[0.06]"
+                >
+                  <Download className="size-3.5" aria-hidden />
+                  {t("original")}
+                </Link>
               }
             />
           </ol>
         </section>
-
-        {/* the edits, newest first, a card like History's: what each one changed */}
-        <OrderEditLog
-          className={card}
-          edits={[...o.edits].sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime())}
-          particulars={particularsOf}
-          sale={kind === "sale"}
-        />
       </div>
 
       {/* Cancel order asks first */}
@@ -431,21 +540,30 @@ export function OrderPage({
 function HistoryRow({
   at,
   title,
-  lines,
+  by,
+  facts,
   locale,
   last = false,
   action = null,
+  details = null,
 }: {
   at: Date;
+  // one word: Ordered, Edited, Dispatched, Received, Cancelled
   title: string;
-  lines: string[];
+  // who did it (none: not known, a cancel from before it was kept)
+  by: string | null;
+  // rows under who: label left, value right (Transaction ID, Expected delivery)
+  facts: { label: string; value: ReactNode }[];
   locale: string;
   last?: boolean;
-  // a button beside what happened (Ordered's Original)
+  // a button beside the word (Ordered's Original)
   action?: ReactNode;
+  // what it changed (an edit's), folded under it until its word is tapped
+  details?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <li className="relative grid grid-cols-[0.875rem_minmax(0,1fr)_auto] gap-2.5 py-2">
+    <li className="relative grid grid-cols-[0.875rem_minmax(0,1fr)_auto] gap-x-2.5 py-2">
       {!last && (
         <span
           className="absolute bottom-[-0.5rem] left-[0.3125rem] top-6 w-0.5 bg-chestnut/15"
@@ -453,18 +571,51 @@ function HistoryRow({
         />
       )}
       <span className="mt-1 size-3 rounded-full bg-chestnut" aria-hidden />
-      <span className="flex min-w-0 flex-col">
-        {/* what happened, and beside it its button (Ordered's Original) */}
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-semibold">{title}</span>
-          {action}
-        </span>
-        {lines.map((line, i) => (
-          <span key={i} className="text-xs opacity-70">
-            {line}
+      <span className="flex min-w-0 flex-col gap-1">
+        {/* the word (an edit's with an arrow that unfolds what it changed), and beside it its button */}
+        {details ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex min-h-6 items-center gap-1.5 text-left text-sm font-semibold"
+          >
+            {title}
+            <ChevronDown
+              className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
+              aria-hidden
+            />
+          </button>
+        ) : (
+          <span className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-semibold">{title}</span>
+            {action}
           </span>
-        ))}
+        )}
+        {/* who did it */}
+        {by && (
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-chestnut/80">
+            <UserRound className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{titleCase(by)}</span>
+          </span>
+        )}
+        {facts.length > 0 && (
+          <dl className="flex flex-col gap-1 text-xs">
+            {facts.map((f) => (
+              <div key={f.label} className="flex items-baseline justify-between gap-3">
+                <dt className="min-w-0 opacity-70">{f.label}</dt>
+                <dd className="tabular min-w-0 text-right">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {details && (
+          <Reveal show={open} gap="0px">
+            {details}
+          </Reveal>
+        )}
       </span>
+      {/* the day and time, on the right */}
       <span className="flex flex-col text-right text-xs opacity-70">
         <span className="whitespace-nowrap">{dateThenDay(at, locale)}</span>
         <span>{timeOf(at, locale)}</span>

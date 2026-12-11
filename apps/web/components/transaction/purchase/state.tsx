@@ -118,16 +118,34 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   };
   // a pack size can be bought once it has a GST %
   const buyable = (p: Pack) => p.gstPercent != null;
-  // an arrival on a purchase order: how many of a pack size the order still waits for (never more can come on it), and
-  // what one pack was ordered at (with GST, before the order's discount, which goes in the Discount box instead)
-  const orderLine = (productId: string) => order?.lines.find((l) => l.productId === productId) ?? null;
+  // an arrival on a purchase order: the order's line for a pack size, its own, or an open row (no brand) of its
+  // sub-category and pack size, which any brand fills
+  const orderLine = (productId: string) => {
+    const named = order?.lines.find((l) => l.productId === productId);
+    if (named) return named;
+    const found = packOf(productId);
+    if (!found) return null;
+    const { group, pack } = found;
+    return (
+      order?.lines.find(
+        (l) =>
+          l.productId === null &&
+          l.subCategoryId === group.subCategoryId &&
+          l.packSize === pack.packSize &&
+          l.packSizeCode === pack.packSizeCode &&
+          l.packCount === pack.packCount,
+      ) ?? null
+    );
+  };
+  // how many of a pack size the order still waits for (never more can come on it), and what one pack was ordered at
+  // (with GST, before the order's discount, which goes in the Discount box instead; none agreed: nothing filled in)
   const orderLeft = (productId: string) => {
     const l = orderLine(productId);
     return l ? Math.max(0, l.quantity - l.received) : 0;
   };
   const orderCost = (productId: string) => {
     const l = orderLine(productId);
-    return l && l.quantity > 0 ? String(round2((l.total + l.orderDiscountShare) / l.quantity)) : "";
+    return l && l.total !== null && l.quantity > 0 ? String(round2((l.total + l.orderDiscountShare) / l.quantity)) : "";
   };
   // every active godown, with how many of a pack size it holds now
   const spotsOf = (productId: string): GodownSpot[] =>
@@ -428,8 +446,14 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
       if (!orderLocked) {
         setEditingSupplier(false);
         setCashSearch(false);
+        // an arrival on an order kept by name (not yet a supplier): a new supplier's details straight away, its name
+        // and phone filled in from the order
+        if (order && order.party.id === null) {
+          setSupplier({ kind: "party" });
+          setNewSupplier({ ...emptyParty(), name: order.party.name, phone: order.phone ?? "" });
+        }
         // cash, the admin's: no search, a new supplier's details straight away (nothing filled in)
-        if (next === "cash" && isAdmin) {
+        else if (next === "cash" && isAdmin) {
           setSupplier({ kind: "party" });
           setNewSupplier(emptyParty());
         } else {

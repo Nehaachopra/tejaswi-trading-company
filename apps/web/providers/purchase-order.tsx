@@ -13,9 +13,11 @@ type UpdateSaleIn = RouterInputs["orders"]["sale"]["update"];
 // what the new-order form needs from the server before anything is typed: the active products (as the products page
 // shows them), their categories, the suppliers, and the save. Made once for the page; the form reads it with
 // usePurchaseOrderData(). Every read is tried again by itself before it counts as failed; the save never is
-function usePurchaseOrderDataState({ isAdmin }: { isAdmin: boolean }) {
+function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false }: { isAdmin: boolean; lastPrices?: boolean }) {
   const utils = trpc.useUtils();
   const products = trpc.inventory.product.list.useQuery({ includeInactive: false });
+  // a purchase order's: what one pack of each product last came in at, with GST (its rows' Current)
+  const lastPrices = trpc.orders.purchase.lastPrices.useQuery(undefined, { enabled: withLastPrices });
   const categories = trpc.inventory.category.list.useQuery({ includeInactive: false });
   // the suppliers are the admin's (staff take sale orders only)
   const suppliers = trpc.accounts.party.list.useQuery({ type: "supplier" }, { enabled: isAdmin });
@@ -29,6 +31,8 @@ function usePurchaseOrderDataState({ isAdmin }: { isAdmin: boolean }) {
     const order = await create.mutateAsync(input);
     utils.orders.purchase.get.setData({ id: order.id }, order);
     void utils.orders.purchase.list.invalidate();
+    // (a product added on a row was made with it)
+    void utils.inventory.product.list.invalidate();
     return order;
   }
 
@@ -42,12 +46,15 @@ function usePurchaseOrderDataState({ isAdmin }: { isAdmin: boolean }) {
     return order;
   }
 
-  // an order changed: its page, the lists and (a sale's held stock moved) the products are read again
+  // an order changed: its page, the lists and the products (a sale's held stock moved; a product added on a purchase
+  // order's row was made) are read again
   async function updateOrder(input: UpdateIn) {
     const order = await update.mutateAsync(input);
     utils.orders.purchase.get.setData({ id: order.id }, order);
     void utils.orders.purchase.document.invalidate({ id: order.id });
+    void utils.orders.purchase.original.invalidate({ id: order.id });
     void utils.orders.purchase.list.invalidate();
+    void utils.inventory.product.list.invalidate();
     return order;
   }
 
@@ -62,12 +69,14 @@ function usePurchaseOrderDataState({ isAdmin }: { isAdmin: boolean }) {
 
   return {
     products: products.data,
+    lastPrices: lastPrices.data,
     categories: categories.data,
     // only active suppliers can be ordered from
     suppliers: suppliers.data?.filter((p) => p.isActive),
-    loading: products.isPending || categories.isPending || (isAdmin && suppliers.isPending),
-    loadFailed: products.isError || categories.isError || suppliers.isError,
+    loading: products.isPending || categories.isPending || (isAdmin && suppliers.isPending) || (withLastPrices && lastPrices.isPending),
+    loadFailed: products.isError || categories.isError || suppliers.isError || lastPrices.isError,
     retryLoad: () => {
+      if (lastPrices.isError) void lastPrices.refetch();
       if (products.isError) void products.refetch();
       if (categories.isError) void categories.refetch();
       if (suppliers.isError) void suppliers.refetch();
@@ -83,8 +92,9 @@ function usePurchaseOrderDataState({ isAdmin }: { isAdmin: boolean }) {
 
 const PurchaseOrderDataContext = createContext<ReturnType<typeof usePurchaseOrderDataState> | null>(null);
 
-export function PurchaseOrderDataProvider({ isAdmin, children }: { isAdmin: boolean; children: React.ReactNode }) {
-  const value = usePurchaseOrderDataState({ isAdmin });
+// `lastPrices`: a purchase order's form, which shows what each product last came in at
+export function PurchaseOrderDataProvider({ isAdmin, lastPrices = false, children }: { isAdmin: boolean; lastPrices?: boolean; children: React.ReactNode }) {
+  const value = usePurchaseOrderDataState({ isAdmin, lastPrices });
   return <PurchaseOrderDataContext.Provider value={value}>{children}</PurchaseOrderDataContext.Provider>;
 }
 
@@ -99,6 +109,12 @@ export function usePurchaseOrderData() {
 // sent to the supplier on WhatsApp; the admin's
 export function usePurchaseOrderDocument(id: string, enabled = true) {
   const q = trpc.orders.purchase.document.useQuery({ id }, { enabled });
+  return { doc: q.data, loading: q.isPending, loadFailed: q.isError };
+}
+
+// the order as first placed (its edits undone): History's Original
+export function usePurchaseOrderOriginal(id: string, enabled = true) {
+  const q = trpc.orders.purchase.original.useQuery({ id }, { enabled });
   return { doc: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
