@@ -198,7 +198,20 @@ export function OrderDocument({
             </div>
             <div className="flex min-w-0 flex-col border-b border-chestnut/40">
             <div className="grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 sm:grid-cols-[auto_1fr_auto_1fr] sm:[&>*:nth-child(2n)]:border-r sm:[&>*:nth-child(4n)]:border-r-0">
-              <Detail label={t("number")} value={<span className="font-bold">{o.orderId}</span>} />
+              {/* the number; a cancelled order says so beside it, with the day it was cancelled (printed too) */}
+              <Detail
+                label={t("number")}
+                value={
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-bold">{o.orderId}</span>
+                    {o.status === "cancelled" && (
+                      <span className="font-bold uppercase text-danger">
+                        {t("cancelledOn", { day: o.cancelledAt ? dated(o.cancelledAt) : "" })}
+                      </span>
+                    )}
+                  </span>
+                }
+              />
               <Detail label={t("dated")} value={dated(`${o.orderDate}T12:00:00+05:30`)} />
               <Detail
                 label={t("expected")}

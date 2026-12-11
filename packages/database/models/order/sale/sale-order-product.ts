@@ -41,6 +41,10 @@ export const saleOrderProductsTable = pgTable(
     // a sale from the order takes from it first, an edit or cancel gives exactly this back. An open line holds none
     heldQuantity: integer("held_quantity").notNull().default(0),
 
+    // how many have gone out on the order's sales that still stand (an open row: any brand of its pack size, beyond
+    // what a named row of that product took). Kept up to date by every sale on the order, its edits and its cancel
+    dispatchedQuantity: integer("dispatched_quantity").notNull().default(0),
+
     // the agreed rate per pack before GST (from the product's price with GST, or typed); none when no price was agreed
     // (it's settled when the sale is made)
     rateBeforeGst: money("rate_before_gst"),
@@ -99,6 +103,8 @@ export const saleOrderProductsTable = pgTable(
     ),
 
     check("sale_order_products_gst_amount_non_negative", sql`${table.gstAmount} >= 0`),
+
+    check("sale_order_products_dispatched_quantity_non_negative", sql`${table.dispatchedQuantity} >= 0`),
 
     check(
       "sale_order_products_gst_rate_valid",

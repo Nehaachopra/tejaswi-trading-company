@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import { parseAmount } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
@@ -13,6 +13,8 @@ import { usePhoneMatches } from "../pickers/party-finder";
 import { lineFigures } from "../order/new/state";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type Catalog, packKeyLabel, packParts, type RowPick, useCatalog } from "./catalog";
+import { type FixedRow, type SaleOrderEditSeed, seedRows } from "./edit-seed";
+import { useCancelOrder } from "~/providers/orders";
 
 // the two stages: the rows of what's ordered, then who it's for (and Save)
 export type SaleOrderStep = "products" | "party";
@@ -24,6 +26,8 @@ export type OrderRow = RowPick & {
   priceGst: string;
   priceTyped: boolean;
   quantity: string;
+  // Edit: a row already on the order (its picks fixed); none for a row added now
+  fixed: FixedRow | null;
 };
 
 const newRow = (): OrderRow => ({
@@ -35,6 +39,7 @@ const newRow = (): OrderRow => ({
   priceGst: "",
   priceTyped: false,
   quantity: "",
+  fixed: null,
 });
 
 // a phone as a mobile number: 10 digits, 6 to 9 first
@@ -42,7 +47,7 @@ const mobileOk = (phone: string) => /^[6-9]\d{9}$/.test(phone);
 
 // everything the sale order form holds and works out. Made once in SaleOrderForm; every part reads it with
 // useSaleOrder()
-export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
+export function useSaleOrderState({ onDiscard, edit = null }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null }) {
   const t = useTranslations("orders");
   const router = useRouter();
   const {
@@ -51,14 +56,38 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     loadFailed,
     retryLoad,
     saveSaleOrder,
+    updateSaleOrder,
     saving: creating,
     saved,
   } = usePurchaseOrderData();
   const catalog: Catalog = useCatalog(products ?? []);
 
-  // the rows (one to start with, open), and which one is open
-  const [rows, setRows] = useState<OrderRow[]>(() => [newRow()]);
-  const [openKey, setOpenKey] = useState<string | null>(() => rows[0]!.key);
+  // the rows (one to start with, open; Edit: the order's rows still waiting, all folded), and which one is open
+  const [seeded] = useState<OrderRow[] | null>(() => (edit ? seedRows(edit, products ?? []) : null));
+  const [rows, setRows] = useState<OrderRow[]>(() => seeded ?? [newRow()]);
+  const [openKey, setOpenKey] = useState<string | null>(() => (edit ? null : rows[0]!.key));
+  // Edit, live: a sale dispatching from this order while it's open. A row not typed in shows what's left now (gone once
+  // nothing is); a typed row keeps its number, with a warning of how many went out just now
+  const liveLines = edit?.lines;
+  useEffect(() => {
+    if (!liveLines) return;
+    setRows((all) =>
+      all.flatMap((r) => {
+        const l = r.fixed && liveLines.find((x) => x.id === r.fixed!.lineId);
+        if (!r.fixed || !l) return [r];
+        const gone = Math.max(0, l.moved - r.fixed.moved);
+        if (gone === r.fixed.gone) return [r];
+        const fixed = { ...r.fixed, gone, held: l.held ?? 0 };
+        const typed = r.quantity !== String(r.fixed.left - r.fixed.gone);
+        if (typed) return [{ ...r, fixed }];
+        const left = r.fixed.left - gone;
+        return left > 0 ? [{ ...r, quantity: String(left), fixed }] : [];
+      }),
+    );
+  }, [liveLines]);
+  // a typed row's warning: how many of what was left went out just now (none on a row not typed in, or nothing new)
+  const justGone = (r: OrderRow) =>
+    r.fixed && r.fixed.gone > 0 && r.quantity !== String(r.fixed.left - r.fixed.gone) ? r.fixed : null;
   // who it's for: the phone, the name, and one of ours used (Use them) when the phone is theirs
   const [phone, setPhoneRaw] = useState("");
   const [name, setName] = useState("");
@@ -78,8 +107,21 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
   const matches = usePhoneMatches(phone, "customer");
   const match = !picked && matches.length > 0 ? matches[0]! : null;
 
-  // each row's Current (price, how many are free, GST %) and its figures, in paise
-  const currents = rows.map((r) => catalog.current(r));
+  // each row's Current (price, how many are free, GST %) and its figures, in paise. A row already on the order keeps
+  // its GST % as when ordered, and what it holds back counts as free for it
+  const currents = rows.map((r) => {
+    const c = catalog.current(r);
+    if (!r.fixed) return c;
+    const price = c?.low ?? (parseAmount(r.priceGst) ?? 0);
+    return {
+      low: c?.low ?? price,
+      high: c?.high ?? price,
+      free: (c?.free ?? 0) + r.fixed.held,
+      gst: r.fixed.gstRate,
+      productId: r.fixed.productId,
+      cost: c?.cost ?? null,
+    };
+  });
   const figures = rows.map((r, i) => {
     const c = currents[i];
     if (!c || c.gst === null) return { rate: 0, value: 0, tax: 0, total: 0 };
@@ -103,22 +145,34 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
   // the price is optional: a row with none (blank or 0) is settled when it's sold. While any row has none the order
   // shows only its items, no amount (an amount of some rows would mislead)
   // (a row of any brand has no price: brands differ)
-  const unpriced = (r: OrderRow) => r.groupKey === null || (parseAmount(r.priceGst) ?? 0) <= 0;
+  const anyBrand = (r: OrderRow) => (r.fixed ? r.fixed.productId === null : r.groupKey === null);
+  const unpriced = (r: OrderRow) => anyBrand(r) || (parseAmount(r.priceGst) ?? 0) <= 0;
+  // a row's names as shown: an order's row as it was ordered, a new one from its picks
+  const namesOf = (r: OrderRow) =>
+    r.fixed?.names ?? {
+      category: catalog.categoryName(r.categoryId),
+      sub: catalog.subCategoryName(r.categoryId, r.subCategoryId),
+      brand: catalog.brandName(r.subCategoryId, r.groupKey),
+      pack: r.pack ? packKeyLabel(r.pack) : "",
+    };
   const itemsOnly = rows.some(unpriced);
 
   // what's wrong with a row, field by field (shown once Next was tapped): each pick, the price, the quantity; brands
   // that differ in GST (any brand can't be ordered then); the same pack size twice
-  const rowKey = (r: OrderRow) => `${r.subCategoryId}|${r.groupKey ?? "any"}|${r.pack}`;
+  // (the same product, or the same pack size of any brand)
+  const rowKey = (r: OrderRow, i: number) =>
+    r.fixed?.sameKey ?? (currents[i]?.productId ? `p:${currents[i]!.productId}` : `${r.subCategoryId}|any|${r.pack}`);
   function problemsOf(r: OrderRow, i: number) {
     const c = currents[i];
     const qty = Number(r.quantity) || 0;
+    const fixed = r.fixed !== null;
     return {
-      category: r.categoryId === null,
-      subCategory: r.subCategoryId === null,
-      pack: r.pack === null,
+      category: !fixed && r.categoryId === null,
+      subCategory: !fixed && r.subCategoryId === null,
+      pack: !fixed && r.pack === null,
       quantity: qty < 1,
-      gst: c != null && c.gst === null,
-      twice: r.pack !== null && rows.findIndex((o) => rowKey(o) === rowKey(r)) !== i,
+      gst: !fixed && c != null && c.gst === null,
+      twice: (fixed || r.pack !== null) && rows.findIndex((o, j) => rowKey(o, j) === rowKey(r, i)) !== i,
     };
   }
   const problems = rows.map(problemsOf);
@@ -153,6 +207,8 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
         next = { ...next, priceGst: "", priceTyped: false };
         // (any brand: no price)
         const c = catalog.current(next);
+        // (a row already on the order isn't picked again)
+        if (r.fixed) return r;
         if (c && next.groupKey !== null) next.priceGst = String(c.low);
         return next;
       }),
@@ -254,15 +310,26 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     setOpenKey(row.key);
     setRowTried(null);
   }
+  // the up arrow: the open row folds once it's whole (else it shows what's missing), after the same questions as
+  // + Product (a price below cost, far more than is free)
+  function foldRow(key: string) {
+    const i = rows.findIndex((r) => r.key === key);
+    if (i !== -1 && !rowOk(i)) return setRowTried(key);
+    checkRows([key], () => {
+      setOpenKey(null);
+      setRowTried(null);
+    });
+  }
   // a folded row opened (the open one folds)
   const openRow = (key: string) => {
     setOpenKey(key);
     setRowTried(null);
   };
-  // the bin: the row goes (the last one gives way to an empty one)
+  // the bin: the row goes (the last one gives way to an empty one; in Edit none may be left: Save then asks whether to
+  // cancel the order)
   function removeRow(key: string) {
     const left = rows.filter((r) => r.key !== key);
-    const next = left.length > 0 ? left : [newRow()];
+    const next = left.length > 0 || edit ? left : [newRow()];
     setRows(next);
     if (openKey === key) setOpenKey(left.length > 0 ? null : next[0]!.key);
   }
@@ -273,7 +340,9 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     party: picked !== null || (mobileOk(phone) && name.trim() !== "" && !match),
   };
   const [at, setAt] = useState<SaleOrderStep>("products");
-  const index = STEPS.indexOf(at);
+  // Edit has the Products stage only (the customer stays)
+  const steps: SaleOrderStep[] = edit ? ["products"] : STEPS;
+  const index = steps.indexOf(at);
   const reachable = (s: SaleOrderStep) =>
     s === "products" || (complete.products && !rows.some(tooMany) && !rows.some((r, i) => belowCost(r, i)));
   // phones: the summary folded into a bar above the card
@@ -293,7 +362,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
         setTried(false);
         setAt(step);
       },
-      STEPS.indexOf(step) < index,
+      steps.indexOf(step) < index,
     );
     remember(step);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -316,7 +385,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
   }
   function next() {
     if (!complete[at]) return guide();
-    const then = () => show(STEPS[index + 1]!);
+    const then = () => show(steps[index + 1]!);
     if (at === "products")
       checkRows(
         rows.map((r) => r.key),
@@ -337,12 +406,33 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
       : t("missing.party");
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const dirty = rows.some((r) => r.categoryId !== null) || phone !== "" || name !== "";
+  // (Edit: anything changed from the order)
+  const shape = (list: OrderRow[]) => JSON.stringify(list.map((r) => [r.key, r.pack, r.groupKey, r.priceGst, r.quantity]));
+  const dirty = seeded
+    ? shape(rows) !== shape(seeded)
+    : rows.some((r) => r.categoryId !== null) || phone !== "" || name !== "";
   const { dialog: leaveDialog } = useLeaveGuard(!saved && dirty, onDiscard);
+
+  // why a save failed, as said under Save
+  function errorOf(err: unknown) {
+    const code = (err as { data?: { code?: string } })?.data?.code;
+    return t(
+      code === undefined
+        ? "errors.network"
+        : code === "TOO_MANY_REQUESTS"
+          ? "errors.busy"
+          : code === "BAD_REQUEST"
+            ? "errors.check"
+            : code === "NOT_FOUND" || code === "PRECONDITION_FAILED"
+              ? "errors.gone"
+              : "errors.failed",
+    );
+  }
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
   async function save() {
+    if (edit) return saveEdit();
     if (!complete.products) {
       show("products");
       return guide();
@@ -374,20 +464,57 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
       router.replace(`/transaction/order/sale/${order.id}`);
     } catch (err) {
       setSaving(false);
-      const code = (err as { data?: { code?: string } })?.data?.code;
-      setSaveError(
-        t(
-          code === undefined
-            ? "errors.network"
-            : code === "TOO_MANY_REQUESTS"
-              ? "errors.busy"
-              : code === "BAD_REQUEST"
-                ? "errors.check"
-                : code === "NOT_FOUND" || code === "PRECONDITION_FAILED"
-                  ? "errors.gone"
-                  : "errors.failed",
-        ),
-      );
+      setSaveError(errorOf(err));
+    }
+  }
+
+  // Edit's Save: no rows left asks whether to cancel the order; else the rows must be whole, then a price below cost
+  // or a quantity far over what's free is asked about, then it's saved over the order and back to its page
+  const [askCancel, setAskCancel] = useState(false);
+  const cancelOrder = useCancelOrder("sale", edit?.id ?? "");
+  const orderPage = () => router.replace(`/order/sale/${edit!.id}`);
+  function saveEdit() {
+    if (rows.length === 0) return setAskCancel(true);
+    if (!complete.products) return guide();
+    checkRows(
+      rows.map((r) => r.key),
+      () => void sendEdit(),
+    );
+  }
+  async function sendEdit() {
+    setSaving(true);
+    setSaveError(null);
+    // a row already on the order: its id, how many are still to go out and its price; a new one as when made
+    const lines = rows.map((r, i) => {
+      const rateBeforeGst = unpriced(r) ? null : figures[i]!.rate / 100;
+      const quantity = Number(r.quantity);
+      if (r.fixed) return { lineId: r.fixed.lineId, quantity, rateBeforeGst };
+      const c = currents[i]!;
+      return {
+        productId: c.productId,
+        open: c.productId ? null : { subCategoryId: r.subCategoryId!, ...packParts(r.pack!) },
+        quantity,
+        rateBeforeGst,
+      };
+    });
+    try {
+      await updateSaleOrder({ id: edit!.id, lines });
+      orderPage();
+    } catch (err) {
+      setSaving(false);
+      setSaveError(errorOf(err));
+    }
+  }
+  // Yes to cancelling: the order is cancelled, and back to its page
+  async function answerCancel(yes: boolean) {
+    if (!yes) return setAskCancel(false);
+    try {
+      await cancelOrder.cancel();
+      setAskCancel(false);
+      orderPage();
+    } catch (err) {
+      setAskCancel(false);
+      setSaveError(errorOf(err));
     }
   }
 
@@ -402,6 +529,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     openRow,
     addRow,
     removeRow,
+    foldRow,
     pick,
     setPrice,
     setQuantity,
@@ -425,7 +553,7 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     match,
     tried,
     complete,
-    steps: STEPS,
+    steps,
     current: at,
     index,
     reachable,
@@ -437,6 +565,13 @@ export function useSaleOrderState({ onDiscard }: { onDiscard: () => void }) {
     show,
     next,
     saving: saving || creating,
+    editing: edit !== null,
+    justGone,
+    namesOf,
+    anyBrand,
+    askCancel,
+    answerCancel,
+    cancelling: cancelOrder.cancelling,
     save,
     saveError,
   };

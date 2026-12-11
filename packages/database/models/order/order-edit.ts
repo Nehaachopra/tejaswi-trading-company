@@ -45,6 +45,9 @@ export const orderEditsTable = pgTable(
 
     productId: uuid("product_id"),
 
+    // a sale order row of any brand (no product): its name as it read ("Sona Masoori 25 kg")
+    itemName: varchar("item_name", { length: 100 }),
+
     fromValue: varchar("from_value", { length: 1000 }),
 
     toValue: varchar("to_value", { length: 1000 }),
@@ -59,10 +62,12 @@ export const orderEditsTable = pgTable(
     // on exactly one order
     check("order_edits_one_order", sql`(${table.purchaseOrderId} IS NULL) <> (${table.saleOrderId} IS NULL)`),
 
-    // an item's change names its product; any other doesn't
+    // an item's change names its product, or (a row of any brand) its name, one of the two; any other names neither
     check(
       "order_edits_product_for_items",
-      sql`(${table.field} IN ('item_added', 'item_removed', 'quantity', 'rate')) = (${table.productId} IS NOT NULL)`,
+      sql`CASE WHEN ${table.field} IN ('item_added', 'item_removed', 'quantity', 'rate')
+        THEN (${table.productId} IS NULL) <> (${table.itemName} IS NULL)
+        ELSE ${table.productId} IS NULL AND ${table.itemName} IS NULL END`,
     ),
   ],
 );

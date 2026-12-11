@@ -12,6 +12,7 @@ import { NumberInput } from "~/components/ui/number-input";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Sheet } from "~/components/ui/sheet";
+import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
 import { packLabel, titleCase } from "~/lib/format";
 import { asField, parseAmount } from "~/lib/price";
@@ -104,7 +105,15 @@ export function NewProductSheet({
   const { godowns } = useGodowns(true);
   // Edit: the pack size as saved, and whether its cost and stock (and size) can still change
   const editPack = editing?.pack ?? null;
-  const { opening: saved } = useProductOpening(open && editPack ? editPack.productId : null);
+  const usage = useProductOpening(open && editPack ? editPack.productId : null);
+  // (taken once, from a fresh answer, each time it opens: the parts shown never change while it's open)
+  const [saved, setSaved] = useState<typeof usage.opening | null>(null);
+  useEffect(() => {
+    if (!open) return setSaved(null);
+    if (editPack && !saved && usage.fresh && usage.opening) setSaved(usage.opening);
+  }, [open, editPack, saved, usage.fresh, usage.opening]);
+  // Edit waits for it before showing any part
+  const waiting = !!editing && !saved;
   // Purchase cost and Stock details: Add (not from a purchase), or Edit while no transaction or order has it
   const withOpening = editing ? !!saved?.editable : !fromPurchase;
   const steps: Step[] = withOpening ? ALL_STEPS : ["product", "price", ...(editing ? (["other"] as const) : [])];
@@ -245,7 +254,8 @@ export function NewProductSheet({
     const watch = new ResizeObserver(fit);
     watch.observe(shown);
     return () => watch.disconnect();
-  }, [at, open]);
+    // (Edit: again once its parts show, after the wait)
+  }, [at, open, waiting]);
   // on sliding back, the cursor goes to the ‹ row
   const back = useRef<HTMLButtonElement>(null);
   const slide = (to: Step) => {
@@ -511,6 +521,12 @@ export function NewProductSheet({
         )
       }
     >
+      {/* Edit: until it's known whether the pack size has been used (which parts show), a spinner; then the parts */}
+      {waiting ? (
+        <p className="flex items-center justify-center gap-2 py-12 text-sm text-chestnut/70">
+          {usage.loadFailed ? t("loadError") : <><Spinner /> {t("loading")}</>}
+        </p>
+      ) : (
       <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <div
@@ -798,6 +814,7 @@ export function NewProductSheet({
           {serverError && <FieldMessage className="mt-0">{serverError}</FieldMessage>}
         </footer>
       </form>
+      )}
 
       {/* Edit: the category, sub-category or brand was changed: this pack size becomes a new product, or every pack
           size changes, or the three go back */}

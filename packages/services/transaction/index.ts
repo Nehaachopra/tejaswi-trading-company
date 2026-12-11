@@ -9,7 +9,7 @@ import { fromPaise } from "../accounts/money";
 import { LEDGERS } from "../accounts/structure";
 import { queueCancelled } from "../document/queue";
 import { undoPurchase } from "../purchase/undo";
-import { saleOrderDelivered } from "../sale-order/delivered";
+import { saleOrderDelivered, syncSaleOrderDispatched } from "../sale-order/delivered";
 import StockEngine, { type Tx } from "../stock/engine";
 import AssignedIdCounter, { type Prefix } from "./assigned-id";
 import { purchaseReturnLocks, saleReturnLocks } from "./return-locks";
@@ -249,6 +249,11 @@ export default class TransactionService {
         .update(transactionsTable)
         .set({ status: "cancelled", cancelledAt: now, cancelledById: actor.id, cancelledByName: actor.name.slice(0, 30), cancelReason: input.reason })
         .where(eq(transactionsTable.id, t.id));
+      // a sale on an order: the order's dispatched counts without it
+      if (t.type === "sale") {
+        const [sale] = await tx.select({ orderId: salesTable.orderId }).from(salesTable).where(eq(salesTable.transactionId, t.id));
+        if (sale?.orderId) await syncSaleOrderDispatched(tx, sale.orderId);
+      }
       // anything stored for it gets a cancelled version; the first stays as issued
       await queueCancelled(tx, t.id);
     });

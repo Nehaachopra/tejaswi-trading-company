@@ -95,7 +95,7 @@ export function useOrderEntryState({
 }) {
   const t = useTranslations("orders");
   const router = useRouter();
-  const { products, categories, suppliers, loading, loadFailed, retryLoad, saveOrder, saveSaleOrder, updateOrder, updateSaleOrder, saving: creating, saved } = usePurchaseOrderData();
+  const { products, categories, suppliers, loading, loadFailed, retryLoad, saveOrder, saveSaleOrder, updateOrder, saving: creating, saved } = usePurchaseOrderData();
   // the cards: an order being changed keeps who it's with, so it has no Supplier (Customer) card
   const STEPS: OrderStep[] = edit ? ALL_STEPS.filter((s) => s !== "supplier") : ALL_STEPS;
 
@@ -300,8 +300,8 @@ export function useOrderEntryState({
       // an order being changed: saved over, then back to its own page (replace, so Back doesn't land on the form)
       if (edit) {
         const fields = { id: edit.id, expectedDeliveryDate: expected || null, lines: items, orderDiscount: discountValue, remarks: remarks.trim() || null };
-        if (sale) await updateSaleOrder(fields);
-        else await updateOrder(fields);
+        // (a sale order is changed on its own form)
+        await updateOrder(fields);
         router.replace(`/order/${edit.kind}/${edit.id}`);
         return;
       }

@@ -5,16 +5,15 @@ import { ChevronDown } from "lucide-react";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
-import { packKeyLabel } from "./catalog";
 import { type OrderRow, useSaleOrder } from "./state";
 
 // a row folded: the category on top, the sub-category and pack size side by side under it, "× quantity" on that line; and
 // the arrow that opens it (red edge when something in it is missing, after Next)
 export function FoldedRow({ row, i }: { row: OrderRow; i: number }) {
-  const { t, catalog, openRow, problems, tried } = useSaleOrder();
+  const { t, namesOf, openRow, problems, tried } = useSaleOrder();
   const bad = tried && Object.values(problems[i]!).some(Boolean);
-  const sub = catalog.subCategoryName(row.categoryId, row.subCategoryId);
-  const pack = row.pack ? packKeyLabel(row.pack) : "";
+  const names = namesOf(row);
+  const { sub, pack } = names;
   return (
     <div
       className={cn(
@@ -23,7 +22,7 @@ export function FoldedRow({ row, i }: { row: OrderRow; i: number }) {
       )}
     >
       {/* category on the first line; sub-category, pack size and quantity share the second */}
-      <span className="col-start-1 row-start-1 truncate text-xs opacity-70">{catalog.categoryName(row.categoryId)}</span>
+      <span className="col-start-1 row-start-1 truncate text-xs opacity-70">{names.category}</span>
       <span className="col-start-1 row-start-2 flex min-w-0 flex-wrap gap-x-3 font-semibold">
         <span className="min-w-0 truncate">{sub}</span>
         <span className="tabular shrink-0">{pack}</span>

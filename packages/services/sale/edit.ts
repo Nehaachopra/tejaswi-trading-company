@@ -30,7 +30,7 @@ import PartyService from "../party";
 import { BANK_MODE_DB } from "../payment/model";
 import ProductService from "../product";
 import SettingService from "../setting";
-import { saleOrderAllGone } from "../sale-order/delivered";
+import { saleOrderAllGone, syncSaleOrderDispatched } from "../sale-order/delivered";
 import StockEngine, { type Tx } from "../stock/engine";
 import TransactionService from "../transaction";
 import { saleReturnLocks } from "../transaction/return-locks";
@@ -462,9 +462,9 @@ export default class SaleEditService {
 
       // an open order this sale dispatches: complete once everything ordered has gone out
       if (order?.status === "pending") {
-        // (an open row counts any brand of its pack size)
+        // (an open row counts any brand of its pack size; working it out keeps the dispatched counts up to date)
         if (await saleOrderAllGone(tx, order.id)) await tx.update(saleOrdersTable).set({ status: "completed" }).where(eq(saleOrdersTable.id, order.id));
-      }
+      } else if (order) await syncSaleOrderDispatched(tx, order.id);
 
       // the sale as it now reads
       const party = customer?.party ?? null;

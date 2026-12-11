@@ -3269,6 +3269,7 @@
     "save": "Save lender"
   },
   "orders": {
+    "editLog": {"item_added": "Added", "item_removed": "Removed", "quantity": "Quantity", "rate": "Rate before GST", "customer": "Customer", "supplier": "Supplier", "expected_delivery": "Expected delivery", "discount": "Discount", "remarks": "Remarks"},
     "titlePurchase": "New purchase order",
     "titleSale": "New sale order",
     "summary": "Summary",
@@ -3368,6 +3369,7 @@
       "customerWhatsAppNumber": "Customer's WhatsApp number"
     },
     "doc": {
+      "cancelledOn": "Cancelled {day}",
       "title": "Purchase Order",
       "loading": "Loading…",
       "loadError": "Couldn't load the order. Check your connection and try again.",
@@ -3419,7 +3421,12 @@
     "edit": {
       "title": "Edit order",
       "notPending": "Only a pending order can be changed.",
-      "hasOpen": "An order with rows of no brand can't be changed yet."
+      "hasOpen": "An order with rows of no brand can't be changed yet.",
+      "emptyTitle": "Cancel this order?",
+      "justDispatched": "{gone} out of {left} are just dispatched",
+      "emptyBody": "No products are left on this order. Do you want to cancel it?",
+      "emptyYes": "Yes, cancel order",
+      "emptyNo": "No"
     },
     "customer": {
       "name": "Full name",
@@ -3436,6 +3443,7 @@
     "costHistoryEmpty": "No cost history yet",
     "costHistorySummary": "Last cost {price}",
     "list": {
+      "remainingItems": "Remaining items",
       "status": "Status",
       "allStatus": "All",
       "statuses": {
@@ -3516,6 +3524,8 @@
       "pack": "Pack size",
       "add": "Product",
       "remove": "Remove row",
+      "fold": "Fold",
+      "total": "Total",
       "open": "Open {name}",
       "missing": "Please select each row's category, sub-category and pack size, and enter its price and quantity.",
       "gstDiffers": "Brands here differ in GST %. Pick the brand.",

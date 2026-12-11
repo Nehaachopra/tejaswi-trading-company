@@ -25,9 +25,14 @@ export function useCostHistory(productId: string) {
 
 // a product's saves (add, details, price, delete) and what is read again after them
 // a pack size's cost and opening stock for Edit product, and whether they (and its size) can still change
+// (asked afresh each time Edit opens: an order or transaction elsewhere may have changed whether it's been used, and
+// `fresh` says the answer is today's, not a kept one)
 export function useProductOpening(productId: string | null) {
-  const q = trpc.inventory.product.opening.useQuery({ productId: productId ?? "" }, { enabled: !!productId });
-  return { opening: q.data, loading: q.isPending, loadFailed: q.isError };
+  const q = trpc.inventory.product.opening.useQuery(
+    { productId: productId ?? "" },
+    { enabled: !!productId, staleTime: 0, refetchOnMount: "always" },
+  );
+  return { opening: q.data, fresh: q.isSuccess && !q.isFetching, loading: q.isPending, loadFailed: q.isError };
 }
 
 export function useProductActions() {

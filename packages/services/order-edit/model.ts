@@ -15,6 +15,8 @@ export const orderEditModel = z.object({
     z.object({
       field: orderEditFieldModel,
       productId: z.string().uuid().nullable(),
+      // a sale order row of any brand: its name (no product)
+      itemName: z.string().nullable(),
       from: z.string().nullable(),
       to: z.string().nullable(),
     }),

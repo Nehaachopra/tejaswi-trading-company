@@ -72,6 +72,8 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
     status: o.status,
     orderDate: o.orderDate,
     itemCount: o.itemCount,
+    // a sale order's products still to go out (a purchase order: all its products)
+    left: "remainingCount" in o ? o.remainingCount : o.itemCount,
     who: o.who,
     phone: o.phone,
     city: o.city,
@@ -225,10 +227,21 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                 </span>
                 {/* how many products; at the right end, while pending, Record arrival (purchase) or dispatch (sale), then the arrow */}
                 <span className="flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
-                  <span className="flex items-baseline gap-2">
-                    <span className="opacity-70">{tl("products")}</span>
-                    <span className="tabular font-semibold">{o.itemCount}</span>
-                  </span>
+                  {/* a sale order: how many products still have something to go out, only while it's pending (none
+                      once completed or cancelled); a purchase order: how many products */}
+                  {kind === "purchase" ? (
+                    <span className="flex items-baseline gap-2">
+                      <span className="opacity-70">{tl("products")}</span>
+                      <span className="tabular font-semibold">{o.itemCount}</span>
+                    </span>
+                  ) : o.status === "pending" ? (
+                    <span className="flex items-baseline gap-2">
+                      <span className="opacity-70">{tl("remainingItems")}</span>
+                      <span className="tabular font-semibold">{o.left}</span>
+                    </span>
+                  ) : (
+                    <span />
+                  )}
                   {/* at the right end: Record dispatch or arrival while pending, then an arrow, as the card opens the order */}
                   <span className="flex items-center gap-2">
                     {o.status === "pending" && (

@@ -385,6 +385,7 @@ export default class SaleService {
       );
 
       // a dispatch on a sale order: complete once every row has gone out (an open row by any brand of its pack size)
+      // (working that out also keeps the order's dispatched counts up to date)
       if (input.saleOrderId && (await saleOrderAllGone(tx, input.saleOrderId))) {
         await tx.update(saleOrdersTable).set({ status: "completed" }).where(eq(saleOrdersTable.id, input.saleOrderId));
       }

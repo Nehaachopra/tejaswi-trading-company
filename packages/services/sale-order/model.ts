@@ -3,7 +3,7 @@ import { z } from "zod";
 import { orderEditModel } from "../order-edit/model";
 
 import { partyAddressInputModel } from "../party/model";
-import { orderDeliveryModel, orderLineInputModel, orderStatusModel, sharedPurchaseOrderModel } from "../purchase-order/model";
+import { orderDeliveryModel, orderStatusModel, sharedPurchaseOrderModel } from "../purchase-order/model";
 
 const idModel = z.string().uuid();
 
@@ -51,18 +51,21 @@ export const orderCustomerInputModel = z.object({
 // one row of a new sale order: a product named (a brand picked), or open (no brand: the sub-category and pack size, the
 // brand picked when it's sold), how many, the rate per pack before GST (none: no price agreed, settled at the sale) and
 // its own discount (none without a rate)
+// an open row (no brand): the sub-category and pack size
+const openLineModel = z
+  .object({
+    subCategoryId: idModel,
+    packSize: z.number().int().min(1).max(100_000),
+    packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
+    packCount: z.number().int().min(1).max(10_000),
+  })
+  .nullable()
+  .default(null);
+
 export const saleOrderLineInputModel = z
   .object({
     productId: idModel.nullable().default(null),
-    open: z
-      .object({
-        subCategoryId: idModel,
-        packSize: z.number().int().min(1).max(100_000),
-        packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
-        packCount: z.number().int().min(1).max(10_000),
-      })
-      .nullable()
-      .default(null),
+    open: openLineModel,
     quantity: z.number().int().min(1).max(99_999),
     rateBeforeGst: rupeesModel.max(9_999_999.99).nullable().default(null),
     discount: rupeesModel.default(0),
@@ -94,19 +97,29 @@ export const createSaleOrderInputModel = z
 
 export type CreateSaleOrderInputModel = z.infer<typeof createSaleOrderInputModel>;
 
-// a pending order changed: its items, discount, expected day and remarks, and which order. The customer (and their
-// details, or the name, phone and address kept on the order) stays as it was made
+// one row of a changed sale order: a row already on it (`lineId`: only how many are still to go out and its price
+// change; its picks stay), or a new one (a product named, or open, as when made). `quantity` is what's still to go out:
+// what has gone out stays on top of it
+export const saleOrderEditLineInputModel = z
+  .object({
+    lineId: idModel.nullable().default(null),
+    productId: idModel.nullable().default(null),
+    open: openLineModel,
+    quantity: z.number().int().min(1).max(99_999),
+    rateBeforeGst: rupeesModel.max(9_999_999.99).nullable().default(null),
+  })
+  .refine((l) => l.lineId !== null || (l.productId === null) !== (l.open === null), { message: "Pick the pack size.", path: ["productId"] });
+
+// a pending sale order changed: its rows (a row left out stops: it keeps only what has gone out, and goes when nothing
+// has), and which order. The customer, expected day and remarks stay
 export const updateSaleOrderInputModel = z
   .object({
     id: idModel,
-    expectedDeliveryDate: dayModel.nullable().default(null),
-    lines: z.array(orderLineInputModel).min(1, "Add an item.").max(100),
-    orderDiscount: rupeesModel.default(0),
-    remarks: z.string().trim().max(1000).nullable().default(null),
+    lines: z.array(saleOrderEditLineInputModel).max(100),
   })
   .superRefine((o, ctx) => {
-    const ids = o.lines.map((l) => l.productId);
-    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Each pack size once.", path: ["lines"] });
+    const ids = o.lines.flatMap((l) => (l.lineId ? [l.lineId] : []));
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Each row once.", path: ["lines"] });
   });
 
 export type UpdateSaleOrderInputModel = z.infer<typeof updateSaleOrderInputModel>;
@@ -117,6 +130,8 @@ export type SaleOrderIdInputModel = z.infer<typeof saleOrderIdInputModel>;
 
 // one item as saved: the pack size as it reads and the figures
 export const saleOrderLineModel = z.object({
+  // the row's own id (an edit names the rows it keeps by it)
+  id: idModel,
   // none on an open line (no brand): its sub-category and pack size stand for it
   productId: idModel.nullable(),
   // an open line's sub-category (none on a named product's line)
@@ -171,6 +186,8 @@ export const saleOrderSummaryModel = z.object({
   // the town: the customer's default address, or the one kept on the order for a name
   city: z.string().nullable(),
   itemCount: z.number(),
+  // a pending order's products with something still to go out (none on a completed or cancelled one)
+  remainingCount: z.number(),
   // none while an item has no price: only the items are shown
   totalAmount: z.number().nullable(),
 });

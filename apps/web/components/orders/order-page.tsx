@@ -20,6 +20,7 @@ import { type Pack, type ProductGroup, productTitle } from "../product/products/
 import { OrderItemCard } from "./order-item-card";
 import { type OrderKind, useOrderDoc } from "../transaction/order/doc-data";
 import { useLocalLetters } from "~/lib/use-local-letters";
+import { OrderEditLog, type Particulars } from "./order-edit-log";
 
 // each status's colour, for its sign and word
 const STATUS_TONE = {
@@ -115,6 +116,20 @@ export function OrderPage({
       ? `${productTitle(found.group)} ${packLabel(found.pack.packSize, found.pack.packSizeCode, found.pack.packCount)}`
       : "";
   };
+  // an edited item as the order's document names it: "Category | Sub-category" on top, then its name (a product's from
+  // its row, or from the products once its row is gone; a row of any brand by the name the edit kept)
+  const particularsOf = (c: { productId: string | null; itemName: string | null }): Particulars => {
+    const both = (category: string, sub: string) => (category ? `${titleCase(category)}${sub ? ` | ${titleCase(sub)}` : ""}` : null);
+    if (c.productId) {
+      const line = o.lines.find((l) => l.productId === c.productId);
+      if (line) return { top: both(line.category, line.subCategory), name: `${titleCase(line.title)} ${packLabel(line.packSize, line.packSizeCode, line.packCount)}` };
+      const found = packs.get(c.productId);
+      return found ? { top: both(found.group.categoryName, found.group.subCategoryName), name: itemName(c.productId) } : { top: null, name: "—" };
+    }
+    const named = (c.itemName ?? "").toLowerCase();
+    const line = o.lines.find((l) => !l.productId && l.subCategory && named.startsWith(l.subCategory.toLowerCase()));
+    return { top: line ? both(line.category, line.subCategory) : null, name: c.itemName ? titleCase(c.itemName) : "—" };
+  };
   // History's events after the order was placed, newest first: a cancel, each sale or purchase, each edit
   const events = [
     ...(o.cancelledAt
@@ -143,7 +158,6 @@ export function OrderPage({
       lines: [] as string[],
     })),
   ].sort((x, y) => y.at.getTime() - x.at.getTime());
-  const a = to.address;
   const created = new Date(o.createdAt);
 
   return (
@@ -260,7 +274,8 @@ export function OrderPage({
               )}
             </>
           )}
-            {/* Download order, whatever its status: its document, which opens the print (save as PDF) by itself */}
+            {/* Download order, whatever its status (a cancelled order's document says it was cancelled): its document,
+                which opens the print (save as PDF) by itself */}
             <Link
               href={`${kind === "sale" ? `/transaction/order/sale/${id}` : `/transaction/order/${id}`}/view?download=1`}
               aria-label={t("downloadOrder")}
@@ -274,7 +289,9 @@ export function OrderPage({
         </div>
       </section>
 
-      {/* the items: one product card per product, in one row that scrolls sideways so what's below stays in view */}
+      {/* the items: one product card per product, in one row that scrolls sideways so what's below stays in view (none
+          once cancelled) */}
+      {o.status !== "cancelled" && (
       <section className={card}>
         <h2 className={eyebrow}>{t("items")}</h2>
         <ul
@@ -296,39 +313,9 @@ export function OrderPage({
           ))}
         </ul>
       </section>
+      )}
 
       <div className="grid items-start gap-3 lg:grid-cols-3">
-        {/* the address: name, phone and address, a labelled row each */}
-        <section className={card}>
-          <h2 className={eyebrow}>{t("address")}</h2>
-          <div className="flex flex-col gap-2.5 text-sm">
-            <p className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
-              <span className="opacity-70">{t("name")}</span>
-              <span className="font-semibold">{titleCase(toName)}</span>
-            </p>
-            <p className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
-              <span className="opacity-70">{t("phone")}</span>
-              <span className="tabular font-semibold">{to.phone ? `+91 ${to.phone}` : "–"}</span>
-            </p>
-            <p className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
-              <span className="opacity-70">{t("addressLine")}</span>
-              <span className="flex flex-col font-semibold">
-                {a ? (
-                  <>
-                    {a.line1 && <span>{titleCase(a.line1)}</span>}
-                    {a.line2 && <span>{titleCase(a.line2)}</span>}
-                    {a.landmark && <span>{titleCase(a.landmark)}</span>}
-                    <span>
-                      {titleCase(a.city)}, {titleCase(a.state)} {a.postalCode}
-                    </span>
-                  </>
-                ) : (
-                  "–"
-                )}
-              </span>
-            </p>
-          </div>
-        </section>
 
         {/* the amount: the items' value, any discount, the GST, and the total, a labelled row each (none while an item
             has no price: only the items) */}
@@ -366,7 +353,7 @@ export function OrderPage({
         )}
 
         {/* history, newest first: a cancel, each sale or purchase (its number, items and vehicle) and each edit (who, and
-            when; what changed is kept, not shown), then the order placed */}
+            when; what changed is in the Edits log below), then the order placed */}
         <section className={card}>
           <h2 className={eyebrow}>{t("history")}</h2>
           <ol className="flex flex-col">
@@ -394,6 +381,14 @@ export function OrderPage({
             />
           </ol>
         </section>
+
+        {/* the edits, newest first, a card like History's: what each one changed */}
+        <OrderEditLog
+          className={card}
+          edits={[...o.edits].sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime())}
+          particulars={particularsOf}
+          sale={kind === "sale"}
+        />
       </div>
 
       {/* Cancel order asks first */}

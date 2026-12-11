@@ -12,16 +12,20 @@ export type OrderSnapshot = {
   expected: string | null;
   discount: number;
   remarks: string | null;
-  lines: { productId: string; quantity: number; rate: number }[];
+  // each item: its product, or (a sale order row of any brand) its name; its rate none when no price was agreed
+  lines: { productId: string | null; itemName?: string | null; quantity: number; rate: number | null }[];
 };
 
 // which order: a purchase order or a sale order
 export type OrderRef = { kind: "purchase" | "sale"; id: string };
 
-type Change = { field: OrderEditField; productId: string | null; from: string | null; to: string | null };
+type Change = { field: OrderEditField; productId: string | null; itemName: string | null; from: string | null; to: string | null };
 
-// a rupee figure as it's kept on a change: two places ("1850.00")
-const money = (n: number) => (toPaise(n) / 100).toFixed(2);
+// a rupee figure as it's kept on a change: two places ("1850.00"); none for no price
+const money = (n: number | null) => (n === null ? null : (toPaise(n) / 100).toFixed(2));
+// an item as a change names it, and as items are matched before and after
+const named = (l: OrderSnapshot["lines"][number]) => ({ productId: l.productId, itemName: l.productId ? null : (l.itemName ?? "").slice(0, 100) });
+const itemKey = (l: OrderSnapshot["lines"][number]) => l.productId ?? `name:${l.itemName ?? ""}`;
 // remarks fit the column
 const clip = (v: string | null) => (v == null ? null : v.slice(0, 1000));
 
@@ -29,24 +33,25 @@ const clip = (v: string | null) => (v == null ? null : v.slice(0, 1000));
 // rate, then who it's with, the expected day, the discount and remarks
 export function orderChanges(before: OrderSnapshot, after: OrderSnapshot): Change[] {
   const out: Change[] = [];
-  const was = new Map(before.lines.map((l) => [l.productId, l]));
-  const now = new Map(after.lines.map((l) => [l.productId, l]));
+  const none = { productId: null, itemName: null };
+  const was = new Map(before.lines.map((l) => [itemKey(l), l]));
+  const now = new Map(after.lines.map((l) => [itemKey(l), l]));
   for (const l of after.lines) {
-    const old = was.get(l.productId);
+    const old = was.get(itemKey(l));
     if (!old) {
-      out.push({ field: "item_added", productId: l.productId, from: null, to: String(l.quantity) });
+      out.push({ field: "item_added", ...named(l), from: null, to: String(l.quantity) });
       continue;
     }
-    if (old.quantity !== l.quantity) out.push({ field: "quantity", productId: l.productId, from: String(old.quantity), to: String(l.quantity) });
-    if (toPaise(old.rate) !== toPaise(l.rate)) out.push({ field: "rate", productId: l.productId, from: money(old.rate), to: money(l.rate) });
+    if (old.quantity !== l.quantity) out.push({ field: "quantity", ...named(l), from: String(old.quantity), to: String(l.quantity) });
+    if (money(old.rate) !== money(l.rate)) out.push({ field: "rate", ...named(l), from: money(old.rate), to: money(l.rate) });
   }
   for (const l of before.lines) {
-    if (!now.has(l.productId)) out.push({ field: "item_removed", productId: l.productId, from: String(l.quantity), to: null });
+    if (!now.has(itemKey(l))) out.push({ field: "item_removed", ...named(l), from: String(l.quantity), to: null });
   }
-  if (before.party !== after.party) out.push({ field: "party", productId: null, from: before.party, to: after.party });
-  if ((before.expected ?? null) !== (after.expected ?? null)) out.push({ field: "expected_delivery", productId: null, from: before.expected, to: after.expected });
-  if (toPaise(before.discount) !== toPaise(after.discount)) out.push({ field: "discount", productId: null, from: money(before.discount), to: money(after.discount) });
-  if ((before.remarks ?? "") !== (after.remarks ?? "")) out.push({ field: "remarks", productId: null, from: clip(before.remarks || null), to: clip(after.remarks || null) });
+  if (before.party !== after.party) out.push({ field: "party", ...none, from: before.party, to: after.party });
+  if ((before.expected ?? null) !== (after.expected ?? null)) out.push({ field: "expected_delivery", ...none, from: before.expected, to: after.expected });
+  if (toPaise(before.discount) !== toPaise(after.discount)) out.push({ field: "discount", ...none, from: money(before.discount), to: money(after.discount) });
+  if ((before.remarks ?? "") !== (after.remarks ?? "")) out.push({ field: "remarks", ...none, from: clip(before.remarks || null), to: clip(after.remarks || null) });
   return out;
 }
 
@@ -66,6 +71,7 @@ export default class OrderEditService {
         editedByName: actor.name.slice(0, 255),
         field: c.field,
         productId: c.productId,
+        itemName: c.itemName,
         fromValue: c.from,
         toValue: c.to,
       })),
@@ -82,7 +88,7 @@ export default class OrderEditService {
     const saves = new Map<string, OrderEditModel>();
     for (const r of rows) {
       const save = saves.get(r.editId) ?? { editId: r.editId, at: r.createdAt, byName: r.editedByName, changes: [] };
-      save.changes.push({ field: r.field, productId: r.productId, from: r.fromValue, to: r.toValue });
+      save.changes.push({ field: r.field, productId: r.productId, itemName: r.itemName, from: r.fromValue, to: r.toValue });
       saves.set(r.editId, save);
     }
     return [...saves.values()];

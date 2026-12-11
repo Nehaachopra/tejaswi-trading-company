@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { titleCase } from "~/lib/format";
-import { PurchaseOrderDataProvider } from "~/providers/purchase-order";
+import { PurchaseOrderDataProvider, usePurchaseOrderData } from "~/providers/purchase-order";
 
 import {
   EntryNote,
@@ -16,7 +18,8 @@ import {
   SummaryLines,
 } from "../shared/entry-frame";
 import { SaveTotalButton } from "../order/new/details-card";
-import { packKeyLabel } from "./catalog";
+import { useOrderDoc } from "../order/doc-data";
+import type { SaleOrderEditSeed } from "./edit-seed";
 import { PartyStage } from "./party-stage";
 import { RowsStage } from "./rows-stage";
 import { type SaleOrderStep, SaleOrderProvider, useSaleOrder, useSaleOrderState } from "./state";
@@ -34,8 +37,42 @@ export function SaleOrderForm({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-function SaleOrderEntry({ onDiscard }: { onDiscard: () => void }) {
-  const state = useSaleOrderState({ onDiscard });
+// /order/sale/[id]/edit, from Edit order on the order's page: the same form started from the order. Its rows still
+// waiting for something, folded, each with only its price and how many are still to go out to change; rows can be added
+// and deleted; the customer stays. One stage, then Save, back to its page. Only while it's pending
+export function SaleOrderEditForm({ id }: { id: string }) {
+  const [round, setRound] = useState(0);
+  return (
+    <PurchaseOrderDataProvider isAdmin>
+      <SaleOrderEditGate key={round} id={id} onDiscard={() => setRound((r) => r + 1)} />
+    </PurchaseOrderDataProvider>
+  );
+}
+
+// the order and the products first; then the form, started from the order
+function SaleOrderEditGate({ id, onDiscard }: { id: string; onDiscard: () => void }) {
+  const t = useTranslations("orders");
+  const read = useOrderDoc("sale", id);
+  const data = usePurchaseOrderData();
+  const title = t("edit.title");
+  if (read.loading || data.loading)
+    return (
+      <EntryNote title={title} loading>
+        {t("loading")}
+      </EntryNote>
+    );
+  if (read.loadFailed || !read.doc || data.loadFailed)
+    return (
+      <EntryNote title={title} failed onRetry={() => window.location.reload()}>
+        {t("loadFailed")}
+      </EntryNote>
+    );
+  if (read.doc.order.status !== "pending") return <EntryNote title={title}>{t("edit.notPending")}</EntryNote>;
+  return <SaleOrderEntry onDiscard={onDiscard} edit={{ id, lines: read.doc.order.lines }} />;
+}
+
+function SaleOrderEntry({ onDiscard, edit = null }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null }) {
+  const state = useSaleOrderState({ onDiscard, edit });
   return (
     <SaleOrderProvider value={state}>
       <SaleOrderView />
@@ -45,8 +82,8 @@ function SaleOrderEntry({ onDiscard }: { onDiscard: () => void }) {
 
 // the page: what shows while it loads or can't, then the card on its own with the summary
 function SaleOrderView() {
-  const { t, loading, loadFailed, retryLoad, catalog, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
-  const title = t("titleSale");
+  const { t, editing, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
+  const title = t(editing ? "edit.title" : "titleSale");
 
   if (loading)
     return (
@@ -73,16 +110,19 @@ function SaleOrderView() {
         r.pack
           ? [
               {
-                above: catalog.categoryName(r.categoryId),
-                name: catalog.subCategoryName(r.categoryId, r.subCategoryId),
-                nameEnd: packKeyLabel(r.pack),
+                above: namesOf(r).category,
+                name: namesOf(r).sub,
+                nameEnd: namesOf(r).pack,
                 amount: `× ${(Number(r.quantity) || 0).toLocaleString("en-IN")}`,
               },
             ]
           : [],
       ),
     },
-    { key: "party", step: "party", heading: stepName("party"), value: partyName ? titleCase(partyName) : null },
+    // (Edit: the customer stays, so no Party line)
+    ...(editing
+      ? []
+      : [{ key: "party", step: "party" as const, heading: stepName("party"), value: partyName ? titleCase(partyName) : null }]),
   ];
   const linesView = (
     <SummaryLines<SaleOrderStep>
@@ -113,6 +153,18 @@ function SaleOrderView() {
       }
     >
       {leaveDialog}
+      {/* Edit's Save with no rows left: cancel the order? */}
+      <ConfirmDialog
+        open={askCancel}
+        tone="danger"
+        title={t("edit.emptyTitle")}
+        body={t("edit.emptyBody")}
+        confirmLabel={t("edit.emptyYes")}
+        cancelLabel={t("edit.emptyNo")}
+        busy={cancelling}
+        onConfirm={() => void answerCancel(true)}
+        onCancel={() => void answerCancel(false)}
+      />
       <StepCard
         key={current}
         id={current}
@@ -121,7 +173,8 @@ function SaleOrderView() {
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
-        end={current === "party" ? <SaveButton /> : <NextButton onClick={next} />}
+        // (Edit: Save on its one stage)
+        end={current === "party" || editing ? <SaveButton /> : <NextButton onClick={next} />}
       >
         {current === "products" ? <RowsStage /> : <PartyStage />}
       </StepCard>

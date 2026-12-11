@@ -97,8 +97,17 @@ export async function saleOrderProgress(tx: Pick<Tx, "select">, orderId: string)
   });
 }
 
-// every line has gone out in full
-export async function saleOrderAllGone(tx: Pick<Tx, "select">, orderId: string) {
+// each row's dispatched count worked out from the order's standing sales and kept on the row: called in the same save
+// as every sale on the order, its edit and its cancel (after the sale's own change), so reads never count again
+export async function syncSaleOrderDispatched(tx: Tx, orderId: string) {
   const lines = await saleOrderProgress(tx, orderId);
+  for (const l of lines)
+    await tx.update(saleOrderProductsTable).set({ dispatchedQuantity: l.went }).where(eq(saleOrderProductsTable.id, l.id));
+  return lines;
+}
+
+// every row has gone out in full (its dispatched count kept up to date first)
+export async function saleOrderAllGone(tx: Tx, orderId: string) {
+  const lines = await syncSaleOrderDispatched(tx, orderId);
   return lines.every((l) => l.went >= l.quantity);
 }
