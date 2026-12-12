@@ -62,7 +62,6 @@ export function seedRows(seed: SaleOrderEditSeed, products: ProductGroup[]) {
         groupKey: found?.g.key ?? null,
         pack,
         priceGst: l.rateBeforeGst === null ? "" : String(round2(l.rateBeforeGst * (1 + l.gstRate / 100))),
-        priceTyped: true,
         quantity: String(l.quantity - l.moved),
         fixed,
       };

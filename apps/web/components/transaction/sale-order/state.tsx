@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { parseAmount } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
@@ -36,11 +36,10 @@ import { useCancelOrder } from "~/providers/orders";
 export type SaleOrderStep = "products" | "party";
 const STEPS: SaleOrderStep[] = ["products", "party"];
 
-// one row as typed: its picks, the price with GST (`priceTyped` once the user typed it: never filled again) and how many
+// one row as typed: its picks, the price with GST and how many
 export type OrderRow = RowPick & {
   key: string;
   priceGst: string;
-  priceTyped: boolean;
   quantity: string;
   // Edit: a row already on the order (its picks fixed); none for a row added now
   fixed: FixedRow | null;
@@ -53,7 +52,6 @@ const newRow = (): OrderRow => ({
   groupKey: null,
   pack: null,
   priceGst: "",
-  priceTyped: false,
   quantity: "",
   fixed: null,
 });
@@ -522,7 +520,6 @@ export function useSaleOrderState({
               pack: packKey(d),
               // (no price known yet)
               priceGst: "",
-              priceTyped: false,
             }
           : r,
       ),
@@ -549,7 +546,7 @@ export function useSaleOrderState({
             : { pack: null };
     setRows((all) =>
       all.map((r) =>
-        r.key === key ? { ...r, ...clear, priceGst: "", priceTyped: false, quantity: "" } : r,
+        r.key === key ? { ...r, ...clear, priceGst: "", quantity: "" } : r,
       ),
     );
   }
@@ -590,7 +587,7 @@ export function useSaleOrderState({
       if (packs.length === 1) next.pack = packs[0]!.id;
     }
     // every pick clears what's under it: the price and the quantity too
-    next = { ...next, priceGst: "", priceTyped: false, quantity: "" };
+    next = { ...next, priceGst: "", quantity: "" };
     // (any brand: no price)
     const c = catalog.current(next);
     // (a sale order's only: a purchase order's New price is left for the price agreed, its Current showing the last)
@@ -650,7 +647,7 @@ export function useSaleOrderState({
     setRowTried((ks) => ks.filter((k) => k !== a.key));
   }
   const setPrice = (key: string, v: string) =>
-    setRows((all) => all.map((r) => (r.key === key ? { ...r, priceGst: v, priceTyped: true } : r)));
+    setRows((all) => all.map((r) => (r.key === key ? { ...r, priceGst: v } : r)));
   const setQuantity = (key: string, v: string) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, quantity: v } : r)));
 
@@ -928,11 +925,19 @@ export function useSaleOrderState({
   };
   // a row whose product (each of them, for any brand) was made inactive on the products page meanwhile: no order can
   // take it, so it's asked about first and nothing else of it is
-  const livePack = (id: string) =>
-    products?.flatMap((g) => g.packs).find((p) => p.productId === id);
+  // (the form's products are only the active ones, so one switched off is gone from them: it was there while the form was
+  // open, and isn't now. One added on the order was never there, so it's never asked about)
+  const wasActive = useRef(new Set<string>());
+  useEffect(() => {
+    for (const g of products ?? [])
+      for (const p of g.packs) if (p.isActive) wasActive.current.add(p.productId);
+  }, [products]);
+  const switchedOff = (id: string) =>
+    wasActive.current.has(id) &&
+    !products?.some((g) => g.packs.some((p) => p.productId === id && p.isActive));
   const madeInactive = (r: OrderRow) => {
     const ids = r.fixed ? (r.fixed.productId ? [r.fixed.productId] : []) : catalog.productIds(r);
-    return ids.length > 0 && ids.every((id) => livePack(id)?.isActive === false);
+    return ids.length > 0 && ids.every(switchedOff);
   };
   function changesNow(): Change[] {
     const off = rows
@@ -1031,11 +1036,7 @@ export function useSaleOrderState({
     }
     // (the changes not asked yet wait for the next Next; every row's figures are already now's)
     setLeftover(a.rest);
-    // (a price filled in, not typed: the new one in its place)
-    if (a.kind === "price")
-      setRows((all) =>
-        all.map((r) => (r.key === a.key && !r.priceTyped ? { ...r, priceGst: String(a.now) } : r)),
-      );
+    // (a price: only Current shows the new one; New stays as it was, typed or filled in, for the user to change)
     setOpenKeys([a.key]);
     setTimeout(
       () =>

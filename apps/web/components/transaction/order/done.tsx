@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, FileText } from "lucide-react";
+import { CircleAlert, CircleCheck, FileText, Plus } from "lucide-react";
 import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { CopyButton } from "~/components/ui/copy-button";
 import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
+import { NEW_TRANSACTION_HREF } from "~/components/shell/nav-items";
 import { rupees, titleCase } from "~/lib/format";
 import { phoneStartsBad } from "~/lib/number-words";
 import { cn } from "~/lib/utils";
@@ -28,11 +29,12 @@ const row = "flex items-baseline justify-between gap-4 py-3";
 
 // /transaction/order/[id], where a saved purchase order lands, as a payment's success page: that it worked, its number with
 // Copy and View order beside it (under it on a phone), then the supplier, how many items and the amount, a row each
-// in one box; then its one action, sharing the order with the supplier on WhatsApp. A supplier with no phone kept is
+// in one box; then sharing the order with the supplier on WhatsApp, and New transaction beside it. A supplier with no phone kept is
 // asked their WhatsApp number first (a 10-digit mobile), right above the button; it's kept on the supplier, so the next
 // share goes straight to WhatsApp
 export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
   const t = useTranslations("orders");
+  const tn = useTranslations("shell.nav");
   const read = useOrderDoc(kind, id);
   const link = useOrderShareKey(kind, id);
   const savePhone = useSaveOrderPhone(kind, id);
@@ -126,40 +128,49 @@ export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
             </label>
           )}
 
-          {/* the one action: WhatsApp opened on the supplier's chat with the order's link ready to send */}
-          <button
-            type="button"
-            disabled={!link.key || (asking && !phoneOk)}
-            onClick={() => {
-              if (!d.to.phone && !asking) return setAsking(true);
-              // WhatsApp first (a window opened after waiting is blocked), then the number kept on the supplier
-              window.open(
-                orderWhatsAppLink(
-                  d,
-                  link.key!,
-                  (v) =>
-                    t(
-                      // (no amount, only its number)
-                      sale ? "doc.whatsAppMessageSaleItems" : "doc.whatsAppMessage",
-                      v,
-                    ),
-                  d.to.phone ?? phone,
-                ),
-                "_blank",
-                "noopener",
-              );
-              if (!d.to.phone) {
-                savePhone.savePhone(phone).then(
-                  () => setAsking(false),
-                  (err: Error) => toast.error(err.message || t("done.phoneNotSaved")),
+          {/* share it, or on to the next one: side by side, stacked on a phone */}
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            {/* WhatsApp opened on the supplier's chat with the order's link ready to send */}
+            <button
+              type="button"
+              disabled={!link.key || (asking && !phoneOk)}
+              onClick={() => {
+                if (!d.to.phone && !asking) return setAsking(true);
+                // WhatsApp first (a window opened after waiting is blocked), then the number kept on the supplier
+                window.open(
+                  orderWhatsAppLink(
+                    d,
+                    link.key!,
+                    (v) =>
+                      t(
+                        // (no amount, only its number)
+                        sale ? "doc.whatsAppMessageSaleItems" : "doc.whatsAppMessage",
+                        v,
+                      ),
+                    d.to.phone ?? phone,
+                  ),
+                  "_blank",
+                  "noopener",
                 );
-              }
-            }}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 disabled:opacity-50 sm:w-auto"
-          >
-            {t(sale ? "done.shareCustomer" : "done.share")}
-            <WhatsAppIcon className="size-4 shrink-0" />
-          </button>
+                if (!d.to.phone) {
+                  savePhone.savePhone(phone).then(
+                    () => setAsking(false),
+                    (err: Error) => toast.error(err.message || t("done.phoneNotSaved")),
+                  );
+                }
+              }}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 disabled:opacity-50 sm:w-auto"
+            >
+              {t(sale ? "done.shareCustomer" : "done.share")}
+              <WhatsAppIcon className="size-4 shrink-0" />
+            </button>
+            <Link
+              href={NEW_TRANSACTION_HREF}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-5 text-sm font-semibold sm:w-auto"
+            >
+              <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {tn("newTransaction")}
+            </Link>
+          </div>
         </section>
       )}
     </main>
