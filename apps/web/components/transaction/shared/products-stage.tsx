@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 
 import { FilterMenu } from "~/components/ui/filter-menu";
 import { titleCase } from "~/lib/format";
+import { Spinner } from "~/components/ui/icons/spinner";
 import { cn } from "~/lib/utils";
 
 import { type Pack, type ProductGroup, TileTop } from "../../product/products/product-tile";
@@ -212,8 +213,9 @@ export function ProductsStage({
   );
 }
 
-// in Next's place, one button: Items | Total and Cart; a tap goes on to the Cart card
-export function ToCartButton({ count, itemsTotal, onNext }: { count: number; itemsTotal: number; onNext: () => void }) {
+// in Next's place, one button: Items | Total and Cart; a tap goes on to the Cart card (`busy`: something is being
+// read before it does)
+export function ToCartButton({ count, itemsTotal, onNext, busy = false }: { count: number; itemsTotal: number; onNext: () => void; busy?: boolean }) {
   const t = useTranslations("transactions.sale");
   return (
     <button
@@ -224,7 +226,7 @@ export function ToCartButton({ count, itemsTotal, onNext }: { count: number; ite
     >
       <CartTotalRow count={count} itemsTotal={itemsTotal} />
       <span className="flex shrink-0 items-center gap-3 px-2">
-        <ShoppingCart className="size-5 shrink-0" aria-hidden />
+        {busy ? <Spinner className="size-5" /> : <ShoppingCart className="size-5 shrink-0" aria-hidden />}
         {t("cart")}
         <ChevronRight className="size-4 shrink-0" aria-hidden />
       </span>

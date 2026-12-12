@@ -290,7 +290,8 @@ export default class SaleOrderService {
           const waits = edit ? edit.quantity : 0;
           return {
             old: l,
-            quantity: gone + waits,
+            // (one no longer waited for: what went, never more than was ordered)
+            quantity: edit ? gone + waits : Math.min(l.quantityOrdered, gone),
             rate: edit ? edit.rateBeforeGst : l.rateBeforeGst === null ? null : Number(l.rateBeforeGst),
             gstRate: Number(l.gstRate),
             from: l.productId ? (freeOf.get(l.productId) ?? { free: 0, subCategoryId: null, size: null }) : { free: null, subCategoryId: l.subCategoryId, size: sizeKey(l) },

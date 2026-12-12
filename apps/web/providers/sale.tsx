@@ -5,6 +5,8 @@ import { createContext, useContext } from "react";
 import type { RouterInputs } from "@repo/trpc/client";
 import { trpc } from "~/trpc/client";
 
+import { useSayDispatching } from "./dispatching";
+
 type CreateSaleIn = RouterInputs["transactions"]["sale"]["create"];
 
 // what the sale form needs from the server before anything is typed: the active products, their categories, what each
@@ -20,6 +22,8 @@ function useSaleDataState(orderId: string | null, exchangePartyId: string | null
   const place = trpc.transactions.sale.placeOfBusiness.useQuery();
   const banks = trpc.accounts.bank.pickable.useQuery();
   const order = trpc.orders.sale.get.useQuery({ id: orderId ?? "" }, { enabled: orderId !== null });
+  // (its tile and page show who is dispatching it, till it's saved)
+  useSayDispatching(order.data?.status === "pending" ? orderId : null);
   // the order's customer as the Customer card picks one (their ledger, with what they owe), when it's for a customer
   const orderPartyId = order.data?.status === "pending" ? order.data.customer.partyId : null;
   const orderLedger = trpc.accounts.ledger.pickable.useQuery(

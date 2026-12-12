@@ -24,7 +24,10 @@ import { dateThenDay, titleCase } from "~/lib/format";
 import { useLocalLetters } from "~/lib/use-local-letters";
 import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
 import { cn } from "~/lib/utils";
+import { useDispatching } from "~/providers/dispatching";
 import { usePurchaseOrders, useSaleOrders } from "~/providers/orders";
+
+import { DispatchingLine } from "./dispatching-line";
 
 type Kind = "purchase" | "sale";
 type Status = "pending" | "completed" | "cancelled";
@@ -60,6 +63,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
   const purchases = usePurchaseOrders(filters, kind === "purchase");
   const sales = useSaleOrders(filters, kind === "sale");
   const list = kind === "purchase" ? purchases : sales;
+  const dispatching = useDispatching(kind === "sale");
 
   // every order the same way: its number, status, who it's with (their phone and town), when and how many products
   const orders = (
@@ -225,8 +229,12 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                     </span>
                   )}
                 </span>
+                {/* who is dispatching it now, as far below as who it's with is below the date */}
+                {o.status === "pending" && (
+                  <DispatchingLine names={dispatching.namesOf(o.id)} short className="mb-2" />
+                )}
                 {/* how many products; at the right end, while pending, Record arrival (purchase) or dispatch (sale), then the arrow */}
-                <span className="flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
+                <span className="mt-auto flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
                   {/* how many products still have something to go out (a sale order) or to come (a purchase order),
                       only while it's pending (none once completed or cancelled) */}
                   {o.status === "pending" ? (

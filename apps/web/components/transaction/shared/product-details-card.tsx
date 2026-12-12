@@ -83,7 +83,6 @@ export function ProductDetailsCard({
   group,
   pack,
   onClose,
-  backLabel,
   onRemove,
   removeLabel,
   above,
@@ -101,8 +100,6 @@ export function ProductDetailsCard({
   group: ProductGroup;
   pack: Pack;
   onClose: () => void;
-  // given: the card came from another popup (a brand of an any-brand item): ‹ with this on top in place of ✕
-  backLabel?: string;
   // given: the bin shows (takes the line out)
   onRemove?: () => void;
   removeLabel?: string;
@@ -175,12 +172,6 @@ export function ProductDetailsCard({
           aria-label={name}
           className="on-ivory flex w-[min(360px,100%)] min-w-0 animate-zoom-in flex-col gap-2 rounded-control bg-ivory p-4 text-chestnut shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
         >
-          {backLabel && (
-            <button type="button" onClick={onClose} className="-mt-1 flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold">
-              <ChevronLeft className="size-5 shrink-0" aria-hidden />
-              {backLabel}
-            </button>
-          )}
           {/* pack chip on top; on the right, for one that can come out a bin, then ✕ */}
           <div className="flex justify-between">
             <span className={PACK_TAG}>
@@ -201,11 +192,9 @@ export function ProductDetailsCard({
                   <Trash2 className="size-5" aria-hidden />
                 </button>
               )}
-              {!backLabel && (
-                <button type="button" onClick={onClose} aria-label={t("close")} className={`${ICON_BUTTON} p-2`}>
-                  <X className="size-5" aria-hidden />
-                </button>
-              )}
+              <button type="button" onClick={onClose} aria-label={t("close")} className={`${ICON_BUTTON} p-2`}>
+                <X className="size-5" aria-hidden />
+              </button>
             </span>
           </div>
 

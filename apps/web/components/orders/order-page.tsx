@@ -29,9 +29,11 @@ import { GlowDot, PENDING_TONE } from "~/components/ui/glow-dot";
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { Reveal } from "~/components/ui/reveal";
 import { cn } from "~/lib/utils";
+import { useDispatching } from "~/providers/dispatching";
 import { useCancelOrder, useOrderProducts } from "~/providers/orders";
 
 import { type Pack, type ProductGroup, productTitle } from "../product/products/product-tile";
+import { DispatchingLine } from "./dispatching-line";
 import { OrderItemCard } from "./order-item-card";
 import { type OrderKind, useOrderDoc } from "../transaction/order/doc-data";
 import { useLocalLetters } from "~/lib/use-local-letters";
@@ -82,6 +84,7 @@ export function OrderPage({
   const tl = useTranslations("orders.list");
   const locale = useLocale();
   const read = useOrderDoc(kind, id);
+  const dispatching = useDispatching(kind === "sale");
   // the items' filters, as the Products page's: a category, then one of its sub-categories
   const tp = useTranslations("products.items");
   const [categoryPick, setCategoryPick] = useState<string | null>(null);
@@ -342,6 +345,10 @@ export function OrderPage({
                 </span>
               )}
             </span>
+            {/* who is dispatching it now, as far below as who it's with is below the date */}
+            {o.status === "pending" && (
+              <DispatchingLine names={dispatching.namesOf(id)} className="mt-3" />
+            )}
           </div>
 
           <span className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap mt-3">

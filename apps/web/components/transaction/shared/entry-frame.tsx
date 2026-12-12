@@ -167,7 +167,8 @@ export function StepCard({
 }
 
 // Next: on to the card after this one (data-recheck: a tap brings back the problems' words that had gone)
-export function NextButton({ onClick }: { onClick: () => void }) {
+// (`busy`: something is being read before it goes on)
+export function NextButton({ onClick, busy = false }: { onClick: () => void; busy?: boolean }) {
   const tr = useTranslations("transactions.receipt");
   return (
     <button
@@ -176,7 +177,7 @@ export function NextButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-chestnut font-heading text-lg font-bold text-ivory transition-colors hover:bg-chestnut/90"
     >
-      {tr("next")} <ArrowRight className="size-5" aria-hidden />
+      {tr("next")} {busy ? <Spinner /> : <ArrowRight className="size-5" aria-hidden />}
     </button>
   );
 }

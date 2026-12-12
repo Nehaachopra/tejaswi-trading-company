@@ -37,7 +37,7 @@ export function StageSection({ name, children }: { name: string; children: React
   return (
     <section aria-label={name} className="flex flex-col gap-3">
       <div className="sticky top-[calc(3.875rem+var(--list-bar-h,6rem))] z-[5] -mx-1 bg-ivory px-1 lg:top-[calc(var(--list-bar-h,6rem)-0.125rem)]">
-        <h3 className="truncate border-b border-chestnut/25 py-2 font-heading text-lg font-bold">
+        <h3 className="truncate py-2 font-heading text-lg font-bold">
           {name}
         </h3>
       </div>
@@ -49,10 +49,10 @@ export function StageSection({ name, children }: { name: string; children: React
 // on to the cart, and what's still missing once it was tapped: always in view on a phone, above the bottom bar (and its
 // raised +)
 export function StageFoot() {
-  const { cartRows, itemsTotal, next, tried, complete, missingOf } = useSaleEntry();
+  const { cartRows, itemsTotal, next, checking, tried, complete, missingOf } = useSaleEntry();
   return (
     <div className="max-lg:sticky max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:-mx-1 max-lg:bg-ivory max-lg:px-1 max-lg:pb-6">
-      <ToCartButton count={cartRows.length} itemsTotal={itemsTotal} onNext={() => void next()} />
+      <ToCartButton count={cartRows.length} itemsTotal={itemsTotal} onNext={() => void next()} busy={checking} />
       {tried && !complete.products && <FieldMessage>{missingOf("products")}</FieldMessage>}
     </div>
   );

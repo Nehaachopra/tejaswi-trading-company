@@ -38,12 +38,12 @@ export function CartStage() {
 // the cart stage's end: the total and Next, and what's still missing once it was tapped. Always in view while the cart
 // and the amounts scroll: at the screen's bottom, on a phone above the bottom bar (and its raised +)
 export function CartFoot() {
-  const { t, total, next, tried, complete, missingOf } = useSaleEntry();
+  const { t, total, next, checking, tried, complete, missingOf } = useSaleEntry();
   return (
     <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-2 rounded-b-2xl border-t border-chestnut/30 bg-ivory px-4 pb-4 pt-2.5 max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:pb-6 sm:-mx-5 sm:-mb-5 sm:px-5">
       {/* (under the amounts, on the right half) */}
       <CartTotal label={t("edit.total")} total={total} className="sm:ml-auto sm:w-[calc(50%-1.5rem)]" />
-      <NextButton onClick={() => void next()} />
+      <NextButton onClick={() => void next()} busy={checking} />
       {tried && !complete.amount && <FieldMessage className="mt-0">{missingOf("amount")}</FieldMessage>}
     </div>
   );

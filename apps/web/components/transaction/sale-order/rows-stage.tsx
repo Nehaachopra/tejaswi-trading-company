@@ -5,6 +5,7 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
+import { ItemName } from "../shared/item-change";
 import { FoldedRow } from "./folded-row";
 import { ItemCard } from "./item-card";
 import { useSaleOrder } from "./state";
@@ -200,24 +201,5 @@ export function RowsStage() {
         {add}
       </div>
     </>
-  );
-}
-
-// a row as the popups name it: the category (small), then the sub-category and pack size side by side (and the brand, on
-// an older order's row that named one)
-export function ItemName({
-  names,
-}: {
-  names: { category: string; sub: string; brand: string; pack: string };
-}) {
-  return (
-    <span className="flex min-w-0 flex-col gap-1">
-      <span className="truncate text-xs opacity-70">{names.category}</span>
-      <span className="flex min-w-0 flex-wrap gap-x-3 font-semibold">
-        <span className="min-w-0 truncate">{names.sub}</span>
-        {names.brand && <span className="min-w-0 truncate">{names.brand}</span>}
-        <span className="tabular shrink-0">{names.pack}</span>
-      </span>
-    </span>
   );
 }

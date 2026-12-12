@@ -2519,56 +2519,51 @@
       "notOnOrder": "Product not found in this order.",
       "anyBrand": {
         "name": "Any brand",
-        "back": "Back",
-        "left": "Left",
         "addOne": "Please add a brand."
       },
       "changed": {
         "remove": "Remove",
-        "back": "Go back",
-        "change": "Change",
-        "continue": "Continue",
         "difference": "Difference",
         "order": {
-          "title": "Order changed",
-          "left": "Left on the order",
-          "body": "Only these many are left on this order now. Please change the quantity or remove the product.",
-          "none": "None is left on this order now. Please remove the product.",
-          "dropped": "This product is no longer on this order. Please remove it."
-        },
-        "gone": {
-          "body": "This order was changed while you were making this sale.",
-          "added": "Added to the order",
-          "raised": "Ordered quantity increased from {was} to {now}",
-          "see": "See items",
-          "removed": "Removed from the order",
-          "sent": "All dispatched"
+          "moreAsk": "Do you want to add more items?",
+          "cartMore": "Cart has more items than what is ordered",
+          "removed": "An item has been removed in order",
+          "sent": "An item has already been dispatched",
+          "ordered": "Order quantity",
+          "added": "Some items are added to the order",
+          "sentSome": "Some items have already been dispatched",
+          "gone": "Dispatched quantity"
         },
         "closed": {
-          "title": "Order {status, select, cancelled {cancelled} other {completed}}",
-          "body": "This order has been {status, select, cancelled {cancelled} other {completed}} meanwhile, so nothing more can be dispatched on it.",
-          "see": "See order"
+          "title": "Sale failed",
+          "body": "Order has been {status, select, cancelled {cancelled} other {completed}}.",
+          "see": "View order"
         },
         "stock": {
-          "title": "Stock changed",
-          "inCart": "In the cart",
-          "from": "From {godown}",
-          "body": "Only these many are available now. Please change the quantity or remove the product.",
-          "none": "None is available now. Please remove the product.",
-          "godown": "{godown} no longer has enough. Please change the godowns or remove the product."
+          "cartMore": "Cart has more items than what is in stock",
+          "none": "An item is out of stock",
+          "godown": "{kind, select, office {Office} other {Godown}} {godown} has fewer items than needed",
+          "available": "Available quantity",
+          "needed": "Needed quantity"
         },
         "price": {
           "title": "Price changed",
-          "body": "The selling price changed from {was} to {now} while making this sale.",
-          "ask": "Do you want to continue with {yours} or change?"
+          "ask": "Do you want to update the price?",
+          "updated": "Price has been updated"
         },
         "inactive": {
           "title": "Product inactive",
-          "body": "This product has been made inactive. So, it cannot be sold. Please remove the product from cart."
-        }
+          "body": "Please remove the product from cart."
+        },
+        "ok": "OK",
+        "cartQuantity": "Cart quantity",
+        "reduceAsk": "Do you want to reduce quantity in cart?",
+        "removeAsk": "Do you want to remove the item in cart?",
+        "excess": "Please remove the excess from cart.",
+        "excessOut": "Excess has been removed from cart",
+        "over": "Excess in cart"
       },
       "editOrder": "Edit order",
-      "pastOrder": "Only {n} left on this order.",
       "allOrderedInCart": "Every ordered product is in the cart.",
       "noStock": "No stock",
       "noMatch": "No products here.",
@@ -3587,7 +3582,9 @@
       "saleOrders": "Sale orders",
       "purchaseOrders": "Purchase orders",
       "countLabel": "{count, plural, one {Order} other {Orders}}",
-      "search": "Search orders"
+      "search": "Search orders",
+      "dispatching": "Dispatching",
+      "moreNames": "+ {n} more"
     },
     "page": {
       "short": "Short",

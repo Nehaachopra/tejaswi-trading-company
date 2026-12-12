@@ -23,15 +23,12 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 // order, Ordered with ⌄ for what's left of it), the godowns the packs leave from, and Add to cart (or Save; the bin takes it
 // out). The New prices start from the saved ones. Below cost, Add asks first
 export function ProductDetailsCard() {
-  const { cardFor, packOf, productOf, choosing, setChoosing, order, itemLeft } = useSaleEntry();
+  const { cardFor, packOf, productOf, choosing, setChoosing } = useSaleEntry();
   // an order's item of any brand: its own popup, and in its place the card of the brand being added or changed there
   if (choosing) {
     const brand = choosing.brandFor ? packOf(choosing.brandFor) : null;
     if (!brand) return <AnyBrandCard key={choosing.lineId} />;
     const id = brand.pack.productId;
-    const others = choosing.lines.filter((l) => l.productId !== id);
-    const taken = others.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
-    const item = order?.lines.find((l) => l.id === choosing.lineId);
     const change = (next: (c: Choosing) => Choosing) => setChoosing((c) => c && next(c));
     return (
       <CardBody
@@ -39,8 +36,6 @@ export function ProductDetailsCard() {
         group={brand.group}
         pack={brand.pack}
         brand={{
-          needed: item ? itemLeft(item) : 0,
-          taken,
           saved: choosing.lines.find((l) => l.productId === id),
           put: (line) =>
             change((c) => ({
@@ -71,9 +66,6 @@ export function ProductDetailsCard() {
 // `brand`: a brand of an any-brand item, added to that item's popup and not the cart: how many the order still needs, what was
 // chosen of it, and the way back there
 type BrandPick = {
-  // how many the order still needs of any brand, and how many the other brands chosen send
-  needed: number;
-  taken: number;
   saved: CartLine | undefined;
   put: (line: CartLine) => void;
   remove: () => void;
@@ -92,7 +84,7 @@ function CardBody({
   brand?: BrandPick;
   fromCart?: boolean;
 }) {
-  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf, countCap, isEarly, markEarly, askFor, setAskFor, anyPart, ownPart, freeForAny, orderRoom } =
+  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf, countCap, isEarly, markEarly, askFor, setAskFor, emptyFor, setEmptyFor, anyPart, ownPart, freeForAny } =
     useSaleEntry();
   // a count's sale: this is the counted item, never more than the shortage left, all from the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
@@ -125,7 +117,7 @@ function CardBody({
   });
   const [draft, setDraft] = useState<CartLine>(
     () =>
-      (saved && withinHeld(saved)) ?? {
+      (saved && (emptyFor === pack.productId ? { ...saved, quantity: "", godowns: {}, any: undefined } : withinHeld(saved))) ?? {
         productId: pack.productId,
         newPrice:
           inCart?.newPrice || orderPrice(pack) || (pack.priceAfterGst != null ? asField(pack.priceAfterGst) : ""),
@@ -149,11 +141,8 @@ function CardBody({
   }));
   const early = (godownId: string) => isEarly(pack.productId, godownId);
   const unlocked = spots.reduce((a, g) => a + (g.counting && !early(g.godownId) ? 0 : g.held), 0);
-  const inStock = counted ? Math.min(free, counted.quantity) : Math.min(free, unlocked);
-  // what can go: the stock, and for an order's item never more than the order still waits for (a brand of an any-brand item:
-  // less what the other brands send)
-  const onOrderLeft = Math.max(0, brand ? brand.needed - brand.taken : orderRoom(pack.productId));
-  const available = Math.min(inStock, onOrderLeft);
+  // (more than the order waits for may go: asked at Cart, Next and Save)
+  const available = counted ? Math.min(free, counted.quantity) : Math.min(free, unlocked);
   // a godown with packs placed in it starts being counted: the quantity and every godown's share are reset, and this
   // says why under Quantity till a new quantity is typed or that godown's count ends (after No to the question below)
   const [resetFor, setResetFor] = useState<{ godownId: string; text: string } | null>(null);
@@ -178,7 +167,7 @@ function CardBody({
       : quantity < 1
         ? t("hintQuantity")
         : quantity > available
-          ? t(onOrderLeft < inStock ? "pastOrder" : "onlyAvailable", { n: available.toLocaleString("en-IN") })
+          ? t("onlyAvailable", { n: available.toLocaleString("en-IN") })
         : bad.godowns
           ? t("hintGodowns")
           : null;
@@ -190,6 +179,9 @@ function CardBody({
   useEffect(() => {
     if (askFor === pack.productId) setAskFor(null);
   }, [askFor, pack.productId, setAskFor]);
+  useEffect(() => {
+    if (emptyFor === pack.productId) setEmptyFor(null);
+  }, [emptyFor, pack.productId, setEmptyFor]);
 
   function done(sellBelow = false) {
     if (lockedHere) {
@@ -216,7 +208,7 @@ function CardBody({
     close();
   }
 
-  // from an order: whether how many are left shows under Ordered
+  // from an order: whether how many were ordered shows under Left to dispatch
   const [leftOpen, setLeftOpen] = useState(false);
   // how many this sale sends: − and + around the number
   const quantityBox = (
@@ -241,7 +233,6 @@ function CardBody({
       group={group}
       pack={pack}
       onClose={close}
-      backLabel={brand ? t("anyBrand.back") : undefined}
       onRemove={saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined}
       removeLabel={t(brand ? "remove" : "removeFromCart")}
       headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
@@ -268,7 +259,7 @@ function CardBody({
           ),
         },
         // from an order: Ordered, how many it ordered beside the box (it starts at what's still to go); once some
-        // have gone out, its ⌄ shows how many it still waits for
+        // have gone out, Left to dispatch, its ⌄ showing how many were ordered
         ...(ordered
           ? [
               {
@@ -276,17 +267,17 @@ function CardBody({
                 label:
                   ordered.delivered > 0 ? (
                     <button type="button" onClick={() => setLeftOpen((o) => !o)} aria-expanded={leftOpen} className="flex items-center gap-1 text-left">
-                      {t("ordered")}
+                      {t("leftToPlace")}
                       <ChevronDown className={cn("size-4 shrink-0 transition-transform", leftOpen && "rotate-180")} aria-hidden />
                     </button>
                   ) : (
                     t("ordered")
                   ),
-                current: ordered.quantity.toLocaleString("en-IN"),
+                current: orderedLeft.toLocaleString("en-IN"),
                 input: quantityBox,
               },
               ...(ordered.delivered > 0 && leftOpen
-                ? [{ key: "left", label: t("leftToPlace"), current: orderedLeft.toLocaleString("en-IN"), input: <span /> }]
+                ? [{ key: "all", label: t("ordered"), current: ordered.quantity.toLocaleString("en-IN"), input: <span /> }]
                 : []),
             ]
           : // what's free to sell, and how many

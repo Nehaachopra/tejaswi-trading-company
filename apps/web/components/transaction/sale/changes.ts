@@ -16,7 +16,14 @@ export type SaleChange = {
   now: number;
   // the item's own quantity (a godown: the part placed there), or its price with GST
   yours: number;
+  // (its name, and whether it's an office)
   godown?: string;
+  office?: boolean;
+  godownId?: string;
+  // on an order: how many of it someone else dispatched meanwhile (0: none)
+  sent?: number;
+  // `order`: how many were ordered in all, gone out or not
+  ordered?: number;
   // `order`: the any-brand item it goes on, and the products the cart sends for it
   lineId?: string | null;
   members?: string[];
@@ -37,7 +44,7 @@ export function changesOf({
   now,
   free,
   held,
-  godownName,
+  godownOf,
   wasFree,
   wasPrice,
   askPrice,
@@ -48,7 +55,7 @@ export function changesOf({
   // how many of one this sale can take now, and what a godown holds of it now
   free: (pack: Pack) => number;
   held: (productId: string, godownId: string) => number;
-  godownName: (godownId: string) => string;
+  godownOf: (godownId: string) => { godown: string; office: boolean };
   // as the sale last read them
   wasFree: (productId: string) => number;
   wasPrice: (productId: string) => number | null;
@@ -66,7 +73,7 @@ export function changesOf({
     const short = Object.entries(l.godowns).find(([id, v]) => (Number(v) || 0) > held(productId, id));
     if (short) {
       const [id, v] = short;
-      return [{ productId, kind: "godown", was: 0, now: held(productId, id), yours: Number(v), godown: godownName(id) }];
+      return [{ productId, kind: "godown", was: 0, now: held(productId, id), yours: Number(v), godownId: id, ...godownOf(id) }];
     }
     const was = wasPrice(productId);
     const price = pack.priceAfterGst;
@@ -127,4 +134,10 @@ export function pastOrder<L extends OrderLine>(
 export function leftOn<L extends OrderLine>(past: Past, order: L[], sameSize: (line: L, productId: string) => boolean) {
   const own = past.members.length === 1 ? waits(order.find((l) => l.productId === past.productId)) : 0;
   return own + waits(order.find((l) => l.productId === null && sameSize(l, past.productId)));
+}
+
+// how many of such an item were ordered in all, those already sent counted
+export function orderedOn<L extends OrderLine>(past: Past, order: L[], sameSize: (line: L, productId: string) => boolean) {
+  const own = past.members.length === 1 ? (order.find((l) => l.productId === past.productId)?.quantity ?? 0) : 0;
+  return own + (order.find((l) => l.productId === null && sameSize(l, past.productId))?.quantity ?? 0);
 }

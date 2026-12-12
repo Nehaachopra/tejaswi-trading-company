@@ -1,86 +1,36 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { toast } from "~/components/ui/toast";
 import { packLabel, rupees, titleCase } from "~/lib/format";
+import { cn } from "~/lib/utils";
 
+import { productTitle } from "../../product/products/product-tile";
+import { ItemName, Packs, WhatChanged } from "../shared/item-change";
 import { PACK_TAG, ProductHead } from "../shared/product-details-card";
 import { useSaleEntry } from "./state";
 
-// an item of the cart that changed meanwhile, over whichever stage asked (Cart, the cart's Next or Save): the item as the
-// product details card shows it, what changed, then the answers. Stock: Remove, or Change (its card opens); none
-// free, or made inactive: only Remove. Price: Change, or Continue with the item's own.
-// A dispatch: past what the order still waits for, as stock; not on the order any more: only Remove. One with only Remove
-// can be closed; the others only by an answer
+// an item of the cart that changed meanwhile, over whichever stage asked (Cart, the cart's Next or Save). Its price: the
+// item as the product details card shows it, its price and the new one, and whether to update it (Yes), or keep the
+// item's own (No). Anything else is its own popup
 export function ChangeAsk() {
-  const { t, askingChange, answerChange, kept } = useSaleEntry();
+  const { t, askingChange, answerChange } = useSaleEntry();
   if (!askingChange) return null;
-  const { kind, was, now, yours, godown, product, productId, item } = askingChange;
-  const n = (v: number) => v.toLocaleString("en-IN");
-  const row = (label: string, value: React.ReactNode) => (
-    <span className="tabular flex items-baseline justify-between gap-4">
-      <span>{label}</span>
-      {value}
-    </span>
-  );
-  // a figure that changed: the old one struck through, the new one beside it
-  const moved = (
-    <span className="flex items-baseline gap-2">
-      {was !== now && kind !== "godown" && <s className="opacity-60">{n(was)}</s>}
-      <b>{n(now)}</b>
-    </span>
-  );
-  const noneLeft = (kind === "stock" || kind === "order") && now === 0;
-
-  // the answers: the left one (none when it can only come out), then the main one
-  const [left, main] =
-    kind === "price"
-      ? (["change", "continue"] as const)
-      : kept(productId)
-        ? (["back", "change"] as const)
-        : kind === "inactive" || kind === "dropped" || noneLeft
-          ? ([null, "remove"] as const)
-          : (["remove", "change"] as const);
-
-  // what happened, and what to do
-  const words =
-    kind === "price"
-      ? t("changed.price.ask", { yours: rupees(yours) })
-      : kind === "inactive"
-        ? t("changed.inactive.body")
-        : kind === "dropped"
-          ? t("changed.order.dropped")
-          : kind === "order"
-            ? t(noneLeft ? "changed.order.none" : "changed.order.body")
-            : kind === "godown"
-              ? t("changed.stock.godown", { godown: godown ?? "" })
-              : t(noneLeft ? "changed.stock.none" : "changed.stock.body");
-
+  const { kind, now, yours, product } = askingChange;
+  if (kind === "inactive") return <InactiveAsk />;
+  if (kind !== "price") return <TooManyAsk />;
   return (
     <ConfirmDialog
       open
-      // (one that can only come out: closed by its ✕ or a tap outside too, asked again next time)
-      mustAnswer={left !== null}
-      closeLabel={left === null ? t("close") : undefined}
+      mustAnswer
       tone="plain"
       sideBySide
-      title={t(`changed.${kind === "godown" ? "stock" : kind === "dropped" ? "order" : kind}.title`)}
+      title={t("changed.price.title")}
       body={
         <div className="mt-2 flex flex-col gap-3 text-chestnut">
-          {/* (an any-brand item of several brands: the item, with no photo) */}
-          {item && (
-            <>
-              <span className={PACK_TAG}>{packLabel(item.packSize, item.packSizeCode, item.packCount)}</span>
-              <div className="min-w-0">
-                <p className="font-heading text-base font-bold leading-6">{t("anyBrand.name")}</p>
-                <p className="truncate text-xs opacity-70">
-                  {titleCase(item.category)} | {titleCase(item.subCategory)}
-                </p>
-              </div>
-            </>
-          )}
-          {!item && product && (
+          {product && (
             <>
               <span className={PACK_TAG}>
                 {packLabel(product.pack.packSize, product.pack.packSizeCode, product.pack.packCount)}
@@ -88,94 +38,197 @@ export function ChangeAsk() {
               <ProductHead top group={product.group} pack={product.pack} />
             </>
           )}
-          {(kind === "stock" || kind === "godown" || kind === "order") && (
-            <div className="flex flex-col gap-1">
-              {row(
-                kind === "godown" ? t("changed.stock.from", { godown: godown ?? "" }) : t("changed.stock.inCart"),
-                <b>{n(yours)}</b>,
-              )}
-              {row(t(kind === "order" ? "changed.order.left" : "available"), moved)}
-              <div className="mt-0.5 border-t border-chestnut/15 pt-1.5">
-                {row(t("changed.difference"), <b>{n(yours - now)}</b>)}
-              </div>
-            </div>
-          )}
-          {kind === "price" && <p>{t("changed.price.body", { was: rupees(was), now: rupees(now) })}</p>}
-          <p className="font-semibold">{words}</p>
+          <span className="tabular flex items-baseline justify-between gap-4">
+            <span>{t("priceGst")}</span>
+            <span className="flex items-baseline gap-2">
+              <s className="opacity-60">{rupees(yours)}</s>
+              <b>{rupees(now)}</b>
+            </span>
+          </span>
+          <p className="font-semibold">{t("changed.price.ask")}</p>
         </div>
       }
-      confirmLabel={t(`changed.${main}`)}
-      cancelLabel={left && t(`changed.${left}`)}
+      confirmLabel={t("yes")}
+      cancelLabel={t("no")}
       busy={false}
-      onConfirm={() => answerChange(main)}
-      onCancel={() => answerChange(left ?? "back")}
+      onConfirm={() => {
+        answerChange("update");
+        toast.success(t("changed.price.updated"));
+      }}
+      onCancel={() => answerChange("continue")}
     />
   );
 }
 
-// the order a dispatch is on was completed or cancelled while it was filled in: nothing more can go on it
-export function OrderClosedAsk() {
-  const { t, order, askClosed, closeAskClosed } = useSaleEntry();
-  const router = useRouter();
-  if (!askClosed || !order) return null;
+// a product of the cart as the popups name it
+type Product = NonNullable<NonNullable<ReturnType<typeof useSaleEntry>["askingChange"]>["product"]>;
+const productNames = ({ group, pack }: Product) => ({
+  category: titleCase(group.categoryName),
+  sub: titleCase(group.subCategoryName),
+  brand: productTitle(group),
+  pack: packLabel(pack.packSize, pack.packSizeCode, pack.packCount),
+});
+
+// an item made inactive meanwhile: it can only come out
+function InactiveAsk() {
+  const { t, askingChange, answerChange } = useSaleEntry();
+  if (!askingChange) return null;
+  const { product } = askingChange;
+  return (
+    <ConfirmDialog
+      open
+      mustAnswer
+      tone="plain"
+      title={t("changed.inactive.title")}
+      body={
+        <div className="mt-2 flex flex-col gap-4">
+          {product && <ItemName names={productNames(product)} />}
+          <p className="font-semibold">{t("changed.inactive.body")}</p>
+        </div>
+      }
+      confirmLabel={t("changed.remove")}
+      cancelLabel={null}
+      busy={false}
+      onConfirm={() => answerChange("remove")}
+      onCancel={() => {}}
+    />
+  );
+}
+
+// the cart has more of an item than there is. The item, how many each has and the difference; then, than its order waits
+// for (or it's off the order, or all sent by someone else): whether to reduce it (its card opens, the quantity to be
+// typed again) or take it out, and No sells it all the same. Than is in stock, or than a godown it's placed in holds:
+// only Remove, which takes the excess out. A count's item can't come out: with none of it, it's only told
+function TooManyAsk() {
+  const { t, askingChange, answerChange, kept } = useSaleEntry();
+  if (!askingChange) return null;
+  const { kind, was, now, yours, godown, office, sent, ordered = 0, product, productId, item } = askingChange;
+  const place = { godown: godown ?? "", kind: office ? "office" : "godown" };
+  const onOrder = kind === "order" || kind === "dropped";
+  // an order's item some of which has gone out: "more than ordered" only when the cart is past all that was ordered
+  const partGone = kind === "order" && ordered > now;
+  // said as dispatched by someone else, with how many they did (asked again later: all that has gone out on the order)
+  const dispatched =
+    (kind === "stock" && !!sent) ||
+    (kind === "order" && (!!sent || (partGone && yours <= ordered) || now === 0));
+  const gone = sent || ordered - now;
+  const title =
+    kind === "dropped"
+      ? t("changed.order.removed")
+      : kind === "godown"
+        ? t("changed.stock.godown", place)
+        : dispatched
+          ? t(now > 0 ? "changed.order.sentSome" : "changed.order.sent")
+          : kind === "order"
+            ? t("changed.order.cartMore")
+            : t(now > 0 ? "changed.stock.cartMore" : "changed.stock.none");
+  const names = item ? nameOf(item) : product && productNames(product);
+  // a count's item, with none to sell
+  const stuck = !onOrder && now === 0 && kept(productId);
+  const rows = [
+    {
+      label: kind === "godown" ? t("changed.stock.needed") : t("changed.cartQuantity"),
+      was: null,
+      now: yours,
+    },
+    kind === "godown"
+      ? { label: t("changed.stock.available"), was: null, now }
+      : dispatched
+        ? { label: t("changed.order.gone"), was: null, now: gone }
+        : { label: t(kind === "stock" ? "changed.stock.available" : partGone ? "leftToPlace" : "changed.order.ordered"), was, now },
+    { label: t(dispatched ? "changed.over" : "changed.difference"), was: null, now: yours - now },
+  ];
   return (
     <ConfirmDialog
       open
       mustAnswer
       tone="plain"
       sideBySide
-      title={t("changed.closed.title", { status: askClosed })}
-      body={t("changed.closed.body", { status: askClosed })}
-      confirmLabel={t("changed.closed.see")}
-      cancelLabel={t("changed.back")}
+      title={title}
+      body={
+        <div className="mt-2 flex flex-col gap-4">
+          {names && <ItemName names={names} />}
+          <div className="flex flex-col gap-1">
+            {rows.map((r, i) => (
+              <span
+                key={r.label}
+                className={cn("flex items-baseline justify-between gap-4", i === 2 && "mt-0.5 border-t border-chestnut/15 pt-1.5")}
+              >
+                <span>{r.label}</span>
+                <Packs was={r.was} now={r.now} />
+              </span>
+            ))}
+          </div>
+          {!stuck && (
+            <p className="font-semibold">
+              {t(!onOrder ? "changed.excess" : now > 0 ? "changed.reduceAsk" : "changed.removeAsk")}
+            </p>
+          )}
+        </div>
+      }
+      confirmLabel={t(onOrder ? "yes" : stuck ? "changed.ok" : "changed.remove")}
+      cancelLabel={onOrder ? t("no") : null}
       busy={false}
-      onConfirm={() => router.push(`/order/sale/${order.id}`)}
-      onCancel={closeAskClosed}
+      onConfirm={() => {
+        if (onOrder) answerChange(now > 0 ? "change" : "remove");
+        else if (stuck) answerChange("back");
+        else if (answerChange("excess")) toast.success(t("changed.excessOut"));
+      }}
+      onCancel={() => answerChange("continue")}
     />
   );
 }
 
-// what changed on a dispatch's order, as it was read again: each item added, ordered in a larger quantity, taken off, or all
-// sent by someone else. Continue goes on to where Cart or Next was going. With something more to send, See items goes to
-// the order's items first; otherwise ✕ stays
+// an order's item as the popups name it
+const nameOf = (l: {
+  category: string;
+  subCategory: string;
+  productId: string | null;
+  title: string;
+  packSize: number;
+  packSizeCode: "KGS" | "LTR" | "BOX" | "PCS";
+  packCount: number;
+}) => ({
+  category: titleCase(l.category),
+  sub: titleCase(l.subCategory),
+  brand: l.productId ? titleCase(l.title) : "",
+  pack: packLabel(l.packSize, l.packSizeCode, l.packCount),
+});
+
+// what the customer wants more of on a dispatch's order, as it was read again: each item added, or ordered in a larger
+// quantity, with who did it, and whether to add it (Yes goes to the order's items, No on to where Cart or Next was going)
 export function OrderMoves() {
-  const { t, moves, canSeeItems, closeMoves } = useSaleEntry();
+  const { t, moves, closeMoves } = useSaleEntry();
+  const to = useTranslations("orders");
   return (
     <ConfirmDialog
       open={moves.length > 0}
-      mustAnswer={canSeeItems}
+      mustAnswer
       tone="plain"
       sideBySide
-      title={t("changed.order.title")}
-      closeLabel={canSeeItems ? undefined : t("close")}
+      title={t("changed.order.added")}
       body={
-        <div className="mt-2 flex flex-col gap-3 text-chestnut">
-          <p>{t("changed.gone.body")}</p>
-          <ul className="flex flex-col">
-            {moves.map(({ item, why, was, now }) => (
-              <li key={item.id} className="flex flex-col gap-1 border-t border-chestnut/15 py-2.5">
-                <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
-                    {item.productId ? titleCase(item.title) : t("anyBrand.name")}
-                  </span>
-                  <span className={PACK_TAG}>{packLabel(item.packSize, item.packSizeCode, item.packCount)}</span>
-                </span>
-                <span className="text-xs opacity-70">
-                  {titleCase(item.category)} | {titleCase(item.subCategory)}
-                </span>
-                <span className="text-xs font-semibold">
-                  {t(`changed.gone.${why}`, { was: was.toLocaleString("en-IN"), now: now.toLocaleString("en-IN") })}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <div className="mt-2 flex flex-col gap-4">
+          {moves.map(({ item, why, was, now, who }) => (
+            <div key={item.id} className="flex flex-col gap-2.5 border-t border-chestnut/15 pt-4 first:border-t-0 first:pt-0">
+              <ItemName names={nameOf(item)} />
+              <div className="rounded-control border border-chestnut/25 px-3.5 py-3">
+                <WhatChanged
+                  who={who ?? to("parallel.someone")}
+                  was={why === "added" ? null : was}
+                  now={now}
+                />
+              </div>
+            </div>
+          ))}
+          <p className="font-semibold">{t("changed.order.moreAsk")}</p>
         </div>
       }
-      confirmLabel={t("changed.continue")}
-      cancelLabel={canSeeItems ? t("changed.gone.see") : null}
+      confirmLabel={t("yes")}
+      cancelLabel={t("no")}
       busy={false}
-      onConfirm={() => closeMoves("on")}
-      onCancel={() => closeMoves(canSeeItems ? "items" : "stay")}
+      onConfirm={() => closeMoves("items")}
+      onCancel={() => closeMoves("on")}
     />
   );
 }

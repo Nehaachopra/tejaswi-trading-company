@@ -10,7 +10,6 @@ import { packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { ProductImage, productTitle } from "../../product/products/product-tile";
-import { TILE_GRID } from "../shared/cart-button";
 import { SackMeter } from "../shared/pack-parts";
 import { PACK_TAG } from "../shared/product-details-card";
 import { Tile } from "../shared/products-stage";
@@ -22,7 +21,7 @@ const columns = "grid grid-cols-[minmax(0,1fr)_4rem_5rem] items-center gap-2";
 // an order's item of any brand: the pack size and its category | sub-category, the bar with how many the order still
 // needs, the brands added (each with a pen and a bin), and the other brands' cards as any sale's. How many go is what the
 // brands added come to. A brand's Add opens its own card in this one's place. Add to cart puts every brand added in the
-// cart, fewer than the order needs or all of it, never more. The ✕ leaves without changing the cart (a tap outside
+// cart, fewer than the order needs, all of it, or more (asked about at Cart). The ✕ leaves without changing the cart (a tap outside
 // or Escape too, while no brand's been added)
 export function AnyBrandCard() {
   const {
@@ -76,9 +75,7 @@ export function AnyBrandCard() {
     ? null
     : quantity < 1
       ? t("anyBrand.addOne")
-      : left < 0
-        ? t("pastOrder", { n: orderedLeft.toLocaleString("en-IN") })
-        : null;
+      : null;
 
   const openBrand = (productId: string) => setChoosing({ ...choosing, brandFor: productId });
   const takeOut = (productId: string) =>
@@ -86,7 +83,7 @@ export function AnyBrandCard() {
   const lineId = line.id;
   const chosenLines = choosing.lines;
   function done() {
-    if (quantity < 1 || left < 0) return setTried(true);
+    if (quantity < 1) return setTried(true);
     putChoices(lineId, chosenLines);
     close();
   }
@@ -101,7 +98,7 @@ export function AnyBrandCard() {
           role="dialog"
           aria-modal="true"
           aria-label={`${t("anyBrand.name")}: ${under} ${size}`}
-          className="on-ivory flex w-[min(600px,100%)] min-w-0 animate-zoom-in flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
+          className="on-ivory flex w-[min(360px,100%)] min-w-0 animate-zoom-in flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
         >
           {/* the pack size; on the right, for one in the cart a bin (all its brands), then ✕; under them the category |
               sub-category */}
@@ -135,7 +132,7 @@ export function AnyBrandCard() {
           <p className="text-sm font-semibold">{under}</p>
 
           <SackMeter
-            label={t("anyBrand.left")}
+            label={t("leftToPlace")}
             left={left}
             share={orderedLeft > 0 ? (quantity / orderedLeft) * 100 : 0}
             // (more than the order needs, fewer being left since: the bar is all that's added, the sack where the order ends)
@@ -207,7 +204,7 @@ export function AnyBrandCard() {
 
           {/* the other brands, while the order still needs some */}
           {left > 0 && others.length > 0 && (
-            <ul className={TILE_GRID}>
+            <ul className="grid grid-cols-2 gap-2">
               {[...others.filter(hasStock), ...others.filter((g) => !hasStock(g))].map((g) => (
                 <Tile
                   key={g.packs[0]!.productId}

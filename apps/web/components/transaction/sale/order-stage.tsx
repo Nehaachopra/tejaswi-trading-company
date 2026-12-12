@@ -10,14 +10,14 @@ import type { Pack } from "../../product/products/product-tile";
 import { TILE_GRID } from "../shared/cart-button";
 import { PlainTile } from "../shared/plain-tile";
 import { Tile } from "../shared/products-stage";
-import { matches, sizeText, StageBox, StageFoot, StageSection, wordsOf } from "./stage-parts";
+import { matches, sizeText, StageBox, StageFoot, wordsOf } from "./stage-parts";
 import { useSaleEntry } from "./state";
 
 // the brand filter's choice for the items with none
 const ANY = "|any|";
 
-// a dispatch on a sale order: a card for each item the order still waits for and the cart doesn't have, under their
-// categories' headings. On top the list bar: how many items, the category, the sub-category once a category is picked,
+// a dispatch on a sale order: a card for each item the order still waits for and the cart doesn't have, in the
+// order's own sequence. On top the list bar: how many items, the category, the sub-category once a category is picked,
 // the brand once a sub-category is (each only with more than one to choose from), and the search. An item with its
 // brand: the same card as any sale's. One of any brand: no name, price or photo; its Add opens the popup that shares it
 // out among the brands. What has no stock left comes last, greyed out with "Out of stock". At the end, Add other products
@@ -164,7 +164,7 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
             <ListBar
               surface="ivory"
               count={shown.length}
-              countLabel={t("items")}
+              countLabel={t("orderItems")}
               filters={
                 <>
                   {categories.length > 1 && (
@@ -203,18 +203,8 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
             />
             {shown.length === 0 ? (
               <p className="py-6 text-center text-sm opacity-70">{t("notOnOrder")}</p>
-            ) : category ? (
-              tiles(shown)
             ) : (
-              // a section per category
-              categories
-                .map((c) => ({ name: c, list: shown.filter((w) => w.line.category === c) }))
-                .filter((c) => c.list.length > 0)
-                .map((c) => (
-                  <StageSection key={c.name} name={titleCase(c.name)}>
-                    {tiles(c.list)}
-                  </StageSection>
-                ))
+              tiles(shown)
             )}
           </>
         )}

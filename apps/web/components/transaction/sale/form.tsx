@@ -15,11 +15,12 @@ import { partyLabel } from "../../account/party/party-kinds";
 import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { CartFoot, CartStage } from "./cart-stage";
-import { ChangeAsk, OrderClosedAsk, OrderMoves } from "./change-ask";
+import { ChangeAsk, OrderMoves } from "./change-ask";
 import { CustomerStage } from "./customer-stage";
 import { DueStage } from "./due-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyCard } from "./money-card";
+import { OrderClosed } from "./order-closed";
 import { ProductsStage } from "./products-stage";
 import { PaymentStage } from "./payment-stage";
 import { type SaleStep, SaleEntryProvider, useSaleEntry, useSaleEntryState } from "./state";
@@ -113,6 +114,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     exchange,
     order,
     editingOrder,
+    askClosed,
     closeOrderEdit,
   } = useSaleEntry();
   // an exchange's page is named for the sale it's against
@@ -132,6 +134,9 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         {t("loadFailed")}
       </EntryNote>
     );
+
+  // its order was completed or cancelled meanwhile: nothing more can go on it
+  if (askClosed && order) return <OrderClosed />;
 
   // the order being edited from its dispatch: its edit form in this one's place, what's filled in here kept
   if (editingOrder && order)
@@ -210,7 +215,6 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       {sameNameDialog}
       {/* an item whose stock or price changed, or that was made inactive, meanwhile */}
       <ChangeAsk />
-      <OrderClosedAsk />
       <OrderMoves />
       {/* an advance in the amount: asked before going on */}
       <ConfirmDialog
