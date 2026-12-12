@@ -260,7 +260,7 @@ export function Tile({
   const none = !ordered && !group.packs.some(canAdd);
   const strip = ordered ? (
     <>
-      <span className="font-heading text-xl font-semibold">{orderLeft(pack.productId).toLocaleString("en-IN")}</span>
+      <span className="font-heading text-xl font-bold">{orderLeft(pack.productId).toLocaleString("en-IN")}</span>
       {/* "packs", small and muted */}
       <span className="text-xs opacity-70">{t("packsWord", { n: orderLeft(pack.productId) })}</span>
     </>
@@ -272,7 +272,7 @@ export function Tile({
       <TileTop group={group} pack={pack} onPack={setPicked} phoneShort={phoneShort} />
       <div className="mt-auto flex flex-col items-center justify-center gap-2">
         {strip != null && (
-          <div className="tabular flex w-full items-baseline justify-center gap-1 truncate rounded-lg bg-chestnut py-1 text-ivory">{strip}</div>
+          <div className="tabular flex w-full items-baseline justify-center gap-1 truncate">{strip}</div>
         )}
         {canAdd(pack) ? (
           <button

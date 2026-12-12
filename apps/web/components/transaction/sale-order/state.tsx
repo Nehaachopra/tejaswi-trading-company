@@ -115,10 +115,13 @@ export function useSaleOrderState({
   onDiscard,
   edit = null,
   kind = "sale",
+  from = null,
 }: {
   onDiscard: () => void;
   edit?: SaleOrderEditSeed | null;
   kind?: OrderKind;
+  // Edit, opened from a dispatch on the order: the way back there
+  from?: { back: () => void; saved: () => void; guard: boolean } | null;
 }) {
   const sale = kind === "sale";
   const t = useTranslations("orders");
@@ -345,7 +348,9 @@ export function useSaleOrderState({
       pack: !fixed && r.pack === null,
       quantity: qty < 1,
       gst: !fixed && c != null && c.gst === null,
-      twice: keyed.some((k, j) => j < i && k.some((x) => keyed[i]!.includes(x))),
+      // (the same brand twice, or any brand twice. Any brand beside the one brand left of its size, the others deleted or
+      // made inactive since they were picked, is no mistake: only picking that anew is stopped, by choicesFor)
+      twice: keyed.some((k, j) => j < i && k[0] !== undefined && k[0] === keyed[i]![0]),
     };
   }
   const problems = rows.map(problemsOf);
@@ -1072,7 +1077,14 @@ export function useSaleOrderState({
   const dirty = seeded
     ? shape(rows) !== shape(seeded)
     : rows.some((r) => r.categoryId !== null) || phone !== "" || name !== "";
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && dirty, onDiscard);
+  const { dialog: leaveDialog } = useLeaveGuard(!saved && dirty && (from?.guard ?? true), onDiscard);
+  // Back to the dispatch: with something changed, asked first
+  const [askBack, setAskBack] = useState(false);
+  const back = from && (() => (dirty ? setAskBack(true) : from.back()));
+  function answerBack(discard: boolean) {
+    setAskBack(false);
+    if (discard) from?.back();
+  }
 
   // why a save failed, as said under Save
   function errorOf(err: unknown) {
@@ -1204,7 +1216,8 @@ export function useSaleOrderState({
     try {
       if (sale) await updateSaleOrder({ id: edit!.id, lines });
       else await updateOrder({ id: edit!.id, lines });
-      orderPage();
+      if (from) from.saved();
+      else orderPage();
     } catch (err) {
       setSaving(false);
       setSaveError(errorOf(err));
@@ -1290,6 +1303,9 @@ export function useSaleOrderState({
     next,
     saving: saving || creating,
     editing: edit !== null,
+    back,
+    askBack,
+    answerBack,
     sale,
     namesOf,
     anyBrand,

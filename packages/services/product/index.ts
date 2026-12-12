@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "@repo/database";
+import { and, asc, db, desc, eq, gte, ilike, inArray, isNull, lt, notInArray, or, sql } from "@repo/database";
 import {
   categoriesTable,
   productCostHistoryTable,
@@ -519,6 +519,74 @@ export default class ProductService {
     return { success: true as const };
   }
 
+  // a pending order's row of any brand still waiting for something needs a brand of its sub-category and pack size:
+  // deleting the last one is refused (a sale order's or a purchase order's)
+  private async keepsAnyBrand(tx: Tx, productIds: string[]) {
+    const size = {
+      subCategoryId: productsTable.subCategoryId,
+      packSize: productsTable.packSize,
+      packSizeCode: productsTable.packSizeCode,
+      packCount: productsTable.packCount,
+    };
+    const going = await tx.select(size).from(productsTable).where(inArray(productsTable.id, productIds));
+    for (const s of going) {
+      const [other] = await tx
+        .select({ id: productsTable.id })
+        .from(productsTable)
+        .where(
+          and(
+            eq(productsTable.subCategoryId, s.subCategoryId),
+            eq(productsTable.packSize, s.packSize),
+            eq(productsTable.packSizeCode, s.packSizeCode),
+            eq(productsTable.packCount, s.packCount),
+            isNull(productsTable.deletedAt),
+            notInArray(productsTable.id, productIds),
+          ),
+        )
+        .limit(1);
+      if (other) continue;
+      const [sale] = await tx
+        .select({ orderId: saleOrdersTable.orderId })
+        .from(saleOrderProductsTable)
+        .innerJoin(saleOrdersTable, eq(saleOrdersTable.id, saleOrderProductsTable.saleOrderId))
+        .where(
+          and(
+            eq(saleOrdersTable.status, "pending"),
+            isNull(saleOrderProductsTable.productId),
+            eq(saleOrderProductsTable.subCategoryId, s.subCategoryId),
+            eq(saleOrderProductsTable.packSize, s.packSize),
+            eq(saleOrderProductsTable.packSizeCode, s.packSizeCode),
+            eq(saleOrderProductsTable.packCount, s.packCount),
+            lt(saleOrderProductsTable.dispatchedQuantity, saleOrderProductsTable.quantityOrdered),
+          ),
+        )
+        .limit(1);
+      const [purchase] = await tx
+        .select({ orderId: purchaseOrdersTable.orderId })
+        .from(purchaseOrderProductsTable)
+        .innerJoin(purchaseOrdersTable, eq(purchaseOrdersTable.id, purchaseOrderProductsTable.purchaseOrderId))
+        .where(
+          and(
+            eq(purchaseOrdersTable.status, "pending"),
+            isNull(purchaseOrderProductsTable.productId),
+            eq(purchaseOrderProductsTable.subCategoryId, s.subCategoryId),
+            eq(purchaseOrderProductsTable.packSize, s.packSize),
+            eq(purchaseOrderProductsTable.packSizeCode, s.packSizeCode),
+            eq(purchaseOrderProductsTable.packCount, s.packCount),
+            lt(purchaseOrderProductsTable.receivedQuantity, purchaseOrderProductsTable.quantityOrdered),
+          ),
+        )
+        .limit(1);
+      const order = sale ?? purchase;
+      if (order) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: `Order ${order.orderId} is waiting for any brand of this pack size, and this is the last one. Complete or edit that order first.`,
+        });
+      }
+    }
+  }
+
   // delete pack sizes with no quantity left and no open order waiting on them. One never used anywhere is removed
   // with its own price and cost history; one that old purchases, sales or orders still name is kept for them, marked
   // deleted (and inactive) so it leaves every list and picker
@@ -555,6 +623,7 @@ export default class ProductService {
       if (purchaseOrder || saleOrder) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An open order still has this pack size. Complete or cancel it first." });
       }
+      await this.keepsAnyBrand(tx, input.productIds);
 
       // moved, not kept: each row goes to deleted_products (same id, its category and sub-category as names), and its
       // current price goes. What names it (old orders, purchases, sales, stock moves and counts, price and cost

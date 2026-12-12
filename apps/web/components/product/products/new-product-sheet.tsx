@@ -408,6 +408,8 @@ export function NewProductSheet({
         onSettled: refreshProducts,
         onError: (err) => {
           const key = categoryError(err);
+          // (an order still needs it, by name or as the last brand for any brand: the server's own words, which say which)
+          if (key === "hasProducts" && err.message) return void toast.error(err.message);
           toast.error(t(`errors.${key === "hasProducts" ? "used" : key === "invalidName" ? "failed" : key}`));
         },
       },

@@ -60,6 +60,10 @@ function useSaleDataState(orderId: string | null, exchangePartyId: string | null
   return {
     // only an order still waiting for goods: a completed or cancelled one makes it a sale of its own
     order: orderId !== null && order.data?.status === "pending" ? order.data : null,
+    // that order completed or cancelled (said when it happens while the dispatch is being filled in)
+    orderClosed: orderId !== null && order.data && order.data.status !== "pending" ? order.data.status : null,
+    // the stock, prices and order asked for again (after the order was edited from here)
+    refreshItems: () => Promise.all([products.refetch(), stock.refetch(), ...(orderId !== null ? [order.refetch()] : [])]),
     orderLedger: orderPartyId ? (orderLedger.data?.[0] ?? null) : null,
     products: products.data,
     categories: categories.data,
@@ -67,6 +71,8 @@ function useSaleDataState(orderId: string | null, exchangePartyId: string | null
     placeOfBusiness: place.data,
     banks: banks.data,
     loading: reads.some((r) => r.isPending),
+    // the stock, prices and order in hand are the latest, not a copy kept from before and being read again
+    settled: ![products, stock, order].some((r) => r.isFetching),
     loadFailed: reads.some((r) => r.isError),
     retryLoad: () => reads.forEach((r) => r.isError && void r.refetch()),
     saveSale,

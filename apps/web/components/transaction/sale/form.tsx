@@ -8,12 +8,14 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { rupees, titleCase } from "~/lib/format";
 import { SaleDataProvider } from "~/providers/sale";
 
+import { SaleOrderEditForm } from "../sale-order/form";
 import type { ExchangeHandoff } from "../sale-return/state";
 
 import { partyLabel } from "../../account/party/party-kinds";
 import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { CartFoot, CartStage } from "./cart-stage";
+import { ChangeAsk, OrderClosedAsk, OrderMoves } from "./change-ask";
 import { CustomerStage } from "./customer-stage";
 import { DueStage } from "./due-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
@@ -105,9 +107,13 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     leaveDialog,
     sameNameDialog,
     show,
+    goTo,
     next,
     figures,
     exchange,
+    order,
+    editingOrder,
+    closeOrderEdit,
   } = useSaleEntry();
   // an exchange's page is named for the sale it's against
   const title = exchange ? t("exchange.title", { number: exchange.saleAssignedId }) : t("title");
@@ -125,6 +131,18 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       <EntryNote title={title} failed onRetry={retryLoad}>
         {t("loadFailed")}
       </EntryNote>
+    );
+
+  // the order being edited from its dispatch: its edit form in this one's place, what's filled in here kept
+  if (editingOrder && order)
+    return (
+      <>
+        {leaveDialog}
+        <SaleOrderEditForm
+          id={order.id}
+          from={{ back: () => closeOrderEdit(false), saved: () => closeOrderEdit(true), guard: lines.length === 0 }}
+        />
+      </>
     );
 
   // a line for each card answered: each item (a small photo, its name, its quantity), the total, cash (with where it
@@ -167,7 +185,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       reachable={reachable}
       onPick={(s) => {
         setSummaryOpen(false);
-        show(s);
+        goTo(s);
       }}
     />
   );
@@ -190,6 +208,10 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     >
       {leaveDialog}
       {sameNameDialog}
+      {/* an item whose stock or price changed, or that was made inactive, meanwhile */}
+      <ChangeAsk />
+      <OrderClosedAsk />
+      <OrderMoves />
       {/* an advance in the amount: asked before going on */}
       <ConfirmDialog
         open={askingAdvance !== null}

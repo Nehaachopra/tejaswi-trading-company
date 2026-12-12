@@ -19,7 +19,7 @@ export function ProductsStage() {
   const badge = (p: Pack) => {
     const price = parseAmount(orderPrice(p)) ?? p.priceAfterGst;
     return (
-      <span className="font-heading text-xl font-semibold">
+      <span className="font-heading text-xl font-bold">
         {price != null ? rupees(price) : "–"}
       </span>
     );

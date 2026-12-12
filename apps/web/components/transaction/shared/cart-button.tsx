@@ -14,7 +14,7 @@ import { CartCards } from "./cart-cards";
 import { type CartRow } from "./cart-table";
 
 // the products' tiles in rows of two (three wider)
-export const TILE_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3";
+export const TILE_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3";
 
 // the products' box: as tall as the screen leaves between the card's top (heading, filters) and Next, scrolled up and
 // down inside (room at the sides for the tiles' edges)

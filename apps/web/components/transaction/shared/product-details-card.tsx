@@ -95,7 +95,6 @@ export function ProductDetailsCard({
   actionLabel,
   onDone,
   escapeOff = false,
-  beforeGodowns,
   second,
   children,
 }: {
@@ -119,8 +118,6 @@ export function ProductDetailsCard({
   onDone: () => void;
   // while a question over the card is open, Escape answers that one
   escapeOff?: boolean;
-  // given: asked when Godowns is tapped, before they open; call `open` to open them (now or after an answer)
-  beforeGodowns?: (open: () => void) => void;
   second?: SecondStep;
   // dialogs over the card
   children?: ReactNode;
@@ -259,7 +256,7 @@ export function ProductDetailsCard({
             <button
               ref={godownRow}
               type="button"
-              onClick={() => (beforeGodowns ? beforeGodowns(() => slide("godowns")) : slide("godowns"))}
+              onClick={() => slide("godowns")}
               aria-label={godownsName}
               className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-sm font-semibold"
             >

@@ -2523,15 +2523,52 @@
         "left": "Left",
         "addOne": "Please add a brand."
       },
-      "moreThanOrdered": {
-        "title": "Do you want to dispatch more than ordered?",
-        "left": "Left on the order",
-        "entered": "Want to dispatch",
+      "changed": {
+        "remove": "Remove",
+        "back": "Go back",
+        "change": "Change",
+        "continue": "Continue",
         "difference": "Difference",
-        "ask": "Do you want to dispatch {n} extra?",
-        "yes": "Yes",
-        "back": "Go back"
+        "order": {
+          "title": "Order changed",
+          "left": "Left on the order",
+          "body": "Only these many are left on this order now. Please change the quantity or remove the product.",
+          "none": "None is left on this order now. Please remove the product.",
+          "dropped": "This product is no longer on this order. Please remove it."
+        },
+        "gone": {
+          "body": "This order was changed while you were making this sale.",
+          "added": "Added to the order",
+          "raised": "Ordered quantity increased from {was} to {now}",
+          "see": "See items",
+          "removed": "Removed from the order",
+          "sent": "All dispatched"
+        },
+        "closed": {
+          "title": "Order {status, select, cancelled {cancelled} other {completed}}",
+          "body": "This order has been {status, select, cancelled {cancelled} other {completed}} meanwhile, so nothing more can be dispatched on it.",
+          "see": "See order"
+        },
+        "stock": {
+          "title": "Stock changed",
+          "inCart": "In the cart",
+          "from": "From {godown}",
+          "body": "Only these many are available now. Please change the quantity or remove the product.",
+          "none": "None is available now. Please remove the product.",
+          "godown": "{godown} no longer has enough. Please change the godowns or remove the product."
+        },
+        "price": {
+          "title": "Price changed",
+          "body": "The selling price changed from {was} to {now} while making this sale.",
+          "ask": "Do you want to continue with {yours} or change?"
+        },
+        "inactive": {
+          "title": "Product inactive",
+          "body": "This product has been made inactive. So, it cannot be sold. Please remove the product from cart."
+        }
       },
+      "editOrder": "Edit order",
+      "pastOrder": "Only {n} left on this order.",
       "allOrderedInCart": "Every ordered product is in the cart.",
       "noStock": "No stock",
       "noMatch": "No products here.",
@@ -3504,7 +3541,11 @@
       "emptyTitle": "Cancel this order?",
       "emptyBody": "No products are left on this order. Do you want to cancel it?",
       "emptyYes": "Yes, cancel order",
-      "emptyNo": "No"
+      "emptyNo": "No",
+      "leaveTitle": "Discard the changes?",
+      "leaveBody": "The changes to this order will not be saved.",
+      "leaveStay": "Keep editing",
+      "leaveDiscard": "Discard"
     },
     "customer": {
       "name": "Full name",

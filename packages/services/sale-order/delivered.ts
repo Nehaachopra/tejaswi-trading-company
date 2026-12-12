@@ -1,4 +1,5 @@
-import { and, eq, sql } from "@repo/database";
+import { TRPCError } from "@trpc/server";
+import { and, eq, inArray, sql } from "@repo/database";
 import {
   deletedProductsTable,
   productsTable,
@@ -43,6 +44,8 @@ export async function saleOrderProgress(tx: Pick<Tx, "select">, orderId: string)
       packSizeCode: saleOrderProductsTable.packSizeCode,
       packCount: saleOrderProductsTable.packCount,
       quantity: saleOrderProductsTable.quantityOrdered,
+      // how many had gone out when last worked out
+      before: saleOrderProductsTable.dispatchedQuantity,
     })
     .from(saleOrderProductsTable)
     .where(eq(saleOrderProductsTable.saleOrderId, orderId));
@@ -133,8 +136,37 @@ export async function syncSaleOrderDispatched(tx: Tx, orderId: string) {
   return lines;
 }
 
-// every row has gone out in full (its dispatched count kept up to date first)
+// nothing goes out past what was ordered: refused when this save takes a row further past it (one already past it, from
+// before this was the rule, stays as it is). A named product's extra goes on the open row of its sub-category and pack
+// size when the order has one, and is counted there
+async function checkNotPast(tx: Tx, lines: Awaited<ReturnType<typeof saleOrderProgress>>) {
+  const named = lines.flatMap((l) => (l.productId ? [l.productId] : []));
+  const products = named.length
+    ? await tx
+        .select({
+          id: productsTable.id,
+          subCategoryId: productsTable.subCategoryId,
+          packSize: productsTable.packSize,
+          packSizeCode: productsTable.packSizeCode,
+          packCount: productsTable.packCount,
+        })
+        .from(productsTable)
+        .where(inArray(productsTable.id, named))
+    : [];
+  const openRows = new Set(
+    lines.filter((l) => !l.productId).map((l) => openKey(l.subCategoryId!, l.packSize!, l.packSizeCode!, l.packCount!)),
+  );
+  const countedThere = new Set(
+    products.filter((p) => openRows.has(openKey(p.subCategoryId, p.packSize, p.packSizeCode, p.packCount))).map((p) => p.id),
+  );
+  const past = lines.some((l) => !(l.productId && countedThere.has(l.productId)) && l.went > l.quantity && l.went > l.before);
+  if (past) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An item is more than what is left on the order." });
+}
+
+// after a dispatch (or its edit): its rows' counts worked out, refused past what was ordered, and whether every row has
+// gone out in full
 export async function saleOrderAllGone(tx: Tx, orderId: string) {
   const lines = await syncSaleOrderDispatched(tx, orderId);
+  await checkNotPast(tx, lines);
   return lines.every((l) => l.went >= l.quantity);
 }

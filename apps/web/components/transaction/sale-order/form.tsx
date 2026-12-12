@@ -44,17 +44,20 @@ export function SaleOrderForm({ isAdmin, kind = "sale" }: { isAdmin: boolean; ki
 // the order. Its rows still waiting for something, folded, each with only its price and how many are still to go out
 // (or come in) to change; rows can be added (a purchase order's with + Category … + Pack size, as in Add) and deleted;
 // the customer (or supplier) stays. One stage, then Save, back to its page. Only while it's pending
-export function SaleOrderEditForm({ id, kind = "sale" }: { id: string; kind?: OrderKind }) {
+// `from`: opened from a dispatch on the order, in its place: Back on top (changes asked about first), and Save, go back
+// to it. `guard`: leaving the page asks (off while the dispatch itself asks)
+export type EditFrom = { back: () => void; saved: () => void; guard: boolean };
+export function SaleOrderEditForm({ id, kind = "sale", from = null }: { id: string; kind?: OrderKind; from?: EditFrom | null }) {
   const [round, setRound] = useState(0);
   return (
     <PurchaseOrderDataProvider isAdmin lastPrices={kind === "purchase"}>
-      <SaleOrderEditGate key={round} id={id} kind={kind} onDiscard={() => setRound((r) => r + 1)} />
+      <SaleOrderEditGate key={round} id={id} kind={kind} from={from} onDiscard={() => setRound((r) => r + 1)} />
     </PurchaseOrderDataProvider>
   );
 }
 
 // the order and the products first; then the form, started from the order
-function SaleOrderEditGate({ id, kind, onDiscard }: { id: string; kind: OrderKind; onDiscard: () => void }) {
+function SaleOrderEditGate({ id, kind, from, onDiscard }: { id: string; kind: OrderKind; from: EditFrom | null; onDiscard: () => void }) {
   const t = useTranslations("orders");
   const read = useOrderDoc(kind, id);
   const data = usePurchaseOrderData();
@@ -72,11 +75,11 @@ function SaleOrderEditGate({ id, kind, onDiscard }: { id: string; kind: OrderKin
       </EntryNote>
     );
   if (read.doc.order.status !== "pending") return <EntryNote title={title}>{t("edit.notPending")}</EntryNote>;
-  return <SaleOrderEntry onDiscard={onDiscard} kind={kind} edit={{ id, lines: read.doc.order.lines }} />;
+  return <SaleOrderEntry onDiscard={onDiscard} kind={kind} from={from} edit={{ id, lines: read.doc.order.lines }} />;
 }
 
-function SaleOrderEntry({ onDiscard, edit = null, kind = "sale" }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null; kind?: OrderKind }) {
-  const state = useSaleOrderState({ onDiscard, edit, kind });
+function SaleOrderEntry({ onDiscard, edit = null, kind = "sale", from = null }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null; kind?: OrderKind; from?: EditFrom | null }) {
+  const state = useSaleOrderState({ onDiscard, edit, kind, from });
   return (
     <SaleOrderProvider value={state}>
       <SaleOrderView />
@@ -86,7 +89,7 @@ function SaleOrderEntry({ onDiscard, edit = null, kind = "sale" }: { onDiscard: 
 
 // the page: what shows while it loads or can't, then the card on its own with the summary
 function SaleOrderView() {
-  const { t, editing, sale, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
+  const { t, editing, sale, back, askBack, answerBack, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
   const title = t(editing ? "edit.title" : sale ? "titleSale" : "titlePurchase");
 
   if (loading)
@@ -157,6 +160,18 @@ function SaleOrderView() {
       }
     >
       {leaveDialog}
+      {/* Back to the dispatch with something changed: keep editing, or discard it */}
+      <ConfirmDialog
+        open={askBack}
+        tone="danger"
+        title={t("edit.leaveTitle")}
+        body={t("edit.leaveBody")}
+        confirmLabel={t("edit.leaveDiscard")}
+        cancelLabel={t("edit.leaveStay")}
+        busy={false}
+        onConfirm={() => answerBack(true)}
+        onCancel={() => answerBack(false)}
+      />
       {/* Edit's Save with no rows left: cancel the order? */}
       <ConfirmDialog
         open={askCancel}
@@ -175,7 +190,7 @@ function SaleOrderView() {
         id={current}
         // the stage's own heading: Products, Party details (as the summary's)
         name={stepName(current)}
-        onBack={index > 0 ? () => show(steps[index - 1]!) : null}
+        onBack={index > 0 ? () => show(steps[index - 1]!) : back}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // (Edit: Save on its one stage)

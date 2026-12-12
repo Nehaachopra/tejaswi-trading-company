@@ -1,8 +1,10 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 
 import { Spinner } from "./icons/spinner";
+import { ICON_BUTTON } from "./page-styles";
 
 // asks before something that can't be undone; Cancel has the focus, so Enter never destroys by accident. A plain one
 // (a question, nothing destroyed) has a chestnut answer, and that answer has the focus
@@ -19,7 +21,10 @@ export function ConfirmDialog({
   extra,
   sideBySide = false,
   mustAnswer = false,
+  closeLabel,
 }: {
+  // given: a ✕ at the top right, named this, that closes it as a tap outside does
+  closeLabel?: string;
   // closed only by one of its answers: a tap outside and Escape do nothing (packs moved before a count began?)
   mustAnswer?: boolean;
   // a plain one's two short answers side by side, as a danger one's (a godown's count: Keep counting | Submit)
@@ -30,7 +35,8 @@ export function ConfirmDialog({
   title: string;
   body: React.ReactNode;
   confirmLabel: string;
-  cancelLabel: string;
+  // null: one answer only, across the popup (nothing else can be done)
+  cancelLabel: string | null;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -58,7 +64,7 @@ export function ConfirmDialog({
       {/* the scrim: a tap on it cancels (not one that must be answered) */}
       <button
         type="button"
-        aria-label={cancelLabel}
+        aria-label={cancelLabel ?? title}
         tabIndex={-1}
         onClick={() => !mustAnswer && !busy && !extra?.busy && onCancel()}
         className="fixed inset-0 bg-black/50"
@@ -73,9 +79,22 @@ export function ConfirmDialog({
           className="on-ivory pointer-events-auto relative flex w-full max-w-sm flex-col gap-5 rounded-control bg-ivory p-6 text-chestnut"
         >
           <div>
-            <h2 id={titleId} className="font-heading text-2xl font-bold">
-              {title}
-            </h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 id={titleId} className="font-heading text-2xl font-bold">
+                {title}
+              </h2>
+              {closeLabel && (
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  disabled={busy || extra?.busy}
+                  aria-label={closeLabel}
+                  className={`${ICON_BUTTON} -mr-2 -mt-0.5 shrink-0 p-2`}
+                >
+                  <X className="size-5" aria-hidden />
+                </button>
+              )}
+            </div>
             <div id={bodyId} className="mt-1 text-sm text-chestnut/80">
               {body}
             </div>
@@ -83,18 +102,24 @@ export function ConfirmDialog({
           {/* the two answers, each with room inside; a plain one's stacked, its answer on top, so long labels never squeeze */}
           <div
             className={
-              plain && !sideBySide ? "flex flex-col-reverse gap-2" : "grid grid-cols-2 gap-2"
+              cancelLabel === null
+                ? "grid"
+                : plain && !sideBySide
+                  ? "flex flex-col-reverse gap-2"
+                  : "grid grid-cols-2 gap-2"
             }
           >
-            <button
-              type="button"
-              autoFocus={!plain}
-              onClick={onCancel}
-              disabled={busy || extra?.busy}
-              className="min-h-12 rounded-control border border-chestnut/60 px-4 py-2 font-medium leading-tight hover:border-chestnut disabled:opacity-40"
-            >
-              {cancelLabel}
-            </button>
+            {cancelLabel !== null && (
+              <button
+                type="button"
+                autoFocus={!plain}
+                onClick={onCancel}
+                disabled={busy || extra?.busy}
+                className="min-h-12 rounded-control border border-chestnut/60 px-4 py-2 font-medium leading-tight hover:border-chestnut disabled:opacity-40"
+              >
+                {cancelLabel}
+              </button>
+            )}
             {extra && (
               <button
                 type="button"

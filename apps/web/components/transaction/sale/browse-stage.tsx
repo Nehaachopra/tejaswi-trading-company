@@ -19,7 +19,7 @@ import { useSaleEntry } from "./state";
 // rest with "No stock"; so does a category or sub-category with nothing in stock, not to be picked. What's picked is kept
 // when an item is added and when coming back from the cart; the search clears once one is added
 export function BrowseStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
-  const { t, products, lines, setCardFor, sellable, browse, setBrowse } = useSaleEntry();
+  const { t, products, lines, setCardFor, sellable, onOrder, browse, setBrowse } = useSaleEntry();
   const tp = useTranslations("products.items");
   const [search, setSearch] = useState("");
 
@@ -30,8 +30,9 @@ export function BrowseStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
     inCart.current = lines.length;
   }, [lines.length]);
 
-  // every product with a pack size that can be sold once in stock (it has a GST %)
-  const listed = products.map((g) => ({ ...g, packs: g.packs.filter((p) => p.gstPercent != null) })).filter((g) => g.packs.length > 0);
+  // every product with a pack size that can be sold once in stock (it has a GST %). A dispatch: not what the order has
+  // (any brand's too), which goes from its own items, up to what was ordered
+  const listed = products.map((g) => ({ ...g, packs: g.packs.filter((p) => p.gstPercent != null && !onOrder(p.productId)) })).filter((g) => g.packs.length > 0);
   const inStock = (g: ProductGroup) => g.packs.some(sellable);
   // a category's or sub-category's choice: one with nothing in stock says so and can't be picked
   const choice = (id: string, name: string, of: ProductGroup[]) => {

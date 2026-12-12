@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
@@ -41,6 +41,8 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
     orderBrowse,
     setOrderBrowse,
     setOthersOpen,
+    isAdmin,
+    openOrderEdit,
   } = useSaleEntry();
   const [search, setSearch] = useState("");
 
@@ -144,6 +146,16 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Edit order (the admin's): the order's own edit form, then back here with the cart as it was */}
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={openOrderEdit}
+          className="-mb-1 flex min-h-9 w-fit items-center gap-1.5 self-end text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          <Pencil className="size-4 shrink-0" aria-hidden /> {t("editOrder")}
+        </button>
+      )}
       <StageBox>
         {waiting.length === 0 ? (
           <p className="py-6 text-center text-sm opacity-70">{t("allOrderedInCart")}</p>

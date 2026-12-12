@@ -14,7 +14,6 @@ import { TILE_GRID } from "../shared/cart-button";
 import { SackMeter } from "../shared/pack-parts";
 import { PACK_TAG } from "../shared/product-details-card";
 import { Tile } from "../shared/products-stage";
-import { MoreAsk } from "./more-ask";
 import { priceOf, useSaleEntry } from "./state";
 
 // the chosen brands' columns: Brand, Quantity, then the pen and the bin
@@ -23,7 +22,7 @@ const columns = "grid grid-cols-[minmax(0,1fr)_4rem_5rem] items-center gap-2";
 // an order's item of any brand: the pack size and its category | sub-category, the bar with how many the order still
 // needs, the brands added (each with a pen and a bin), and the other brands' cards as any sale's. How many go is what the
 // brands added come to. A brand's Add opens its own card in this one's place. Add to cart puts every brand added in the
-// cart, fewer than the order needs or more (more is asked first, unless a brand's card asked it already). The ✕ leaves without changing the cart (a tap outside
+// cart, fewer than the order needs or all of it, never more. The ✕ leaves without changing the cart (a tap outside
 // or Escape too, while no brand's been added)
 export function AnyBrandCard() {
   const {
@@ -39,7 +38,6 @@ export function AnyBrandCard() {
     putChoices,
   } = useSaleEntry();
   const [tried, setTried] = useState(false);
-  const [askMore, setAskMore] = useState(false);
   const close = () => setChoosing(null);
   const typed = !!choosing && choosing.lines.length > 0;
 
@@ -74,16 +72,21 @@ export function AnyBrandCard() {
   const hasStock = (g: (typeof brands)[number]) => freeForAny(g.packs[0]!) > 0;
   const size = packLabel(line.packSize, line.packSizeCode, line.packCount);
   const under = `${titleCase(line.category)} | ${titleCase(line.subCategory)}`;
-  const error = tried && quantity < 1 ? t("anyBrand.addOne") : null;
+  const error = !tried
+    ? null
+    : quantity < 1
+      ? t("anyBrand.addOne")
+      : left < 0
+        ? t("pastOrder", { n: orderedLeft.toLocaleString("en-IN") })
+        : null;
 
   const openBrand = (productId: string) => setChoosing({ ...choosing, brandFor: productId });
   const takeOut = (productId: string) =>
     setChoosing({ ...choosing, lines: choosing.lines.filter((l) => l.productId !== productId) });
   const lineId = line.id;
   const chosenLines = choosing.lines;
-  function done(more = false) {
-    if (quantity < 1) return setTried(true);
-    if (quantity > orderedLeft && quantity !== choosing?.moreOk && !more) return setAskMore(true);
+  function done() {
+    if (quantity < 1 || left < 0) return setTried(true);
     putChoices(lineId, chosenLines);
     close();
   }
@@ -135,7 +138,7 @@ export function AnyBrandCard() {
             label={t("anyBrand.left")}
             left={left}
             share={orderedLeft > 0 ? (quantity / orderedLeft) * 100 : 0}
-            // (more than the order needs: the bar is all that's added, the sack where the order ends)
+            // (more than the order needs, fewer being left since: the bar is all that's added, the sack where the order ends)
             overAt={quantity > 0 ? (orderedLeft / quantity) * 100 : 0}
             done={left === 0}
           />
@@ -202,8 +205,8 @@ export function AnyBrandCard() {
             </ul>
           )}
 
-          {/* the other brands */}
-          {others.length > 0 && (
+          {/* the other brands, while the order still needs some */}
+          {left > 0 && others.length > 0 && (
             <ul className={TILE_GRID}>
               {[...others.filter(hasStock), ...others.filter((g) => !hasStock(g))].map((g) => (
                 <Tile
@@ -242,18 +245,6 @@ export function AnyBrandCard() {
           </div>
         </section>
       </div>
-      <MoreAsk
-        open={askMore}
-        item={line}
-        product={null}
-        left={orderedLeft}
-        quantity={quantity}
-        onYes={() => {
-          setAskMore(false);
-          done(true);
-        }}
-        onNo={() => setAskMore(false)}
-      />
     </div>,
     document.body,
   );

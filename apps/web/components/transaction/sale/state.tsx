@@ -38,6 +38,7 @@ import type { QrItem } from "../shared/qr-spot";
 import type { GridPlace } from "../shared/split-grid";
 import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 import type { ExchangeHandoff } from "../sale-return/state";
+import { changesOf, leftOn, pastOrder, type SaleChange } from "./changes";
 
 // what every sale sends: the day, remarks, vehicle, items, charges, discount and cash or credit
 type SaleBase = Pick<
@@ -103,9 +104,8 @@ const addParts = (a: Record<string, string>, b: Record<string, string>, sign: 1 
 export type GodownHold = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
 
 // an order's item of any brand being shared out among its brands: the brands chosen so far, the brand whose
-// card is open, and whether it was in the cart already, and the total last said
-// yes to past what the order needs (not asked again for that one). Nothing of it is in the cart until Add to cart
-export type Choosing = { lineId: string; lines: CartLine[]; brandFor: string | null; saved: boolean; moreOk: number };
+// card is open, and whether it was in the cart already. Nothing of it is in the cart until Add to cart
+export type Choosing = { lineId: string; lines: CartLine[]; brandFor: string | null; saved: boolean };
 
 // a line's figures in paise, as the server works them out: the rate before GST from the price with GST, its value, the
 // GST on it and its total
@@ -148,14 +148,17 @@ export function useSaleEntryState({
   const countCap = counted?.kind === "sale" ? counted : null;
   const sameName = useSameNameConfirm();
   const {
-    products,
+    products: liveProducts,
     categories,
-    stock,
+    stock: liveStock,
     placeOfBusiness,
     banks,
-    order,
+    order: liveOrder,
+    orderClosed,
+    refreshItems,
     orderLedger,
     loading,
+    settled,
     loadFailed,
     retryLoad,
     saveSale,
@@ -164,6 +167,25 @@ export function useSaleEntryState({
     saved,
   } = useSaleData();
   const { saveExchange, saving: exchanging, saved: exchangeSaved } = useSaveReturn();
+  // the stock, prices and order the form reads: as they were when it opened, so nothing moves while items are added.
+  // Cart, the cart's Next and Save compare them with now and ask about each item that changed, then they turn to now's
+  // (a godown being counted is always as it is now). `off`: the cart's items made inactive, kept to be shown;
+  // `dropped`: the cart's items the order had and doesn't any more
+  type Seen = {
+    products: NonNullable<typeof liveProducts>;
+    stock: NonNullable<typeof liveStock>;
+    order: typeof liveOrder;
+    off: Set<string>;
+    dropped: Set<string>;
+  };
+  const [seen, setSeen] = useState<Seen | null>(null);
+  useEffect(() => {
+    if (!seen && !loading && settled && liveProducts && liveStock)
+      setSeen({ products: liveProducts, stock: liveStock, order: liveOrder, off: new Set(), dropped: new Set() });
+  }, [seen, loading, settled, liveProducts, liveStock, liveOrder]);
+  const products = seen?.products ?? liveProducts;
+  const stock = seen?.stock ?? liveStock;
+  const order = seen ? seen.order : liveOrder;
   // the answers
   // (Buy something else from a return: its replaced items are in already, fixed)
   const [lines, setLines] = useState<CartLine[]>(() =>
@@ -302,6 +324,8 @@ export function useSaleEntryState({
   };
   // the godowns holding each pack size, from what each godown holds
   const holds = new Map<string, GodownHold[]>();
+  // (whether a godown is being counted: as it is now, so a count that starts stops the sale at once)
+  const godownNow = new Map((liveStock ?? []).map((g) => [g.godownId, g]));
   for (const g of stock ?? [])
     for (const product of g.products)
       for (const p of product.packs)
@@ -312,8 +336,8 @@ export function useSaleEntryState({
               godownId: g.godownId,
               name: g.godownName,
               held: p.quantity,
-              counting: g.beingCounted,
-              countingBy: g.countingBy,
+              counting: (godownNow.get(g.godownId) ?? g).beingCounted,
+              countingBy: (godownNow.get(g.godownId) ?? g).countingBy,
               office: g.type === "office",
             },
           ]);
@@ -323,7 +347,7 @@ export function useSaleEntryState({
     // an exchange: what its return puts back in each godown counts as there
     if (exchange) {
       const back = exchange.saleReturn.lines.find((l) => l.productId === productId)?.godowns ?? [];
-      const named = new Map((stock ?? []).map((g) => [g.godownId, g]));
+      const named = godownNow;
       return [
         ...now.map((h) => ({ ...h, held: h.held + backPart(productId, h.godownId) })),
         ...back
@@ -410,6 +434,20 @@ export function useSaleEntryState({
       };
     return own ? { ...own, any: undefined } : any ? { ...any, any: part } : null;
   };
+  // whether the order has a product at all, by name or as a brand of an any-brand item (all sent or not): it goes only up
+  // to what the order still waits for, and isn't among the other products
+  const onOrder = (productId: string, of = order) =>
+    !!of?.lines.some((l) => l.productId === productId || sameSize(l, productId));
+  // how many of a product can go: what its own item waits for, and what an any-brand item of its size still needs past
+  // what the cart's other brands send (none on the order: any number)
+  const orderRoom = (productId: string) => {
+    if (!order || !onOrder(productId)) return Infinity;
+    const any = order.lines.find((l) => sameSize(l, productId));
+    const others = lines
+      .filter((c) => any && c.productId !== productId && sameSize(any, c.productId))
+      .reduce((a, c) => a + Math.max(0, (Number(c.quantity) || 0) - namedLeft(c.productId)), 0);
+    return namedLeft(productId) + (any ? Math.max(0, any.quantity - any.delivered - others) : 0);
+  };
   // how many an order's item still waits for. One of any brand: less what the cart sends of a named item past its own
   // number (that counts here, as the server counts it)
   const pastNamed = (l: OrderLine, c: CartLine) =>
@@ -423,7 +461,9 @@ export function useSaleEntryState({
   // what the order holds back from stock for a pack size: only its own line's (an open row holds nothing)
   const orderHeld = (productId: string) => order?.lines.find((x) => x.productId === productId)?.held ?? 0;
   // what of a pack size this sale can take: the free stock, and what its order holds back for it
-  const freeOf = (p: Pack) => p.unreservedQuantity + orderHeld(p.productId) + backQty(p.productId);
+  // (made inactive: none)
+  const freeOf = (p: Pack) =>
+    seen?.off.has(p.productId) ? 0 : p.unreservedQuantity + orderHeld(p.productId) + backQty(p.productId);
   // what of it an any-brand item can take: not what the order still waits for by name, nor what the cart sends of that
   const freeForAny = (p: Pack) => {
     const named = namedLeft(p.productId);
@@ -502,10 +542,20 @@ export function useSaleEntryState({
   // a cash sale from ₹50,000 taxable value names its buyer
   const buyerNeeded = kind === "cash" && taxable >= NAMED_BUYER_FROM;
 
+  // an item's saved price when last asked about, where that isn't the one the form reads: one still to be asked stays
+  // here till it is. Added or changed on its card, it's the price shown there
+  const [priceKnown, setPriceKnown] = useState<Record<string, number | null>>({});
+  const forgetPrice = (ids: string[]) =>
+    setPriceKnown((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id))));
+  // (one the order dropped, taken out or put in again: not that any more)
+  const forgetDropped = (id: string) =>
+    setSeen((was) => was && { ...was, dropped: new Set([...was.dropped].filter((x) => x !== id)) });
   // change the cart: put one in (or change it, from the product card), or take it out
   // (one with an any-brand part: changed, its own item gets what it waits for first and the any-brand one the rest, as
   // the server counts them)
-  const putLine = (line: CartLine) =>
+  const putLine = (line: CartLine) => {
+    forgetPrice([line.productId]);
+    forgetDropped(line.productId);
     setLines((all) => {
       const was = all.find((l) => l.productId === line.productId);
       if (!was) return [...all, line];
@@ -518,20 +568,24 @@ export function useSaleEntryState({
       const next = { ...line, any };
       return all.map((l) => (l === was ? next : l));
     });
+  };
   // (a replaced item stays)
-  const removeLine = (rowId: string) =>
+  const removeLine = (rowId: string) => {
+    forgetPrice([productOf(rowId)]);
+    forgetDropped(productOf(rowId));
     setLines((all) => all.filter((l) => l.productId !== productOf(rowId) || kept(l.productId)));
+  };
   // the product card over the page: the pack size being added or changed (never a replaced item)
   const [cardFor, setCardOpen] = useState<string | null>(null);
   // an any-brand item's popup: opened from its card, or from one of its brands in the cart with all of them chosen
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   const openChoices = (lineId: string, brandFor: string | null = null) => {
     const chosen = lines.flatMap((l) => (anyLineOf(l.productId)?.id === lineId ? (anyPart(l) ?? []) : []));
-    const moreOk = chosen.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
-    setChoosing({ lineId, lines: chosen, brandFor, saved: chosen.length > 0, moreOk });
+    setChoosing({ lineId, lines: chosen, brandFor, saved: chosen.length > 0 });
   };
   // its brands go in the cart (in place of those there before; none: all of them come out)
-  const putChoices = (lineId: string, chosen: CartLine[]) =>
+  const putChoices = (lineId: string, chosen: CartLine[]) => {
+    forgetPrice(chosen.map((c) => c.productId));
     setLines((all) => {
       const rest = all.flatMap((l) => (anyLineOf(l.productId)?.id === lineId ? (ownPart(l) ?? []) : [l]));
       for (const c of chosen) {
@@ -542,6 +596,7 @@ export function useSaleEntryState({
       }
       return rest;
     });
+  };
   const setCardFor = (rowId: string | null) => {
     const productId = rowId && productOf(rowId);
     const open = productId ? openLineOf(productId) : null;
@@ -706,6 +761,8 @@ export function useSaleEntryState({
   const linesOk =
     !locked &&
     lines.length > 0 &&
+    !(order && pastOrder(lines, order.lines, sameSize).length > 0) &&
+    !lines.some((l) => seen?.dropped.has(l.productId)) &&
     lines.every((l) => {
       const p = packOf(l.productId)?.pack;
       const q = Number(l.quantity) || 0;
@@ -756,6 +813,7 @@ export function useSaleEntryState({
   const remember = useCardHistory<SaleStep>(countLine ? "amount" : "products", (card) => {
     moveCard(() => {
       setTried(false);
+      setEditingOrder(false);
       setAt(card);
     }, true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -783,19 +841,268 @@ export function useSaleEntryState({
   // it and says why. True when it did
   function openLocked() {
     if (!locked) return false;
-    if (!(current === "products" || current === "amount")) setAt("amount");
-    const open = openLineOf(locked.id);
-    if (open) openChoices(open.id, locked.id);
-    else setCardFor(cartRows.find((r) => productOf(r.id) === locked.id)?.id ?? locked.id);
+    openItem(locked.id);
     setAskFor(locked.id);
     return true;
   }
-  async function next() {
-    if (!complete[current]) {
-      // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
-      if ((current === "products" || current === "amount") && openLocked()) return;
-      return guide();
+  // an item of the cart's card, opened over the products or the cart (from a later stage: back on the cart)
+  function openItem(productId: string) {
+    if (!(current === "products" || current === "amount")) {
+      setTried(false);
+      setAt("amount");
     }
+    const open = openLineOf(productId);
+    if (open) openChoices(open.id, productId);
+    else setCardFor(cartRows.find((r) => productOf(r.id) === productId)?.id ?? productId);
+  }
+
+  // what changed for the cart's items since the form last read them (`askPrice`: not at Save)
+  const packsNow = new Map((liveProducts ?? []).flatMap((g) => g.packs.map((p) => [p.productId, p] as const)));
+  const seenPrice = (id: string) => (id in priceKnown ? priceKnown[id]! : (packOf(id)?.pack.priceAfterGst ?? null));
+  const changesNow = (askPrice: boolean): SaleChange[] => {
+    // a dispatch: what the order doesn't have any more, then what's past what it still waits for (an item made inactive
+    // is asked about as that)
+    const ofOrder: SaleChange[] =
+      order && liveOrder
+        ? [
+            ...lines
+              .filter((l) => (seen?.dropped.has(l.productId) || onOrder(l.productId)) && !onOrder(l.productId, liveOrder))
+              .map((l) => ({ productId: l.productId, kind: "dropped" as const, was: 0, now: 0, yours: Number(l.quantity) || 0 })),
+            ...pastOrder(lines, liveOrder.lines, sameSize).map((x) => ({
+              ...x,
+              kind: "order" as const,
+              was: leftOn(x, order.lines, sameSize),
+            })),
+          ].filter((c) => packsNow.has(c.productId))
+        : [];
+    const asked = new Set(ofOrder.flatMap((c) => c.members ?? [c.productId]));
+    const rest = changesOf({
+      // (a counted item made inactive can't come out: said under the button instead)
+      lines: lines.filter((l) => !asked.has(l.productId) && (packsNow.has(l.productId) || !kept(l.productId))),
+      now: packsNow,
+      free: (p) =>
+        p.unreservedQuantity +
+        (liveOrder?.lines.find((l) => l.productId === p.productId)?.held ?? 0) +
+        backQty(p.productId),
+      held: (id, godownId) =>
+        (godownNow.get(godownId)?.products.flatMap((g) => g.packs).find((p) => p.productId === id)?.quantity ?? 0) +
+        backPart(id, godownId),
+      godownName: (id) => (godownNow.get(id) ?? stock?.find((g) => g.godownId === id))?.godownName ?? "",
+      wasFree: (id) => {
+        const p = packOf(id)?.pack;
+        return p ? freeOf(p) : 0;
+      },
+      wasPrice: seenPrice,
+      askPrice,
+    });
+    return [...ofOrder, ...rest];
+  };
+  // what changed on a dispatch's order, told as it's read again. Items that leave the list (nothing of them in the cart:
+  // those are asked about): taken off the order (or what was left of it was), or all sent by someone else meanwhile. And
+  // what the customer wants more of: an item added, or one ordered in a larger quantity (in the cart or not)
+  type OrderMove = { item: OrderLine; why: "removed" | "sent" | "added" | "raised"; was: number; now: number };
+  const orderMoves = (): OrderMove[] => {
+    if (!order || !liveOrder) return [];
+    const left = (l: OrderLine) => Math.max(0, l.quantity - l.delivered);
+    const same = (a: OrderLine, b: OrderLine) =>
+      a.id === b.id ||
+      (a.productId !== null
+        ? a.productId === b.productId
+        : b.productId === null &&
+          a.subCategoryId === b.subCategoryId &&
+          a.packSize === b.packSize &&
+          a.packSizeCode === b.packSizeCode &&
+          a.packCount === b.packCount);
+    const added = liveOrder.lines
+      .filter((x) => left(x) > 0 && !order.lines.some((l) => same(l, x)))
+      .map((x): OrderMove => ({ item: x, why: "added", was: 0, now: x.quantity }));
+    const others = order.lines.flatMap((l): OrderMove[] => {
+      const kept = liveOrder.lines.find((x) => same(l, x));
+      if (kept && left(kept) > 0 && kept.quantity > l.quantity)
+        return [{ item: kept, why: "raised", was: l.quantity, now: kept.quantity }];
+      if (left(l) === 0 || lines.some((c) => c.productId === l.productId || sameSize(l, c.productId))) return [];
+      if (kept && left(kept) > 0) return [];
+      return [{ item: l, why: kept && kept.quantity >= l.quantity ? "sent" : "removed", was: 0, now: 0 }];
+    });
+    return [...added, ...others];
+  };
+  // those not told yet, and the popup that tells them: at Cart or the cart's Next ("on": Continue goes on), or back from
+  // Edit order ("here")
+  const [moves, setMoves] = useState<OrderMove[]>([]);
+  const [tellMoves, setTellMoves] = useState<"on" | "here" | null>(null);
+  // `on`: Continue; `items`: to the order's items, to add what's new; `stay`: closed
+  function closeMoves(to: "on" | "items" | "stay") {
+    const at = tellMoves;
+    setMoves([]);
+    setTellMoves(null);
+    if (to === "on" && at === "on") setAfter((a) => ({ ...a, n: a.n + 1 }));
+    if (to === "items") {
+      setOthersOpen(false);
+      if (current !== "products") show("products");
+    }
+  }
+  // the form turns to the stock, prices and order as they are now. The cart keeps its prices, and its items made
+  // inactive meanwhile still show (none of them free)
+  function readNow() {
+    if (!liveProducts || !liveStock) return;
+    const moved = orderMoves();
+    setMoves((all) => [...all.filter((m) => !moved.some((x) => x.item.id === m.item.id)), ...moved]);
+    const off = lines.map((l) => l.productId).filter((id) => !packsNow.has(id));
+    const merged = [...liveProducts];
+    for (const id of off) {
+      const gone = packOf(id);
+      if (!gone) continue;
+      const at = merged.findIndex((g) => g.key === gone.group.key);
+      if (at >= 0) merged[at] = { ...merged[at]!, packs: [...merged[at]!.packs, gone.pack] };
+      else merged.push({ ...gone.group, packs: [gone.pack] });
+    }
+    const priceNow = (id: string) => packsNow.get(id)?.priceAfterGst ?? null;
+    // a changed price that isn't the item's own: still to be asked
+    const unasked = (l: CartLine) => {
+      const was = seenPrice(l.productId);
+      return was !== priceNow(l.productId) && (parseAmount(l.newPrice) ?? was) !== priceNow(l.productId);
+    };
+    setPriceKnown(Object.fromEntries(lines.filter(unasked).map((l) => [l.productId, seenPrice(l.productId)])));
+    // (one at its saved price: that price is now typed on it)
+    setLines((all) =>
+      all.map((l) => {
+        const was = seenPrice(l.productId);
+        return l.fixedRate == null && parseAmount(l.newPrice) === null && was !== null && was !== priceNow(l.productId)
+          ? { ...l, newPrice: String(was) }
+          : l;
+      }),
+    );
+    // (an order completed or cancelled meanwhile stays as it was: nothing more goes on it, as `closedNow` says)
+    const orderNow = liveOrder ?? order;
+    const dropped = lines
+      .map((l) => l.productId)
+      .filter((id) => (seen?.dropped.has(id) || onOrder(id)) && !onOrder(id, orderNow));
+    setSeen({ products: merged, stock: liveStock, order: orderNow, off: new Set(off), dropped: new Set(dropped) });
+  }
+
+  // each change asked, one after another; then (`after`) on to the stage, or the save. `stay`: the cart has to be looked
+  // at first (an item came out)
+  type Go = SaleStep | "save";
+  const [asking, setAsking] = useState<{
+    change: SaleChange;
+    product: { group: ProductGroup; pack: Pack } | null;
+    rest: SaleChange[];
+    go: Go;
+    stay: boolean;
+  } | null>(null);
+  const [after, setAfter] = useState<{ n: number; go: Go; stay: boolean }>({ n: 0, go: "amount", stay: false });
+  function askChanges(list: SaleChange[], go: Go, stay: boolean) {
+    const [change, ...rest] = list;
+    if (change) setAsking({ change, product: packOf(change.productId), rest, go, stay });
+    else {
+      setAsking(null);
+      setAfter((a) => ({ n: a.n + 1, go, stay }));
+    }
+  }
+  // Continue: the item's price stays, not asked again until the saved one changes again. Remove: it comes out. Change:
+  // its card opens. Go back: nothing changes (an item that can't be sold is asked about again next time)
+  function answerChange(answer: "continue" | "remove" | "change" | "back") {
+    if (!asking) return;
+    const { change, rest, go, stay } = asking;
+    if (change.kind === "price") forgetPrice([change.productId]);
+    if (answer === "remove") {
+      if (change.members && change.members.length > 1) takeOffOrder(change.members);
+      else removeLine(change.productId);
+      return askChanges(rest, go, true);
+    }
+    if (answer === "continue") return askChanges(rest, go, stay);
+    setAsking(null);
+    if (answer !== "change") return;
+    // (an any-brand item of several brands: its own popup, with all of them)
+    if (change.lineId && (change.members?.length ?? 0) > 1) {
+      if (!onItems) {
+        setTried(false);
+        setAt("amount");
+      }
+      openChoices(change.lineId);
+    } else openItem(change.productId);
+  }
+  // an any-brand item's brands out of the cart (one the order waits for by name too keeps its own item's packs)
+  const takeOffOrder = (ids: string[]) =>
+    setLines((all) =>
+      all.flatMap((l) => {
+        if (!ids.includes(l.productId)) return [l];
+        const own = Math.min(Number(l.quantity) || 0, namedLeft(l.productId));
+        return own > 0 ? [{ ...l, quantity: String(own), godowns: takeFrom(l.godowns, own), any: undefined }] : [];
+      }),
+    );
+  // the order was completed or cancelled while this was filled in: nothing more can go on it. True when it was (said)
+  const [askClosed, setAskClosed] = useState(false);
+  function closedNow() {
+    if (!order || liveOrder || !orderClosed) return false;
+    setAskClosed(true);
+    return true;
+  }
+  // Edit order, from a dispatch's items: the order's edit form in this one's place (the phone's Back comes back too).
+  // Saved: the items turn to the order as it is now; what's in the cart past it is asked about at Cart
+  const [editingOrder, setEditingOrder] = useState(false);
+  const [edited, setEdited] = useState(0);
+  function openOrderEdit() {
+    if (closedNow()) return;
+    remember("products");
+    setEditingOrder(true);
+    window.scrollTo({ top: 0 });
+  }
+  function closeOrderEdit(saved: boolean) {
+    setEditingOrder(false);
+    window.history.back();
+    window.scrollTo({ top: 0 });
+    if (saved) void refreshItems().then(() => setEdited((n) => n + 1));
+  }
+  useEffect(() => {
+    if (edited === 0 || closedNow()) return;
+    if (orderMoves().length > 0) setTellMoves("here");
+    readNow();
+    // (once, when the order as edited has come)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edited]);
+  // all answered: on with the form as it is now
+  useEffect(() => {
+    if (after.n === 0) return;
+    if (after.go === "save") {
+      // (an item came out, or its GST % changed: the new total on the cart first)
+      if (after.stay) show(lines.length > 0 ? "amount" : "products");
+      else void sendSale();
+      return;
+    }
+    // what changed on the order meanwhile: told first
+    if (moves.length > 0) return setTellMoves("on");
+    if (lines.length === 0) {
+      if (current !== "products") show("products");
+      return;
+    }
+    if (!complete[current]) {
+      if (!openLocked()) guide();
+      return;
+    }
+    if (!after.stay) show(after.go);
+    else if (current === "products") show("amount");
+    // (once each time the questions are done)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [after]);
+  // on from the products or the cart: an item in a godown being counted first, then what changed meanwhile
+  function leaveItems(step: SaleStep) {
+    if (closedNow()) return;
+    if (lines.length === 0) return guide();
+    if (openLocked()) return;
+    const list = changesNow(true);
+    readNow();
+    askChanges(list, step, false);
+  }
+  const onItems = current === "products" || current === "amount";
+  // a stage picked on the summary: on from the items as Next
+  function goTo(step: SaleStep) {
+    if (onItems && STEPS.indexOf(step) > index) leaveItems(step);
+    else show(step);
+  }
+  async function next() {
+    if (onItems) return leaveItems(STEPS[index + 1]!);
+    if (!complete[current]) return guide();
     // the amount leaves an advance: they say it's one before going on
     if (current === "received" && !(await confirmAdvance())) return;
     show(STEPS[index + 1]!);
@@ -933,7 +1240,20 @@ export function useSaleEntryState({
             ? t("errors.gone")
             : t("errors.failed");
   }
+  // Save: first what can't be sold any more (asked, then back on the cart), then the sale is sent
   async function save() {
+    if (closedNow()) return;
+    if (openLocked()) return;
+    const list = changesNow(false);
+    const gstMoved = lines.some((l) => {
+      const p = packsNow.get(l.productId);
+      return !!p && p.gstPercent !== packOf(l.productId)?.pack.gstPercent;
+    });
+    if (list.length === 0 && !gstMoved && linesOk) return sendSale();
+    readNow();
+    askChanges(list, "save", gstMoved);
+  }
+  async function sendSale() {
     if (!ready) {
       if (openLocked()) return;
       setAt(STEPS[firstOpen]!);
@@ -1069,6 +1389,17 @@ export function useSaleEntryState({
     cartRows,
     productOf,
     itemLeft,
+    onOrder: (productId: string) => onOrder(productId),
+    orderRoom,
+    openOrderEdit,
+    closeOrderEdit,
+    editingOrder,
+    askClosed: askClosed ? orderClosed : null,
+    closeAskClosed: () => setAskClosed(false),
+    moves: tellMoves ? moves : [],
+    // (going on to the cart or past it, with something more to send: the items can be seen first)
+    canSeeItems: tellMoves === "on" && moves.some((m) => m.why === "added" || m.why === "raised"),
+    closeMoves,
     choosing,
     setChoosing,
     openChoices,
@@ -1176,6 +1507,17 @@ export function useSaleEntryState({
     missingOf,
     leaveDialog,
     show,
+    goTo,
+    askingChange: asking && {
+      ...asking.change,
+      product: asking.product,
+      // an any-brand item of several brands: the item itself
+      item:
+        (asking.change.members?.length ?? 0) > 1
+          ? (order?.lines.find((l) => l.id === asking.change.lineId) ?? null)
+          : null,
+    },
+    answerChange,
     next,
     saveError,
     saving: saving || creating || exchanging,
