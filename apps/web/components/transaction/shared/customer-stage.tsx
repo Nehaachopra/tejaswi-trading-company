@@ -147,6 +147,7 @@ export function PersonalRows({
   phoneFirst = false,
   focusName = false,
   nameHidden = false,
+  noHeading = false,
 }: {
   name: string;
   setName: (v: string) => void;
@@ -168,6 +169,8 @@ export function PersonalRows({
   focusName?: boolean;
   // only the phone for now (a phone one of ours has, shown under it until used or changed)
   nameHidden?: boolean;
+  // no Personal details heading (an order's: its card already says Party details, and asks nothing else)
+  noHeading?: boolean;
 }) {
   const tf = useTranslations("accounts.party.form");
   const nameRow = (
@@ -216,7 +219,7 @@ export function PersonalRows({
   );
   return (
     <section className="flex flex-col gap-3">
-      <h3 className={SECTION_TITLE}>{tf("personal")}</h3>
+      {!noHeading && <h3 className={SECTION_TITLE}>{tf("personal")}</h3>}
       {/* side by side (one under the other on a phone); phone first: each in the left column */}
       <div className={cn("grid grid-cols-1 items-start gap-x-6 gap-y-3 sm:grid-cols-2", phoneFirst && "sm:*:col-start-1")}>
         {(phoneFirst ? [phoneRow, nameRow] : [nameRow, phoneRow]).filter((row) => !(nameHidden && row === nameRow))}

@@ -7,7 +7,7 @@ import { cn } from "~/lib/utils";
 
 import { type OrderRow, useSaleOrder } from "./state";
 
-// a row folded: the category on the left with New on the right (a product added on this order); under it the
+// a row folded: the category on the left with New on the right (an item added on this order, not stocked yet); under it the
 // sub-category with the pack size on the left, and "× quantity" with the arrow that opens it on the right (red edge when
 // something in it is missing, after Next)
 export function FoldedRow({ row, i }: { row: OrderRow; i: number }) {
@@ -25,7 +25,7 @@ export function FoldedRow({ row, i }: { row: OrderRow; i: number }) {
       {/* the category, and New on the right */}
       <span className="flex min-h-6 items-center justify-between gap-2 pr-2">
         <span className="min-w-0 truncate text-xs opacity-70">{names.category}</span>
-        {isNew(i) && (
+        {isNew(row) && (
           <span className="shrink-0 rounded-full border border-chestnut/40 px-2 py-px text-xs font-semibold">
             {t("rows.new")}
           </span>

@@ -151,7 +151,25 @@ export function useDrawingEntryState({ onDiscard, edit }: { onDiscard: () => voi
   }
   const godownsOf = (productId: string) => holds.get(productId) ?? [];
   // a pack size can be taken once it has free stock, a cost and a GST % (the server values it at cost)
-  const freeOf = (p: Pack) => p.unreservedQuantity + ownOf(p.productId);
+  // (never past what's free of its sub-category and pack size, every brand together, less what the cart's other brands
+  // take: the rest is held by orders that name no brand)
+  const freeOf = (p: Pack) => {
+    const mine = packOf(p.productId);
+    const alike = (id: string) => {
+      const x = packOf(id);
+      return (
+        !!x &&
+        !!mine &&
+        x.group.subCategoryId === mine.group.subCategoryId &&
+        x.pack.packSize === mine.pack.packSize &&
+        x.pack.packSizeCode === mine.pack.packSizeCode &&
+        x.pack.packCount === mine.pack.packCount
+      );
+    };
+    const back = [...own.keys()].filter(alike).reduce((a, id) => a + ownOf(id), 0);
+    const others = lines.filter((l) => l.productId !== p.productId && alike(l.productId)).reduce((a, l) => a + (Number(l.quantity) || 0), 0);
+    return Math.max(0, Math.min(p.unreservedQuantity + ownOf(p.productId), p.sizeFree + back - others));
+  };
   const takeable = (p: Pack) => freeOf(p) > 0 && p.weightedAverageCost != null && p.gstPercent != null;
   // the cart, worked out
   const figures = lines.map((l) => {

@@ -3346,7 +3346,19 @@
     "save": "Save lender"
   },
   "orders": {
-    "editLog": {"item_added": "Added", "item_removed": "Removed", "quantity": "Quantity", "rate": "Rate before GST", "priceGst": "Price + GST", "purchasePriceGst": "Purchase price + GST", "customer": "Customer", "supplier": "Supplier", "expected_delivery": "Expected delivery", "discount": "Discount", "remarks": "Remarks"},
+    "editLog": {
+      "item_added": "Added",
+      "item_removed": "Removed",
+      "quantity": "Quantity",
+      "rate": "Rate before GST",
+      "priceGst": "Price + GST",
+      "purchasePriceGst": "Purchase price + GST",
+      "customer": "Customer",
+      "supplier": "Supplier",
+      "expected_delivery": "Expected delivery",
+      "discount": "Discount",
+      "remarks": "Remarks"
+    },
     "titlePurchase": "New purchase order",
     "titleSale": "New sale order",
     "summary": "Summary",
@@ -3487,10 +3499,9 @@
     "onlyAvailable": "Only {n} are free to order.",
     "changed": {
       "inactive": {
-        "title": "Product inactive",
-        "body": "This product has been made inactive, so no sale or purchase order can be taken for it.",
-        "remove": "Remove",
-        "back": "Go back"
+        "title": "Remove the inactive product",
+        "body": "This product has been made inactive. So, order cannot contain it. Please remove the product.",
+        "remove": "Remove"
       },
       "dispatch": {
         "title": "Dispatched while editing",
@@ -3507,22 +3518,8 @@
         "title": "Stock changed",
         "ask": "Available quantity has changed. Do you want to make changes to the ordered quantity?"
       },
-      "price": {
-        "title": "Price changed",
-        "body": "The selling price changed from {was} to {now} while taking this order.",
-        "bodyPurchase": "The last purchase price changed from {was} to {now} while taking this order."
-      },
-      "ask": "Do you want to continue with {yours} or change?",
-      "continue": "Continue",
-      "change": "Change",
       "yes": "Yes",
       "no": "No"
-    },
-    "overlap": {
-      "title": "{name} is already added",
-      "ask": "Do you want to go ahead and add?",
-      "yes": "Yes, add",
-      "no": "No, remove"
     },
     "tooMany": {
       "title": "Do you want to order more than is in stock?",
@@ -3537,7 +3534,6 @@
     "edit": {
       "title": "Edit order",
       "notPending": "Only a pending order can be changed.",
-
       "emptyTitle": "Cancel this order?",
       "emptyBody": "No products are left on this order. Do you want to cancel it?",
       "emptyYes": "Yes, cancel order",
@@ -3605,12 +3601,7 @@
       "addressLine": "Address",
       "history": "History",
       "cancelled": "Cancelled",
-
-
-
       "ordered": "Ordered",
-
-
       "editOrder": "Edit order",
       "downloadOrder": "Download order",
       "downloadOriginal": "Download original order",
@@ -3648,7 +3639,6 @@
     "rows": {
       "pick": "Select",
       "brand": "Brand",
-      "anyBrand": "Any brand",
       "categoryMissing": "Please select the category.",
       "subMissing": "Please select the sub-category.",
       "packMissing": "Please select the pack size.",
@@ -3657,17 +3647,40 @@
       "edit": "Edit",
       "deleteAdded": "Delete",
       "save": "Save",
-      "brandFirst": "Please select the brand.",
       "new": "New",
       "pack": "Pack size",
       "add": "Product",
       "remove": "Remove row",
       "fold": "Fold",
-      "total": "Total",
-      "open": "Open {name}",
-      "missing": "Please select each row's category, sub-category and pack size, and enter its price and quantity.",
-      "gstDiffers": "Brands here differ in GST %. Pick the brand.",
-      "twice": "This pack size is on the order twice."
+      "open": "Open {name}"
+    },
+    "orderBrand": {
+      "title": "Add brand",
+      "inactive": "This product is inactive. Make it active and use it?",
+      "makeActive": "Make active",
+      "no": "No",
+      "failed": "Couldn't add the brand. Check your connection and try again.",
+      "inactiveTitle": "Product inactive"
+    },
+    "parallel": {
+      "someone": "Someone",
+      "back": "Go back",
+      "you": "You",
+      "ask": "Which change do you want to keep?",
+      "cancelledTitle": "Order cancelled",
+      "cancelledBody": "This order was cancelled while you were editing. Your changes can't be saved.",
+      "doneTitle": "Order completed",
+      "doneSale": "All of this order was dispatched while you were editing. Your changes can't be saved.",
+      "donePurchase": "All of this order was received while you were editing. Your changes can't be saved.",
+      "viewOrder": "View order",
+      "accept": "Accept",
+      "reject": "Reject",
+      "continue": "Continue",
+      "addedItem": "Added item",
+      "pickOne": "Please select one.",
+      "keepAsk": "Do you want to keep changes made by {name}?",
+      "removedItem": "Removed item",
+      "updatedQuantity": "Updated quantity"
     }
   },
   "history": {

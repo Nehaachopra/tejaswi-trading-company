@@ -19,6 +19,9 @@ export const packSizeModel = z.object({
   quantity: z.number().int(),
   reservedQuantity: z.number().int(),
   unreservedQuantity: z.number().int(),
+  // how many of its sub-category and pack size are free, every brand together, less what orders naming no brand hold:
+  // it can be sold up to this too (below 0: none)
+  sizeFree: z.number().int(),
   // units sold so far, less sale returns
   quantitySold: z.number().int(),
   // null until the price is set

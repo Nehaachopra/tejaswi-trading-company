@@ -18,11 +18,18 @@ export const purchaseOrderProductsTable = pgTable(
         onDelete: "restrict",
       }),
 
-    // no link to products: a deleted pack size moves to deleted_products, and this keeps pointing to it there. None on
-    // an open line (no brand picked): only the sub-category and pack size below; the brand is picked when it arrives
+    // only on an older order's line that named a brand. No link to products: a deleted pack size moves to
+    // deleted_products, and this keeps pointing to it there. None on an open line: only the sub-category and pack size
+    // below; the brand is picked (or added) when it arrives
     productId: uuid("product_id"),
 
-    // an open line's sub-category (its id, and its name as when ordered) and pack size; none when a product is named
+    // an open line's category and sub-category (each its name as when ordered, and its id once there is one) and pack
+    // size; none when a product is named. A new category or sub-category is only its name here till the goods arrive:
+    // it's made with their product, and every order waiting for that name gets its id then
+    categoryId: uuid("category_id"),
+
+    categoryName: varchar("category_name", { length: 50 }),
+
     subCategoryId: uuid("sub_category_id"),
 
     subCategoryName: varchar("sub_category_name", { length: 50 }),
@@ -46,7 +53,7 @@ export const purchaseOrderProductsTable = pgTable(
     // this line's own discount, in rupees, for the whole quantity
     discountAmount: money("discount_amount").default("0.00").notNull(),
 
-    // the product's GST %, as when ordered
+    // the product's GST %, as when ordered (an open line's: the highest of its brands, 0 when there's none yet)
     gstRate: percent("gst_rate").notNull(),
 
     gstAmount: money("gst_amount").notNull().default("0.00"),
@@ -66,11 +73,12 @@ export const purchaseOrderProductsTable = pgTable(
 
     index("purchase_order_product_id_idx").on(table.productId),
 
-    // a product named, or (an open line) the sub-category and the whole pack size
+    // a product named, or (an open line) the sub-category, saved or (with its category) only by name, and the whole pack
+    // size
     check(
       "purchase_order_products_product_or_open",
       sql`${table.productId} IS NOT NULL OR (
-        ${table.subCategoryId} IS NOT NULL AND ${table.subCategoryName} IS NOT NULL AND ${table.packSizeCode} IS NOT NULL
+        (${table.subCategoryId} IS NOT NULL OR ${table.categoryName} IS NOT NULL) AND ${table.subCategoryName} IS NOT NULL AND ${table.packSizeCode} IS NOT NULL
         AND ${table.packSize} IS NOT NULL AND ${table.packCount} IS NOT NULL
       )`,
     ),

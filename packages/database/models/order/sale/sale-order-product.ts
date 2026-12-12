@@ -38,7 +38,9 @@ export const saleOrderProductsTable = pgTable(
     quantityOrdered: integer("quantity_ordered").notNull(),
 
     // how many this line holds back (reserved) from stock right now: what was free when ordered, up to the quantity;
-    // a sale from the order takes from it first, an edit or cancel gives exactly this back. An open line holds none
+    // a sale from the order takes from it first, an edit or cancel gives exactly this back. A named product's is also in
+    // that product's reserved quantity; an open line's is held from its sub-category and pack size, every brand together,
+    // and is kept only here (services/stock/sizes.ts)
     heldQuantity: integer("held_quantity").notNull().default(0),
 
     // how many have gone out on the order's sales that still stand (an open row: any brand of its pack size, beyond
@@ -86,10 +88,10 @@ export const saleOrderProductsTable = pgTable(
       sql`${table.quantityOrdered} > 0`,
     ),
 
-    // never more held than ordered, and none on an open line
+    // never more held than ordered
     check(
       "sale_order_products_held_quantity_valid",
-      sql`${table.heldQuantity} >= 0 AND ${table.heldQuantity} <= ${table.quantityOrdered} AND (${table.productId} IS NOT NULL OR ${table.heldQuantity} = 0)`,
+      sql`${table.heldQuantity} >= 0 AND ${table.heldQuantity} <= ${table.quantityOrdered}`,
     ),
 
     check(

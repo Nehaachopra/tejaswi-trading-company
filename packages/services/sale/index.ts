@@ -36,10 +36,12 @@ import SettingService from "../setting";
 import StockCountService from "../stock-count";
 import StockEngine, { type Tx } from "../stock/engine";
 import { productNameSnapshot } from "../stock/index";
+import { sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
 import { settleLedger } from "../transaction/settle";
 import { tdsOn } from "../receipt/model";
 import { saleOrderAllGone } from "../sale-order/delivered";
+import { OpenHolds } from "../sale-order/holds";
 import { figureSale } from "./figures";
 import { type CreateSaleInputModel, createSaleInputModel, NAMED_BUYER_FROM, SALE_TDS_RATE, type SaleAddressInputModel, type SaleIdInputModel, type SaleInvoiceModel, type SaleSummaryModel, type SavedSaleModel } from "./model";
 
@@ -144,7 +146,7 @@ export default class SaleService {
         throw new TRPCError({ code: "BAD_REQUEST", message: "An item's price is below what it costs." });
       }
       // `unpriced`: no selling price saved yet (the sale's price becomes it, unless sold at a loss)
-      return { gstRate: Number(r.gst), listRate: toPaise(Number(r.listRate ?? 0)), unpriced: r.listRate == null, name: productNameSnapshot({ ...r.p, categoryName: r.categoryName, subCategoryName: r.subCategoryName }) };
+      return { gstRate: Number(r.gst), listRate: toPaise(Number(r.listRate ?? 0)), unpriced: r.listRate == null, size: sizeKey(r.p), name: productNameSnapshot({ ...r.p, categoryName: r.categoryName, subCategoryName: r.subCategoryName }) };
     });
   }
 
@@ -263,6 +265,7 @@ export default class SaleService {
       // a dispatch on a sale order: the order (still pending, and its own customer's), how many of each item it still
       // holds back, and whether this sale sends the last of it
       const held = new Map<string, number>();
+      const open = new OpenHolds();
       if (input.saleOrderId) {
         const [order] = await tx.select().from(saleOrdersTable).where(eq(saleOrdersTable.id, input.saleOrderId)).for("update");
         if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
@@ -286,24 +289,27 @@ export default class SaleService {
           .select({ productId: saleOrderProductsTable.productId, held: saleOrderProductsTable.heldQuantity })
           .from(saleOrderProductsTable)
           .where(eq(saleOrderProductsTable.saleOrderId, order.id));
-        // (an open row, with no brand, holds nothing back)
         for (const o of ordered) if (o.productId) held.set(o.productId, o.held);
+        // (its rows naming no brand: held from their size)
+        await open.load(tx, order.id);
       }
       const heldBefore = new Map(held);
 
       // the stock leaves each godown: an order's dispatch takes what the order held back first (as much as it still
-      // holds of that item), anything else comes from free stock
-      await this.stock.apply(
-        tx,
-        parts.flatMap((p) => {
-          const fromHeld = Math.min(p.quantity, held.get(p.line.productId) ?? 0);
-          held.set(p.line.productId, (held.get(p.line.productId) ?? 0) - fromHeld);
-          return [
-            { productId: p.line.productId, godownId: p.godownId, delta: -fromHeld, reserved: true, beforeCount: p.beforeCount },
-            { productId: p.line.productId, godownId: p.godownId, delta: -(p.quantity - fromHeld), beforeCount: p.beforeCount },
-          ];
-        }),
-      );
+      // holds of that item, then of its size, any brand), anything else comes from free stock
+      const changes = parts.flatMap((p) => {
+        const fromHeld = Math.min(p.quantity, held.get(p.line.productId) ?? 0);
+        held.set(p.line.productId, (held.get(p.line.productId) ?? 0) - fromHeld);
+        const fromOpen = open.take(p.product.size, p.quantity - fromHeld);
+        const part = { productId: p.line.productId, godownId: p.godownId, beforeCount: p.beforeCount };
+        return [
+          { ...part, delta: -fromHeld, reserved: true },
+          { ...part, delta: -fromOpen, forOrder: true },
+          { ...part, delta: -(p.quantity - fromHeld - fromOpen) },
+        ];
+      });
+      await open.save(tx);
+      await this.stock.apply(tx, changes, { keepOrders: true });
       // the order's lines hold that much less now
       if (input.saleOrderId) {
         for (const [productId, was] of heldBefore) {

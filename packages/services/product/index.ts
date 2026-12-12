@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, desc, eq, gte, ilike, inArray, isNull, lt, notInArray, or, sql } from "@repo/database";
+import { and, asc, db, desc, eq, gte, ilike, inArray, isNull, lt, or, type SQL, sql } from "@repo/database";
 import {
   categoriesTable,
   productCostHistoryTable,
@@ -42,6 +42,8 @@ import ProductOpening from "./opening";
 import AccountsService from "../accounts";
 import { fromPaise, toPaise } from "../accounts/money";
 import StockEngine from "../stock/engine";
+import { linkWaiting } from "../purchase-order/waiting";
+import { freeBySize, sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -142,6 +144,8 @@ export default class ProductService {
         asc(productsTable.packCount),
       );
 
+    const sizeFree = await freeBySize(db);
+
     // every pack size is its own product row; a card groups them by sub-category, brand, name and unit
     const groups = new Map<string, ProductGroupModel>();
     for (const { product: p, categoryName, subCategoryName, price } of rows) {
@@ -169,6 +173,7 @@ export default class ProductService {
         quantity: p.quantity,
         reservedQuantity: p.reservedQuantity,
         unreservedQuantity: p.unreservedQuantity,
+        sizeFree: sizeFree.get(sizeKey(p)) ?? 0,
         quantitySold: p.quantitySold,
         priceAfterGst: num(price?.priceAfterGst ?? null),
         priceBeforeGst: num(price?.priceBeforeGst ?? null),
@@ -222,6 +227,11 @@ export default class ProductService {
       subCategoryId =
         found?.id ??
         (await tx.insert(subCategoriesTable).values({ categoryId: categoryId!, name: input.newSubCategoryName }).returning({ id: subCategoriesTable.id }))[0]!.id;
+    }
+    // purchase orders waiting for these names now have them
+    if (input.newSubCategoryName !== undefined) {
+      const [category] = await tx.select({ id: categoriesTable.id, name: categoriesTable.name }).from(categoriesTable).where(eq(categoriesTable.id, categoryId!));
+      await linkWaiting(tx, category!, { id: subCategoryId!, name: input.newSubCategoryName });
     }
     return { categoryId: categoryId!, subCategoryId: subCategoryId! };
   }
@@ -519,74 +529,6 @@ export default class ProductService {
     return { success: true as const };
   }
 
-  // a pending order's row of any brand still waiting for something needs a brand of its sub-category and pack size:
-  // deleting the last one is refused (a sale order's or a purchase order's)
-  private async keepsAnyBrand(tx: Tx, productIds: string[]) {
-    const size = {
-      subCategoryId: productsTable.subCategoryId,
-      packSize: productsTable.packSize,
-      packSizeCode: productsTable.packSizeCode,
-      packCount: productsTable.packCount,
-    };
-    const going = await tx.select(size).from(productsTable).where(inArray(productsTable.id, productIds));
-    for (const s of going) {
-      const [other] = await tx
-        .select({ id: productsTable.id })
-        .from(productsTable)
-        .where(
-          and(
-            eq(productsTable.subCategoryId, s.subCategoryId),
-            eq(productsTable.packSize, s.packSize),
-            eq(productsTable.packSizeCode, s.packSizeCode),
-            eq(productsTable.packCount, s.packCount),
-            isNull(productsTable.deletedAt),
-            notInArray(productsTable.id, productIds),
-          ),
-        )
-        .limit(1);
-      if (other) continue;
-      const [sale] = await tx
-        .select({ orderId: saleOrdersTable.orderId })
-        .from(saleOrderProductsTable)
-        .innerJoin(saleOrdersTable, eq(saleOrdersTable.id, saleOrderProductsTable.saleOrderId))
-        .where(
-          and(
-            eq(saleOrdersTable.status, "pending"),
-            isNull(saleOrderProductsTable.productId),
-            eq(saleOrderProductsTable.subCategoryId, s.subCategoryId),
-            eq(saleOrderProductsTable.packSize, s.packSize),
-            eq(saleOrderProductsTable.packSizeCode, s.packSizeCode),
-            eq(saleOrderProductsTable.packCount, s.packCount),
-            lt(saleOrderProductsTable.dispatchedQuantity, saleOrderProductsTable.quantityOrdered),
-          ),
-        )
-        .limit(1);
-      const [purchase] = await tx
-        .select({ orderId: purchaseOrdersTable.orderId })
-        .from(purchaseOrderProductsTable)
-        .innerJoin(purchaseOrdersTable, eq(purchaseOrdersTable.id, purchaseOrderProductsTable.purchaseOrderId))
-        .where(
-          and(
-            eq(purchaseOrdersTable.status, "pending"),
-            isNull(purchaseOrderProductsTable.productId),
-            eq(purchaseOrderProductsTable.subCategoryId, s.subCategoryId),
-            eq(purchaseOrderProductsTable.packSize, s.packSize),
-            eq(purchaseOrderProductsTable.packSizeCode, s.packSizeCode),
-            eq(purchaseOrderProductsTable.packCount, s.packCount),
-            lt(purchaseOrderProductsTable.receivedQuantity, purchaseOrderProductsTable.quantityOrdered),
-          ),
-        )
-        .limit(1);
-      const order = sale ?? purchase;
-      if (order) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: `Order ${order.orderId} is waiting for any brand of this pack size, and this is the last one. Complete or edit that order first.`,
-        });
-      }
-    }
-  }
-
   // delete pack sizes with no quantity left and no open order waiting on them. One never used anywhere is removed
   // with its own price and cost history; one that old purchases, sales or orders still name is kept for them, marked
   // deleted (and inactive) so it leaves every list and picker
@@ -607,7 +549,8 @@ export default class ProductService {
       // packs left: only its opening stock, untouched by any transaction or order, which goes with it
       for (const p of products.filter((x) => x.quantity > 0 || x.reserved > 0)) await this.opening.clearIn(tx, p.id, actor);
 
-      // an order still pending would lose its pack size
+      // an order still pending would lose its pack size (one naming only the sub-category and pack size doesn't stop it,
+      // even with the last product of that size: its row waits until there's one again)
       const [purchaseOrder] = await tx
         .select({ id: purchaseOrdersTable.id })
         .from(purchaseOrderProductsTable)
@@ -623,7 +566,6 @@ export default class ProductService {
       if (purchaseOrder || saleOrder) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An open order still has this pack size. Complete or cancel it first." });
       }
-      await this.keepsAnyBrand(tx, input.productIds);
 
       // moved, not kept: each row goes to deleted_products (same id, its category and sub-category as names), and its
       // current price goes. What names it (old orders, purchases, sales, stock moves and counts, price and cost
@@ -674,7 +616,8 @@ export default class ProductService {
   }
 
   // a sub-category, then a category, that no product uses any more: deleted, or, while a deleted pack size kept for
-  // old records still names it, made inactive, so neither shows in any list. One that still has a product stays
+  // old records (or an order's row naming no brand) still names it, made inactive, so neither shows in any list; a new
+  // product under the same name brings the same one back, so that order can go out. One that still has a product stays
   private async dropUnused(tx: Tx, gone: { subCategoryId: string; categoryId: string }[]) {
     const unused = async (column: typeof productsTable.subCategoryId | typeof productsTable.categoryId, id: string) => {
       const [left] = await tx
@@ -684,9 +627,21 @@ export default class ProductService {
         .limit(1);
       return !left;
     };
+    // an order's row names only the sub-category: it's kept for it
+    const ordered = async (where: SQL) => {
+      const [sale, purchase] = [
+        await tx.select({ id: subCategoriesTable.id }).from(subCategoriesTable).innerJoin(saleOrderProductsTable, eq(saleOrderProductsTable.subCategoryId, subCategoriesTable.id)).where(where).limit(1),
+        await tx.select({ id: subCategoriesTable.id }).from(subCategoriesTable).innerJoin(purchaseOrderProductsTable, eq(purchaseOrderProductsTable.subCategoryId, subCategoriesTable.id)).where(where).limit(1),
+      ];
+      return sale.length > 0 || purchase.length > 0;
+    };
 
     for (const subId of new Set(gone.map((g) => g.subCategoryId))) {
       if (!(await unused(productsTable.subCategoryId, subId))) continue;
+      if (await ordered(eq(subCategoriesTable.id, subId))) {
+        await tx.update(subCategoriesTable).set({ isActive: false }).where(eq(subCategoriesTable.id, subId));
+        continue;
+      }
       try {
         await tx.transaction((sp) => sp.delete(subCategoriesTable).where(eq(subCategoriesTable.id, subId)));
       } catch (error) {
@@ -697,6 +652,10 @@ export default class ProductService {
 
     for (const categoryId of new Set(gone.map((g) => g.categoryId))) {
       if (!(await unused(productsTable.categoryId, categoryId))) continue;
+      if (await ordered(eq(subCategoriesTable.categoryId, categoryId))) {
+        await tx.update(categoriesTable).set({ isActive: false }).where(eq(categoriesTable.id, categoryId));
+        continue;
+      }
       // its other sub-categories, empty too, go with it
       try {
         await tx.transaction(async (sp) => {

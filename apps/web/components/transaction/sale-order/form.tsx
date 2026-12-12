@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { titleCase } from "~/lib/format";
@@ -21,27 +22,29 @@ import { SaveTotalButton } from "../order/new/details-card";
 import { useOrderDoc } from "../order/doc-data";
 import type { OrderKind } from "./catalog";
 import type { SaleOrderEditSeed } from "./edit-seed";
+import { NextFoot } from "./next-foot";
+import { ParallelAsks } from "./parallel-asks";
 import { PartyStage } from "./party-stage";
 import { RowsStage } from "./rows-stage";
 import { type SaleOrderStep, SaleOrderProvider, useSaleOrder, useSaleOrderState } from "./state";
 
 // /transaction/sale-order (from Home): a sale order as it's taken over the phone. One card at a time with the summary
-// beside it (a bar above it on a phone): 1 Products, a row per item (category, sub-category, optional brand, pack size,
-// price, quantity) beside the amounts; 2 Party, the phone and name, then Save. A save goes to the order's own page;
+// beside it (a bar above it on a phone): 1 Products, a row per item (category, sub-category, pack size and
+// quantity: no brand or price); 2 Party, the phone and name, then Save. A save goes to the order's own page;
 // discarding to open a menu starts the form again
-// `kind` purchase: /transaction/purchase-order, a purchase order the same way (the supplier on the Party stage; each
-// row's Current price what a pack last came in at)
+// `kind` purchase: /transaction/purchase-order, a purchase order the same way (items not stocked yet can be added on its
+// rows; the supplier on the Party stage). Its brands and prices come with the goods
 export function SaleOrderForm({ isAdmin, kind = "sale" }: { isAdmin: boolean; kind?: OrderKind }) {
   const [round, setRound] = useState(0);
   return (
-    <PurchaseOrderDataProvider isAdmin={isAdmin} lastPrices={kind === "purchase"}>
+    <PurchaseOrderDataProvider isAdmin={isAdmin} waiting={kind === "purchase"}>
       <SaleOrderEntry key={round} kind={kind} onDiscard={() => setRound((r) => r + 1)} />
     </PurchaseOrderDataProvider>
   );
 }
 
 // /order/sale/[id]/edit and /order/purchase/[id]/edit, from Edit order on the order's page: the same form started from
-// the order. Its rows still waiting for something, folded, each with only its price and how many are still to go out
+// the order. Its rows still waiting for something, folded, each with only how many are still to go out
 // (or come in) to change; rows can be added (a purchase order's with + Category … + Pack size, as in Add) and deleted;
 // the customer (or supplier) stays. One stage, then Save, back to its page. Only while it's pending
 // `from`: opened from a dispatch on the order, in its place: Back on top (changes asked about first), and Save, go back
@@ -50,7 +53,7 @@ export type EditFrom = { back: () => void; saved: () => void; guard: boolean };
 export function SaleOrderEditForm({ id, kind = "sale", from = null }: { id: string; kind?: OrderKind; from?: EditFrom | null }) {
   const [round, setRound] = useState(0);
   return (
-    <PurchaseOrderDataProvider isAdmin lastPrices={kind === "purchase"}>
+    <PurchaseOrderDataProvider isAdmin waiting={kind === "purchase"}>
       <SaleOrderEditGate key={round} id={id} kind={kind} from={from} onDiscard={() => setRound((r) => r + 1)} />
     </PurchaseOrderDataProvider>
   );
@@ -62,6 +65,14 @@ function SaleOrderEditGate({ id, kind, from, onDiscard }: { id: string; kind: Or
   const read = useOrderDoc(kind, id);
   const data = usePurchaseOrderData();
   const title = t("edit.title");
+  const router = useRouter();
+  const status = read.doc?.order.status;
+  // it was pending when this opened; and this form's own save or cancel is on its way (which may end the order)
+  const [opened, setOpened] = useState(false);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    if (status === "pending") setOpened(true);
+  }, [status]);
   if (read.loading || data.loading)
     return (
       <EntryNote title={title} loading>
@@ -74,12 +85,30 @@ function SaleOrderEditGate({ id, kind, from, onDiscard }: { id: string; kind: Or
         {t("loadFailed")}
       </EntryNote>
     );
-  if (read.doc.order.status !== "pending") return <EntryNote title={title}>{t("edit.notPending")}</EntryNote>;
-  return <SaleOrderEntry onDiscard={onDiscard} kind={kind} from={from} edit={{ id, lines: read.doc.order.lines }} />;
+  if (status !== "pending" && !sending)
+    return (
+      <>
+        <EntryNote title={title}>{t("edit.notPending")}</EntryNote>
+        {/* cancelled, or all of it gone out (or come in), while it was being edited: said, then on to the order */}
+        <ConfirmDialog
+          open={opened}
+          mustAnswer
+          tone="plain"
+          title={t(status === "cancelled" ? "parallel.cancelledTitle" : "parallel.doneTitle")}
+          body={t(status === "cancelled" ? "parallel.cancelledBody" : kind === "sale" ? "parallel.doneSale" : "parallel.donePurchase")}
+          confirmLabel={t(from ? "parallel.back" : "parallel.viewOrder")}
+          cancelLabel={null}
+          busy={false}
+          onConfirm={() => (from ? from.back() : router.replace(`/order/${kind}/${id}`))}
+          onCancel={() => {}}
+        />
+      </>
+    );
+  return <SaleOrderEntry onDiscard={onDiscard} kind={kind} from={from} onSending={setSending} edit={{ id, lines: read.doc.order.lines, edits: read.doc.order.edits }} />;
 }
 
-function SaleOrderEntry({ onDiscard, edit = null, kind = "sale", from = null }: { onDiscard: () => void; edit?: SaleOrderEditSeed | null; kind?: OrderKind; from?: EditFrom | null }) {
-  const state = useSaleOrderState({ onDiscard, edit, kind, from });
+function SaleOrderEntry({ onDiscard, onSending, edit = null, kind = "sale", from = null }: { onDiscard: () => void; onSending?: (sending: boolean) => void; edit?: SaleOrderEditSeed | null; kind?: OrderKind; from?: EditFrom | null }) {
+  const state = useSaleOrderState({ onDiscard, onSending, edit, kind, from });
   return (
     <SaleOrderProvider value={state}>
       <SaleOrderView />
@@ -89,8 +118,10 @@ function SaleOrderEntry({ onDiscard, edit = null, kind = "sale", from = null }: 
 
 // the page: what shows while it loads or can't, then the card on its own with the summary
 function SaleOrderView() {
-  const { t, editing, sale, back, askBack, answerBack, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, total, itemsOnly, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
+  const { t, editing, sale, back, askBack, answerBack, askCancel, answerCancel, cancelling, loading, loadFailed, retryLoad, namesOf, rows, name, picked, tried, complete, steps, current, index, reachable, summaryOpen, setSummaryOpen, stepName, missingOf, leaveDialog, show, next } = useSaleOrder();
   const title = t(editing ? "edit.title" : sale ? "titleSale" : "titlePurchase");
+  // the Products stage ends as a sale's: how many items, and on to the next stage
+  const nextFoot = !editing && current === "products";
 
   if (loading)
     return (
@@ -133,6 +164,7 @@ function SaleOrderView() {
   ];
   const linesView = (
     <SummaryLines<SaleOrderStep>
+      type={t(sale ? "typeSale" : "typePurchase")}
       items={summary}
       current={current}
       reachable={reachable}
@@ -149,17 +181,19 @@ function SaleOrderView() {
       summaryLabel={t("summary")}
       showBar
       bar={
-        <SummaryBar label={t("summary")} total={itemsOnly ? null : total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar label={t("summary")} total={null} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
           {linesView}
         </SummaryBar>
       }
       summary={
-        <SummaryCard label={t("summary")} total={itemsOnly ? null : total}>
+        <SummaryCard label={t("summary")} total={null}>
           {linesView}
         </SummaryCard>
       }
     >
       {leaveDialog}
+      {/* Edit's Save: what another edit, saved meanwhile, changed */}
+      <ParallelAsks />
       {/* Back to the dispatch with something changed: keep editing, or discard it */}
       <ConfirmDialog
         open={askBack}
@@ -192,9 +226,10 @@ function SaleOrderView() {
         name={stepName(current)}
         onBack={index > 0 ? () => show(steps[index - 1]!) : back}
         onChange={null}
-        missing={tried && !complete[current] ? missingOf(current) : null}
+        // (Products says it itself, under its Next)
+        missing={!nextFoot && tried && !complete[current] ? missingOf(current) : null}
         // (Edit: Save on its one stage)
-        end={current === "party" || editing ? <SaveButton /> : <NextButton onClick={next} />}
+        end={current === "party" || editing ? <SaveButton /> : nextFoot ? <NextFoot /> : <NextButton onClick={next} />}
       >
         {current === "products" ? <RowsStage /> : <PartyStage />}
       </StepCard>
@@ -202,8 +237,8 @@ function SaleOrderView() {
   );
 }
 
-// Save with the order's total on it, and why a save failed
+// Save, and why a save failed
 function SaveButton() {
-  const { total, itemsOnly, saving, save, saveError } = useSaleOrder();
-  return <SaveTotalButton total={itemsOnly ? null : total} saving={saving} onSave={() => void save()} error={saveError} />;
+  const { saving, save, saveError } = useSaleOrder();
+  return <SaveTotalButton total={null} saving={saving} onSave={() => void save()} error={saveError} />;
 }

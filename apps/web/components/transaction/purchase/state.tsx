@@ -141,8 +141,16 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // (with GST, before the order's discount, which goes in the Discount box instead; none agreed: nothing filled in)
   const orderLeft = (productId: string) => {
     const l = orderLine(productId);
-    return l ? Math.max(0, l.quantity - l.received) : 0;
+    if (!l) return 0;
+    // (an item of no brand may come as two brands: what the cart takes of the other one counts too)
+    const others = lines.reduce((a, c) => (c.productId !== productId && orderLine(c.productId)?.id === l.id ? a + (Number(c.quantity) || 0) : a), 0);
+    return Math.max(0, l.quantity - l.received - others);
   };
+  // a pack size on the order that it waits for no more of (all came, or the cart takes the rest as another brand)
+  const orderFull = (productId: string) => orderLine(productId) !== null && orderLeft(productId) === 0;
+  // the order's items still to come with no product to buy yet (not stocked before): each gets its brand first
+  const listed = new Set([...packs.keys()].map((id) => orderLine(id)?.id));
+  const unlisted = (order?.lines ?? []).filter((l) => l.productId === null && l.quantity > l.received && !listed.has(l.id));
   const orderCost = (productId: string) => {
     const l = orderLine(productId);
     return l && l.total !== null && l.quantity > 0 ? String(round2((l.total + l.orderDiscountShare) / l.quantity)) : "";
@@ -602,6 +610,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     order,
     orderLine,
     orderLeft,
+    orderFull,
+    unlisted,
     orderCost,
     orderLocked,
     spotsOf,

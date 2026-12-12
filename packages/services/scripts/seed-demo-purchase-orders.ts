@@ -39,16 +39,17 @@ async function main() {
     .sort((a, b) => b.packs.length - a.packs.length);
   if (groups.length === 0) throw new Error("No active product.");
 
-  // an order's lines: from these products, up to `packsEach` pack sizes of each, with a quantity and a rate
-  const linesOf = (from: typeof groups, packsEach: number, seed: number) =>
-    from.flatMap((g, i) =>
+  // an order's lines: from these products, up to `packsEach` pack sizes of each (each sub-category's pack size once),
+  // with a quantity
+  const linesOf = (from: typeof groups, packsEach: number, seed: number) => {
+    const all = from.flatMap((g, i) =>
       g.packs.slice(0, packsEach).map((p, j) => ({
-        productId: p.productId,
+        open: { subCategoryId: g.subCategoryId, packSize: p.packSize, packSizeCode: p.packSizeCode, packCount: p.packCount },
         quantity: [10, 25, 40, 60, 100, 150, 250, 1200][(seed + i + j) % 8]!,
-        rateBeforeGst: Math.round((p.priceBeforeGst ?? p.weightedAverageCost ?? 1000) * 100) / 100 || 1000,
-        discount: 0,
       })),
     );
+    return [...new Map(all.map((l) => [JSON.stringify(l.open), l])).values()];
+  };
 
   const plans = [
     { lines: linesOf(groups.slice(0, 1), 1, 0), expected: null, cancel: false, remarks: "Demo: one item" },
@@ -63,7 +64,7 @@ async function main() {
   for (const [i, plan] of plans.entries()) {
     const supplier = suppliers[i % suppliers.length]!;
     const order = await service.create(
-      { partyId: supplier.id, newSupplier: null, expectedDeliveryDate: plan.expected, lines: plan.lines, orderDiscount: 0, remarks: plan.remarks } as never,
+      { partyId: supplier.id, expectedDeliveryDate: plan.expected, lines: plan.lines, remarks: plan.remarks } as never,
       actor,
     );
     if (plan.cancel) await service.cancel({ id: order.id }, actor);

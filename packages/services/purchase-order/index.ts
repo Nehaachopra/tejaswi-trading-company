@@ -1,10 +1,9 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, db, desc, eq, gte, inArray, lte, sql } from "@repo/database";
+import { and, asc, count, db, desc, eq, gte, inArray, isNull, lte, sql } from "@repo/database";
 import {
   categoriesTable,
   partiesTable,
   partyAddressesTable,
-  productPricesTable,
   productsTable,
   purchaseOrderProductsTable,
   purchaseOrdersTable,
@@ -25,12 +24,15 @@ import { undoEdits } from "../order-edit/original";
 import SettingService from "../setting";
 import type { Tx } from "../stock/engine";
 import AssignedIdCounter from "../transaction/assigned-id";
+import { assertSeen } from "../order-edit/seen";
 import { syncPurchaseOrderReceived } from "./received";
+import { gstOf, placeIn } from "./waiting";
 import {
+  type AddOrderBrandInputModel,
+  addOrderBrandInputModel,
   type CreatePurchaseOrderInputModel,
   createPurchaseOrderInputModel,
   type ListPurchaseOrdersInputModel,
-  openLineKey,
   type PurchaseOrderLineInputModel,
   type PurchaseOrderIdInputModel,
   type PurchaseOrderModel,
@@ -39,8 +41,24 @@ import {
   type SupplierPhoneInputModel,
   type UpdatePurchaseOrderInputModel,
   updatePurchaseOrderInputModel,
+  type WaitingItemModel,
 } from "./model";
 
+
+// an item's key, to tell two of one order apart: a product named, or its sub-category (its id, or while it's only a
+// name that name under its category) and the whole pack size
+const itemKey = (l: {
+  productId?: string | null;
+  subCategoryId: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  subCategoryName: string | null;
+  packSize: number | null;
+  packSizeCode: string | null;
+  packCount: number | null;
+}) =>
+  l.productId ??
+  `${l.subCategoryId ?? `${l.categoryId ?? l.categoryName}|${l.subCategoryName}`.toLowerCase()}|${l.packSize}|${l.packSizeCode}|${l.packCount}`;
 
 // the day it is in India, as YYYY-MM-DD
 const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -78,45 +96,45 @@ export default class PurchaseOrderService {
     private readonly products = new ProductService(),
   ) {}
 
-  // a save that hit a pack size already there (a product added on a row): said in words
+  // a brand's save that hit a pack size already there: said in words
   private async wordConflict<T>(save: () => Promise<T>): Promise<T> {
     try {
       return await save();
     } catch (error) {
       const code = ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code;
-      if (code === "23505") throw new TRPCError({ code: "CONFLICT", message: "One of the new pack sizes already exists." });
+      if (code === "23505") throw new TRPCError({ code: "CONFLICT", message: "This product already exists." });
       throw error;
     }
   }
 
-  // the rows with a product added on them (a new category, sub-category, brand or pack size): each made now, inside the
-  // order's save, with no selling price; a new category or sub-category two rows name is made once. Gives back the rows
-  // with each such product's id
-  private async madeProducts(tx: Tx, lines: PurchaseOrderLineInputModel[], actor: ActorModel) {
-    const madeCategories = new Map<string, string>();
-    const madeSubs = new Map<string, string>();
-    const out: PurchaseOrderLineInputModel[] = [];
+  // the items given, as the order keeps them: a saved sub-category by its id (a new item whose name is saved by now is
+  // that one), else only the names, kept on the order till the goods arrive. Each with its pack size and GST %
+  private async itemsIn(tx: Tx, lines: PurchaseOrderLineInputModel[]) {
+    const out = [];
     for (const l of lines) {
-      if (!l.newProduct) {
-        out.push(l);
-        continue;
+      const at = (l.open ?? l.newItem)!;
+      const size = { packSize: at.packSize, packSizeCode: at.packSizeCode, packCount: at.packCount };
+      const { category, sub } = await placeIn(tx, {
+        subCategoryId: l.open?.subCategoryId ?? null,
+        categoryId: l.newItem?.categoryId ?? null,
+        categoryName: l.newItem?.categoryName ?? null,
+        subCategoryName: l.newItem?.subCategoryName ?? null,
+      });
+      if (l.open && !sub) throw new TRPCError({ code: "NOT_FOUND", message: "Sub-category not found." });
+      // a category sold in one unit (kg, ltr ...) takes only that unit
+      if (category) {
+        const units = await tx.selectDistinct({ code: productsTable.packSizeCode }).from(productsTable).where(eq(productsTable.categoryId, category.id));
+        if (units.length === 1 && units[0]!.code !== size.packSizeCode) throw new TRPCError({ code: "BAD_REQUEST", message: "This category's products are sold in another unit." });
       }
-      const asked = l.newProduct;
-      let { categoryId, newCategoryName, subCategoryId, newSubCategoryName } = asked;
-      // (a name an earlier row made: that one)
-      const madeCategory = newCategoryName ? madeCategories.get(newCategoryName.toLowerCase()) : undefined;
-      if (madeCategory) [categoryId, newCategoryName] = [madeCategory, undefined];
-      const madeSub = categoryId && newSubCategoryName ? madeSubs.get(`${categoryId}|${newSubCategoryName.toLowerCase()}`) : undefined;
-      if (madeSub) [subCategoryId, newSubCategoryName] = [madeSub, undefined];
-      const [id] = await this.products.createIn(
-        tx,
-        { fromPurchase: true, categoryId, newCategoryName, subCategoryId, newSubCategoryName, brand: asked.brand, name: asked.name, packs: asked.packs },
-        actor,
-      );
-      const [made] = await tx.select({ categoryId: productsTable.categoryId, subCategoryId: productsTable.subCategoryId }).from(productsTable).where(eq(productsTable.id, id!));
-      if (asked.newCategoryName) madeCategories.set(asked.newCategoryName.toLowerCase(), made!.categoryId);
-      if (asked.newSubCategoryName) madeSubs.set(`${made!.categoryId}|${asked.newSubCategoryName.toLowerCase()}`, made!.subCategoryId);
-      out.push({ ...l, productId: id!, newProduct: null });
+      out.push({
+        categoryId: category?.id ?? null,
+        categoryName: category?.name ?? l.newItem!.categoryName,
+        subCategoryId: sub?.id ?? null,
+        subCategoryName: sub?.name ?? l.newItem!.subCategoryName,
+        ...size,
+        quantity: l.quantity,
+        gstRate: await gstOf(tx, sub?.id ?? null, size),
+      });
     }
     return out;
   }
@@ -129,63 +147,6 @@ export default class PurchaseOrderService {
     // any party may be ordered from (the phone is anyone's); an order never changes what they are to us (a purchase
     // from them, when it comes, does)
     return party;
-  }
-
-  // each row's GST %, as a sale order's: a named product's (active, not deleted, with a GST % set); an open row's (no
-  // brand) from the sub-category's active pack sizes of that size with a GST %, which must all share one (the brand is
-  // picked when it arrives). Also each open row's sub-category name, kept on the line
-  private async ratesFor(tx: Tx, lines: PurchaseOrderLineInputModel[]) {
-    const named = lines.filter((l) => l.productId !== null).map((l) => ({ productId: l.productId! }));
-    const namedRates = named.length ? await this.gstRatesIn(tx, named) : [];
-    const out: { rate: number; subCategoryName: string | null }[] = [];
-    let n = 0;
-    for (const l of lines) {
-      if (l.productId !== null) {
-        out.push({ rate: namedRates[n++]!, subCategoryName: null });
-        continue;
-      }
-      const o = l.open!;
-      const [sub] = await tx.select({ name: subCategoriesTable.name }).from(subCategoriesTable).where(eq(subCategoriesTable.id, o.subCategoryId));
-      if (!sub) throw new TRPCError({ code: "NOT_FOUND", message: "Sub-category not found." });
-      const packs = await tx
-        .select({ gst: productPricesTable.gstPercent })
-        .from(productsTable)
-        .innerJoin(productPricesTable, eq(productPricesTable.productId, productsTable.id))
-        .where(
-          and(
-            eq(productsTable.subCategoryId, o.subCategoryId),
-            eq(productsTable.packSize, o.packSize),
-            eq(productsTable.packSizeCode, o.packSizeCode),
-            eq(productsTable.packCount, o.packCount),
-            eq(productsTable.isActive, true),
-            sql`${productsTable.deletedAt} IS NULL`,
-            sql`${productPricesTable.gstPercent} IS NOT NULL`,
-          ),
-        );
-      if (packs.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "No brand has that pack size." });
-      const gsts = new Set(packs.map((p) => Number(p.gst)));
-      if (gsts.size > 1) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Brands of ${sub.name} differ in GST %. Pick the brand.` });
-      out.push({ rate: [...gsts][0]!, subCategoryName: sub.name });
-    }
-    return out;
-  }
-
-  // each item's GST %, from its product: active, not deleted, with a GST % set
-  private async gstRatesIn(tx: Tx, lines: { productId: string }[]) {
-    const ids = lines.map((l) => l.productId);
-    const rows = await tx
-      .select({ id: productsTable.id, isActive: productsTable.isActive, deletedAt: productsTable.deletedAt, gst: productPricesTable.gstPercent })
-      .from(productsTable)
-      .leftJoin(productPricesTable, eq(productPricesTable.productId, productsTable.id))
-      .where(inArray(productsTable.id, ids));
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    return lines.map((l) => {
-      const row = byId.get(l.productId);
-      if (!row || row.deletedAt) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
-      if (!row.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An item is inactive." });
-      if (row.gst == null) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Set the GST % for every item first." });
-      return Number(row.gst);
-    });
   }
 
   // a pending order, locked for this save
@@ -201,24 +162,17 @@ export default class PurchaseOrderService {
     if (expected && expected < orderDate) throw new TRPCError({ code: "BAD_REQUEST", message: "Delivery can't be before the order date." });
   }
 
-  // a new order, as a sale order is made: a supplier picked (or kept by name and phone), its rows (named or open, a
-  // price optional), no discount; nothing is held, nothing moves until goods arrive
+  // a new order, as a sale order is made: a supplier picked (or kept by name and phone), its items (the
+  // sub-category, pack size and how many: no brand or price); nothing is held, nothing moves until goods arrive
   async create(rawInput: CreatePurchaseOrderInputModel, actor: ActorModel): Promise<PurchaseOrderModel> {
     const input = createPurchaseOrderInputModel.parse(rawInput);
     // dated the day it's made (India), never typed
     const orderDate = indiaToday();
     this.checkExpected(input.expectedDeliveryDate, orderDate);
-    const id = await this.wordConflict(() => db.transaction(async (tx) => {
+    const id = await db.transaction(async (tx) => {
       if (input.partyId) await this.supplierIn(tx, input.partyId);
-      // products added on the rows: made in this save
-      const lines = await this.madeProducts(tx, input.lines, actor);
-      const rows = await this.ratesFor(tx, lines);
-      const p = priceLines(
-        // a row with no price counts as nothing in the totals
-        lines.map((l, i) => ({ quantity: l.quantity, rate: l.rateBeforeGst ?? 0, discount: 0, gstRate: rows[i]!.rate })),
-        // no discount on a purchase order
-        0,
-      );
+      const items = await this.itemsIn(tx, input.lines);
+      if (new Set(items.map(itemKey)).size !== items.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Each pack size once." });
       const [order] = await tx
         .insert(purchaseOrdersTable)
         .values({
@@ -231,80 +185,130 @@ export default class PurchaseOrderService {
           orderDate,
           expectedDeliveryDate: input.expectedDeliveryDate,
           remarks: input.remarks || null,
-          subtotal: fromPaise(p.subtotal),
-          discountAmount: "0.00",
-          gstAmount: fromPaise(p.gst),
-          // rounded to the rupee, as a purchase's (the round off is the difference, worked out where it's shown)
-          totalAmount: fromPaise(Math.round(p.total / 100) * 100),
         })
         .returning({ id: purchaseOrdersTable.id });
       await tx.insert(purchaseOrderProductsTable).values(
-        lines.map((l, i) => ({
-          purchaseOrderId: order!.id,
-          productId: l.productId,
-          // an open row: its sub-category and pack size
-          subCategoryId: l.open?.subCategoryId ?? null,
-          subCategoryName: rows[i]!.subCategoryName,
-          packSize: l.open?.packSize ?? null,
-          packSizeCode: l.open?.packSizeCode ?? null,
-          packCount: l.open?.packCount ?? null,
-          quantityOrdered: l.quantity,
-          rateBeforeGst: l.rateBeforeGst == null ? null : fromPaise(toPaise(l.rateBeforeGst)),
-          gstRate: String(rows[i]!.rate),
-          gstAmount: fromPaise(p.priced[i]!.gst),
-        })),
+        items.map(({ quantity, gstRate, ...item }) => ({ purchaseOrderId: order!.id, ...item, quantityOrdered: quantity, gstRate: String(gstRate) })),
       );
       return order!.id;
-    }));
+    });
     return this.get({ id });
   }
 
-  // the price one pack of each product last came in at, with GST and after its discount (from its newest purchase that
-  // still stands): the basis a purchase order's row shows as Current
-  async lastPrices(): Promise<{ productId: string; priceAfterGst: number }[]> {
-    type Row = { product_id: string; paid: string; quantity: number };
-    const result = await db.execute(sql`
-      select distinct on (pp.product_id) pp.product_id,
-        (pp.gross_product_price - pp.discount_amount + pp.gst_amount) as paid, pp.quantity
-      from ${purchaseProductsTable} pp
-      join ${purchasesTable} p on p.id = pp.purchase_id
-      join ${transactionsTable} t on t.id = p.transaction_id and t.status = 'active'
-      where pp.quantity > 0
-      order by pp.product_id, t.date_time desc, pp.created_at desc`);
-    const rows = ((result as unknown as { rows?: Row[] }).rows ?? (result as unknown as Row[])) as Row[];
-    return rows.map((r) => ({ productId: r.product_id, priceAfterGst: Math.round((Number(r.paid) * 100) / Number(r.quantity)) / 100 }));
+  // the items pending orders wait for that have no product yet (active or not), each once: a new order's dropdowns
+  // offer them, so a name on one order isn't added again on the next
+  async waiting(): Promise<WaitingItemModel[]> {
+    const rows = await db
+      .select({
+        categoryId: categoriesTable.id,
+        categoryName: sql<string>`coalesce(${categoriesTable.name}, ${purchaseOrderProductsTable.categoryName}, '')`,
+        subCategoryId: subCategoriesTable.id,
+        subCategoryName: sql<string>`coalesce(${subCategoriesTable.name}, ${purchaseOrderProductsTable.subCategoryName})`,
+        packSize: purchaseOrderProductsTable.packSize,
+        packSizeCode: purchaseOrderProductsTable.packSizeCode,
+        packCount: purchaseOrderProductsTable.packCount,
+      })
+      .from(purchaseOrderProductsTable)
+      .innerJoin(purchaseOrdersTable, eq(purchaseOrdersTable.id, purchaseOrderProductsTable.purchaseOrderId))
+      .leftJoin(subCategoriesTable, eq(subCategoriesTable.id, purchaseOrderProductsTable.subCategoryId))
+      .leftJoin(categoriesTable, sql`${categoriesTable.id} = coalesce(${subCategoriesTable.categoryId}, ${purchaseOrderProductsTable.categoryId})`)
+      .leftJoin(
+        productsTable,
+        and(
+          eq(productsTable.subCategoryId, purchaseOrderProductsTable.subCategoryId),
+          eq(productsTable.packSize, purchaseOrderProductsTable.packSize),
+          eq(productsTable.packSizeCode, purchaseOrderProductsTable.packSizeCode),
+          eq(productsTable.packCount, purchaseOrderProductsTable.packCount),
+          isNull(productsTable.deletedAt),
+        ),
+      )
+      .where(and(eq(purchaseOrdersTable.status, "pending"), isNull(purchaseOrderProductsTable.productId), isNull(productsTable.id)));
+    const items = rows.filter((r) => r.categoryName !== "").map((r) => ({ ...r, packSize: r.packSize!, packSizeCode: r.packSizeCode!, packCount: r.packCount! }));
+    return [...new Map(items.map((r) => [itemKey(r), r])).values()];
   }
 
-  // a pending order changed, as a sale order is: its rows. A row kept (by its id) takes its new price and how many are
-  // still to come (on top of what has arrived); its picks stay. A row left out stops: it keeps only what has arrived,
-  // and goes when nothing has. New rows are checked as when the order was made (a product added on a row made in this
-  // save). The supplier, expected day and remarks stay; each change is kept for its History
+  // goods have come for an item with no product: the brand and GST % from the bill make it now (with no selling price),
+  // along with its category and sub-category when they were only names on the order; every other order waiting for
+  // those names gets them too. The same brand and pack size already there is used (an inactive one only when asked to
+  // switch it back on). Gives back the product, to buy
+  async addBrand(rawInput: AddOrderBrandInputModel, actor: ActorModel): Promise<{ productId: string }> {
+    const input = addOrderBrandInputModel.parse(rawInput);
+    return this.wordConflict(() =>
+      db.transaction(async (tx) => {
+        const [line] = await tx.select().from(purchaseOrderProductsTable).where(eq(purchaseOrderProductsTable.id, input.lineId));
+        if (!line || line.productId) throw new TRPCError({ code: "NOT_FOUND", message: "Item not found." });
+        await this.pendingIn(tx, line.purchaseOrderId);
+        const { category, sub } = await placeIn(tx, line);
+        const size = { packSize: line.packSize!, packSizeCode: line.packSizeCode!, packCount: line.packCount! };
+
+        const [there] = sub
+          ? await tx
+              .select({ id: productsTable.id, isActive: productsTable.isActive })
+              .from(productsTable)
+              .where(
+                and(
+                  eq(productsTable.subCategoryId, sub.id),
+                  sql`${productsTable.brand} = lower(${input.brand})`,
+                  isNull(productsTable.name),
+                  eq(productsTable.packSize, size.packSize),
+                  eq(productsTable.packSizeCode, size.packSizeCode),
+                  eq(productsTable.packCount, size.packCount),
+                  isNull(productsTable.deletedAt),
+                ),
+              )
+          : [];
+        if (there && !there.isActive && !input.makeActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product is inactive." });
+
+        // an inactive category or sub-category is switched back on with it
+        if (category && !category.isActive) await tx.update(categoriesTable).set({ isActive: true }).where(eq(categoriesTable.id, category.id));
+        if (sub && !sub.isActive) await tx.update(subCategoriesTable).set({ isActive: true }).where(eq(subCategoriesTable.id, sub.id));
+        if (there) {
+          if (!there.isActive) await tx.update(productsTable).set({ isActive: true }).where(eq(productsTable.id, there.id));
+          return { productId: there.id };
+        }
+        const [id] = await this.products.createIn(
+          tx,
+          {
+            fromPurchase: true,
+            ...(category ? { categoryId: category.id } : { newCategoryName: line.categoryName! }),
+            ...(sub ? { subCategoryId: sub.id } : { newSubCategoryName: line.subCategoryName! }),
+            brand: input.brand,
+            packs: [{ ...size, gstPercent: input.gstPercent }],
+          },
+          actor,
+        );
+        return { productId: id! };
+      }),
+    );
+  }
+
+  // a pending order changed, as a sale order is: its rows. A row kept (by its id) takes how many are still to come
+  // (on top of what has arrived); its picks stay, and an older order's price. A row left out stops: it keeps only what has arrived,
+  // and goes when nothing has. New rows are kept as when the order is made. The supplier, expected day and remarks stay; each change is kept for its History
   async update(rawInput: UpdatePurchaseOrderInputModel, actor: ActorModel): Promise<PurchaseOrderModel> {
     const input = updatePurchaseOrderInputModel.parse(rawInput);
-    await this.wordConflict(() => db.transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       const order = await this.pendingIn(tx, input.id);
 
       // its rows as they are, and how many have arrived on each
       const old = await tx.select().from(purchaseOrderProductsTable).where(eq(purchaseOrderProductsTable.purchaseOrderId, order.id));
+      // (changed or arrived since the form showed it: refused, the form asks about it)
+      assertSeen(input.seen, old.map((l) => ({ id: l.id, quantity: l.quantityOrdered, moved: l.receivedQuantity })));
       const came = new Map(old.map((l) => [l.id, l.receivedQuantity]));
       const byId = new Map(old.map((l) => [l.id, l]));
       for (const l of input.lines) {
         if (l.lineId && !byId.has(l.lineId)) throw new TRPCError({ code: "NOT_FOUND", message: "A row of this order was not found." });
       }
 
-      // the new rows (a product added on one made now), each with its GST % and an open row's sub-category name
-      const added = await this.madeProducts(tx, input.lines.filter((l) => l.lineId === null), actor);
+      // the new rows
+      const added = await this.itemsIn(tx, input.lines.filter((l) => l.lineId === null));
       const kept = new Map(input.lines.filter((l) => l.lineId !== null).map((l) => [l.lineId!, l]));
 
       // each pack size once: the rows that stay (kept, or stopped with something arrived) and the new ones
       const stays = old.filter((l) => kept.has(l.id) || (came.get(l.id) ?? 0) > 0);
-      const keys = [
-        ...stays.map((l) => l.productId ?? `open:${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`),
-        ...added.map((l) => l.productId ?? `open:${openLineKey(l.open!)}`),
-      ];
+      const keys = [...stays.map(itemKey), ...added.map(itemKey)];
       if (new Set(keys).size !== keys.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Each pack size once." });
       if (keys.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Add an item." });
-      const rows = await this.ratesFor(tx, added);
 
       // the rows after the change: each with how many are ordered (arrived + still to come), its rate and GST %
       const after = [
@@ -314,20 +318,18 @@ export default class PurchaseOrderService {
           return {
             old: l,
             add: null,
-            subCategoryName: l.subCategoryName,
             quantity: (came.get(l.id) ?? 0) + waits,
-            rate: edit ? edit.rateBeforeGst : l.rateBeforeGst === null ? null : Number(l.rateBeforeGst),
+            rate: l.rateBeforeGst === null ? null : Number(l.rateBeforeGst),
             gstRate: Number(l.gstRate),
             waits,
           };
         }),
-        ...added.map((l, i) => ({
+        ...added.map((l) => ({
           old: null,
           add: l,
-          subCategoryName: rows[i]!.subCategoryName,
           quantity: l.quantity,
-          rate: l.rateBeforeGst,
-          gstRate: rows[i]!.rate,
+          rate: null,
+          gstRate: l.gstRate,
           waits: l.quantity,
         })),
       ];
@@ -348,18 +350,10 @@ export default class PurchaseOrderService {
           gstAmount: fromPaise(p.priced[i]!.gst),
         };
         if (a.old) await tx.update(purchaseOrderProductsTable).set(figures).where(eq(purchaseOrderProductsTable.id, a.old.id));
-        else
-          await tx.insert(purchaseOrderProductsTable).values({
-            purchaseOrderId: order.id,
-            productId: a.add!.productId,
-            subCategoryId: a.add!.open?.subCategoryId ?? null,
-            subCategoryName: a.subCategoryName,
-            packSize: a.add!.open?.packSize ?? null,
-            packSizeCode: a.add!.open?.packSizeCode ?? null,
-            packCount: a.add!.open?.packCount ?? null,
-            gstRate: String(a.gstRate),
-            ...figures,
-          });
+        else {
+          const { quantity: _, gstRate, ...item } = a.add!;
+          await tx.insert(purchaseOrderProductsTable).values({ purchaseOrderId: order.id, ...item, gstRate: String(gstRate), ...figures });
+        }
       }
       // (a new row may already count what earlier purchases brought)
       if (added.length) await syncPurchaseOrderReceived(tx, order.id);
@@ -405,12 +399,12 @@ export default class PurchaseOrderService {
             after.map((a) =>
               a.old
                 ? { ...a.old, quantity: a.quantity, rate: a.rate }
-                : { productId: a.add!.productId, subCategoryName: a.subCategoryName, packSize: a.add!.open?.packSize ?? null, packSizeCode: a.add!.open?.packSizeCode ?? null, packCount: a.add!.open?.packCount ?? null, quantity: a.quantity, rate: a.rate },
+                : { ...a.add!, productId: null, rate: a.rate },
             ),
           ),
         },
       );
-    }));
+    });
     return this.get({ id: input.id });
   }
 
@@ -551,7 +545,7 @@ export default class PurchaseOrderService {
           category: sql<string | null>`coalesce(${anyProduct.categoryName}, (
             select c.name from ${subCategoriesTable} s join ${categoriesTable} c on c.id = s.category_id
             where s.id = ${purchaseOrderProductsTable.subCategoryId}
-          ))`,
+          ), ${purchaseOrderProductsTable.categoryName})`,
           subCategory: sql<string | null>`coalesce(
             (select s.name from ${subCategoriesTable} s where s.id = ${productsTable.subCategoryId}),
             ${deletedProductsTable.subCategoryName},

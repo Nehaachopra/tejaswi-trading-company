@@ -1,14 +1,12 @@
 import { z } from "zod";
 
+import { seenLinesModel } from "../order-edit/seen";
 import { orderEditModel } from "../order-edit/model";
 
 const idModel = z.string().uuid();
 
 // a calendar day as YYYY-MM-DD (the order's own date, the expected delivery)
 const dayModel = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
-
-// rupees with at most 2 decimals, within the money columns
-const rupeesModel = z.number().min(0).max(9_999_999_999_999).multipleOf(0.01);
 
 // an open row (no brand): the sub-category and pack size (sale and purchase orders alike)
 export const openLineModel = z
@@ -25,52 +23,28 @@ export const openLineModel = z
 export const openLineKey = (o: { subCategoryId: string; packSize: number; packSizeCode: string; packCount: number }) =>
   `${o.subCategoryId}|${o.packSize}|${o.packSizeCode}|${o.packCount}`;
 
-// one row of a new purchase order, as a sale order's: a product named (a brand picked), or open (no brand: the
-// sub-category and pack size, the brand picked when it arrives), how many and the rate per pack before GST (none: no
-// price agreed, settled at the purchase). No discount
-// a product added on the order's row (a new category, sub-category, brand or pack size): kept in the form until the order
-// is saved, then made in the same save, with no selling price (as one added on a purchase). One pack size
-export const orderNewProductInputModel = z
+// an item not stocked yet: its category (one already there, or a new one's name), its sub-category's name and the pack
+// size. Nothing is made for it: the names stay on the order till the goods arrive
+const newItemModel = z
   .object({
-    // an existing category and sub-category, or a new one's name (a new category needs a new sub-category)
-    categoryId: idModel.optional(),
-    newCategoryName: z.string().trim().min(1).max(50).optional(),
-    subCategoryId: idModel.optional(),
-    newSubCategoryName: z.string().trim().min(1).max(50).optional(),
-    brand: z.string().trim().min(1).max(50),
-    // (a new pack size of a brand with a name: that name)
-    name: z.string().trim().min(1).max(50).optional(),
-    packs: z
-      .array(
-        z.object({
-          packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
-          packSize: z.number().int().positive().max(100_000),
-          packCount: z.number().int().positive().max(9999),
-          gstPercent: z.number().min(0).max(100).multipleOf(0.01),
-        }),
-      )
-      .length(1),
+    categoryId: idModel.nullable().default(null),
+    categoryName: z.string().trim().min(1).max(50),
+    subCategoryName: z.string().trim().min(1).max(50),
+    packSize: z.number().int().min(1).max(100_000),
+    packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
+    packCount: z.number().int().min(1).max(9999),
   })
-  .refine((p) => (p.categoryId === undefined) !== (p.newCategoryName === undefined), { message: "Select a category.", path: ["categoryId"] })
-  .refine((p) => (p.subCategoryId === undefined) !== (p.newSubCategoryName === undefined), { message: "Select a sub-category.", path: ["subCategoryId"] })
-  .refine((p) => p.newCategoryName === undefined || p.newSubCategoryName !== undefined, { message: "A new category needs a new sub-category.", path: ["subCategoryId"] });
+  .nullable()
+  .default(null);
 
-export type OrderNewProductInputModel = z.infer<typeof orderNewProductInputModel>;
-
-// a new product's key, to tell two rows adding the same one apart: its category, sub-category, brand, name and pack size
-const newKey = (p: OrderNewProductInputModel) =>
-  `new:${[p.categoryId ?? p.newCategoryName, p.subCategoryId ?? p.newSubCategoryName, p.brand, p.name ?? "", p.packs[0]!.packSize, p.packs[0]!.packSizeCode, p.packs[0]!.packCount].join("|").toLowerCase()}`;
+// one row of a purchase order: the sub-category and pack size (saved ones, or a new item's names) and how many. No
+// brand and no price: both come with the supplier's bill
+const itemFields = { open: openLineModel, newItem: newItemModel, quantity: z.number().int().min(1).max(99_999) };
+const onePick = (l: { open: unknown; newItem: unknown }) => (l.open === null) !== (l.newItem === null);
 
 export const purchaseOrderLineInputModel = z
-  .object({
-    productId: idModel.nullable().default(null),
-    open: openLineModel,
-    // a product added on this row, made when the order is saved
-    newProduct: orderNewProductInputModel.nullable().default(null),
-    quantity: z.number().int().min(1).max(99_999),
-    rateBeforeGst: rupeesModel.max(9_999_999.99).nullable().default(null),
-  })
-  .refine((l) => [l.productId, l.open, l.newProduct].filter((x) => x !== null).length === 1, { message: "Pick the pack size.", path: ["productId"] });
+  .object(itemFields)
+  .refine(onePick, { message: "Please select the pack size.", path: ["open"] });
 
 export type PurchaseOrderLineInputModel = z.infer<typeof purchaseOrderLineInputModel>;
 
@@ -93,32 +67,18 @@ export const createPurchaseOrderInputModel = z
     // made when the form opened: a second save with it (a retry, a double tap) gets the first one's result
     saveKey: z.string().uuid().nullable().default(null),
   })
-  .superRefine((o, ctx) => {
-    const keys = o.lines.map((l) => l.productId ?? (l.open ? `open:${openLineKey(l.open)}` : newKey(l.newProduct!)));
-    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", message: "Each pack size once.", path: ["lines"] });
-  })
   .refine((o) => (o.partyId === null) !== (o.supplier === null), { message: "Pick the supplier, or give a name.", path: ["partyId"] });
 
 export type CreatePurchaseOrderInputModel = z.infer<typeof createPurchaseOrderInputModel>;
 
-// one row in Edit purchase order, as a sale order's: a row already on the order (its id; only how many are still to come
-// and its price change), or a new one as when the order is made (a product, an open row, or one added on the row)
+// one row in Edit purchase order: a row already on the order (its id; only how many are still to come), or a new one as
+// when the order is made
 export const purchaseOrderEditLineInputModel = z
-  .object({
-    lineId: idModel.nullable().default(null),
-    productId: idModel.nullable().default(null),
-    open: openLineModel,
-    newProduct: orderNewProductInputModel.nullable().default(null),
-    quantity: z.number().int().min(1).max(99_999),
-    rateBeforeGst: rupeesModel.max(9_999_999.99).nullable().default(null),
-  })
-  .refine(
-    (l) => {
-      const picks = [l.productId, l.open, l.newProduct].filter((x) => x !== null).length;
-      return l.lineId !== null ? picks === 0 : picks === 1;
-    },
-    { message: "Pick the pack size.", path: ["productId"] },
-  );
+  .object({ lineId: idModel.nullable().default(null), ...itemFields })
+  .refine((l) => (l.lineId !== null ? l.open === null && l.newItem === null : onePick(l)), {
+    message: "Please select the pack size.",
+    path: ["open"],
+  });
 
 export type PurchaseOrderEditLineInputModel = z.infer<typeof purchaseOrderEditLineInputModel>;
 
@@ -128,15 +88,39 @@ export const updatePurchaseOrderInputModel = z
   .object({
     id: idModel,
     lines: z.array(purchaseOrderEditLineInputModel).max(100),
+    seen: seenLinesModel,
   })
   .superRefine((o, ctx) => {
     const ids = o.lines.flatMap((l) => (l.lineId ? [l.lineId] : []));
     if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "Each row once.", path: ["lines"] });
-    const news = o.lines.flatMap((l) => (l.newProduct ? [newKey(l.newProduct)] : []));
-    if (new Set(news).size !== news.length) ctx.addIssue({ code: "custom", message: "Each pack size once.", path: ["lines"] });
   });
 
 export type UpdatePurchaseOrderInputModel = z.infer<typeof updatePurchaseOrderInputModel>;
+
+// the items pending orders wait for that have no product yet: offered in a new order's dropdowns, so the same name isn't
+// added twice. A category or sub-category with no id is only a name so far
+export const waitingItemModel = z.object({
+  categoryId: idModel.nullable(),
+  categoryName: z.string(),
+  subCategoryId: idModel.nullable(),
+  subCategoryName: z.string(),
+  packSize: z.number(),
+  packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
+  packCount: z.number(),
+});
+
+export type WaitingItemModel = z.infer<typeof waitingItemModel>;
+
+// goods that arrived for an order's item with no product: the brand and GST % from the bill. `makeActive`: that brand's
+// pack size is there but inactive, and is switched back on
+export const addOrderBrandInputModel = z.object({
+  lineId: idModel,
+  brand: z.string().trim().min(1, "Please enter the brand.").max(50),
+  gstPercent: z.number().min(0).max(100).multipleOf(0.01),
+  makeActive: z.boolean().default(false),
+});
+
+export type AddOrderBrandInputModel = z.infer<typeof addOrderBrandInputModel>;
 
 export const purchaseOrderIdInputModel = z.object({ id: idModel });
 
@@ -162,7 +146,7 @@ export const purchaseOrderLineModel = z.object({
   id: idModel,
   // none on an open line (no brand): its sub-category and pack size stand for it
   productId: idModel.nullable(),
-  // an open line's sub-category (none on a named product's line)
+  // an open line's sub-category (none on a named product's line, nor on an item whose sub-category is only a name yet)
   subCategoryId: idModel.nullable(),
   // its category's and sub-category's names, shown over the title
   category: z.string(),

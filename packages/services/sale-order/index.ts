@@ -24,7 +24,10 @@ import OrderEditService from "../order-edit";
 import { undoEdits } from "../order-edit/original";
 import SettingService from "../setting";
 import type { Tx } from "../stock/engine";
+import { sizeKey } from "../stock/sizes";
+import { assertSeen } from "../order-edit/seen";
 import { saleOrderDelivered, syncSaleOrderDispatched } from "./delivered";
+import { holdsFor } from "./holds";
 import AssignedIdCounter from "../transaction/assigned-id";
 import {
   type CreateSaleOrderInputModel,
@@ -72,7 +75,7 @@ export default class SaleOrderService {
   private async productsIn(tx: Tx, lines: { productId: string }[]) {
     const ids = [...lines.map((l) => l.productId)].sort();
     const rows = await tx
-      .select({ id: productsTable.id, brand: productsTable.brand, isActive: productsTable.isActive, deletedAt: productsTable.deletedAt, free: productsTable.unreservedQuantity })
+      .select({ id: productsTable.id, brand: productsTable.brand, isActive: productsTable.isActive, deletedAt: productsTable.deletedAt, free: productsTable.unreservedQuantity, subCategoryId: productsTable.subCategoryId, packSize: productsTable.packSize, packSizeCode: productsTable.packSizeCode, packCount: productsTable.packCount })
       .from(productsTable)
       .where(inArray(productsTable.id, ids))
       .orderBy(asc(productsTable.id))
@@ -92,17 +95,18 @@ export default class SaleOrderService {
       if (rate == null) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Set the GST % for every item first." });
       // added from a purchase order and not priced yet: it can't be sold until it is
       if (!priced.has(l.productId)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Set the selling price for every item first." });
-      return { rate: Number(rate), free: Math.max(0, row.free) };
+      return { rate: Number(rate), free: Math.max(0, row.free), subCategoryId: row.subCategoryId, size: sizeKey(row) };
     });
   }
 
   // each row's GST %: a named product's from productsIn; an open row's (no brand) from the sub-category's active, priced
-  // pack sizes of that size, which must all share one GST % (it holds nothing, so any quantity may be asked). Also each
-  // open row's sub-category name, kept on the line, and each named row's free stock
+  // pack sizes of that size (with a price on the row they must all share one; with none it's only kept, so the highest:
+  // the sale uses the GST % of the product that goes). Also each open row's sub-category name, kept on the line, each
+  // named row's free stock, and what each holds from: its sub-category and pack size
   private async ratesFor(tx: Tx, lines: SaleOrderLineInputModel[]) {
     const named = lines.filter((l) => l.productId !== null).map((l) => ({ ...l, productId: l.productId! }));
     const namedRates = await this.productsIn(tx, named);
-    const out: { rate: number; free: number; subCategoryName: string | null }[] = [];
+    const out: { rate: number; free: number | null; subCategoryName: string | null; subCategoryId: string; size: string }[] = [];
     let n = 0;
     for (const l of lines) {
       if (l.productId !== null) {
@@ -130,14 +134,14 @@ export default class SaleOrderService {
         );
       if (packs.length === 0) throw new TRPCError({ code: "NOT_FOUND", message: "No brand sells that pack size." });
       const gsts = new Set(packs.map((p) => Number(p.gst)));
-      if (gsts.size > 1) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Brands of ${sub.name} differ in GST %. Pick the brand.` });
-      out.push({ rate: [...gsts][0]!, free: 0, subCategoryName: sub.name });
+      if (gsts.size > 1 && l.rateBeforeGst != null) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Brands of ${sub.name} differ in GST %. Pick the brand.` });
+      out.push({ rate: Math.max(...gsts), free: null, subCategoryName: sub.name, subCategoryId: o.subCategoryId, size: sizeKey(o) });
     }
     return out;
   }
 
   // hold quantities back from stock (each line's held), or (give back) return them
-  // (an open row, with no product, holds nothing)
+  // (an open row, with no product: what it holds is only on the row)
   private async hold(tx: Tx, lines: { productId: string | null; held: number }[], give: 1 | -1) {
     for (const l of lines) {
       if (!l.productId || l.held === 0) continue;
@@ -160,8 +164,8 @@ export default class SaleOrderService {
       if (input.partyId) await this.customerIn(tx, input.partyId);
       const rows = await this.ratesFor(tx, input.lines);
       const rates = rows.map((r) => r.rate);
-      // each named row holds what's free, up to its quantity; the rest is short
-      const held = input.lines.map((l, i) => (l.productId ? Math.min(l.quantity, rows[i]!.free) : 0));
+      // each row holds what's free, up to its quantity; the rest is short
+      const held = await holdsFor(tx, input.lines.map((l, i) => ({ ...rows[i]!, waits: l.quantity })));
       const p = priceLines(
         // a row with no price counts as nothing in the totals
         input.lines.map((l, i) => ({ quantity: l.quantity, rate: l.rateBeforeGst ?? 0, discount: l.discount, gstRate: rates[i]! })),
@@ -242,6 +246,8 @@ export default class SaleOrderService {
 
       // its rows as they are, and how many have gone out on each
       const old = await tx.select().from(saleOrderProductsTable).where(eq(saleOrderProductsTable.saleOrderId, order.id));
+      // (changed or dispatched since the form showed it: refused, the form asks about it)
+      assertSeen(input.seen, old.map((l) => ({ id: l.id, quantity: l.quantityOrdered, moved: l.dispatchedQuantity })));
       const went = new Map(old.map((l) => [l.id, l.dispatchedQuantity]));
       const byId = new Map(old.map((l) => [l.id, l]));
       for (const l of input.lines) {
@@ -265,18 +271,19 @@ export default class SaleOrderService {
       const touched = [...new Set([...old.flatMap((l) => (l.productId ? [l.productId] : [])), ...added.flatMap((l) => (l.productId ? [l.productId] : []))])].sort();
       if (touched.length) await tx.select({ id: productsTable.id }).from(productsTable).where(inArray(productsTable.id, touched)).orderBy(asc(productsTable.id)).for("update");
       await this.hold(tx, old.map((l) => ({ productId: l.productId, held: l.heldQuantity })), -1);
+      await tx.update(saleOrderProductsTable).set({ heldQuantity: 0 }).where(eq(saleOrderProductsTable.saleOrderId, order.id));
       const rows = await this.ratesFor(tx, added.map((l) => ({ ...l, discount: 0 })));
       // what's free of each kept product now (after what it held came back)
       const keptIds = stays.flatMap((l) => (l.productId ? [l.productId] : []));
       const freeOf = new Map(
         keptIds.length
-          ? (await tx.select({ id: productsTable.id, free: productsTable.unreservedQuantity }).from(productsTable).where(inArray(productsTable.id, keptIds))).map((r) => [r.id, Math.max(0, r.free)])
+          ? (await tx.select().from(productsTable).where(inArray(productsTable.id, keptIds))).map((r) => [r.id, { free: Math.max(0, r.unreservedQuantity), subCategoryId: r.subCategoryId, size: sizeKey(r) }])
           : [],
       );
 
       // the rows after the change: each with how many are ordered (gone out + still to go), its rate and GST %, and
-      // how many it holds (a named row: what's free, up to what it still waits for)
-      const after = [
+      // what it holds from (a product deleted since: nothing)
+      const rowsAfter = [
         ...stays.map((l) => {
           const gone = went.get(l.id) ?? 0;
           const edit = kept.get(l.id);
@@ -286,7 +293,7 @@ export default class SaleOrderService {
             quantity: gone + waits,
             rate: edit ? edit.rateBeforeGst : l.rateBeforeGst === null ? null : Number(l.rateBeforeGst),
             gstRate: Number(l.gstRate),
-            held: l.productId ? Math.min(waits, freeOf.get(l.productId) ?? 0) : 0,
+            from: l.productId ? (freeOf.get(l.productId) ?? { free: 0, subCategoryId: null, size: null }) : { free: null, subCategoryId: l.subCategoryId, size: sizeKey(l) },
             waits,
           };
         }),
@@ -297,10 +304,13 @@ export default class SaleOrderService {
           quantity: l.quantity,
           rate: l.rateBeforeGst,
           gstRate: rows[i]!.rate,
-          held: l.productId ? Math.min(l.quantity, rows[i]!.free) : 0,
+          from: { free: rows[i]!.free, subCategoryId: rows[i]!.subCategoryId, size: rows[i]!.size },
           waits: l.quantity,
         })),
       ];
+      // and how many: what's free, up to what it still waits for
+      const holds = await holdsFor(tx, rowsAfter.map((a) => ({ ...a.from, waits: a.waits })));
+      const after = rowsAfter.map((a, i) => ({ ...a, held: holds[i]! }));
       const p = priceLines(
         after.map((a) => ({ quantity: a.quantity, rate: a.rate ?? 0, discount: 0, gstRate: a.gstRate })),
         0,
@@ -399,7 +409,7 @@ export default class SaleOrderService {
         .from(saleOrderProductsTable)
         .where(eq(saleOrderProductsTable.saleOrderId, order.id))
         .orderBy(asc(saleOrderProductsTable.productId));
-      // (an open row holds nothing to give back)
+      // (an open row's hold is only on the row: gone with the rest below)
       const named = lines.filter((l): l is { productId: string; held: number } => l.productId !== null);
       if (named.length > 0) await tx.select({ id: productsTable.id }).from(productsTable).where(inArray(productsTable.id, named.map((l) => l.productId))).orderBy(asc(productsTable.id)).for("update");
       await this.hold(tx, named, -1);

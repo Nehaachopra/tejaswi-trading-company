@@ -11,13 +11,13 @@ type UpdateIn = RouterInputs["orders"]["purchase"]["update"];
 type UpdateSaleIn = RouterInputs["orders"]["sale"]["update"];
 
 // what the new-order form needs from the server before anything is typed: the active products (as the products page
-// shows them), their categories, the suppliers, and the save. Made once for the page; the form reads it with
+// shows them; a purchase order's: the inactive ones too, so their names aren't added again), their categories, the suppliers, and the save. Made once for the page; the form reads it with
 // usePurchaseOrderData(). Every read is tried again by itself before it counts as failed; the save never is
-function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false }: { isAdmin: boolean; lastPrices?: boolean }) {
+function usePurchaseOrderDataState({ isAdmin, waiting: withWaiting = false }: { isAdmin: boolean; waiting?: boolean }) {
   const utils = trpc.useUtils();
-  const products = trpc.inventory.product.list.useQuery({ includeInactive: false });
-  // a purchase order's: what one pack of each product last came in at, with GST (its rows' Current)
-  const lastPrices = trpc.orders.purchase.lastPrices.useQuery(undefined, { enabled: withLastPrices });
+  const products = trpc.inventory.product.list.useQuery({ includeInactive: withWaiting });
+  // a purchase order's: the items pending orders wait for that have no product yet (its dropdowns offer them too)
+  const waiting = trpc.orders.purchase.waiting.useQuery(undefined, { enabled: withWaiting });
   const categories = trpc.inventory.category.list.useQuery({ includeInactive: false });
   // the suppliers are the admin's (staff take sale orders only)
   const suppliers = trpc.accounts.party.list.useQuery({ type: "supplier" }, { enabled: isAdmin });
@@ -31,8 +31,8 @@ function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false
     const order = await create.mutateAsync(input);
     utils.orders.purchase.get.setData({ id: order.id }, order);
     void utils.orders.purchase.list.invalidate();
-    // (a product added on a row was made with it)
-    void utils.inventory.product.list.invalidate();
+    // (a new item on it is offered to the next order)
+    void utils.orders.purchase.waiting.invalidate();
     return order;
   }
 
@@ -46,15 +46,14 @@ function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false
     return order;
   }
 
-  // an order changed: its page, the lists and the products (a sale's held stock moved; a product added on a purchase
-  // order's row was made) are read again
+  // an order changed: its page and the lists are read again (and the products, for a sale's: its held stock moved)
   async function updateOrder(input: UpdateIn) {
     const order = await update.mutateAsync(input);
     utils.orders.purchase.get.setData({ id: order.id }, order);
     void utils.orders.purchase.document.invalidate({ id: order.id });
     void utils.orders.purchase.original.invalidate({ id: order.id });
     void utils.orders.purchase.list.invalidate();
-    void utils.inventory.product.list.invalidate();
+    void utils.orders.purchase.waiting.invalidate();
     return order;
   }
 
@@ -67,16 +66,19 @@ function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false
     return order;
   }
 
+  // an order read again now (its edit was refused: it had changed)
+  const refreshOrder = (kind: "purchase" | "sale", id: string) => utils.orders[kind].document.invalidate({ id }, undefined, { throwOnError: true });
+
   return {
     products: products.data,
-    lastPrices: lastPrices.data,
+    waiting: waiting.data,
     categories: categories.data,
     // only active suppliers can be ordered from
     suppliers: suppliers.data?.filter((p) => p.isActive),
-    loading: products.isPending || categories.isPending || (isAdmin && suppliers.isPending) || (withLastPrices && lastPrices.isPending),
-    loadFailed: products.isError || categories.isError || suppliers.isError || lastPrices.isError,
+    loading: products.isPending || categories.isPending || (isAdmin && suppliers.isPending) || (withWaiting && waiting.isPending),
+    loadFailed: products.isError || categories.isError || suppliers.isError || waiting.isError,
     retryLoad: () => {
-      if (lastPrices.isError) void lastPrices.refetch();
+      if (waiting.isError) void waiting.refetch();
       if (products.isError) void products.refetch();
       if (categories.isError) void categories.refetch();
       if (suppliers.isError) void suppliers.refetch();
@@ -85,6 +87,7 @@ function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false
     saveSaleOrder,
     updateOrder,
     updateSaleOrder,
+    refreshOrder,
     saving: create.isPending || createSale.isPending || update.isPending || updateSale.isPending,
     saved: create.isSuccess || createSale.isSuccess || update.isSuccess || updateSale.isSuccess,
   };
@@ -92,9 +95,9 @@ function usePurchaseOrderDataState({ isAdmin, lastPrices: withLastPrices = false
 
 const PurchaseOrderDataContext = createContext<ReturnType<typeof usePurchaseOrderDataState> | null>(null);
 
-// `lastPrices`: a purchase order's form, which shows what each product last came in at
-export function PurchaseOrderDataProvider({ isAdmin, lastPrices = false, children }: { isAdmin: boolean; lastPrices?: boolean; children: React.ReactNode }) {
-  const value = usePurchaseOrderDataState({ isAdmin, lastPrices });
+// `waiting`: a purchase order's form, which also offers what pending orders wait for
+export function PurchaseOrderDataProvider({ isAdmin, waiting = false, children }: { isAdmin: boolean; waiting?: boolean; children: React.ReactNode }) {
+  const value = usePurchaseOrderDataState({ isAdmin, waiting });
   return <PurchaseOrderDataContext.Provider value={value}>{children}</PurchaseOrderDataContext.Provider>;
 }
 

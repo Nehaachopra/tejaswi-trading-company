@@ -35,6 +35,7 @@ import { weightedCost } from "../purchase/cost";
 import { createPurchaseInputModel } from "../purchase/model";
 import SettingService from "../setting";
 import StockEngine, { type Tx } from "../stock/engine";
+import { freeBySize, sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
 import { settleLedger } from "../transaction/settle";
 import {
@@ -203,11 +204,10 @@ export default class PurchaseReturnService {
       const supplier = await this.supplierOf(tx, purchase.partyId);
       // the bill as it stands (after any earlier returns), and what's been paid towards it
       const before = this.bill(loaded, (i) => i.bought - i.returned);
-      // each pack's free stock now (what isn't reserved for orders)
-      const free = await tx
-        .select({ id: productsTable.id, free: productsTable.unreservedQuantity })
-        .from(productsTable)
-        .where(inArray(productsTable.id, [...items.keys()]));
+      // each pack's free stock now (what isn't reserved for orders, by name or by size)
+      const rows = await tx.select().from(productsTable).where(inArray(productsTable.id, [...items.keys()]));
+      const sizeFree = await freeBySize(tx, rows.map((p) => p.subCategoryId));
+      const free = rows.map((p) => ({ id: p.id, free: Math.max(0, Math.min(p.unreservedQuantity, sizeFree.get(sizeKey(p)) ?? 0)) }));
       return {
         transactionId: t.id,
         assignedId: t.assignedId,
@@ -370,6 +370,7 @@ export default class PurchaseReturnService {
     await this.stock.apply(
       tx,
       input.lines.flatMap((l) => l.godowns.map((g) => ({ productId: l.productId, godownId: g.godownId, delta: -g.quantity, beforeCount: g.beforeCount }))),
+      { keepOrders: true },
     );
     for (const b of before) {
       const item = loaded.items.get(b.id)!;

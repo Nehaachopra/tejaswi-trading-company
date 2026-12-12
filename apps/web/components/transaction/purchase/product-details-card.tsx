@@ -42,7 +42,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   // an arrival on a purchase order: how many of it the order still waits for (never more can come on it)
   const left = orderLeft(pack.productId);
   const onOrder = left > 0 ? orderLine(pack.productId) : null;
-  // a new line starts with the quantity and costs empty; one its order waits for starts from the cost it was ordered at
+  // a new line starts with the quantity and costs empty; one its order waits for starts from the cost it was ordered at (an older
+  // order's; orders have no price now)
   // (its quantity still empty: how many came is typed)
   const [draft, setDraft] = useState<CartLine>(
     () =>
@@ -136,7 +137,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
         {
           key: "price",
           label: t("costGst"),
-          current: onOrder ? rupees(Number(orderCost(pack.productId))) : "",
+          current: onOrder ? (orderCost(pack.productId) ? rupees(Number(orderCost(pack.productId))) : "–") : "",
           // the cursor starts here whenever the card opens
           input: <MoneyBox autoFocus invalid={tried && bad.cost} value={draft.priceGst} maxDigits={7} onChange={(v) => setFigure("priceGst", v)} label={t("costGst")} />,
         },

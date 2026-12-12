@@ -31,6 +31,7 @@ import { BANK_MODE_DB } from "../payment/model";
 import ProductService from "../product";
 import SettingService from "../setting";
 import { saleOrderAllGone, syncSaleOrderDispatched } from "../sale-order/delivered";
+import { OpenHolds } from "../sale-order/holds";
 import StockEngine, { type Tx } from "../stock/engine";
 import TransactionService from "../transaction";
 import { saleReturnLocks } from "../transaction/return-locks";
@@ -393,29 +394,33 @@ export default class SaleEditService {
       const now = new Map<string, number>();
       for (const p of parts) now.set(`${p.line.productId}|${p.godownId}`, (now.get(`${p.line.productId}|${p.godownId}`) ?? 0) + p.quantity);
       const held = new Map<string, number>();
+      const open = new OpenHolds();
+      const sizes = new Map(parts.map((p) => [p.line.productId, p.product.size]));
       const [order] = sale.orderId ? await tx.select().from(saleOrdersTable).where(eq(saleOrdersTable.id, sale.orderId)).for("update") : [];
       // what an open order this sale dispatches still holds back of each item
       if (order?.status === "pending") {
         const ordered = await tx.select({ productId: saleOrderProductsTable.productId, held: saleOrderProductsTable.heldQuantity }).from(saleOrderProductsTable).where(eq(saleOrderProductsTable.saleOrderId, order.id));
-        // (an open row, with no brand, holds nothing back)
         for (const o of ordered) if (o.productId) held.set(o.productId, o.held);
+        // (its rows naming no brand: held from their size)
+        await open.load(tx, order.id);
       }
       const heldBefore = new Map(held);
       const keys = new Set([...was.keys(), ...now.keys()]);
-      await this.stock.apply(
-        tx,
-        [...keys].flatMap((key) => {
-          const [productId, godownId] = key.split("|") as [string, string];
-          const delta = (now.get(key) ?? 0) - (was.get(key) ?? 0);
-          if (delta <= 0) return [{ productId, godownId, delta: -delta }];
-          const fromHeld = Math.min(delta, held.get(productId) ?? 0);
-          held.set(productId, (held.get(productId) ?? 0) - fromHeld);
-          return [
-            { productId, godownId, delta: -fromHeld, reserved: true },
-            { productId, godownId, delta: -(delta - fromHeld) },
-          ];
-        }),
-      );
+      const leaving = [...keys].flatMap((key) => {
+        const [productId, godownId] = key.split("|") as [string, string];
+        const delta = (now.get(key) ?? 0) - (was.get(key) ?? 0);
+        if (delta <= 0) return [{ productId, godownId, delta: -delta }];
+        const fromHeld = Math.min(delta, held.get(productId) ?? 0);
+        held.set(productId, (held.get(productId) ?? 0) - fromHeld);
+        const fromOpen = open.take(sizes.get(productId)!, delta - fromHeld);
+        return [
+          { productId, godownId, delta: -fromHeld, reserved: true },
+          { productId, godownId, delta: -fromOpen, forOrder: true },
+          { productId, godownId, delta: -(delta - fromHeld - fromOpen) },
+        ];
+      });
+      await open.save(tx);
+      await this.stock.apply(tx, leaving, { keepOrders: true });
       // the order's lines hold that much less now
       if (order?.status === "pending") {
         for (const [productId, was] of heldBefore) {

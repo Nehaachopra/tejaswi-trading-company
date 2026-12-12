@@ -3,6 +3,7 @@ import { z } from "zod";
 import { orderEditModel } from "../order-edit/model";
 
 import { partyAddressInputModel } from "../party/model";
+import { seenLinesModel } from "../order-edit/seen";
 import { openLineKey, openLineModel, orderDeliveryModel, orderStatusModel, sharedPurchaseOrderModel } from "../purchase-order/model";
 
 const idModel = z.string().uuid();
@@ -104,6 +105,7 @@ export const updateSaleOrderInputModel = z
   .object({
     id: idModel,
     lines: z.array(saleOrderEditLineInputModel).max(100),
+    seen: seenLinesModel,
   })
   .superRefine((o, ctx) => {
     const ids = o.lines.flatMap((l) => (l.lineId ? [l.lineId] : []));

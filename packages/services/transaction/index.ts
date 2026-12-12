@@ -10,6 +10,7 @@ import { LEDGERS } from "../accounts/structure";
 import { queueCancelled } from "../document/queue";
 import { undoPurchase } from "../purchase/undo";
 import { saleOrderDelivered, syncSaleOrderDispatched } from "../sale-order/delivered";
+import { holdOpenAgain } from "../sale-order/holds";
 import { syncPurchaseOrderReceived } from "../purchase-order/received";
 import StockEngine, { type Tx } from "../stock/engine";
 import AssignedIdCounter, { type Prefix } from "./assigned-id";
@@ -253,7 +254,11 @@ export default class TransactionService {
       // a sale on an order: the order's dispatched counts without it
       if (t.type === "sale") {
         const [sale] = await tx.select({ orderId: salesTable.orderId }).from(salesTable).where(eq(salesTable.transactionId, t.id));
-        if (sale?.orderId) await syncSaleOrderDispatched(tx, sale.orderId);
+        if (sale?.orderId) {
+          await syncSaleOrderDispatched(tx, sale.orderId);
+          // (its rows naming no brand hold again what came back)
+          await holdOpenAgain(tx, sale.orderId, t.id);
+        }
       }
       // a purchase on an order: the order's arrived counts without it
       if (t.type === "purchase") {
@@ -290,7 +295,7 @@ export default class TransactionService {
         // this sale still counts here: it's cancelled just after
         const went = await saleOrderDelivered(tx, order.id);
         for (const o of ordered) {
-          // (an open row, with no brand, holds nothing back)
+          // (a row naming no brand: held again once the dispatched counts are worked out, in cancel)
           if (!o.productId) continue;
           const mine = lines.filter((l) => l.productId === o.productId).reduce((a, l) => a + l.quantity, 0);
           const waits = Math.max(0, o.quantity - ((went.get(o.productId) ?? 0) - mine));

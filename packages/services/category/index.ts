@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, count, db, eq, sql } from "@repo/database";
 import { categoriesTable, productsTable, subCategoriesTable } from "@repo/database/schema";
 
+import { linkWaiting } from "../purchase-order/waiting";
 import type {
   CategoryModel,
   CreateCategoryInputModel,
@@ -99,6 +100,8 @@ export default class CategoryService {
   async createCategory(input: CreateCategoryInputModel) {
     try {
       const [row] = await db.insert(categoriesTable).values({ name: input.name }).returning();
+      // purchase orders waiting for this name now have it
+      await linkWaiting(db, row!);
       return row!;
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
@@ -178,6 +181,7 @@ export default class CategoryService {
         .insert(subCategoriesTable)
         .values({ categoryId: input.categoryId, name: input.name })
         .returning();
+      await linkWaiting(db, category, row!);
       return row!;
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;

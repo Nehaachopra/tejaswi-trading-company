@@ -153,6 +153,7 @@ export default class DrawingService {
     await this.stock.apply(
       tx,
       parts.map((p) => ({ productId: p.productId, godownId: p.godownId, delta: -p.quantity, beforeCount: p.beforeCount })),
+      { keepOrders: true },
     );
 
     // the drawing, then each part with its godown as it was named

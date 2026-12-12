@@ -4,6 +4,7 @@ import { godownsTable, productGodownsTable, productsTable } from "@repo/database
 
 import { lockedGodowns } from "../stock-count/lock";
 import type { StockChange } from "./model";
+import { lockedFreeBySize, sizeKey } from "./sizes";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -13,7 +14,9 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 // unreserved quantities in step, and refuses anything that would go below zero, bring stock into an
 // inactive godown or touch a godown being counted
 export default class StockEngine {
-  async apply(tx: Tx, changes: StockChange[]) {
+  // `keepOrders`: goods given out by choice (a sale, a drawing, a purchase return): refused when they'd take what orders
+  // naming no brand hold of their size
+  async apply(tx: Tx, changes: StockChange[], { keepOrders = false }: { keepOrders?: boolean } = {}) {
     const moving = changes.filter((c) => c.delta !== 0);
     if (moving.length === 0) return;
     if (moving.some((c) => !Number.isInteger(c.delta))) {
@@ -103,6 +106,22 @@ export default class StockEngine {
         .update(productsTable)
         .set({ reservedQuantity: t.reserved, unreservedQuantity: t.unreserved, quantity: t.reserved + t.unreserved })
         .where(eq(productsTable.id, productId));
+    }
+    if (!keepOrders) return;
+
+    // each size's free packs this takes, every brand together (not those the order itself held): what's left must still
+    // cover what the orders hold
+    const sizes = new Map(products.map((p) => [p.id, sizeKey(p)]));
+    const taken = new Map<string, number>();
+    for (const c of moving) {
+      if (c.reserved || c.forOrder) continue;
+      const size = sizes.get(c.productId)!;
+      taken.set(size, (taken.get(size) ?? 0) - c.delta);
+    }
+    const less = products.filter((p) => (taken.get(sizes.get(p.id)!) ?? 0) > 0);
+    const free = await lockedFreeBySize(tx, less.map((p) => p.subCategoryId));
+    if (less.some((p) => (free.get(sizes.get(p.id)!) ?? 0) < 0)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Not enough free stock: the rest is reserved for orders." });
     }
   }
 

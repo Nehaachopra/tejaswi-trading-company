@@ -1,0 +1,2 @@
+ALTER TABLE "sale_order_products" DROP CONSTRAINT "sale_order_products_held_quantity_valid";--> statement-breakpoint
+ALTER TABLE "sale_order_products" ADD CONSTRAINT "sale_order_products_held_quantity_valid" CHECK ("sale_order_products"."held_quantity" >= 0 AND "sale_order_products"."held_quantity" <= "sale_order_products"."quantity_ordered");

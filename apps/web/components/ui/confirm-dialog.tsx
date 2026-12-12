@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 
+import { FieldMessage } from "./field-message";
 import { Spinner } from "./icons/spinner";
 import { ICON_BUTTON } from "./page-styles";
 
@@ -22,7 +23,10 @@ export function ConfirmDialog({
   sideBySide = false,
   mustAnswer = false,
   closeLabel,
+  error = null,
 }: {
+  // why its answer can't go on yet (nothing picked in its body), under the answers
+  error?: string | null;
   // given: a ✕ at the top right, named this, that closes it as a tap outside does
   closeLabel?: string;
   // closed only by one of its answers: a tap outside and Escape do nothing (packs moved before a count began?)
@@ -144,6 +148,7 @@ export function ConfirmDialog({
               {confirmLabel}
             </button>
           </div>
+          {error && <FieldMessage className="-mt-2">{error}</FieldMessage>}
         </section>
       </div>
     </div>

@@ -458,12 +458,42 @@ export function useSaleEntryState({
     l.productId
       ? namedLeft(l.productId)
       : Math.max(0, l.quantity - l.delivered - lines.reduce((a, c) => a + pastNamed(l, c), 0));
-  // what the order holds back from stock for a pack size: only its own line's (an open row holds nothing)
-  const orderHeld = (productId: string) => order?.lines.find((x) => x.productId === productId)?.held ?? 0;
-  // what of a pack size this sale can take: the free stock, and what its order holds back for it
-  // (made inactive: none)
-  const freeOf = (p: Pack) =>
-    seen?.off.has(p.productId) ? 0 : p.unreservedQuantity + orderHeld(p.productId) + backQty(p.productId);
+  // what of a pack size a sale on `of` can take beside what's in `cart`: its free stock, with what the order holds back
+  // for it and what an exchange brings back; and never past what's free of its sub-category and pack size, every brand
+  // together (what orders naming no brand hold is left out of that, but this order's own), less what the cart's other
+  // brands take of it
+  const freeBeside = (p: Pack, of: typeof order, cart: Pick<CartLine, "productId" | "quantity">[]) => {
+    const heldFor = (id: string) => of?.lines.find((x) => x.productId === id)?.held ?? 0;
+    const own = packOf(p.productId);
+    const alike = (id: string) => {
+      const x = packOf(id);
+      return (
+        !!x &&
+        !!own &&
+        x.group.subCategoryId === own.group.subCategoryId &&
+        x.pack.packSize === own.pack.packSize &&
+        x.pack.packSizeCode === own.pack.packSizeCode &&
+        x.pack.packCount === own.pack.packCount
+      );
+    };
+    const back = (exchange?.saleReturn.lines ?? []).filter((l) => alike(l.productId)).reduce((a, l) => a + l.quantity, 0);
+    const others = cart
+      .filter((l) => l.productId !== p.productId && alike(l.productId))
+      .reduce((a, l) => a + Math.max(0, (Number(l.quantity) || 0) - heldFor(l.productId)), 0);
+    const mine = heldFor(p.productId);
+    const size = p.sizeFree + mine + (of?.lines.find((l) => sameSize(l, p.productId))?.held ?? 0) + back - others;
+    return Math.max(0, Math.min(p.unreservedQuantity + mine + backQty(p.productId), size));
+  };
+  // the cart as it would be: while an any-brand item's popup is open, with the brands chosen there for it
+  const cartNow = () =>
+    choosing
+      ? [
+          ...lines.flatMap((l) => (anyLineOf(l.productId)?.id === choosing.lineId ? (ownPart(l) ?? []) : [l])),
+          ...choosing.lines,
+        ]
+      : lines;
+  // what of a pack size this sale can take (made inactive: none)
+  const freeOf = (p: Pack) => (seen?.off.has(p.productId) ? 0 : freeBeside(p, order, cartNow()));
   // what of it an any-brand item can take: not what the order still waits for by name, nor what the cart sends of that
   const freeForAny = (p: Pack) => {
     const named = namedLeft(p.productId);
@@ -875,15 +905,23 @@ export function useSaleEntryState({
             })),
           ].filter((c) => packsNow.has(c.productId))
         : [];
+    // what's free now for each, one after another: an item takes its own before the next of its size (a replaced item,
+    // which can't change, first), so only the one that doesn't fit any more is asked about
+    const freeNow = new Map<string, number>();
+    const before: Pick<CartLine, "productId" | "quantity">[] = [];
+    for (const l of [...lines].sort((a, b) => Number(b.fixedRate != null) - Number(a.fixedRate != null))) {
+      const p = packsNow.get(l.productId);
+      if (!p) continue;
+      const free = freeBeside(p, liveOrder, before);
+      freeNow.set(l.productId, free);
+      before.push({ productId: l.productId, quantity: String(Math.min(Number(l.quantity) || 0, free)) });
+    }
     const asked = new Set(ofOrder.flatMap((c) => c.members ?? [c.productId]));
     const rest = changesOf({
       // (a counted item made inactive can't come out: said under the button instead)
       lines: lines.filter((l) => !asked.has(l.productId) && (packsNow.has(l.productId) || !kept(l.productId))),
       now: packsNow,
-      free: (p) =>
-        p.unreservedQuantity +
-        (liveOrder?.lines.find((l) => l.productId === p.productId)?.held ?? 0) +
-        backQty(p.productId),
+      free: (p) => freeNow.get(p.productId) ?? 0,
       held: (id, godownId) =>
         (godownNow.get(godownId)?.products.flatMap((g) => g.packs).find((p) => p.productId === id)?.quantity ?? 0) +
         backPart(id, godownId),

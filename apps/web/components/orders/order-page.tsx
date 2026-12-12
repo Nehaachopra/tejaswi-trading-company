@@ -116,12 +116,12 @@ export function OrderPage({
     { key: string; group: ProductGroup | null; lines: (typeof o.lines)[number][] }
   >();
   for (const l of o.lines) {
-    // an open row (a sale order's, no brand): a card of its own, by its sub-category
+    // an open row (no brand): a card of its own, by its sub-category (by name, as one not stocked yet has no id)
     const group = l.productId ? (packs.get(l.productId)?.group ?? null) : null;
     const key =
       group?.key ??
       l.productId ??
-      `open:${l.subCategoryId}|${l.packSize}|${l.packSizeCode}|${l.packCount}`;
+      `open:${l.category}|${l.subCategory}|${l.packSize}|${l.packSizeCode}|${l.packCount}`;
     const it = byProduct.get(key) ?? { key, group, lines: [] };
     it.lines.push(l);
     byProduct.set(key, it);

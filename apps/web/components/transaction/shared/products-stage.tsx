@@ -33,6 +33,7 @@ export function ProductsStage({
   canAdd = () => true,
   order = null,
   orderLeft = () => 0,
+  orderExtra = [],
   newProduct = false,
   count,
   itemsTotal,
@@ -56,6 +57,8 @@ export function ProductsStage({
   // a dispatch or an arrival: which order, and how many packs of a pack size it still waits for
   order?: { orderId: string } | null;
   orderLeft?: (productId: string) => number;
+  // an arrival's: the cards of the order's items with no product yet, after its products
+  orderExtra?: ReactNode[];
   // the admin's purchase: the last tile adds a new product
   newProduct?: boolean;
   count: number;
@@ -165,10 +168,13 @@ export function ProductsStage({
                 <span className="tabular truncate text-sm font-semibold">{order.orderId}</span>
               </div>
               {/* what the order still waits for */}
-              {fromOrder.length === 0 ? (
+              {fromOrder.length + orderExtra.length === 0 ? (
                 <p className="py-6 text-center text-sm opacity-70">{orderDone}</p>
               ) : (
-                <ul className={TILE_GRID}>{fromOrder.map((g) => tile(g, true))}</ul>
+                <ul className={TILE_GRID}>
+                  {fromOrder.map((g) => tile(g, true))}
+                  {orderExtra}
+                </ul>
               )}
             </section>
             {/* then the button that opens the other products */}

@@ -5,11 +5,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { packLabel, titleCase } from "~/lib/format";
-import { cn } from "~/lib/utils";
 
 import type { Pack } from "../../product/products/product-tile";
 import { TILE_GRID } from "../shared/cart-button";
-import { PACK_TAG } from "../shared/product-details-card";
+import { PlainTile } from "../shared/plain-tile";
 import { Tile } from "../shared/products-stage";
 import { matches, sizeText, StageBox, StageFoot, StageSection, wordsOf } from "./stage-parts";
 import { useSaleEntry } from "./state";
@@ -137,7 +136,8 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
             name={w.line.productId ? titleCase(w.line.title) : null}
             under={`${titleCase(w.line.category)} | ${titleCase(w.line.subCategory)}`}
             off={w.inStock ? null : t(w.line.productId ? "notAvailable" : "outOfStock")}
-            onAdd={() => openChoices(w.line.id)}
+            actionLabel={t("add")}
+            onAction={() => openChoices(w.line.id)}
           />
         ),
       )}
@@ -229,54 +229,5 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
       </StageBox>
       <StageFoot />
     </div>
-  );
-}
-
-// an order's item with no product of its own, laid out as a product's card: the pack size, the category | sub-category,
-// an empty photo, and Add. `off`: why it can't be added, greyed out
-function PlainTile({
-  size,
-  name,
-  under,
-  off,
-  onAdd,
-}: {
-  size: string;
-  name: string | null;
-  under: string;
-  off: string | null;
-  onAdd: () => void;
-}) {
-  const { t } = useSaleEntry();
-  return (
-    <li
-      className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/15 p-3.5",
-        off && "opacity-55",
-      )}
-    >
-      <span className={PACK_TAG}>{size}</span>
-      <div className="min-w-0">
-        {name && <p className="truncate font-heading text-base font-bold leading-6">{name}</p>}
-        <p className="truncate text-xs opacity-70" title={under}>
-          {under}
-        </p>
-      </div>
-      <div aria-hidden className="aspect-square w-full rounded-control bg-current/6" />
-      <div className="mt-auto flex flex-col items-center justify-center">
-        {off ? (
-          <span className="flex min-h-9 items-center text-xs font-semibold opacity-70">{off}</span>
-        ) : (
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label={`${t("add")}: ${under} ${size}`}
-            className="flex w-full items-center justify-center gap-2 rounded-control border border-chestnut/35 p-2 text-xs font-semibold hover:bg-chestnut/[0.06]"
-          >
-            <Plus className="size-4.5" aria-hidden /> {t("add")}
-          </button>
-        )}
-      </div>
-    </li>
   );
 }
