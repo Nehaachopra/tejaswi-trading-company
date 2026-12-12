@@ -69,10 +69,43 @@ export type CartLine = {
   // an item replaced on a return (Buy something else): fixed at the rate it first sold at (paise before GST); it can't
   // be changed or taken out
   fixedRate?: number;
+  // a product its order waits for by name, sent for an any-brand item too: that item's part of the quantity and of the
+  // godowns (both are counted in the line's own)
+  any?: { quantity: string; godowns: Record<string, string> };
 };
+
+// the id of a cart row whose product is in only for an any-brand item, none of it yet for its own (the others go by the
+// product's id)
+const ANY_PART = "|any";
+const productOf = (rowId: string) => rowId.replace(ANY_PART, "");
+// two parts of a product's line added up, or one taken from the other, godown by godown
+const addTo = (a: string | undefined, b: string | undefined, sign: 1 | -1) =>
+  String(Math.max(0, (Number(a) || 0) + sign * (Number(b) || 0)));
+// so many packs taken from a line's godowns, one godown after the other
+const takeFrom = (godowns: Record<string, string>, packs: number) => {
+  let rest = packs;
+  return Object.fromEntries(
+    Object.entries(godowns).flatMap(([id, v]) => {
+      const take = Math.min(rest, Number(v) || 0);
+      rest -= take;
+      return take > 0 ? [[id, String(take)]] : [];
+    }),
+  );
+};
+const addParts = (a: Record<string, string>, b: Record<string, string>, sign: 1 | -1) =>
+  Object.fromEntries(
+    [...new Set([...Object.keys(a), ...Object.keys(b)])]
+      .map((id) => [id, addTo(a[id], b[id], sign)] as const)
+      .filter(([, v]) => v !== "0"),
+  );
 
 // a godown holding a pack size: its name, how many it has, and whether it's being counted (locked)
 export type GodownHold = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
+
+// an order's item of any brand being shared out among its brands: the brands chosen so far, the brand whose
+// card is open, and whether it was in the cart already, and the total last said
+// yes to past what the order needs (not asked again for that one). Nothing of it is in the cart until Add to cart
+export type Choosing = { lineId: string; lines: CartLine[]; brandFor: string | null; saved: boolean; moreOk: number };
 
 // a line's figures in paise, as the server works them out: the rate before GST from the price with GST, its value, the
 // GST on it and its total
@@ -242,6 +275,20 @@ export function useSaleEntryState({
   const backPart = (productId: string, godownId: string) =>
     exchange?.saleReturn.lines.find((l) => l.productId === productId)?.godowns.find((g) => g.godownId === godownId)?.quantity ?? 0;
 
+  // the products stage's picks (a sale not on an order): kept here, so they stay while the cart is open
+  const [browse, setBrowse] = useState<{ categoryId: string | null; subCategoryId: string | null; brand: string | null }>({
+    categoryId: null,
+    subCategoryId: null,
+    brand: null,
+  });
+  // a dispatch on an order: its items' filters, and whether the other products show in their place
+  const [orderBrowse, setOrderBrowse] = useState<{ category: string | null; sub: string | null; brand: string | null }>({
+    category: null,
+    sub: null,
+    brand: null,
+  });
+  const [othersOpen, setOthersOpen] = useState(false);
+
   // each pack size with its product, to find a line's name, photo, price and GST %
   const packs = new Map<string, { group: ProductGroup; pack: Pack }>();
   for (const group of products ?? [])
@@ -310,10 +357,81 @@ export function useSaleEntryState({
     const l = orderLine(productId);
     return l ? Math.max(0, l.quantity - l.delivered) : 0;
   };
+  // how many of a named item the order still waits for
+  const namedLeft = (productId: string) => {
+    const l = order?.lines.find((x) => x.productId === productId);
+    return l ? Math.max(0, l.quantity - l.delivered) : 0;
+  };
+  type OrderLine = NonNullable<typeof order>["lines"][number];
+  // a product is of an any-brand item's sub-category and pack size
+  const sameSize = (l: OrderLine, productId: string) => {
+    const found = packOf(productId);
+    return (
+      !!found &&
+      l.productId === null &&
+      l.subCategoryId === found.group.subCategoryId &&
+      l.packSize === found.pack.packSize &&
+      l.packSizeCode === found.pack.packSizeCode &&
+      l.packCount === found.pack.packCount
+    );
+  };
+  // the any-brand item of a product's sub-category and pack size that the order still waits for
+  const anyLineOf = (productId: string) =>
+    order?.lines.find((l) => l.quantity > l.delivered && sameSize(l, productId)) ?? null;
+  // the any-brand item a product would go on: none for one the order still waits for by name (it has its own card)
+  const openLineOf = (productId: string) => (namedLeft(productId) > 0 ? null : anyLineOf(productId));
+  // a cart line's two parts: what goes for an any-brand item, and what doesn't (null: none of it). One the order waits
+  // for by name can have both
+  const anyPart = (l: CartLine): CartLine | null =>
+    namedLeft(l.productId) > 0
+      ? l.any
+        ? { ...l, ...l.any, any: undefined }
+        : null
+      : openLineOf(l.productId)
+        ? l
+        : null;
+  const ownPart = (l: CartLine): CartLine | null => {
+    if (openLineOf(l.productId)) return null;
+    if (namedLeft(l.productId) === 0 || !l.any) return l;
+    const quantity = addTo(l.quantity, l.any.quantity, -1);
+    return quantity === "0" ? null : { ...l, quantity, godowns: addParts(l.godowns, l.any.godowns, -1), any: undefined };
+  };
+  // the parts back as one line, at the price of `last`, the one just changed
+  const joined = (own: CartLine | null, any: CartLine | null, last: CartLine): CartLine | null => {
+    const part = any ? { quantity: any.quantity, godowns: any.godowns } : undefined;
+    const price = { newPrice: last.newPrice, belowCostOk: last.belowCostOk };
+    if (own && any)
+      return {
+        ...own,
+        ...price,
+        quantity: addTo(own.quantity, any.quantity, 1),
+        godowns: addParts(own.godowns, any.godowns, 1),
+        any: part,
+      };
+    return own ? { ...own, any: undefined } : any ? { ...any, any: part } : null;
+  };
+  // how many an order's item still waits for. One of any brand: less what the cart sends of a named item past its own
+  // number (that counts here, as the server counts it)
+  const pastNamed = (l: OrderLine, c: CartLine) =>
+    namedLeft(c.productId) > 0 && sameSize(l, c.productId)
+      ? Math.max(0, (Number(ownPart(c)?.quantity) || 0) - namedLeft(c.productId))
+      : 0;
+  const itemLeft = (l: OrderLine) =>
+    l.productId
+      ? namedLeft(l.productId)
+      : Math.max(0, l.quantity - l.delivered - lines.reduce((a, c) => a + pastNamed(l, c), 0));
   // what the order holds back from stock for a pack size: only its own line's (an open row holds nothing)
   const orderHeld = (productId: string) => order?.lines.find((x) => x.productId === productId)?.held ?? 0;
   // what of a pack size this sale can take: the free stock, and what its order holds back for it
   const freeOf = (p: Pack) => p.unreservedQuantity + orderHeld(p.productId) + backQty(p.productId);
+  // what of it an any-brand item can take: not what the order still waits for by name, nor what the cart sends of that
+  const freeForAny = (p: Pack) => {
+    const named = namedLeft(p.productId);
+    if (named === 0) return freeOf(p);
+    const line = lines.find((l) => l.productId === p.productId);
+    const own = line ? Number(ownPart(line)?.quantity) || 0 : 0;
+    return Math.max(0, freeOf(p) - Math.max(named, own));
+  };
   // the price a pack was ordered at (with GST, before the order's discount, which goes in the Discount box instead),
   // as a new price to start from; "" when it's the saved price, or the pack isn't waited for
   const orderPrice = (p: Pack) => {
@@ -337,6 +455,13 @@ export function useSaleEntryState({
     }
     return lineFigures(p ? priceOf(l, p) : 0, Number(l.quantity) || 0, p?.gstPercent ?? 0);
   });
+  // the cart's rows, a line each
+  const cartRows = lines.map((l, i) => ({
+    id: ownPart(l) ? l.productId : l.productId + ANY_PART,
+    quantity: l.quantity,
+    rate: figures[i]!.rate,
+    total: figures[i]!.total,
+  }));
   const itemsPaise = figures.reduce((a, f) => a + f.total, 0);
   const valuePaise = figures.reduce((a, f) => a + f.value, 0);
   const itemsTotal = itemsPaise / 100;
@@ -378,18 +503,50 @@ export function useSaleEntryState({
   const buyerNeeded = kind === "cash" && taxable >= NAMED_BUYER_FROM;
 
   // change the cart: put one in (or change it, from the product card), or take it out
+  // (one with an any-brand part: changed, its own item gets what it waits for first and the any-brand one the rest, as
+  // the server counts them)
   const putLine = (line: CartLine) =>
-    setLines((all) =>
-      all.some((l) => l.productId === line.productId)
-        ? all.map((l) => (l.productId === line.productId ? line : l))
-        : [...all, line],
-    );
+    setLines((all) => {
+      const was = all.find((l) => l.productId === line.productId);
+      if (!was) return [...all, line];
+      const waits = namedLeft(line.productId);
+      const rest =
+        line.quantity === was.quantity
+          ? Number(was.any?.quantity) || 0
+          : Math.max(0, (Number(line.quantity) || 0) - waits);
+      const any = was.any && rest > 0 ? { quantity: String(rest), godowns: takeFrom(line.godowns, rest) } : undefined;
+      const next = { ...line, any };
+      return all.map((l) => (l === was ? next : l));
+    });
   // (a replaced item stays)
-  const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId || kept(productId)));
+  const removeLine = (rowId: string) =>
+    setLines((all) => all.filter((l) => l.productId !== productOf(rowId) || kept(l.productId)));
   // the product card over the page: the pack size being added or changed (never a replaced item)
   const [cardFor, setCardOpen] = useState<string | null>(null);
-  const setCardFor = (productId: string | null) => {
-    if (productId === null || !fixed(productId)) setCardOpen(productId);
+  // an any-brand item's popup: opened from its card, or from one of its brands in the cart with all of them chosen
+  const [choosing, setChoosing] = useState<Choosing | null>(null);
+  const openChoices = (lineId: string, brandFor: string | null = null) => {
+    const chosen = lines.flatMap((l) => (anyLineOf(l.productId)?.id === lineId ? (anyPart(l) ?? []) : []));
+    const moreOk = chosen.reduce((a, l) => a + (Number(l.quantity) || 0), 0);
+    setChoosing({ lineId, lines: chosen, brandFor, saved: chosen.length > 0, moreOk });
+  };
+  // its brands go in the cart (in place of those there before; none: all of them come out)
+  const putChoices = (lineId: string, chosen: CartLine[]) =>
+    setLines((all) => {
+      const rest = all.flatMap((l) => (anyLineOf(l.productId)?.id === lineId ? (ownPart(l) ?? []) : [l]));
+      for (const c of chosen) {
+        const at = rest.findIndex((l) => l.productId === c.productId);
+        const line = namedLeft(c.productId) > 0 ? joined(rest[at] ?? null, c, c)! : c;
+        if (at >= 0) rest[at] = line;
+        else rest.push(line);
+      }
+      return rest;
+    });
+  const setCardFor = (rowId: string | null) => {
+    const productId = rowId && productOf(rowId);
+    const open = productId ? openLineOf(productId) : null;
+    if (open) return openChoices(open.id);
+    if (productId === null || !fixed(productId)) setCardOpen(rowId);
   };
   // packs said to have left a godown before its count began (pack size | godown), and the card that opens asking it
   const [early, setEarly] = useState<Set<string>>(() => new Set());
@@ -627,7 +784,9 @@ export function useSaleEntryState({
   function openLocked() {
     if (!locked) return false;
     if (!(current === "products" || current === "amount")) setAt("amount");
-    setCardFor(locked.id);
+    const open = openLineOf(locked.id);
+    if (open) openChoices(open.id, locked.id);
+    else setCardFor(cartRows.find((r) => productOf(r.id) === locked.id)?.id ?? locked.id);
     setAskFor(locked.id);
     return true;
   }
@@ -897,12 +1056,28 @@ export function useSaleEntryState({
     askFor,
     setAskFor,
     sellable,
+    browse,
+    setBrowse,
+    orderBrowse,
+    setOrderBrowse,
+    othersOpen,
+    setOthersOpen,
+    anyLineOf,
+    anyPart,
+    ownPart,
+    freeForAny,
+    cartRows,
+    productOf,
+    itemLeft,
+    choosing,
+    setChoosing,
+    openChoices,
+    putChoices,
     order,
     orderLocked,
     orderBuyer,
     walkIn,
     findSaved,
-    orderLeft,
     freeOf,
     orderPrice,
     lines,

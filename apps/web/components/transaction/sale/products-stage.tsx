@@ -1,36 +1,49 @@
 "use client";
 
-import { rupees } from "~/lib/format";
+import { ChevronLeft } from "lucide-react";
 
-import { ProductsStage as SharedStage } from "../shared/products-stage";
+import { rupees } from "~/lib/format";
+import { parseAmount } from "~/lib/price";
+
+import type { Pack } from "../../product/products/product-tile";
+import { BrowseStage } from "./browse-stage";
+import { OrderStage } from "./order-stage";
 import { ProductDetailsCard } from "./product-details-card";
 import { useSaleEntry } from "./state";
 
-// a sale's products stage, on the shared one: every pack size that can be sold (priced, with free stock), each tile its
-// price with GST; a dispatch on a sale order lists what the order still waits for first
+// a sale's products stage: the category first, then its products (BrowseStage). A dispatch on a sale order: the order's
+// items (OrderStage), and from Add other products the same browsing in their place, with ‹ back to the items
 export function ProductsStage() {
-  const { t, products, categories, lines, itemsTotal, setCardFor, sellable, order, orderLeft, next } = useSaleEntry();
+  const { t, order, orderPrice, othersOpen, setOthersOpen } = useSaleEntry();
+  // a card's price with GST: the order's for what it waits for, else the saved one (– with none)
+  const badge = (p: Pack) => {
+    const price = parseAmount(orderPrice(p)) ?? p.priceAfterGst;
+    return (
+      <span className="font-heading text-xl font-semibold">
+        {price != null ? rupees(price) : "–"}
+      </span>
+    );
+  };
   return (
-    <SharedStage
-      products={products}
-      categories={categories}
-      canList={sellable}
-      taken={new Set(lines.map((l) => l.productId))}
-      onAdd={setCardFor}
-      // its price with GST (– with none saved)
-      badge={(p) => <span className="font-heading text-xl font-semibold">{p.priceAfterGst != null ? rupees(p.priceAfterGst) : "–"}</span>}
-      // an ordered pack size with no stock to take: no Add
-      canAdd={sellable}
-      order={order}
-      orderLeft={orderLeft}
-      count={lines.length}
-      itemsTotal={itemsTotal}
-      onNext={() => void next()}
-      noProducts={t("noProducts")}
-      allTaken={t("allInCart")}
-      orderDone={t("allOrderedInCart")}
-    >
+    <>
+      {order && !othersOpen ? (
+        <OrderStage badge={badge} />
+      ) : (
+        <>
+          {order && (
+            <button
+              type="button"
+              onClick={() => setOthersOpen(false)}
+              className="flex min-h-9 w-fit items-center gap-1.5 text-sm font-semibold"
+            >
+              <ChevronLeft className="size-5 shrink-0" aria-hidden />
+              {t("orderItems")}
+            </button>
+          )}
+          <BrowseStage badge={badge} />
+        </>
+      )}
       <ProductDetailsCard />
-    </SharedStage>
+    </>
   );
 }

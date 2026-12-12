@@ -37,7 +37,6 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
   const t = useTranslations("orders");
-  const units = useTranslations("products.items.form.units");
   const tp = useTranslations("transactions.purchase");
   const saved = lines.find((l) => l.productId === pack.productId);
   // an arrival on a purchase order: how many of it the order still waits for (never more can come on it)
@@ -60,7 +59,6 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const [stockOpen, setStockOpen] = useState(false);
   const close = () => setCardFor(null);
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
-  const rateLabel = t("costPer", { unit: units(pack.packSizeCode) });
 
   // one of the costs typed: the others follow
   const setFigure = (field: PriceField, v: string) => setDraft((d) => ({ ...d, ...settleLine({ ...d, [field]: v, from: field }, unitsIn(pack), pack.gstPercent) }));
@@ -135,13 +133,6 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       // Basis | Current | New: Current the order's costs (on an arrival) and what's in stock now
       headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
       rows={[
-        {
-          key: "rate",
-          label: rateLabel,
-          current: onOrder ? rupees(Math.round((Number(orderCost(pack.productId)) / unitsIn(pack)) * 100) / 100) : "",
-          // quiet: Cost + GST is the one to type; the rate follows it (and can still be typed)
-          input: <MoneyBox quiet value={draft.unitGst} maxDigits={6} onChange={(v) => setFigure("unitGst", v)} label={rateLabel} />,
-        },
         {
           key: "price",
           label: t("costGst"),

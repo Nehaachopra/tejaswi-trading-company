@@ -28,7 +28,8 @@ export function FilterMenu<K extends string>({
   label: string;
   allLabel: string;
   value: K | null;
-  options: { key: K; label: string }[];
+  // (`disabled`: muted and not to be picked; `hint`: a few words on the right, why)
+  options: { key: K; label: string; disabled?: boolean; hint?: string }[];
   onPick: (key: K | null) => void;
   surface?: "chestnut" | "ivory";
   disabled?: boolean;
@@ -54,16 +55,18 @@ export function FilterMenu<K extends string>({
       }
     >
       {(close) =>
-        [{ key: null, label: allLabel }, ...options].map((o) => (
+        [{ key: null, label: allLabel, disabled: false, hint: undefined }, ...options].map((o) => (
           <MenuItem
             key={o.key ?? "all"}
             selected={value === o.key}
+            disabled={o.disabled}
             onClick={() => {
               onPick(o.key);
               close();
             }}
           >
             <span className="flex-1">{o.label}</span>
+            {o.hint && <span className="shrink-0 text-xs">{o.hint}</span>}
             {value === o.key && <Check className="size-4" aria-hidden />}
           </MenuItem>
         ))

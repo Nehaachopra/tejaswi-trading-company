@@ -23,6 +23,18 @@ const amountBox = "min-h-12 pl-11 font-heading text-xl font-bold tabular text-ri
 // a ₹ box on the amounts' side: the discount or a charge
 export type AmountField = { key: string; label: string; value: string; set: (v: string) => void };
 
+// the total, in the chestnut box as wide as the amounts' boxes
+export function CartTotal({ label, total, className }: { label: string; total: number; className?: string }) {
+  return (
+    <div className={cn(row, className)}>
+      <span className="min-w-0 text-sm font-semibold">{label}</span>
+      <span className="tabular flex min-h-14 w-[60%] shrink-0 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
+        {rupees(total)}
+      </span>
+    </div>
+  );
+}
+
 // the cart stage shared by sale, purchase, sale order and purchase order: on the left (first on a phone) the cart's
 // cards (a tap opens the product details card to change one; nothing yet: a note); on the right the amount breakup:
 // Items, Amount (the cart's total, worked out), the Discount box (cut at `discountMax`, saying so), then a sale's or
@@ -45,6 +57,7 @@ export function CartStage({
   cartOnly = false,
   itemsOnly = false,
   flowOnPhone = false,
+  flow = false,
   children,
 }: {
   idPrefix: string;
@@ -76,6 +89,9 @@ export function CartStage({
   // on a phone the cards don't scroll in their own box: the page scrolls, and what's under them (+ Product, the
   // breakup) follows them instead of staying in view (a sale order's rows)
   flowOnPhone?: boolean;
+  // the same on every screen: the cards as tall as they come, no box of their own, and the total left to the stage's
+  // end, where it stays in view with Next (a sale's cart)
+  flow?: boolean;
   // the product details card
   children?: ReactNode;
 }) {
@@ -99,7 +115,7 @@ export function CartStage({
     <div className="grid items-start gap-6 sm:grid-cols-2 sm:gap-12">
       {/* the cart: its cards, or a note while it's empty */}
       <div className="flex min-w-0 flex-col gap-3">
-        <div className={cn(SCROLL_BOX, flowOnPhone && "max-sm:max-h-none max-sm:min-h-0 max-sm:overflow-visible")}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
+        <div className={cn(SCROLL_BOX, flowOnPhone && "max-sm:max-h-none max-sm:min-h-0 max-sm:overflow-visible", flow && "max-h-none min-h-0 overflow-visible lg:max-h-none")}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
         {children}
       </div>
 
@@ -170,12 +186,7 @@ export function CartStage({
         )}
 
         {/* the total, under a line, in the chestnut box, as wide as the boxes above */}
-        <div className={cn(row, "mt-1 border-t border-chestnut/30 pt-2.5")}>
-          <span className="min-w-0 text-sm font-semibold">{totalLabel}</span>
-          <span className="tabular flex min-h-14 w-[60%] shrink-0 items-center justify-end break-all rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
-            {rupees(total)}
-          </span>
-        </div>
+        {!flow && <CartTotal label={totalLabel} total={total} className="mt-1 border-t border-chestnut/30 pt-2.5" />}
           </>
         )}
         {after}

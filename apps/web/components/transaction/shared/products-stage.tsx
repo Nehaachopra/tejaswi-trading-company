@@ -198,20 +198,7 @@ export function ProductsStage({
         )}
       </div>
 
-      {/* in Next's place, one button: Items | Total and Cart; a tap goes on to the Cart card */}
-      <button
-        type="button"
-        data-recheck
-        onClick={onNext}
-        className="mt-2 flex w-full items-center justify-between overflow-hidden rounded-control bg-chestnut px-2 text-ivory shadow-[0_0_5px_0] shadow-chestnut/40 transition-colors hover:shadow-chestnut/60"
-      >
-        <CartTotalRow count={count} itemsTotal={itemsTotal} />
-        <span className="flex shrink-0 items-center gap-3 px-2">
-          <ShoppingCart className="size-5 shrink-0" aria-hidden />
-          {t("cart")}
-          <ChevronRight className="size-4 shrink-0" aria-hidden />
-        </span>
-      </button>
+      <ToCartButton count={count} itemsTotal={itemsTotal} onNext={onNext} />
 
       {/* the product details card, over the page, for the pack size being added or changed */}
       {children}
@@ -219,17 +206,44 @@ export function ProductsStage({
   );
 }
 
+// in Next's place, one button: Items | Total and Cart; a tap goes on to the Cart card
+export function ToCartButton({ count, itemsTotal, onNext }: { count: number; itemsTotal: number; onNext: () => void }) {
+  const t = useTranslations("transactions.sale");
+  return (
+    <button
+      type="button"
+      data-recheck
+      onClick={onNext}
+      className="mt-2 flex w-full items-center justify-between overflow-hidden rounded-control bg-chestnut px-2 text-ivory shadow-[0_0_5px_0] shadow-chestnut/40 transition-colors hover:shadow-chestnut/60"
+    >
+      <CartTotalRow count={count} itemsTotal={itemsTotal} />
+      <span className="flex shrink-0 items-center gap-3 px-2">
+        <ShoppingCart className="size-5 shrink-0" aria-hidden />
+        {t("cart")}
+        <ChevronRight className="size-4 shrink-0" aria-hidden />
+      </span>
+    </button>
+  );
+}
+
 // a product with pack sizes to list: its chips, name and photo (shorter on a phone); under the photo, on chestnut, what
 // the transaction shows there (a sale's price), or for one its order waits for how many packs are left ("12 packs");
-// then Add, which opens the product details card for the pack size picked (none: "No stock")
-function Tile({
+// then Add, which opens the product details card for the pack size picked (none: "No stock"). One with no pack size to
+// add is greyed out
+export function Tile({
   group,
   ordered,
   orderLeft,
   badge,
   canAdd,
   onAdd,
+  offLabel,
+  phoneShort = true,
 }: {
+  // said in place of Add when a pack size can't be added ("No stock" unless given)
+  offLabel?: string;
+  // a shorter photo and tighter edges on a phone; false: the same card on every screen (a sale's)
+  phoneShort?: boolean;
   group: ProductGroup;
   ordered: boolean;
   orderLeft: (productId: string) => number;
@@ -238,8 +252,12 @@ function Tile({
   onAdd: (productId: string) => void;
 }) {
   const t = useTranslations("transactions.sale");
-  const [picked, setPicked] = useState(group.packs[0]!.productId);
-  const pack = group.packs.find((p) => p.productId === picked) ?? group.packs[0]!;
+  // the first pack size, or (not the order's) the first that can be added
+  const first = (ordered ? undefined : group.packs.find(canAdd)) ?? group.packs[0]!;
+  const [picked, setPicked] = useState(first.productId);
+  const pack = group.packs.find((p) => p.productId === picked) ?? first;
+  // none of them can be added: greyed out
+  const none = !ordered && !group.packs.some(canAdd);
   const strip = ordered ? (
     <>
       <span className="font-heading text-xl font-semibold">{orderLeft(pack.productId).toLocaleString("en-IN")}</span>
@@ -250,8 +268,8 @@ function Tile({
     badge?.(pack)
   );
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/15 p-2.5 sm:p-3.5">
-      <TileTop group={group} pack={pack} onPack={setPicked} phoneShort />
+    <li className={cn("flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/15 p-3.5", phoneShort && "max-sm:p-2.5", none && "opacity-55")}>
+      <TileTop group={group} pack={pack} onPack={setPicked} phoneShort={phoneShort} />
       <div className="mt-auto flex flex-col items-center justify-center gap-2">
         {strip != null && (
           <div className="tabular flex w-full items-baseline justify-center gap-1 truncate rounded-lg bg-chestnut py-1 text-ivory">{strip}</div>
@@ -265,7 +283,7 @@ function Tile({
             <Plus className="size-4.5" aria-hidden /> {t("add")}
           </button>
         ) : (
-          <span className="flex min-h-9 items-center text-xs font-semibold opacity-70">{t("noStock")}</span>
+          <span className="flex min-h-9 items-center text-xs font-semibold opacity-70">{offLabel ?? t("noStock")}</span>
         )}
       </div>
     </li>

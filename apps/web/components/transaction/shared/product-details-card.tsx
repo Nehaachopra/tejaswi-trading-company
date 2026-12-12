@@ -22,12 +22,15 @@ export const PACK_TAG =
 export function ProductHead({
   group,
   pack,
+  top = false,
 }: {
+  // the name starts level with the photo's top (the product details card), not at its middle
+  top?: boolean;
   group: Pick<ProductGroup, "brand" | "name" | "categoryName" | "subCategoryName">;
   pack: { imageUrl: string | null };
 }) {
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+    <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-3", top ? "items-start" : "items-center")}>
       <ProductImage group={group} imageUrl={pack.imageUrl} className="size-24 shrink-0 [&_span]:text-2xl" />
       <div className="min-w-0">
         <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>
@@ -80,6 +83,7 @@ export function ProductDetailsCard({
   group,
   pack,
   onClose,
+  backLabel,
   onRemove,
   removeLabel,
   above,
@@ -91,12 +95,15 @@ export function ProductDetailsCard({
   actionLabel,
   onDone,
   escapeOff = false,
+  beforeGodowns,
   second,
   children,
 }: {
   group: ProductGroup;
   pack: Pack;
   onClose: () => void;
+  // given: the card came from another popup (a brand of an any-brand item): ‹ with this on top in place of ✕
+  backLabel?: string;
   // given: the bin shows (takes the line out)
   onRemove?: () => void;
   removeLabel?: string;
@@ -112,6 +119,8 @@ export function ProductDetailsCard({
   onDone: () => void;
   // while a question over the card is open, Escape answers that one
   escapeOff?: boolean;
+  // given: asked when Godowns is tapped, before they open; call `open` to open them (now or after an answer)
+  beforeGodowns?: (open: () => void) => void;
   second?: SecondStep;
   // dialogs over the card
   children?: ReactNode;
@@ -169,6 +178,12 @@ export function ProductDetailsCard({
           aria-label={name}
           className="on-ivory flex w-[min(360px,100%)] min-w-0 animate-zoom-in flex-col gap-2 rounded-control bg-ivory p-4 text-chestnut shadow-[0_12px_40px_rgba(0,0,0,0.4)]"
         >
+          {backLabel && (
+            <button type="button" onClick={onClose} className="-mt-1 flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold">
+              <ChevronLeft className="size-5 shrink-0" aria-hidden />
+              {backLabel}
+            </button>
+          )}
           {/* pack chip on top; on the right, for one that can come out a bin, then ✕ */}
           <div className="flex justify-between">
             <span className={PACK_TAG}>
@@ -189,13 +204,15 @@ export function ProductDetailsCard({
                   <Trash2 className="size-5" aria-hidden />
                 </button>
               )}
-              <button type="button" onClick={onClose} aria-label={t("close")} className={`${ICON_BUTTON} p-2`}>
-                <X className="size-5" aria-hidden />
-              </button>
+              {!backLabel && (
+                <button type="button" onClick={onClose} aria-label={t("close")} className={`${ICON_BUTTON} p-2`}>
+                  <X className="size-5" aria-hidden />
+                </button>
+              )}
             </span>
           </div>
 
-          <ProductHead group={group} pack={pack} />
+          <ProductHead top group={group} pack={pack} />
 
           {/* the second step: ‹ back, then its body */}
           {second && onSecond && (
@@ -242,7 +259,7 @@ export function ProductDetailsCard({
             <button
               ref={godownRow}
               type="button"
-              onClick={() => slide("godowns")}
+              onClick={() => (beforeGodowns ? beforeGodowns(() => slide("godowns")) : slide("godowns"))}
               aria-label={godownsName}
               className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-sm font-semibold"
             >

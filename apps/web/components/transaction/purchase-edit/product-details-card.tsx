@@ -15,7 +15,7 @@ import { type CostLine, usePurchaseEdit } from "./state";
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 // an edit's product details card, as a purchase's: what it cost on its last purchases; Basis | Current | New for Cost
-// per unit and Cost + GST (each fills the other; Current what it was bought at here), Quantity as bought (not to be
+// + GST (Current what it was bought at here), Quantity as bought (not to be
 // changed), and Save. No bin, no godowns
 export function ProductDetailsCard() {
   const { cardFor, packOf } = usePurchaseEdit();
@@ -29,13 +29,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const { ts, lines, putLine, setCardFor, savedLine, sizeOf } = usePurchaseEdit();
   const t = useTranslations("orders");
   const tp = useTranslations("transactions.purchase");
-  const units = useTranslations("products.items.form.units");
   const [draft, setDraft] = useState<CostLine>(() => lines.find((l) => l.productId === pack.productId)!);
   const close = () => setCardFor(null);
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
   const saved = savedLine(pack.productId);
   const size = sizeOf(pack.productId);
-  const rateLabel = t("costPer", { unit: units(pack.packSizeCode) });
 
   // one of the costs typed: the other follows
   const setFigure = (field: PriceField, v: string) =>
@@ -47,7 +45,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const rate = Math.round((Number(draft.price) || 0) * 100);
   const value = Math.max(0, rate * saved.quantity - Math.round(saved.discount * 100));
   const total = value + Math.round((value * saved.gstRate) / 100);
-  // what it was bought at here: per unit and per pack, with GST
+  // what a pack was bought at here, with GST
   const savedGst = round2(saved.rateBeforeGst * (1 + saved.gstRate / 100));
   // Save tapped with no cost: marked red, said under Save
   const [tried, setTried] = useState(false);
@@ -67,13 +65,6 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       above={<CostChart productId={pack.productId} />}
       headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
       rows={[
-        {
-          key: "rate",
-          label: rateLabel,
-          current: rupees(round2(savedGst / size)),
-          // quiet: Cost + GST is the one to type; the rate follows it (and can still be typed)
-          input: <MoneyBox quiet value={draft.unitGst} maxDigits={6} onChange={(v) => setFigure("unitGst", v)} label={`${rateLabel}: ${name}`} />,
-        },
         {
           key: "price",
           label: t("costGst"),

@@ -13,7 +13,7 @@ import type { ExchangeHandoff } from "../sale-return/state";
 import { partyLabel } from "../../account/party/party-kinds";
 import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
-import { CartStage } from "./cart-stage";
+import { CartFoot, CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
 import { DueStage } from "./due-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
@@ -215,10 +215,11 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         // stays the order's
         // (the customer stage has its own Change, beside Edit)
         onChange={null}
-        missing={tried && !complete[current] ? missingOf(current) : null}
+        // (the products and the cart say it themselves, under their Cart button and Next)
+        missing={tried && !complete[current] && current !== "products" && current !== "amount" ? missingOf(current) : null}
         // Cash or credit waits for a pick and moves on by itself; the Products card's Items | Total row moves on; Details
         // saves
-        end={current === "details" ? <SaveBlock /> : current === "money" || current === "products" ? null : <NextButton onClick={() => void next()} />}
+        end={current === "details" ? <SaveBlock /> : current === "amount" ? <CartFoot /> : current === "money" || current === "products" ? null : <NextButton onClick={() => void next()} />}
       >
         {current === "products" ? (
           <ProductsStage />

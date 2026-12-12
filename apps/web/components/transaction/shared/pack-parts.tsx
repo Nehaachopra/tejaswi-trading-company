@@ -192,15 +192,20 @@ export function SackMeter({
   share,
   done,
   label,
+  overAt,
 }: {
   left: number;
   share: number;
+  // past the quantity, given: where the quantity ends on the bar (0 to 100). The sack stays there and only what's past
+  // it is red; without it the whole bar is red, the sack at its end
+  overAt?: number;
   done: boolean;
   label: string;
 }) {
   const t = useTranslations("transactions.sale");
   const over = left < 0;
-  const fill = over ? 100 : Math.max(0, Math.min(100, share));
+  const split = over && overAt != null;
+  const fill = split ? Math.max(0, Math.min(100, overAt)) : over ? 100 : Math.max(0, Math.min(100, share));
   return (
     <div className="tabular mb-5 mt-4 flex min-w-0 flex-col gap-3">
       <div className={cn("flex items-baseline justify-between gap-3", over && "text-danger")}>
@@ -222,12 +227,13 @@ export function SackMeter({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(fill)}
-          className="h-1.5 overflow-hidden rounded-full bg-chestnut/10"
+          className={cn("h-1.5 overflow-hidden rounded-full", split ? "bg-danger" : "bg-chestnut/10")}
         >
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-300",
-              over ? "bg-danger" : done ? "bg-success" : "bg-chestnut",
+              "h-full transition-[width] duration-300",
+              !split && "rounded-full",
+              over && !split ? "bg-danger" : done ? "bg-success" : "bg-chestnut",
             )}
             style={{ width: `${fill}%` }}
           />

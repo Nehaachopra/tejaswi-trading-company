@@ -16,6 +16,7 @@ export function FilterSearch({
   onChange,
   maxLength = 50,
   className,
+  surface = "chestnut",
 }: {
   label: string;
   value: string;
@@ -23,11 +24,14 @@ export function FilterSearch({
   maxLength?: number;
   // a page's own fit (the list bar's: as tall as Filter, narrower on a phone)
   className?: string;
+  // on an ivory card: chestnut words and edge
+  surface?: "chestnut" | "ivory";
 }) {
+  const ivory = surface === "ivory";
   const tc = useTranslations("common");
   return (
-    <label className={cn(SEARCH_BOX, "relative min-h-9 min-w-48 flex-1", className)}>
-      <Search className="size-4 shrink-0 text-ivory/70" aria-hidden />
+    <label className={cn(SEARCH_BOX, "relative min-h-9 min-w-48 flex-1", ivory && "border-chestnut/60 focus-within:border-chestnut", className)}>
+      <Search className={cn("size-4 shrink-0", ivory ? "text-chestnut/70" : "text-ivory/70")} aria-hidden />
       {/* the name for screen readers; the box is relative so this hidden name stays inside the scrolling row */}
       <span className="sr-only">{label}</span>
       <input
@@ -36,9 +40,9 @@ export function FilterSearch({
         maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
         placeholder={label}
-        className={cn(SEARCH_INPUT, "text-sm")}
+        className={cn(SEARCH_INPUT, "text-sm", ivory && "text-chestnut placeholder:text-chestnut/60")}
       />
-      {value && <ClearButton onClear={() => onChange("")} label={tc("clearSearch")} />}
+      {value && <ClearButton onClear={() => onChange("")} label={tc("clearSearch")} surface={surface} />}
     </label>
   );
 }
