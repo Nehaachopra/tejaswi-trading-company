@@ -19,14 +19,15 @@ import { anyProduct } from "../product/any-product";
 import type { ActorModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import PartyService from "../party";
-import { priceLines } from "../purchase-order";
-import OrderEditService from "../order-edit";
-import { undoEdits } from "../order-edit/original";
+import OrderEditService from "../order-shared";
+import { priceLines } from "../order-shared/figures";
+import { openLineKey } from "../order-shared/model";
+import { undoEdits } from "../order-shared/original";
 import SettingService from "../setting";
 import type { Tx } from "../stock/engine";
 import { sizeKey } from "../stock/sizes";
-import { assertSeen } from "../order-edit/seen";
-import { saleOrderDelivered, syncSaleOrderDispatched } from "./delivered";
+import { assertSeen } from "../order-shared/seen";
+import { saleOrderDelivered, syncSaleOrderDispatched } from "./moved";
 import { holdsFor } from "./holds";
 import AssignedIdCounter from "../transaction/assigned-id";
 import {
@@ -34,7 +35,6 @@ import {
   createSaleOrderInputModel,
   type CustomerPhoneInputModel,
   type ListSaleOrdersInputModel,
-  openLineKey,
   type SaleOrderIdInputModel,
   type SaleOrderLineInputModel,
   type SaleOrderModel,

@@ -1,10 +1,16 @@
 import { z } from "zod";
 
-import { orderEditModel } from "../order-edit/model";
-
+import {
+  openLineKey,
+  openLineModel,
+  orderCompanyModel,
+  orderDeliveryModel,
+  orderEditModel,
+  orderPartyModel,
+  orderStatusModel,
+  seenLinesModel,
+} from "../order-shared/model";
 import { partyAddressInputModel } from "../party/model";
-import { seenLinesModel } from "../order-edit/seen";
-import { openLineKey, openLineModel, orderDeliveryModel, orderStatusModel, sharedPurchaseOrderModel } from "../purchase-order/model";
 
 const idModel = z.string().uuid();
 
@@ -65,8 +71,6 @@ export const saleOrderLineInputModel = z
   .refine((l) => l.discount <= l.quantity * (l.rateBeforeGst ?? 0), { message: "The discount can't be more than the item's value.", path: ["discount"] });
 
 export type SaleOrderLineInputModel = z.infer<typeof saleOrderLineInputModel>;
-
-export { openLineKey };
 
 export const createSaleOrderInputModel = z
   .object({
@@ -230,8 +234,8 @@ export type SaleOrderModel = z.infer<typeof saleOrderModel>;
 // the customer's short name, phone and default address (none for a name kept on the order)
 export const sharedSaleOrderModel = z.object({
   order: saleOrderModel,
-  company: sharedPurchaseOrderModel.shape.company,
-  customer: sharedPurchaseOrderModel.shape.supplier,
+  company: orderCompanyModel,
+  customer: orderPartyModel,
 });
 
 export type SharedSaleOrderModel = z.infer<typeof sharedSaleOrderModel>;

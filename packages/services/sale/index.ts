@@ -40,7 +40,7 @@ import { sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
 import { settleLedger } from "../transaction/settle";
 import { tdsOn } from "../receipt/model";
-import { saleOrderAllGone } from "../sale-order/delivered";
+import { saleOrderAllGone } from "../sale-order/moved";
 import { OpenHolds } from "../sale-order/holds";
 import { figureSale } from "./figures";
 import { type CreateSaleInputModel, createSaleInputModel, NAMED_BUYER_FROM, SALE_TDS_RATE, type SaleAddressInputModel, type SaleIdInputModel, type SaleInvoiceModel, type SaleSummaryModel, type SavedSaleModel } from "./model";

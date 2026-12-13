@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 
 import { toPaise } from "../accounts/money";
-import { priceLines } from "../purchase-order";
+import { priceLines } from "../order-shared/figures";
 import type { SaleLineInputModel } from "./model";
 
 // what a bill's figures need of each item's product

@@ -47,7 +47,7 @@ import {
   type PurchaseModel,
   type SavedPurchaseModel,
 } from "./model";
-import { syncPurchaseOrderReceived } from "../purchase-order/received";
+import { syncPurchaseOrderReceived } from "../purchase-order/moved";
 
 // the day a moment falls on in India, as YYYY-MM-DD
 const indiaDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(at);

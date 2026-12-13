@@ -4,6 +4,7 @@ import AuthService from "@repo/services/auth";
 import BankService from "@repo/services/bank";
 import ContraService from "@repo/services/contra";
 import ContraEditService from "@repo/services/contra/edit";
+import DispatchingService from "@repo/services/dispatching";
 import DrawingService from "@repo/services/drawing";
 import DrawingEditService from "@repo/services/drawing/edit";
 import DocumentService from "@repo/services/document";
@@ -34,6 +35,8 @@ import SaleOrderService from "@repo/services/sale-order";
 import StockService from "@repo/services/stock";
 import StockCountService from "@repo/services/stock-count";
 import SettingService from "@repo/services/setting";
+
+import { type LiveChange, liveBus } from "../live";
 
 export const authService = new AuthService(new QueuedOtpSender());
 
@@ -92,3 +95,8 @@ export const documentService = new DocumentService(paymentService);
 export const dueService = new DueService(accountsService, transactionService, partyService);
 
 export const settingService = new SettingService();
+
+// who is dispatching changed: every tab, the one that did it too, reads the list again
+export const dispatchingService = new DispatchingService(() =>
+  liveBus.emit("change", { scope: "live", path: "live.dispatching", tabId: null } satisfies LiveChange),
+);

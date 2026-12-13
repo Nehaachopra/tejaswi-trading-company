@@ -5,7 +5,7 @@ import { EventEmitter } from "node:events";
 export type LiveChange = { scope: string; path: string; tabId: string | null };
 
 // the parts of the app whose changes aren't broadcast: signing in and out is nobody else's business, and an open
-// dispatch speaks up every 30 seconds (dispatching.ts tells only when who's dispatching changes)
+// dispatch speaks up every 30 seconds (the dispatching service tells only when who's dispatching changes)
 const QUIET = new Set(["auth", "health", "live"]);
 
 // one bus per API process; every open connection listens on it. With more than one API server this becomes

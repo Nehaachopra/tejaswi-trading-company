@@ -59,11 +59,12 @@ import { createDrawingInputModel, drawingIdInputModel, drawingModel, savedDrawin
 import { drawingForEditModel, editDrawingInputModel } from "@repo/services/drawing/edit-model";
 import { paySalariesInputModel, paySalaryInputModel, salaryEmployeeModel, salaryIdInputModel, salaryPaymentModel, salaryVoucherModel } from "@repo/services/salary/model";
 import { editSalaryInputModel, salaryForEditModel } from "@repo/services/salary/edit-model";
+import { checkDate } from "@repo/services/transaction/dates";
 import { noteKey, opensNote, opensSale, opensVoucher, saleKey, voucherKey } from "@repo/services/transaction/share-link";
 
 import { accountsService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherEditService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
 import { adminProcedure, countAdmin, protectedProcedure, publicProcedure, router } from "../../trpc";
-import { checkDate, limitSaves, onceFor } from "../../guards";
+import { limitSaves, onceFor } from "../../guards";
 
 // History: every past transaction of every type (staff: only their own), one in full, and cancelling one (the admin
 // only)

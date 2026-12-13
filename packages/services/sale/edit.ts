@@ -30,7 +30,7 @@ import PartyService from "../party";
 import { BANK_MODE_DB } from "../payment/model";
 import ProductService from "../product";
 import SettingService from "../setting";
-import { saleOrderAllGone, syncSaleOrderDispatched } from "../sale-order/delivered";
+import { saleOrderAllGone, syncSaleOrderDispatched } from "../sale-order/moved";
 import { OpenHolds } from "../sale-order/holds";
 import StockEngine, { type Tx } from "../stock/engine";
 import TransactionService from "../transaction";

@@ -1,27 +1,19 @@
 import { z } from "zod";
 
-import { seenLinesModel } from "../order-edit/seen";
-import { orderEditModel } from "../order-edit/model";
+import {
+  openLineModel,
+  orderCompanyModel,
+  orderDeliveryModel,
+  orderEditModel,
+  orderPartyModel,
+  orderStatusModel,
+  seenLinesModel,
+} from "../order-shared/model";
 
 const idModel = z.string().uuid();
 
 // a calendar day as YYYY-MM-DD (the order's own date, the expected delivery)
 const dayModel = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
-
-// an open row (no brand): the sub-category and pack size (sale and purchase orders alike)
-export const openLineModel = z
-  .object({
-    subCategoryId: idModel,
-    packSize: z.number().int().min(1).max(100_000),
-    packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
-    packCount: z.number().int().min(1).max(10_000),
-  })
-  .nullable()
-  .default(null);
-
-// an open line's pack size as a key (each one once on an order)
-export const openLineKey = (o: { subCategoryId: string; packSize: number; packSizeCode: string; packCount: number }) =>
-  `${o.subCategoryId}|${o.packSize}|${o.packSizeCode}|${o.packCount}`;
 
 // an item not stocked yet: its category (one already there, or a new one's name), its sub-category's name and the pack
 // size. Nothing is made for it: the names stay on the order till the goods arrive
@@ -126,8 +118,6 @@ export const purchaseOrderIdInputModel = z.object({ id: idModel });
 
 export type PurchaseOrderIdInputModel = z.infer<typeof purchaseOrderIdInputModel>;
 
-export const orderStatusModel = z.enum(["pending", "completed", "cancelled"]);
-
 // the list: by status, supplier and the days ordered (from and to, either open), newest first
 export const listPurchaseOrdersInputModel = z
   .object({
@@ -167,19 +157,6 @@ export const purchaseOrderLineModel = z.object({
   gstAmount: z.number(),
   // after both discounts, with GST; none without a price
   total: z.number().nullable(),
-});
-
-// a purchase (or, for a sale order, a sale) made from the order: one delivery, with its vehicle and how many of each
-// item it carried
-export const orderDeliveryModel = z.object({
-  transactionId: idModel,
-  assignedId: z.string(),
-  dateTime: z.date(),
-  quantity: z.number(),
-  vehicleNumber: z.string().nullable(),
-  // who recorded it
-  byName: z.string(),
-  items: z.array(z.object({ productId: idModel, quantity: z.number() })),
 });
 
 export const purchaseOrderSummaryModel = z.object({
@@ -242,35 +219,8 @@ export const sharedPurchaseOrderInputModel = z.object({ id: idModel, key: z.stri
 // with, and the supplier's phone and default address
 export const sharedPurchaseOrderModel = z.object({
   order: purchaseOrderModel,
-  company: z.object({
-    name: z.string(),
-    address: z.string(),
-    phone: z.string(),
-    email: z.string(),
-    state: z.string(),
-    stateCode: z.string(),
-    gstin: z.string(),
-    fssai: z.string(),
-    jurisdiction: z.string(),
-  }),
-  supplier: z.object({
-    shortName: z.string().nullable(),
-    phone: z.string().nullable(),
-    address: z
-      .object({
-        line1: z.string(),
-        line2: z.string().nullable(),
-        landmark: z.string().nullable(),
-        city: z.string(),
-        // for filling a sale order's kept address back in when it's edited
-        district: z.string().nullable().default(null),
-        state: z.string(),
-        stateCode: z.string(),
-        postalCode: z.string(),
-        gstin: z.string().nullable(),
-      })
-      .nullable(),
-  }),
+  company: orderCompanyModel,
+  supplier: orderPartyModel,
 });
 
 export type SharedPurchaseOrderModel = z.infer<typeof sharedPurchaseOrderModel>;

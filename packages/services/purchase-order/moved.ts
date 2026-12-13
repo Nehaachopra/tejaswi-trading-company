@@ -9,7 +9,7 @@ import {
   transactionsTable,
 } from "@repo/database/schema";
 
-import { progressOf } from "../sale-order/delivered";
+import { progressOf } from "../order-shared/progress";
 import type { Tx } from "../stock/engine";
 
 type Code = "KGS" | "LTR" | "BOX" | "PCS";

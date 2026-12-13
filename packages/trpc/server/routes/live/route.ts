@@ -1,8 +1,10 @@
 import { on } from "node:events";
 
-import { z } from "../../schema";
-import { dispatchingNow, dispatchLeft, dispatchOpen } from "../../dispatching";
+import { dispatchLeftInputModel, dispatchOpenInputModel } from "@repo/services/dispatching/model";
+
 import { type LiveChange, liveBus } from "../../live";
+import { z } from "../../schema";
+import { dispatchingService } from "../../services";
 import { protectedProcedure, router } from "../../trpc";
 
 export const liveRouter = router({
@@ -15,12 +17,12 @@ export const liveRouter = router({
   }),
 
   // who is dispatching which sale order now
-  dispatching: protectedProcedure.query(() => dispatchingNow()),
+  dispatching: protectedProcedure.query(() => dispatchingService.now()),
   // a dispatch is open in this tab (said when it opens and every 30 seconds), and it was saved, left or closed
   dispatchOpen: protectedProcedure
-    .input(z.object({ tabId: z.string().max(64), orderId: z.uuid() }))
-    .mutation(({ ctx, input }) => dispatchOpen(input.tabId, input.orderId, ctx.session.user)),
+    .input(dispatchOpenInputModel)
+    .mutation(({ ctx, input }) => dispatchingService.opened(input, ctx.session.user)),
   dispatchLeft: protectedProcedure
-    .input(z.object({ tabId: z.string().max(64) }))
-    .mutation(({ ctx, input }) => dispatchLeft(input.tabId, ctx.session.user.id)),
+    .input(dispatchLeftInputModel)
+    .mutation(({ ctx, input }) => dispatchingService.left(input, ctx.session.user.id)),
 });
