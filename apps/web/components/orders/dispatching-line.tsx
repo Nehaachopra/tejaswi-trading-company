@@ -11,7 +11,6 @@ import { cn } from "~/lib/utils";
 export function DispatchingLine({
   names,
   short = false,
-  className,
 }: {
   names: string[];
   short?: boolean;
@@ -23,11 +22,16 @@ export function DispatchingLine({
   const more = names.length - said.length;
   const text = said.map(titleCase).join(", ");
   return (
-    <span className={cn("flex min-w-0 items-center gap-2 text-sm", className)}>
-      <Truck className="size-4 shrink-0" aria-hidden />
-      <span className="shrink-0 opacity-70">{t("dispatching")}</span>
-      <span className={cn("min-w-0 font-semibold", short && "truncate")}>{text}</span>
-      {more > 0 && <span className="shrink-0 font-semibold">{t("moreNames", { n: more })}</span>}
-    </span>
+    <span className="flex gap-1">
+                          <Truck className="size-3.5" aria-hidden />
+                          <span className={cn("truncate")}>{text}</span>
+      {more > 0 && <span className="shrink-0">{t("moreNames", { n: more })}</span>}
+                        </span>
+    // <span className={cn("flex min-w-0 items-center gap-2 text-sm", className)}>
+    //   <Truck className="size-4 shrink-0" aria-hidden />
+    //   <span className="shrink-0 opacity-70">{t("dispatching")}</span>
+    //   <span className={cn("min-w-0 font-semibold", short && "truncate")}>{text}</span>
+    //   {more > 0 && <span className="shrink-0 font-semibold">{t("moreNames", { n: more })}</span>}
+    // </span>
   );
 }

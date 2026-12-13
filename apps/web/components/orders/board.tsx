@@ -179,7 +179,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                 {/* the day it was ordered then its number (smaller than who it's with, muted), and its status with its sign:
                   a softly glowing dot while pending, a tick once completed, a crossed circle when cancelled */}
                 <span className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-4 text-xs font-semibold text-chestnut/60">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-chestnut/60">
                     <span className="flex gap-1">
                       <Calendar className="size-3.5" aria-hidden />
                       {dateThenDay(o.orderDate, locale)}
@@ -188,6 +188,10 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                       <Hash className="size-3.5" aria-hidden />
                       {o.orderId}
                     </span>
+                     {/* who is dispatching it now, as far below as who it's with is below the date */}
+                    {o.status === "pending" && (
+                    <DispatchingLine names={dispatching.namesOf(o.id)} short/>
+                )}
                   </span>
                   <span
                     className={cn(
@@ -229,10 +233,6 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                     </span>
                   )}
                 </span>
-                {/* who is dispatching it now, as far below as who it's with is below the date */}
-                {o.status === "pending" && (
-                  <DispatchingLine names={dispatching.namesOf(o.id)} short className="mb-2" />
-                )}
                 {/* how many products; at the right end, while pending, Record arrival (purchase) or dispatch (sale), then the arrow */}
                 <span className="mt-auto flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
                   {/* how many products still have something to go out (a sale order) or to come (a purchase order),
