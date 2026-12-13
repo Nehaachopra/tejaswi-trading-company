@@ -302,6 +302,17 @@ const ledgerRouter = router({
       return ledger && ctx.session.user.role !== "admin" ? { ...ledger, balance: null } : ledger;
     }),
 
+  // what one customer owes or has in advance, for the sale being made to them: the only balance staff see (none for
+  // any other ledger)
+  customerBalance: protectedProcedure
+    .meta({ openapi: { method: "GET", path: "/accounts/ledgers/{id}/customer-balance", tags: ["accounts"] } })
+    .input(z.object({ id: z.string().uuid() }))
+    .output(pickedLedgerModel.shape.balance)
+    .query(async ({ input }) => {
+      const ledger = await accountsService.pickedById(input.id);
+      return ledger?.party?.types.includes("customer") ? ledger.balance : null;
+    }),
+
   create: adminProcedure
     .meta({ openapi: { method: "POST", path: "/accounts/ledgers", tags: ["accounts"] } })
     .input(createLedgerInputModel)

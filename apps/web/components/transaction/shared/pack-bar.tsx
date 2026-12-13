@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 // the filled part's end: a lightning edge, slightly slanted, with a small step in the middle
@@ -9,7 +10,7 @@ const BOLT =
   "polygon(0 0, 100% 0, calc(100% - 9px) 46%, calc(100% - 1px) 46%, calc(100% - 12px) 100%, 0 100%)";
 
 // how many of the packs are given so far (shared out among godowns, or a sale order's any-brand item among its brands):
-// Dispatched (going out) or Placed (coming in) and Remaining over a thick bar with their numbers inside it, the filled
+// Dispatched (going out), Placed (coming in) or Received (`way` money: a sale's amount, in ₹) and Remaining over a thick bar with their numbers inside it, the filled
 // part ending in a lightning edge with an ivory line along it. All given: the filled part green, its edge at the right border. More than `total`: what
 // the total is (`totalLabel`), and Extra in red
 export function PackBar({
@@ -21,21 +22,23 @@ export function PackBar({
 }: {
   total: number;
   added: number;
-  way: "in" | "out";
+  way: "in" | "out" | "money";
   totalLabel: string;
   className?: string;
 }) {
   const t = useTranslations("transactions.sale.packBar");
   const over = added > total;
   const done = added > 0 && added === total;
-  const given = t(way === "out" ? "dispatched" : "placed");
+  const given = t(way === "out" ? "dispatched" : way === "money" ? "received" : "placed");
   const left = { label: over ? totalLabel : given, n: over ? total : added };
-  const right = { label: t(over ? "extra" : "remaining"), n: Math.abs(total - added) };
+  const right = { label: t(over ? "extra" : "remaining"), n: Math.round(Math.abs(total - added) * 100) / 100 };
   const share = over ? (total / added) * 100 : total > 0 ? (added / total) * 100 : 0;
 
   // the edge never runs into either number, however little or nearly all is added
-  const text = (n: number) => n.toLocaleString("en-IN");
-  const room = (n: number) => Math.max(56, 30 + text(n).length * 11);
+  // (money is longer, so a little smaller)
+  const money = way === "money";
+  const text = (n: number) => (money ? rupees(n) : n.toLocaleString("en-IN"));
+  const room = (n: number) => Math.max(56, 30 + text(n).length * (money ? 9.5 : 11));
   const end = `clamp(${room(left.n)}px, ${share}%, calc(100% - ${room(right.n)}px))`;
   // the filled part: none given, only the edge at the left border; all given, up to the edge at the right border
   const none = added === 0;
@@ -55,7 +58,8 @@ export function PackBar({
         aria-valuenow={Math.min(added, total)}
         aria-valuetext={`${left.label} ${text(left.n)}, ${right.label} ${text(right.n)}`}
         className={cn(
-          "relative h-9 overflow-hidden rounded-control font-heading text-lg font-bold",
+          "relative h-9 overflow-hidden rounded-control font-heading font-bold",
+          money ? "text-base" : "text-lg",
           over ? "bg-danger" : "bg-chestnut/10",
         )}
       >

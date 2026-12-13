@@ -107,6 +107,13 @@ export function useSaleData() {
   return value;
 }
 
+// what the customer picked owes or has in advance, for staff (the admin's picked customer has it already: `ledgerId`
+// null, nothing asked). Read afresh for each sale; undefined until it comes
+export function useCustomerBalance(ledgerId: string | null) {
+  const q = trpc.accounts.ledger.customerBalance.useQuery({ id: ledgerId ?? "" }, { enabled: ledgerId !== null, staleTime: 0 });
+  return { balance: ledgerId !== null ? q.data : undefined };
+}
+
 // a saved sale for its success page: its number, items, total and whether it was cash or credit
 export function useSavedSale(transactionId: string) {
   const q = trpc.transactions.sale.get.useQuery({ transactionId });

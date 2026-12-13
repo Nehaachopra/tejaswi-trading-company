@@ -72,8 +72,25 @@ function FoldFigure({ label, amount, open, setOpen, toggleLabel }: { label: stri
   );
 }
 
-// a row of what's left (the due, the advance): its name and amount
-export type LeftItem = { key: string; label: string; amount: number };
+// a row on the left over the amount's box (what's left of the due or the advance; a sale's old due and bill due): its name
+// and amount (`plain`: no arrow of its own; `unknown`: not known to who's filling it in, "–"; `minus`: taken off; `total`:
+// what the rows over it come to, a line above)
+export type LeftItem = { key: string; label: string; amount: number; plain?: boolean; unknown?: boolean; minus?: boolean; total?: boolean };
+
+// the rows over the amount's box with nothing to open (someone new's), and how each one reads
+export const leftAmount = (l: LeftItem) => (l.unknown ? "–" : l.minus ? `− ${rupees(l.amount)}` : rupees(l.amount));
+const TOTAL_LINE = "border-t border-chestnut/30 pt-1";
+export function LeftLine({ item, slot }: { item: LeftItem; slot?: ReactNode }) {
+  return (
+    <div className={item.total ? TOTAL_LINE : undefined}>
+      <Line
+        label={<span className="font-semibold">{item.label}</span>}
+        value={<span className={cn(figure, "font-bold")}>{leftAmount(item)}</span>}
+        slot={slot}
+      />
+    </div>
+  );
+}
 
 // the breakup's parts: an advance they hold (over a line), the old due (none: left out), the bill, then with an advance
 // the sub total and Set off from advance (a switch); the due; `beforePay` (an edit's rows); the payment taken off (its ⌄
@@ -122,6 +139,7 @@ export function PaymentStage({
   leftLabel,
   nothingLeftLabel,
   leftSlot,
+  placedBar,
   cards,
 }: {
   idPrefix: string;
@@ -143,6 +161,8 @@ export function PaymentStage({
   nothingLeftLabel: string;
   // beside Left to pay (a purchase's Auto)
   leftSlot?: ReactNode;
+  // in place of Left to receive and its slider: a bar of its own (a sale's Received / Remaining)
+  placedBar?: ReactNode;
   cards?: AccountCardsApi;
 }) {
   const filled = amount > 0;
@@ -231,6 +251,8 @@ export function PaymentStage({
   // nothing is left. Pinned under the header while the cards scroll; none in an edit (the places are as saved)
   const leftToPlace = filled && cards && !cards.locked && (
     <div ref={stickyRef} className="sticky top-16 z-10 -mx-1 flex flex-col gap-2.5 bg-ivory px-1 pb-1 sm:w-[calc(50%-1rem)]">
+      {placedBar ?? (
+      <>
       <Line
         label={leftLabel}
         value={
@@ -246,6 +268,8 @@ export function PaymentStage({
       />
       {/* the slider under it, the full width of the rows above (the mic and arrow column too) */}
       <Meter bare label={leftLabel} figure={0} share={Math.min(100, (placed / amount) * 100)} done={placed === amount} className="-mt-1" />
+      </>
+      )}
     </div>
   );
   // where it goes: a card for each place, once there's an amount (on a computer, starting below the breakup)
@@ -290,16 +314,17 @@ export function PaymentStage({
         className="group flex w-full flex-col gap-1 text-left"
       >
         {leftSide.map((l) => (
-          <Line
+          <LeftLine
             key={l.key}
-            label={<span className="font-semibold">{l.label}</span>}
-            value={<span className={cn(figure, "font-bold")}>{rupees(l.amount)}</span>}
+            item={l}
             // an arrow on each line (both open the breakup): a soft-cornered tile, filled on hover; right, left once
             // open beside (on a phone always right: it slides there)
             slot={
-              <span className={`${ICON_SPOT} size-9`}>
-                <ChevronRight className={cn("size-5 transition-transform", !phone && breakupOpen && "rotate-180")} aria-hidden />
-              </span>
+              !l.plain && (
+                <span className={`${ICON_SPOT} size-9`}>
+                  <ChevronRight className={cn("size-5 transition-transform", !phone && breakupOpen && "rotate-180")} aria-hidden />
+                </span>
+              )
             }
           />
         ))}

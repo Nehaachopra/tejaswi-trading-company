@@ -9,7 +9,7 @@ import { bankNameIn } from "~/lib/bank-names";
 import { packLabel, rupees } from "~/lib/format";
 import { asField, parseAmount } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
-import { useSaleData } from "~/providers/sale";
+import { useCustomerBalance, useSaleData } from "~/providers/sale";
 import { useSaveReturn } from "~/providers/sale-return";
 import { useCountLine } from "~/providers/stock-count";
 
@@ -635,9 +635,11 @@ export function useSaleEntryState({
 
   // cash: what's received. A walk-in pays the bill. A saved customer pays any part of what's due (this bill and what
   // they owe from before): the old due first, then this bill, the rest staying owed; anything past it all is an
-  // advance with us, as on a receipt; they may have deducted TDS from it. Staff see no balances, so no old due or
-  // advance is worked out for them
-  const picked = customer?.kind === "ledger" ? customer.ledger : null;
+  // advance with us, as on a receipt; they may have deducted TDS from it. Staff see no balances but this
+  // customer's, asked for once they're picked
+  const pickedLedger = customer?.kind === "ledger" ? customer.ledger : null;
+  const { balance: balanceForStaff } = useCustomerBalance(!isAdmin && pickedLedger?.party ? pickedLedger.id : null);
+  const picked = pickedLedger && { ...pickedLedger, balance: pickedLedger.balance ?? balanceForStaff ?? null };
   const pickedId = picked?.id ?? null;
   const tdsCan = kind === "cash" && !!picked?.party;
   const tdsIs = tdsCan && tdsOnIt;
@@ -649,7 +651,16 @@ export function useSaleEntryState({
   const oldDue = !picked?.party ? 0 : owedBefore;
   // an advance they already have with us (their account is in credit), and what of it is set off against this bill
   // (as much as the bill takes), once they say so
-  const heldAdvance = tdsCan && accountNow < 0 ? -accountNow : 0;
+  // (set off on cash only; on credit it's shown, and stays theirs)
+  const accountAdvance = picked?.party && accountNow < 0 ? -accountNow : 0;
+  const heldAdvance = tdsCan ? accountAdvance : 0;
+  // the first line of both payment stages: what their account had before this sale, an advance or else the old due, ₹0
+  // too (someone new). Not known (still being read, or it couldn't be): "–", never a wrong ₹0
+  const accountBefore = {
+    kind: accountAdvance > 0 ? ("advance" as const) : ("due" as const),
+    amount: accountAdvance > 0 ? accountAdvance : oldDue,
+    unknown: !!picked?.party && !picked.balance,
+  };
   const setOff = setOffOn ? Math.min(heldAdvance, total) : 0;
   const billLeft = round2(total - setOff);
   const dueNow = round2(oldDue + billLeft);
@@ -1637,6 +1648,7 @@ export function useSaleEntryState({
     receivedText,
     typeReceived,
     heldAdvance,
+    accountBefore,
     setOffOn,
     setSetOffOn,
     setOff,

@@ -2513,6 +2513,7 @@
       "orderItems": "ऑर्डर का सामान",
       "addOthers": "दूसरे उत्पाद जोड़ें",
       "otherProducts": "दूसरे उत्पाद",
+      "billDue": "बिल का बकाया",
       "typeFromOrder": "<link>{number}</link> से बिक्री",
       "notAvailable": "उपलब्ध नहीं",
       "searchItems": "सामान खोजें",
@@ -2527,6 +2528,7 @@
       "packBar": {
         "dispatched": "भेजा गया",
         "placed": "रखा गया",
+        "received": "मिला",
         "remaining": "बाकी",
         "extra": "अतिरिक्त"
       },

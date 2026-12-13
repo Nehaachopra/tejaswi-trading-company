@@ -2514,6 +2514,7 @@
       "orderItems": "Order items",
       "addOthers": "Add other products",
       "otherProducts": "Other products",
+      "billDue": "Bill due",
       "typeFromOrder": "Sale from <link>{number}</link>",
       "notAvailable": "Not available",
       "searchItems": "Search items",
@@ -2528,6 +2529,7 @@
       "packBar": {
         "dispatched": "Dispatched",
         "placed": "Placed",
+        "received": "Received",
         "remaining": "Remaining",
         "extra": "Extra"
       },

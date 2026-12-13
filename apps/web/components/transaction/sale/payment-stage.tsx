@@ -13,7 +13,8 @@ import { cn } from "~/lib/utils";
 
 import { FixedBanner, TypedBanner } from "../shared/amount-banner";
 import { type AccountCardsApi } from "../shared/account-cards/types";
-import { Figure, type LeftItem, PaymentStage as SharedStage } from "../shared/payment-stage";
+import { PackBar } from "../shared/pack-bar";
+import { Figure, type LeftItem, LeftLine, PaymentStage as SharedStage } from "../shared/payment-stage";
 import { SALE_TDS_RATE, useSaleEntry } from "./state";
 
 // a row: its name on the left (level with the box's first line), its box on the right, as a receipt's
@@ -32,10 +33,10 @@ function Row({ label, htmlFor, children }: { label: React.ReactNode; htmlFor?: s
 // a part's heading inside the stage (PAN, then Received), as the stage's own name reads
 const partHeading = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
 
-// a cash sale's payment stage (Received, after the customer), on the shared one. A saved customer's: what's left with
-// arrows to the breakup, To receive (typed), Left to receive and the cards; the breakup adds the TDS they deducted (a
+// a cash sale's payment stage (Received, after the customer), on the shared one. A saved customer's: the old
+// due or advance with an arrow to the breakup, Bill due, Total, To receive (typed), the Received / Remaining bar and the cards; the breakup adds the TDS they deducted (a
 // switch; their PAN is asked above once TDS is on and none is saved) after what the receipt goes towards. A walk-in pays
-// the bill: To receive (the bill, fixed), then Left to receive and the cards (an exchange: the bill and the return taken
+// the bill: Old due (₹0), Bill due, Total, To receive (the bill, fixed), then the bar and the cards (an exchange: the bill and the return taken
 // off it first)
 export function PaymentStage() {
   const e = useSaleEntry();
@@ -56,6 +57,8 @@ export function PaymentStage() {
     placed: e.gridTotal,
     leftLabel: tr("leftToReceive"),
     nothingLeftLabel: tr("nothingLeft"),
+    // how much of it has a place so far
+    placedBar: <PackBar way="money" total={received} added={e.gridTotal} totalLabel={t("toReceiveOnly")} />,
     cards,
   };
 
@@ -69,13 +72,26 @@ export function PaymentStage() {
         top={
           e.exchange && (
             <div className="flex flex-col gap-2 sm:w-[calc(50%-1.5rem)]">
+              <Figure label={t("oldDue")} amount={rupees(0)} />
               <Figure label={t("exchange.bill")} amount={rupees(total)} />
               <Figure label={t("exchange.return")} amount={`− ${rupees(e.exchangeIn)}`} />
               {e.exchangePayBack > 0 && <Figure strong label={t("exchange.payBack")} amount={rupees(e.exchangePayBack)} />}
             </div>
           )
         }
-        amountBox={received > 0 && <FixedBanner label={t("toReceiveOnly")} amount={received} />}
+        amountBox={
+          <div className="flex flex-col gap-2.5">
+            {/* (an exchange has its bill above, with the return taken off it) */}
+            {!e.exchange &&
+              [
+                // (someone new owes nothing from before)
+                { key: "account", label: t("oldDue"), amount: 0 },
+                { key: "bill", label: t("billDue"), amount: total },
+                { key: "total", label: t("edit.total"), amount: total, total: true },
+              ].map((l) => <LeftLine key={l.key} item={l} />)}
+            {received > 0 && <FixedBanner label={t("toReceiveOnly")} amount={received} />}
+          </div>
+        }
       />
     );
 
@@ -94,8 +110,20 @@ export function PaymentStage() {
         : advanceLeft > 0 || (e.heldAdvance > 0 && oldDue === 0)
           ? [{ key: "advance", label: t("advanceLeft"), amount: advanceLeft }]
           : [{ key: "due", label: t("leftDue"), amount: 0 }];
-  // on the left: Due left always, ₹0 too (with an advance left, under it)
-  const leftSide = left.some((l) => l.key === "due") ? left : [...left, { key: "due", label: t("leftDue"), amount: 0 }];
+  // on the left, over To receive: what their account had before this sale (an advance, else the old due, ₹0 too), its
+  // arrow opening the breakup, then this bill, and what the two come to (an advance taken off only while it's set off).
+  // What's left after paying closes the breakup
+  const leftSide: LeftItem[] = [
+    {
+      key: "account",
+      label: e.accountBefore.kind === "advance" ? tr("advancePart") : t("oldDue"),
+      amount: e.accountBefore.amount,
+      unknown: e.accountBefore.unknown,
+      minus: e.setOff > 0,
+    },
+    { key: "bill", label: t("billDue"), amount: total, plain: true },
+    { key: "total", label: t("edit.total"), amount: dueNow, plain: true, total: true, unknown: e.accountBefore.unknown },
+  ];
 
   return (
     <SharedStage
@@ -118,7 +146,8 @@ export function PaymentStage() {
       breakup={{
         heldAdvance: e.heldAdvance,
         advanceLabel: tr("advancePart"),
-        oldDue,
+        // (not known: left out)
+        oldDue: e.accountBefore.unknown ? null : oldDue,
         oldDueLabel: t("oldDue"),
         bill: total,
         billLabel: t("thisBill"),
@@ -193,7 +222,7 @@ export function PanPart({ pan, setPan, bad }: { pan: string; setPan: (v: string)
 }
 
 // the bank cards with a receipt's words and parts, laid out as a payment's (every field a row): no cap at what a place
-// holds and no balances shown (money comes in), no Auto; Left to receive and its slider sit above them. An account by
+// holds and no balances shown (money comes in), no Auto; the Received / Remaining bar sits above them. An account by
 // UPI with no UPI ID of ours says to add one
 export function useSaleCards(): AccountCardsApi {
   const e = useSaleEntry();

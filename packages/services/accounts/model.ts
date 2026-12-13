@@ -368,7 +368,8 @@ export const pickedPartyModel = z.object({
 
 export type PickedPartyModel = z.infer<typeof pickedPartyModel>;
 
-// a ledger to pick: its party when it has one; its balance only for the admin (staff never see balances)
+// a ledger to pick: its party when it has one; its balance only for the admin (staff see
+// one only of a customer they're selling to, see customerBalance)
 export const pickedLedgerModel = ledgerSummaryModel.extend({ balance: ledgerBalanceModel.nullable(), party: pickedPartyModel.nullable() });
 
 export type PickedLedgerModel = z.infer<typeof pickedLedgerModel>;

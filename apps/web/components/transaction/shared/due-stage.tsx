@@ -16,7 +16,8 @@ function Figure({
   minus = false,
 }: {
   label: string;
-  amount: number;
+  // (null: not known, "–")
+  amount: number | null;
   strong?: boolean;
   minus?: boolean;
 }) {
@@ -34,7 +35,7 @@ function Figure({
           strong ? "font-heading text-lg font-bold" : "text-base font-semibold",
         )}
       >
-        {minus ? `− ${rupees(amount)}` : rupees(amount)}
+        {amount === null ? "–" : minus ? `− ${rupees(amount)}` : rupees(amount)}
       </span>
     </div>
   );
@@ -45,8 +46,11 @@ function Figure({
 // emptied: no set period; never more than 365). Half the card wide on a wider screen
 export function DueStage({
   bill,
+  billLabel,
   oldDue,
+  before,
   due,
+  dueLabel,
   paid,
   after,
   days,
@@ -55,8 +59,14 @@ export function DueStage({
 }: {
   // (a return has no bill of its own: none)
   bill: number | null;
+  // the bill's name (a sale's Bill due), else Bill amount
+  billLabel?: string;
   oldDue: number;
+  // a sale's first line, in place of the old due under the bill: the old due or advance their account had (null: "–")
+  before?: { label: string; amount: number | null };
   due: number;
+  // its name (a sale's Total), else Due
+  dueLabel?: string;
   // what's taken off before the due: an edited sale's amount already paid, a return's total
   paid?: { label: string; amount: number } | null;
   // under the due (a return's advance left)
@@ -71,10 +81,11 @@ export function DueStage({
   const daysBad = tried && Number(days ?? 0) > 365;
   return (
     <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
-      {bill !== null && <Figure label={t("billAmount")} amount={bill} />}
-      <Figure label={t("oldDue")} amount={oldDue} />
+      {before && <Figure label={before.label} amount={before.amount} />}
+      {bill !== null && <Figure label={billLabel ?? t("billAmount")} amount={bill} />}
+      {!before && <Figure label={t("oldDue")} amount={oldDue} />}
       {paid && <Figure label={paid.label} amount={paid.amount} minus />}
-      <Figure label={tpf("due")} amount={due} strong />
+      <Figure label={dueLabel ?? tpf("due")} amount={due} strong />
       {after}
       {/* the credit period: a box with "days" at its right end */}
       {days !== undefined && setDays && (
