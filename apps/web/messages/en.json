@@ -2519,7 +2519,15 @@
       "notOnOrder": "Product not found in this order.",
       "anyBrand": {
         "name": "Any brand",
+        "none": "No brand added",
+        "actions": "Actions",
         "addOne": "Please add a brand."
+      },
+      "packBar": {
+        "dispatched": "Dispatched",
+        "placed": "Placed",
+        "remaining": "Remaining",
+        "extra": "Extra"
       },
       "changed": {
         "remove": "Remove",
@@ -2607,7 +2615,6 @@
       "costGst": "Cost + GST",
       "hintPrice": "Type the price.",
       "allPlaced": "All dispatched",
-      "tooMany": "{n} too many",
       "items": "Items",
       "transport": "Freight charges",
       "packing": "Packing charges",

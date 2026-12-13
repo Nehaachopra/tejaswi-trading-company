@@ -25,7 +25,7 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, ts, tp, lines, lineOf, putLine, setCardFor, pendingLine, spotsOf, figureOf, isEarly, markEarly, askFor, setAskFor } =
+  const { t, ts, lines, lineOf, putLine, setCardFor, pendingLine, spotsOf, figureOf, isEarly, markEarly, askFor, setAskFor } =
     useReplacement();
   const owed = pendingLine(pack.productId);
   const [draft, setDraft] = useState<CameLine>(() => lineOf(pack.productId));
@@ -102,7 +102,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           setDraft((d) => ({ ...d, into: { ...d.into, [godownId]: v } }));
         },
         note: clearedNote,
-        leftLabel: tp("leftToPlace"),
+        way: "in",
         invalid: tried && bad.godowns,
         hideHeld: true,
       }}

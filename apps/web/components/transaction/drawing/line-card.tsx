@@ -12,7 +12,8 @@ import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../
 import { FiguresTable } from "../shared/figures-table";
 import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
-import { GodownStepper, QuantityBox, SackMeter } from "../shared/pack-parts";
+import { PackBar } from "../shared/pack-bar";
+import { GodownStepper, QuantityBox } from "../shared/pack-parts";
 import { type DrawingLine, lineFigures, placedOf, useDrawingEntry } from "./state";
 
 // the line card: one pack size zoomed in over the dimmed page, to put it in the cart or change it, as a sale's. On top
@@ -298,10 +299,9 @@ function GodownRows({
   const { ts, godownsOf } = useDrawingEntry();
   const godowns = godownsOf(productId);
   const placedNow = Object.values(parts).reduce((a, v) => a + (Number(v) || 0), 0);
-  const left = quantity - placedNow;
   return (
     <div className="flex flex-col gap-1">
-      <SackMeter label={ts("leftToPlace")} left={left} share={quantity > 0 ? (placedNow / quantity) * 100 : 0} done={quantity > 0 && left === 0} />
+      <PackBar total={quantity} added={placedNow} way="out" totalLabel={ts("quantity")} className="mb-4 mt-2" />
       <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_7.5rem] items-center gap-3 px-0.5 text-xs font-semibold opacity-60">
         <span>{ts("godown")}</span>
         <span className="text-center">{ts("available")}</span>

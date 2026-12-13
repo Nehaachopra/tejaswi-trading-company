@@ -103,7 +103,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           setDraft((d) => ({ ...d, from: { ...d.from, [godownId]: v } }));
         },
         note: clearedNote,
-        leftLabel: ts("leftToPlace"),
+        way: "out",
         invalid: tried && bad.godowns,
         capAtHeld: true,
       }}

@@ -1,8 +1,7 @@
 "use client";
 
-import { Check, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
 
 import { FieldMessage, useNudge } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
@@ -182,117 +181,5 @@ export function GodownStepper({
         <Plus className="size-4" aria-hidden />
       </button>
     </span>
-  );
-}
-
-// what's left to place, as a payment's meter: the label and a big figure over a thin bar, a rice sack riding the end of
-// what's filled; done: green with a tick and All placed; past the quantity: red
-export function SackMeter({
-  left,
-  share,
-  done,
-  label,
-  overAt,
-}: {
-  left: number;
-  share: number;
-  // past the quantity, given: where the quantity ends on the bar (0 to 100). The sack stays there and only what's past
-  // it is red; without it the whole bar is red, the sack at its end
-  overAt?: number;
-  done: boolean;
-  label: string;
-}) {
-  const t = useTranslations("transactions.sale");
-  const over = left < 0;
-  const split = over && overAt != null;
-  const fill = split ? Math.max(0, Math.min(100, overAt)) : over ? 100 : Math.max(0, Math.min(100, share));
-  return (
-    <div className="tabular mb-5 mt-4 flex min-w-0 flex-col gap-3">
-      <div className={cn("flex items-baseline justify-between gap-3", over && "text-danger")}>
-        <span className="text-sm">{label}</span>
-        {done ? (
-          <span className="flex items-center gap-1.5 font-heading text-lg font-bold text-success">
-            <Check className="size-4" strokeWidth={2.5} aria-hidden />
-          </span>
-        ) : (
-          <span className="font-heading text-2xl font-bold leading-none">
-            {over ? t("tooMany", { n: -left }) : left.toLocaleString("en-IN")}
-          </span>
-        )}
-      </div>
-      <div className="relative py-1.5">
-        <div
-          role="progressbar"
-          aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(fill)}
-          className={cn("h-1.5 overflow-hidden rounded-full", split ? "bg-danger" : "bg-chestnut/10")}
-        >
-          <div
-            className={cn(
-              "h-full transition-[width] duration-300",
-              !split && "rounded-full",
-              over && !split ? "bg-danger" : done ? "bg-success" : "bg-chestnut",
-            )}
-            style={{ width: `${fill}%` }}
-          />
-        </div>
-        <span
-          aria-hidden
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-[70%] transition-[left] duration-300"
-          style={{ left: `clamp(16px, ${fill}%, calc(100% - 16px))` }}
-        >
-          <RiceSack />
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// an open jute rice sack: a woven tan body with corner ears, a rolled rim, white rice heaped on top, a thin chestnut
-// edge
-function RiceSack() {
-  const weave = useId();
-  return (
-    <svg viewBox="0 0 32 32" className="size-8 drop-shadow-[0_1px_1.5px_rgba(60,25,10,0.4)]">
-      <defs>
-        <pattern id={weave} width="2.4" height="2.4" patternUnits="userSpaceOnUse">
-          <rect width="2.4" height="2.4" fill="#c49a64" />
-          <rect width="1.2" height="1.2" fill="#a97f4c" />
-          <rect x="1.2" y="1.2" width="1.2" height="1.2" fill="#b58b56" />
-        </pattern>
-      </defs>
-      <path
-        d="M6 12C5 18 3.4 24 2.5 29.2L6.5 28Q16 30.2 25.5 28L29.5 29.2C28.6 24 27 18 26 12Z"
-        fill={`url(#${weave})`}
-        stroke="currentColor"
-        strokeWidth=".9"
-        strokeLinejoin="round"
-        className="text-chestnut"
-      />
-      <path
-        d="M6.8 10Q8.6 3.2 16 3.2T25.2 10Q16 7.6 6.8 10Z"
-        fill="#fffdf6"
-        stroke="currentColor"
-        strokeWidth=".9"
-        className="text-chestnut"
-      />
-      <path
-        d="M11 7.2l1.2-.4M14.6 5.6l1.2.2M18.4 6.6l1.1.4M13 8.2l1 .1M20.6 8.4l.9.3"
-        fill="none"
-        stroke="#cfc8b6"
-        strokeWidth=".9"
-        strokeLinecap="round"
-      />
-      <path
-        d="M4.8 9.2Q16 6.4 27.2 9.2L27.6 13.4Q16 10.6 4.4 13.4Z"
-        fill="#b88d58"
-        stroke="currentColor"
-        strokeWidth=".9"
-        strokeLinejoin="round"
-        className="text-chestnut"
-      />
-    </svg>
   );
 }

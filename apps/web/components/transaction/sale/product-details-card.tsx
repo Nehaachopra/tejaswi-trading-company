@@ -296,7 +296,7 @@ function CardBody({
         quantity,
         parts: draft.godowns,
         onPart: (godownId, v) => setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } })),
-        leftLabel: t("leftToPlace"),
+        way: "out",
         capAtHeld: true,
         invalid: tried && bad.godowns,
       }}

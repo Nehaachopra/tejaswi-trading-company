@@ -12,7 +12,8 @@ import { ICON_BUTTON } from "~/components/ui/page-styles";
 
 import { type Pack, type ProductGroup, ProductImage, productTitle } from "../../product/products/product-tile";
 import { type FigureRow, FiguresTable } from "./figures-table";
-import { GodownStepper, SackMeter } from "./pack-parts";
+import { PackBar } from "./pack-bar";
+import { GodownStepper } from "./pack-parts";
 
 // the picked pack size's chip, as the card's top shows it
 export const PACK_TAG =
@@ -46,13 +47,14 @@ export function ProductHead({
 export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
 
 // where the packs go (a purchase) or leave from (a sale): the godowns, the quantity to share out among them, each
-// one's share, and the meter's words ("Left to place" / "Left to dispatch")
+// one's share, and which way they move
 export type GodownsPart = {
   spots: GodownSpot[];
   quantity: number;
   parts: Record<string, string>;
   onPart: (godownId: string, v: string) => void;
-  leftLabel: string;
+  // the packs go into the godowns (a purchase) or leave them (a sale): the bar says Placed or Dispatched
+  way: "in" | "out";
   // a sale: no godown gives more than it holds
   capAtHeld?: boolean;
   // Add tapped with packs still to place: the Godowns arrow turns red
@@ -291,12 +293,11 @@ export function ProductDetailsCard({
 // the godowns' part: what's left to place, then a row each: name left, what it holds now in the middle, how many go
 // (into it or out of it) right; none for one being counted. With no quantity typed yet, only the godowns and what each
 // holds: no meter, no Quantity column
-export function GodownRows({ spots, quantity, parts, onPart, note = null, leftLabel, capAtHeld = false, hideHeld = false, name }: GodownsPart & { name: string }) {
+export function GodownRows({ spots, quantity, parts, onPart, note = null, way, capAtHeld = false, hideHeld = false, name }: GodownsPart & { name: string }) {
   const t = useTranslations("transactions.sale");
   // the godowns holding most of it first, ones being counted last
   const sorted = [...spots].sort((a, b) => Number(a.counting) - Number(b.counting) || b.held - a.held);
   const placedNow = Object.values(parts).reduce((a, v) => a + (Number(v) || 0), 0);
-  const left = quantity - placedNow;
   // a quantity typed: the meter and the Quantity column show
   const placing = quantity > 0;
   // (no Available column: the name and Quantity only)
@@ -309,7 +310,7 @@ export function GodownRows({ spots, quantity, parts, onPart, note = null, leftLa
       : "grid-cols-[minmax(0,1fr)_3.5rem]";
   return (
     <div className="flex flex-col gap-1">
-      {placing && <SackMeter label={leftLabel} left={left} share={(placedNow / quantity) * 100} done={left === 0} />}
+      {placing && <PackBar total={quantity} added={placedNow} way={way} totalLabel={t("quantity")} className="mb-4 mt-2" />}
       {/* the column names, a line under them */}
       <div className={cn("grid items-center gap-3 px-0.5 text-xs font-semibold opacity-60", cols, !placing && "mt-2")}>
         <span>{t("godown")}</span>

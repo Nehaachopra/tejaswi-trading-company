@@ -162,7 +162,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           setCleared(null);
           setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } }));
         },
-        leftLabel: ts("leftToPlace"),
+        way: "out",
         invalid: tried && step === "first" && bad.godowns,
         note: noteFor("out"),
         label: t("sentFrom"),
@@ -228,7 +228,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
                     setCleared(null);
                     setDraft((d) => ({ ...d, into: { ...d.into, [godownId]: v } }));
                   }}
-                  leftLabel={ts("leftToPlace")}
+                  way="in"
                   name={name}
                   note={noteFor("in")}
                 />

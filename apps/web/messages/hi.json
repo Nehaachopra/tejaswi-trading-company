@@ -2518,7 +2518,15 @@
       "notOnOrder": "इस ऑर्डर में उत्पाद नहीं मिला।",
       "anyBrand": {
         "name": "कोई भी ब्रांड",
+        "none": "कोई ब्रांड नहीं जोड़ा गया",
+        "actions": "काम",
         "addOne": "कृपया एक ब्रांड जोड़ें।"
+      },
+      "packBar": {
+        "dispatched": "भेजा गया",
+        "placed": "रखा गया",
+        "remaining": "बाकी",
+        "extra": "अतिरिक्त"
       },
       "changed": {
         "remove": "हटाएँ",
@@ -2606,7 +2614,6 @@
       "costGst": "लागत + GST",
       "hintPrice": "कीमत लिखें।",
       "allPlaced": "सब भेज दिए",
-      "tooMany": "{n} ज़्यादा",
       "items": "सामान",
       "transport": "भाड़ा",
       "packing": "पैकिंग शुल्क",
