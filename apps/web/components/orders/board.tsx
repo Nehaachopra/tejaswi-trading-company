@@ -188,10 +188,6 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                       <Hash className="size-3.5" aria-hidden />
                       {o.orderId}
                     </span>
-                     {/* who is dispatching it now, as far below as who it's with is below the date */}
-                    {o.status === "pending" && (
-                    <DispatchingLine names={dispatching.namesOf(o.id)} short/>
-                )}
                   </span>
                   <span
                     className={cn(
@@ -209,30 +205,37 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                     {tl(`statuses.${o.status}`)}
                   </span>
                 </span>
-                {/* who it's with: the link that opens the order; under it their phone and town */}
-                <span className="my-2 flex min-w-0 flex-col gap-0.5">
-                  <Link
-                    href={`/order/${kind}/${o.id}`}
-                    className="truncate text-base font-bold after:absolute after:inset-0 after:rounded-control"
-                  >
-                    {titleCase(o.who)}
-                  </Link>
-                  {(o.phone || o.city) && (
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-70">
-                      {o.phone && (
-                        <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
-                          <Phone className="size-3" aria-hidden /> +91 {o.phone}
-                        </span>
-                      )}
-                      {o.city && (
-                        <span className="inline-flex min-w-0 items-center gap-1">
-                          <MapPin className="size-3 shrink-0" aria-hidden />{" "}
-                          <span className="truncate leading-normal">{local(o.city)}</span>
-                        </span>
-                      )}
-                    </span>
+                {/* who it's with: the link that opens the order; under it their phone and town. At the right end, who is
+                    dispatching it now */}
+                <span className="my-2 flex items-start justify-between gap-3">
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <Link
+                      href={`/order/${kind}/${o.id}`}
+                      className="truncate text-base font-bold after:absolute after:inset-0 after:rounded-control"
+                    >
+                      {titleCase(o.who)}
+                    </Link>
+                    {(o.phone || o.city) && (
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-70">
+                        {o.phone && (
+                          <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
+                            <Phone className="size-3" aria-hidden /> +91 {o.phone}
+                          </span>
+                        )}
+                        {o.city && (
+                          <span className="inline-flex min-w-0 items-center gap-1">
+                            <MapPin className="size-3 shrink-0" aria-hidden />{" "}
+                            <span className="truncate leading-normal">{local(o.city)}</span>
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </span>
+                  {o.status === "pending" && (
+                    <DispatchingLine names={dispatching.namesOf(o.id)} short />
                   )}
                 </span>
+
                 {/* how many products; at the right end, while pending, Record arrival (purchase) or dispatch (sale), then the arrow */}
                 <span className="mt-auto flex min-h-9 items-center justify-between gap-3 border-t border-chestnut/15 pt-2.5 text-sm">
                   {/* how many products still have something to go out (a sale order) or to come (a purchase order),

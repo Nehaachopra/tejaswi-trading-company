@@ -6,8 +6,8 @@ import { useTranslations } from "next-intl";
 import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-// who is dispatching a sale order now, under who it's for, on its tile and its page; nothing while nobody is. `short`
-// (the tile): on one line, two names then how many more
+// who is dispatching a sale order now; nothing while nobody is. On its page: one line under who it's for. `short` (the
+// tile): at the right end of who it's for, "Dispatching" beside their name and, under it, two names then how many more
 export function DispatchingLine({
   names,
   short = false,
@@ -21,12 +21,27 @@ export function DispatchingLine({
   const said = short ? names.slice(0, 2) : names;
   const more = names.length - said.length;
   const text = said.map(titleCase).join(", ");
+  if (short)
+    return (
+      // never shrunk or cut: the party's name gives way, and long names go on to the next line
+      <span className="flex max-w-[60%] shrink-0 flex-col items-end gap-0.5 text-xs">
+        {/* as tall as the party's name beside it, so the names line up with the phone and town */}
+        <span className="flex h-6 items-center gap-1.5 whitespace-nowrap font-semibold">
+          <Truck className="size-4 shrink-0" aria-hidden />
+          {t("dispatching")}
+        </span>
+        <span className="text-right leading-normal opacity-70">
+          {text}
+          {more > 0 && <span className="whitespace-nowrap"> {t("moreNames", { n: more })}</span>}
+        </span>
+      </span>
+    );
   return (
-    <span className="flex gap-1">
-                          <Truck className="size-3.5" aria-hidden />
-                          <span className={cn("truncate")}>{text}</span>
+    <span className="flex gap-1 text-xs font-semibold text-chestnut/60">
+      <Truck className="size-4 text-chestnut"  aria-hidden />
+      <span className={cn("truncate")}>{text}</span>
       {more > 0 && <span className="shrink-0">{t("moreNames", { n: more })}</span>}
-                        </span>
+    </span>
     // <span className={cn("flex min-w-0 items-center gap-2 text-sm", className)}>
     //   <Truck className="size-4 shrink-0" aria-hidden />
     //   <span className="shrink-0 opacity-70">{t("dispatching")}</span>
