@@ -141,6 +141,7 @@ export function PaymentStage({
   leftSlot,
   placedBar,
   cards,
+  placesTable,
 }: {
   idPrefix: string;
   top?: ReactNode;
@@ -164,6 +165,8 @@ export function PaymentStage({
   // in place of Left to receive and its slider: a bar of its own (a sale's Received / Remaining)
   placedBar?: ReactNode;
   cards?: AccountCardsApi;
+  // in place of the cards: a table of where it came in, as wide as the rows above it (a sale's)
+  placesTable?: ReactNode;
 }) {
   const filled = amount > 0;
   const breakupId = `${idPrefix}-breakup`;
@@ -249,7 +252,7 @@ export function PaymentStage({
 
   // what's still to place in cash and the bank cards below, filling as they take their parts; green with a tick once
   // nothing is left. Pinned under the header while the cards scroll; none in an edit (the places are as saved)
-  const leftToPlace = filled && cards && !cards.locked && (
+  const leftToPlace = filled && (placesTable || (cards && !cards.locked)) && (
     <div ref={stickyRef} className="sticky top-16 z-10 -mx-1 flex flex-col gap-2.5 bg-ivory px-1 pb-1 sm:w-[calc(50%-1rem)]">
       {placedBar ?? (
       <>
@@ -273,7 +276,9 @@ export function PaymentStage({
     </div>
   );
   // where it goes: a card for each place, once there's an amount (on a computer, starting below the breakup)
-  const accountCards = filled && cards && (
+  const accountCards = filled && placesTable ? (
+    <div className="sm:w-[calc(50%-1.5rem)]">{placesTable}</div>
+  ) : filled && cards && (
     <div className="flex flex-col gap-2.5 border-t border-chestnut/15 pt-4" style={{ marginTop: 6 + (phone || !withBreakup ? 0 : beside.push) }}>
       <AccountCards key={amount} api={cards} />
     </div>

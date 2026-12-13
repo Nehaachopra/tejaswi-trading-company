@@ -12,9 +12,9 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { FixedBanner, TypedBanner } from "../shared/amount-banner";
-import { type AccountCardsApi } from "../shared/account-cards/types";
 import { PackBar } from "../shared/pack-bar";
 import { Figure, type LeftItem, LeftLine, PaymentStage as SharedStage } from "../shared/payment-stage";
+import { SourcesTable } from "./sources-table";
 import { SALE_TDS_RATE, useSaleEntry } from "./state";
 
 // a row: its name on the left (level with the box's first line), its box on the right, as a receipt's
@@ -34,22 +34,20 @@ function Row({ label, htmlFor, children }: { label: React.ReactNode; htmlFor?: s
 const partHeading = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
 
 // a cash sale's payment stage (Received, after the customer), on the shared one. A saved customer's: the old
-// due or advance with an arrow to the breakup, Bill due, Total, To receive (typed), the Received / Remaining bar and the cards; the breakup adds the TDS they deducted (a
+// due or advance with an arrow to the breakup, Bill due, Total, To receive (typed), the Received / Remaining bar and the table of where it came in; the breakup adds the TDS they deducted (a
 // switch; their PAN is asked above once TDS is on and none is saved) after what the receipt goes towards. A walk-in pays
-// the bill: Old due (₹0), Bill due, Total, To receive (the bill, fixed), then the bar and the cards (an exchange: the bill and the return taken
+// the bill: Old due (₹0), Bill due, Total, To receive (the bill, fixed), then the bar and the table (an exchange: the bill and the return taken
 // off it first)
 export function PaymentStage() {
   const e = useSaleEntry();
   const { t, tc, tried, total, oldDue, dueNow, received, tdsCan, tdsOnIt, panNeeded } = e;
   const tr = useTranslations("transactions.receipt.form");
   const tdsLabel = useId();
-  const saleCards = useSaleCards();
   const filled = received > 0;
   const amountBad = tried && received === 0 && e.setOff === 0;
   const panBad = tried && panNeeded && !/^[A-Z]{5}\d{4}[A-Z]$/.test(e.pan);
   // their PAN is asked: TDS on, an amount in, none saved
   const askPan = tdsCan && filled && panNeeded;
-  const cards = saleCards;
   const common = {
     idPrefix: "sale",
     breakupLabel: t("breakup"),
@@ -59,7 +57,8 @@ export function PaymentStage() {
     nothingLeftLabel: tr("nothingLeft"),
     // how much of it has a place so far
     placedBar: <PackBar way="money" total={received} added={e.gridTotal} totalLabel={t("toReceiveOnly")} />,
-    cards,
+    // where it came in: Source, Received, Actions
+    placesTable: <SourcesTable />,
   };
 
   // a walk-in pays the bill: only what's to be received (an exchange's: the bill and the return taken off it first;
@@ -219,51 +218,4 @@ export function PanPart({ pan, setPan, bad }: { pan: string; setPan: (v: string)
       <h3 className={cn(partHeading, "-mb-2")}>{t("steps.received")}</h3>
     </>
   );
-}
-
-// the bank cards with a receipt's words and parts, laid out as a payment's (every field a row): no cap at what a place
-// holds and no balances shown (money comes in), no Auto; the Received / Remaining bar sits above them. An account by
-// UPI with no UPI ID of ours says to add one
-export function useSaleCards(): AccountCardsApi {
-  const e = useSaleEntry();
-  const t = useTranslations("transactions.receipt.form");
-  const tpf = useTranslations("transactions.payment.form");
-  const tc = useTranslations("transactions.chat");
-  return {
-    value: e.received,
-    places: e.gridPlaces,
-    setText: e.setGridText,
-    setMode: e.setGridMode,
-    tried: e.tried,
-    capAtHeld: false,
-    hideHeld: true,
-    meterOutside: true,
-    modeRows: true,
-    placeFirst: true,
-    fieldRows: true,
-    qrItems: e.qrItems,
-    qrIdLabel: t("upiId"),
-    qrId: () => ({ hideId: false }),
-    upiPart: (place) =>
-      e.upiIdsOf(place.id).length > 0 ? null : (
-        <FieldMessage className="mt-0 ml-auto w-[62%]">{e.t("noUpi")}</FieldMessage>
-      ),
-    refs: e.refs,
-    setRefs: e.setRefs,
-    refLeft: e.refLeft,
-    setRefLeft: e.setRefLeft,
-    labels: {
-      breakdown: tpf("breakdown"),
-      account: tpf("account"),
-      accountAmount: t("accountAmount"),
-      anotherAccount: tpf("anotherAccount"),
-      removeAccount: tc("removeAccount"),
-      mode: t("receivedBy"),
-      modeMissing: t("pickMode"),
-      barLeft: t("leftToReceive"),
-      barDone: t("nothingLeft"),
-      capLeft: (amount) => t("capLeft", { amount }),
-      capOnly: (amount) => t("capLeft", { amount }),
-    },
-  };
 }

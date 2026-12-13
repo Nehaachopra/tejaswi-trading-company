@@ -9,13 +9,13 @@ import { titleCase } from "~/lib/format";
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { TILE_GRID } from "../shared/cart-button";
 import { Tile } from "../shared/products-stage";
-import { matches, sizeText, StageBox, StageFoot, StageSection, wordsOf } from "./stage-parts";
+import { matches, sizeText, StageBox, StageFoot, wordsOf } from "./stage-parts";
 import { useSaleEntry } from "./state";
 
 // the products of a sale that's not on an order (or past the order's items, on one that is). On top the list bar: how many
 // products, the category (always), the sub-category once a category is picked, the brand once a sub-category is (these
 // two only with more than one to choose from), and the search; it stays there while the products scroll under it. Then the products
-// under their categories' headings (one picked: under its sub-categories'). What has no stock stays, greyed out after the
+// in one list by name, with no category headings. What has no stock stays, greyed out after the
 // rest with "No stock"; so does a category or sub-category with nothing in stock, not to be picked. What's picked is kept
 // when an item is added and when coming back from the cart; the search clears once one is added
 export function BrowseStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
@@ -79,8 +79,9 @@ export function BrowseStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
   const taken = new Set(lines.map((l) => l.productId));
   const shown = found
     .map((g) => ({ ...g, packs: g.packs.filter((p) => !taken.has(p.productId)) }))
-    .filter((g) => g.packs.length > 0);
-  // a section's products, those with no stock last
+    .filter((g) => g.packs.length > 0)
+    .sort((a, b) => productTitle(a).localeCompare(productTitle(b)));
+  // the products, those with no stock last
   const tiles = (list: ProductGroup[]) => (
     <ul className={TILE_GRID}>
       {[...list.filter(inStock), ...list.filter((g) => !inStock(g))].map((g) => (
@@ -155,18 +156,8 @@ export function BrowseStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
                       level: brand ? "brand" : subs.length > 1 && sub ? "sub" : "category",
                     })}
             </p>
-          ) : sub ? (
-            tiles(shown)
           ) : (
-            // a section per category, or per sub-category of the one picked
-            (category ? subs : categories)
-              .map((s) => ({ ...s, list: shown.filter((g) => (category ? g.subCategoryId : g.categoryId) === s.id) }))
-              .filter((s) => s.list.length > 0)
-              .map((s) => (
-                <StageSection key={s.id} name={s.name}>
-                  {tiles(s.list)}
-                </StageSection>
-              ))
+            tiles(shown)
           )}
         </StageBox>
       )}

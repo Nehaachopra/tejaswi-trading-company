@@ -212,7 +212,6 @@ export function useSaleEntryState({
   const [gridTexts, setGridTexts] = useState<Record<string, string>>({});
   const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>({});
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
-  const [refLeft, setRefLeft] = useState<string[]>([]);
   // the customer, searched and picked (cash or credit), or someone new: on credit a new customer (their details typed
   // on the card), for cash the buyer below; a picked one's details changed here
   const [customer, setCustomer] = useState<LedgerChoice>(null);
@@ -713,7 +712,6 @@ export function useSaleEntryState({
     setGridTexts({});
     setGridModes({});
     setRefs({});
-    setRefLeft([]);
     setTdsOnIt(false);
     setSetOffOn(true);
     setAdvanceOk(null);
@@ -1624,8 +1622,6 @@ export function useSaleEntryState({
     upiIdsOf,
     refs,
     setRefs,
-    refLeft,
-    setRefLeft,
     qrItems,
     customer,
     setCustomer,

@@ -2520,6 +2520,12 @@
       "searchItems": "Search items",
       "outOfStock": "Out of stock",
       "notOnOrder": "Product not found in this order.",
+      "sources": {
+        "none": "Nothing received yet",
+        "add": "Add source",
+        "edit": "Edit source",
+        "pick": "Please select the source."
+      },
       "anyBrand": {
         "name": "Any brand",
         "none": "No brand added",

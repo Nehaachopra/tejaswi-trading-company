@@ -40,21 +40,6 @@ export function StageBox({ children }: { children: ReactNode }) {
   );
 }
 
-// a section of cards, as the Products page's categories: its name stuck under the list bar while its cards scroll under
-// it
-export function StageSection({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <section aria-label={name} className="flex flex-col gap-3">
-      <div className="sticky top-[calc(3.875rem+var(--list-bar-h,6rem))] z-[5] -mx-1 bg-ivory px-1 lg:top-[calc(var(--list-bar-h,6rem)-0.125rem)]">
-        <h3 className="truncate py-2 font-heading text-lg font-bold">
-          {name}
-        </h3>
-      </div>
-      {children}
-    </section>
-  );
-}
-
 // on from a dispatch's order items to Other products
 function AddOthersButton({ className }: { className: string }) {
   const { t, showItems } = useSaleEntry();

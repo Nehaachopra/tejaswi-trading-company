@@ -51,6 +51,7 @@ export function UpiQr({
   hideId = false,
   row = false,
   idAsRow = false,
+  codeCentered = false,
   idLabel,
 }: {
   upiIds: string[];
@@ -65,6 +66,8 @@ export function UpiQr({
   row?: boolean;
   // a payment's cards: the ID's name on the left and the ID in its box on the right, as the card's other rows
   idAsRow?: boolean;
+  // with `idAsRow`: the code in the middle with no name beside it (a sale's source popup)
+  codeCentered?: boolean;
   // a payment's cards: the UPI ID box's own label (Supplier UPI ID ...) above the ID (or its dropdown)
   idLabel?: string;
 }) {
@@ -237,7 +240,7 @@ export function UpiQr({
       {/* the code: dark on white with a quiet margin, the size a phone reads from arm's length; the amount large
           under it. A payment's cards: as a row, "QR code" on the left and the code (as wide as the right side) on
           the right, like the card's other rows */}
-      {idAsRow ? (
+      {idAsRow && !codeCentered ? (
         <div className={cn("w-full", pickRow)}>
           <span>{tp2("qrCode")}</span>
           <span className="flex min-w-0 flex-col items-center gap-2">
