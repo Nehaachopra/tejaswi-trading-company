@@ -1,5 +1,5 @@
 // what changed for the cart's items since the sale last read its stock and prices: asked about, an item at a time, when
-// Cart is tapped, at the cart's Next and at Save (Save: only what can't be sold any more, never a price)
+// Cart is tapped, at the cart's Next and at Save
 
 import { parseAmount } from "~/lib/price";
 
@@ -47,7 +47,6 @@ export function changesOf({
   godownOf,
   wasFree,
   wasPrice,
-  askPrice,
 }: {
   lines: Line[];
   // the active products as they are now
@@ -59,7 +58,6 @@ export function changesOf({
   // as the sale last read them
   wasFree: (productId: string) => number;
   wasPrice: (productId: string) => number | null;
-  askPrice: boolean;
 }): SaleChange[] {
   return lines.flatMap((l): SaleChange[] => {
     if (l.fixedRate != null) return [];
@@ -78,7 +76,7 @@ export function changesOf({
     const was = wasPrice(productId);
     const price = pack.priceAfterGst;
     const yours = parseAmount(l.newPrice) ?? was;
-    if (askPrice && was !== null && price !== null && yours !== null && price !== was && yours !== price)
+    if (was !== null && price !== null && yours !== null && price !== was && yours !== price)
       return [{ productId, kind: "price", was, now: price, yours }];
     return [];
   });

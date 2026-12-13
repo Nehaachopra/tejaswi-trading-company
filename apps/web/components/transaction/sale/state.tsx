@@ -890,7 +890,7 @@ export function useSaleEntryState({
     else setCardFor(cartRows.find((r) => productOf(r.id) === productId)?.id ?? productId);
   }
 
-  // what changed for the cart's items since the form last read them (`askPrice`: not at Save)
+  // what changed for the cart's items since the form last read them
   const packsNow = new Map((liveProducts ?? []).flatMap((g) => g.packs.map((p) => [p.productId, p] as const)));
   const seenPrice = (id: string) => (id in priceKnown ? priceKnown[id]! : (packOf(id)?.pack.priceAfterGst ?? null));
   // what a godown holds of one now, with what an exchange brings back there
@@ -912,7 +912,7 @@ export function useSaleEntryState({
       .filter((i) => i.productId === productId || (!!any && sameSize(any, i.productId)))
       .reduce((a, i) => a + i.quantity, 0);
   };
-  const changesNow = (askPrice: boolean): SaleChange[] => {
+  const changesNow = (): SaleChange[] => {
     // a dispatch: what the order doesn't have any more, then what's past what it still waits for (an item made inactive
     // is asked about as that)
     const ofOrder: SaleChange[] =
@@ -942,10 +942,10 @@ export function useSaleEntryState({
           ].filter((c) => packsNow.has(c.productId))
         : [];
     const asked = new Set(ofOrder.flatMap((c) => c.members ?? [c.productId]));
-    return [...ofOrder, ...itemChanges(askPrice, (id) => !asked.has(id))];
+    return [...ofOrder, ...itemChanges((id) => !asked.has(id))];
   };
   // the stock, godowns and price of the cart's items (`of`: these only)
-  const itemChanges = (askPrice: boolean, of: (productId: string) => boolean): SaleChange[] => {
+  const itemChanges = (of: (productId: string) => boolean): SaleChange[] => {
     // what's free now for each, one after another: an item takes its own before the next of its size (a replaced item,
     // which can't change, first), so only the one that doesn't fit any more is asked about
     const freeNow = new Map<string, number>();
@@ -972,7 +972,6 @@ export function useSaleEntryState({
         return p ? freeOf(p) : 0;
       },
       wasPrice: seenPrice,
-      askPrice,
     }).map((c) => ({ ...c, sent: sentSince(c.productId, false) }));
   };
   // what the customer wants more of on a dispatch's order, told as it's read again: an item added, or one ordered in a
@@ -1111,10 +1110,11 @@ export function useSaleEntryState({
     if (answer === "continue" && (change.kind === "order" || change.kind === "dropped")) {
       if (change.kind === "order") setPastOk((all) => ({ ...all, [pastKey(change)]: pastSeen(change) }));
       const ids = change.members ?? [change.productId];
-      const more = itemChanges(go !== "save", (id) => ids.includes(id));
+      const more = itemChanges((id) => ids.includes(id));
       return askChanges([...more.map((c) => ({ ...c, sent: change.sent })), ...rest], go, stay);
     }
-    if (answer === "continue" || answer === "update") return askChanges(rest, go, stay);
+    // (Update at Save: the total is another now, so the cart first, and what was received is asked again)
+    if (answer === "continue" || answer === "update") return askChanges(rest, go, stay || (answer === "update" && go === "save"));
     if (answer === "excess") {
       if (takeExcess(change)) {
         askChanges(rest, go, true);
@@ -1206,7 +1206,7 @@ export function useSaleEntryState({
   useEffect(() => {
     if (after.n === 0) return;
     if (after.go === "save") {
-      // (an item came out, or its GST % changed: the new total on the cart first)
+      // (an item came out, or its price or GST % changed: the new total on the cart first)
       if (after.stay) show(lines.length > 0 ? "amount" : "products");
       else void sendSale();
       return;
@@ -1252,7 +1252,7 @@ export function useSaleEntryState({
     if (closedNow()) return;
     if (lines.length === 0) return guide();
     if (openLocked()) return;
-    const list = changesNow(true);
+    const list = changesNow();
     readNow();
     askChanges(list, step, false);
   }
@@ -1404,12 +1404,13 @@ export function useSaleEntryState({
             ? t("errors.gone")
             : t("errors.failed");
   }
-  // Save: first what can't be sold any more (asked, then back on the cart), then the sale is sent
+  // Save: first what changed meanwhile (asked; back on the cart when an item came out or took a new price), then the
+  // sale is sent
   const save = () => readThen("save");
   async function saveNow() {
     if (closedNow()) return;
     if (openLocked()) return;
-    const list = changesNow(false);
+    const list = changesNow();
     const gstMoved = lines.some((l) => {
       const p = packsNow.get(l.productId);
       return !!p && p.gstPercent !== packOf(l.productId)?.pack.gstPercent;
