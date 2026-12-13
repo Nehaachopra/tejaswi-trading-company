@@ -222,11 +222,13 @@ export default class SaleService {
         if (!customer) {
           if (received !== total) throw new TRPCError({ code: "BAD_REQUEST", message: "Cash and bank must add up to the total." });
         } else {
-          // the TDS on what came in; a paisa off the bill or all they owe from rounding is taken as exactly that
+          // the TDS on what came in; a paisa off what was to be settled (as typed), or else off the bill or all they owe,
+          // from rounding is taken as exactly that
           setOff = input.advanceSetOff ? Math.min(customer.held, total) : 0;
           const most = total - setOff + customer.owed;
           let tds = input.tdsDeducted ? toPaise(tdsOn(received / 100, SALE_TDS_RATE)) : 0;
-          if (input.tdsDeducted) for (const target of [total - setOff, most]) if (Math.abs(received + tds - target) <= 1) tds = target - received;
+          const targets = input.settleAmount !== null ? [toPaise(input.settleAmount)] : [total - setOff, most];
+          if (input.tdsDeducted) for (const target of targets) if (Math.abs(received + tds - target) <= 1) tds = target - received;
           settles = received + tds;
           // any part of what they owe, this bill included; nothing at all (and no advance set off) is a credit sale
           if (received <= 0 && setOff === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A cash sale takes some money now." });

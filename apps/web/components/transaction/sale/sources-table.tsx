@@ -14,6 +14,7 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { type BankMode } from "@repo/trpc/client";
 
+import { FixedBanner } from "../shared/amount-banner";
 import { BankRefField, ModeRows, refOkFor } from "../shared/bank-mode";
 import { fieldRow, input, pickRow, pickRowTwo } from "../shared/form-basics";
 import { PackBar } from "../shared/pack-bar";
@@ -206,10 +207,7 @@ function SourcePopup({
         {/* what the other sources leave to be received (the same whatever is typed here), then Received / Remaining with
             the amount typed counted in; both stay in view while the fields scroll */}
         <div className="flex shrink-0 flex-col gap-1 px-5 pt-3">
-          <div className={fieldRow}>
-            <span>{t("toReceiveOnly")}</span>
-            <span className="tabular flex min-h-11 items-center justify-end font-heading text-xl font-bold">{rupees(most)}</span>
-          </div>
+          <FixedBanner noSlot label={t("toReceiveOnly")} amount={most} />
           <PackBar way="money" total={e.received} added={Math.round((e.received - most + amount) * 100) / 100} totalLabel={t("toReceiveOnly")} />
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 [&_input]:text-right">

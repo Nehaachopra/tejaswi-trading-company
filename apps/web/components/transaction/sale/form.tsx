@@ -25,6 +25,7 @@ import { MoneyCard } from "./money-card";
 import { OrderClosed } from "./order-closed";
 import { ProductsStage } from "./products-stage";
 import { PaymentStage } from "./payment-stage";
+import { SourceStage } from "./source-stage";
 import { type SaleStep, SaleEntryProvider, useSaleEntry, useSaleEntryState } from "./state";
 
 // /transaction/sale (from the transaction hub): a sale, laid out like a payment: one card at a time on the left with
@@ -181,10 +182,13 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
               ? titleCase(buyerName)
               : null,
     },
-    // credit: what they'll owe; cash: where it came into, a line each
-    kind === "credit"
-      ? textLine<SaleStep>("received", "received", t("steps.due"), current === "received" || current === "details" ? rupees(dueNow) : null)
-      : placesLine<SaleStep>("received", t("steps.received"), into, tc("cash")),
+    // credit: what they'll owe; cash: how much is received, then where it came into, a line each
+    ...(kind === "credit"
+      ? [textLine<SaleStep>("received", "received", t("steps.due"), current === "received" || current === "details" ? rupees(dueNow) : null)]
+      : [
+          textLine<SaleStep>("received", "received", t("steps.received"), complete.received && index >= steps.indexOf("received") ? rupees(received) : null),
+          ...(steps.includes("source") ? [placesLine<SaleStep>("source", t("steps.source"), into, tc("cash"))] : []),
+        ]),
     // the date only (the vehicle and remarks stay on the Details stage)
     dateLine<SaleStep>("date", "details", tc("sum.date"), day, locale, current === "details" || !!remarks.trim() || !!vehicle),
   ];
@@ -253,12 +257,13 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       {/* an item whose stock or price changed, or that was made inactive, meanwhile */}
       <ChangeAsk />
       <OrderMoves />
-      {/* an advance in the amount: asked before going on */}
+      {/* an advance in the amount: asked before going on, with the customer's full name */}
       <ConfirmDialog
         open={askingAdvance !== null}
         tone="plain"
         title={tr("advanceAsk.title")}
-        body={tr("advanceAsk.body", { amount: rupees(advance) })}
+        sideBySide
+        body={t("advanceAsk", { amount: rupees(advance), name: customer?.kind !== "ledger" ? "" : titleCase(customer.ledger.party?.name ?? customer.ledger.name) })}
         confirmLabel={tr("advanceAsk.yes")}
         cancelLabel={tr("advanceAsk.no")}
         busy={false}
@@ -296,6 +301,8 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
           <DueStage />
         ) : current === "received" ? (
           <PaymentStage />
+        ) : current === "source" ? (
+          <SourceStage />
         ) : (
           <DetailsCard />
         )}

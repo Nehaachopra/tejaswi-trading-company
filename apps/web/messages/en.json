@@ -2489,6 +2489,7 @@
         "customer": "Customer",
         "due": "Due",
         "received": "Payment",
+        "source": "Source",
         "details": "Details"
       },
       "inCart": "In the cart",
@@ -2514,7 +2515,9 @@
       "orderItems": "Order items",
       "addOthers": "Add other products",
       "otherProducts": "Other products",
-      "billDue": "Bill due",
+      "billAmount": "Bill amount",
+      "oldAdvance": "Old advance",
+      "totalDue": "Total due",
       "typeFromOrder": "Sale from <link>{number}</link>",
       "notAvailable": "Not available",
       "searchItems": "Search items",
@@ -2632,6 +2635,8 @@
       "discountCap": "Only {amount} can be taken off.",
       "toReceive": "To receive / Total",
       "toReceiveOnly": "To receive",
+      "wantToReceive": "Want to receive",
+      "advanceAsk": "Do you want to accept advance of {amount} from {name}?",
       "kinds": {
         "cash": "Cash",
         "credit": "Credit"

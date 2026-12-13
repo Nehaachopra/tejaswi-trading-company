@@ -2488,6 +2488,7 @@
         "customer": "ಗ್ರಾಹಕ",
         "due": "ಬಾಕಿ",
         "received": "ಪಾವತಿ",
+        "source": "ಮೂಲ",
         "details": "ವಿವರ"
       },
       "inCart": "ಕಾರ್ಟ್‌ನಲ್ಲಿ",
@@ -2513,7 +2514,9 @@
       "orderItems": "ಆರ್ಡರ್ ಸಾಮಾನು",
       "addOthers": "ಇತರ ಉತ್ಪನ್ನಗಳನ್ನು ಸೇರಿಸಿ",
       "otherProducts": "ಇತರ ಉತ್ಪನ್ನಗಳು",
-      "billDue": "ಬಿಲ್ ಬಾಕಿ",
+      "billAmount": "ಬಿಲ್ ಮೊತ್ತ",
+      "oldAdvance": "ಹಳೆಯ ಮುಂಗಡ",
+      "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
       "typeFromOrder": "<link>{number}</link> ಇಂದ ಮಾರಾಟ",
       "notAvailable": "ಲಭ್ಯವಿಲ್ಲ",
       "searchItems": "ಸಾಮಾನು ಹುಡುಕಿ",
@@ -2631,6 +2634,8 @@
       "discountCap": "ಕೇವಲ {amount} ರಿಯಾಯಿತಿ ನೀಡಬಹುದು.",
       "toReceive": "ಪಡೆಯಬೇಕಾದದ್ದು / ಒಟ್ಟು",
       "toReceiveOnly": "ಪಡೆಯಬೇಕಾದದ್ದು",
+      "wantToReceive": "ಪಡೆಯಲು ಬಯಸುವುದು",
+      "advanceAsk": "{name} ಅವರಿಂದ {amount} ಮುಂಗಡ ಸ್ವೀಕರಿಸಲು ಬಯಸುವಿರಾ?",
       "kinds": {
         "cash": "ನಗದು",
         "credit": "ಸಾಲ"

@@ -2488,6 +2488,7 @@
         "customer": "ग्राहक",
         "due": "बकाया",
         "received": "भुगतान",
+        "source": "स्रोत",
         "details": "विवरण"
       },
       "inCart": "कार्ट में",
@@ -2513,7 +2514,9 @@
       "orderItems": "ऑर्डर का सामान",
       "addOthers": "दूसरे उत्पाद जोड़ें",
       "otherProducts": "दूसरे उत्पाद",
-      "billDue": "बिल का बकाया",
+      "billAmount": "बिल राशि",
+      "oldAdvance": "पुराना अग्रिम",
+      "totalDue": "कुल बकाया",
       "typeFromOrder": "<link>{number}</link> से बिक्री",
       "notAvailable": "उपलब्ध नहीं",
       "searchItems": "सामान खोजें",
@@ -2631,6 +2634,8 @@
       "discountCap": "केवल {amount} की छूट दी जा सकती है।",
       "toReceive": "लेना है / कुल",
       "toReceiveOnly": "लेना है",
+      "wantToReceive": "लेना चाहते हैं",
+      "advanceAsk": "क्या आप {name} से {amount} का अग्रिम लेना चाहते हैं?",
       "kinds": {
         "cash": "नकद",
         "credit": "उधार"

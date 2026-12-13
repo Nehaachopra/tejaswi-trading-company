@@ -16,8 +16,7 @@ function Figure({
   minus = false,
 }: {
   label: string;
-  // (null: not known, "–")
-  amount: number | null;
+  amount: number;
   strong?: boolean;
   minus?: boolean;
 }) {
@@ -35,20 +34,44 @@ function Figure({
           strong ? "font-heading text-lg font-bold" : "text-base font-semibold",
         )}
       >
-        {amount === null ? "–" : minus ? `− ${rupees(amount)}` : rupees(amount)}
+        {minus ? `− ${rupees(amount)}` : rupees(amount)}
       </span>
     </div>
   );
 }
 
-// the due stage shared by sale and purchase on credit (orders have none): the bill amount, the old due (₹0 with none)
+// the credit period's box, "days" at its right end; never more than 365
+export function CreditDays({ days, setDays, tried }: { days: string; setDays: (v: string) => void; tried: boolean }) {
+  const t = useTranslations("transactions.purchase");
+  const daysBad = tried && Number(days) > 365;
+  return (
+    <span className="relative block">
+      <NumberInput
+        id="credit-days"
+        value={days}
+        maxDigits={3}
+        max={365}
+        placeholder="0"
+        onChange={setDays}
+        aria-invalid={daysBad || undefined}
+        className={cn(
+          input(daysBad),
+          "min-h-12 pr-14 text-right font-heading text-xl font-bold tabular",
+        )}
+      />
+      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-chestnut/70">
+        {t("days")}
+      </span>
+    </span>
+  );
+}
+
+// the due stage shared by purchase on credit, the edits and the returns (a new sale has its own): the bill amount, the old due (₹0 with none)
 // and the due together, whether they owed anything or not, then the credit period in days (30 unless changed;
 // emptied: no set period; never more than 365). Half the card wide on a wider screen
 export function DueStage({
   bill,
-  billLabel,
   oldDue,
-  before,
   due,
   dueLabel,
   paid,
@@ -59,11 +82,7 @@ export function DueStage({
 }: {
   // (a return has no bill of its own: none)
   bill: number | null;
-  // the bill's name (a sale's Bill due), else Bill amount
-  billLabel?: string;
   oldDue: number;
-  // a sale's first line, in place of the old due under the bill: the old due or advance their account had (null: "–")
-  before?: { label: string; amount: number | null };
   due: number;
   // its name (a sale's Total), else Due
   dueLabel?: string;
@@ -78,12 +97,10 @@ export function DueStage({
 }) {
   const t = useTranslations("transactions.purchase");
   const tpf = useTranslations("transactions.payment.form");
-  const daysBad = tried && Number(days ?? 0) > 365;
   return (
     <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
-      {before && <Figure label={before.label} amount={before.amount} />}
-      {bill !== null && <Figure label={billLabel ?? t("billAmount")} amount={bill} />}
-      {!before && <Figure label={t("oldDue")} amount={oldDue} />}
+      {bill !== null && <Figure label={t("billAmount")} amount={bill} />}
+      <Figure label={t("oldDue")} amount={oldDue} />
       {paid && <Figure label={paid.label} amount={paid.amount} minus />}
       <Figure label={dueLabel ?? tpf("due")} amount={due} strong />
       {after}
@@ -93,24 +110,9 @@ export function DueStage({
           <label htmlFor="credit-days" className="min-w-0 text-sm">
             {t("creditPeriod")}
           </label>
-          <span className="relative block w-[60%] shrink-0">
-            <NumberInput
-              id="credit-days"
-              value={days}
-              maxDigits={3}
-              max={365}
-              placeholder="0"
-              onChange={setDays}
-              aria-invalid={daysBad || undefined}
-              className={cn(
-                input(daysBad),
-                "min-h-12 pr-14 text-right font-heading text-xl font-bold tabular",
-              )}
-            />
-            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-chestnut/70">
-              {t("days")}
-            </span>
-          </span>
+          <div className="w-[60%] shrink-0">
+            <CreditDays days={days} setDays={setDays} tried={tried} />
+          </div>
         </div>
       )}
     </div>

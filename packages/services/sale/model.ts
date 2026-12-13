@@ -98,6 +98,8 @@ export const createSaleInputModel = z
     // cash, to a saved customer: they deducted TDS from what they paid (the law's rate, never typed), and their PAN
     // when none is saved yet
     tdsDeducted: z.boolean().default(false),
+    // with TDS: what's received and the TDS come to, as typed (the TDS then takes a paisa of rounding)
+    settleAmount: rupeesModel.nullable().default(null),
     // cash, to a saved customer with an advance with us: it's set off against this bill (as much as the bill takes)
     advanceSetOff: z.boolean().default(false),
     customerPan: z

@@ -30,7 +30,6 @@ import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
 import type { LedgerChoice } from "../pickers/ledger-picker";
 import { usePhoneMatches } from "../pickers/party-finder";
-import { tdsOn } from "../receipt/shared";
 import { refOkFor } from "../shared/bank-mode";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
@@ -48,8 +47,8 @@ type SaleBase = Pick<
 
 // the cards, in order: the cart, the amount (charges and a cash discount), cash or credit, who bought it, what was
 // received and where it came into (cash only), then the day, vehicle, remarks and Save
-export type SaleStep = "products" | "amount" | "money" | "customer" | "received" | "details";
-const ALL_STEPS: SaleStep[] = ["products", "amount", "money", "customer", "received", "details"];
+export type SaleStep = "products" | "amount" | "money" | "customer" | "received" | "source" | "details";
+const ALL_STEPS: SaleStep[] = ["products", "amount", "money", "customer", "received", "source", "details"];
 
 // the TDS a buyer takes from what it pays us, by law (section 194Q), as the server uses it
 export const SALE_TDS_RATE = 0.1;
@@ -229,7 +228,6 @@ export function useSaleEntryState({
   const [pan, setPan] = useState("");
   // cash, to a customer with an advance with us: whether it's set off against this bill (on unless switched off, as a
   // purchase's)
-  const [setOffOn, setSetOffOn] = useState(true);
   // a first address in our place of business's town, district, state and PIN (empty until that's in hand)
   function placeAddress(): AddressDraft {
     const a = emptyAddress(true);
@@ -660,7 +658,7 @@ export function useSaleEntryState({
     amount: accountAdvance > 0 ? accountAdvance : oldDue,
     unknown: !!picked?.party && !picked.balance,
   };
-  const setOff = setOffOn ? Math.min(heldAdvance, total) : 0;
+  const setOff = Math.min(heldAdvance, total);
   const billLeft = round2(total - setOff);
   const dueNow = round2(oldDue + billLeft);
   // a saved customer's is typed: any part of what's due (the rest stays owed) or more; a walk-in pays the bill
@@ -668,20 +666,11 @@ export function useSaleEntryState({
   // back in cash with the return
   const exchangeIn = exchangeWalkIn ? Math.min(exchange!.total, total) : 0;
   const exchangePayBack = exchangeWalkIn ? Math.max(0, round2(exchange!.total - total)) : 0;
-  const received = tdsCan ? (parseAmount(receivedText) ?? 0) : round2(total - exchangeIn);
-  // the TDS on it; a paisa off the bill or the whole due from rounding is taken as exactly that (as the server does)
-  let tdsAmount = tdsIs && received > 0 ? tdsOn(received, SALE_TDS_RATE) : 0;
-  if (tdsIs && received > 0)
-    for (const target of [billLeft, dueNow])
-      if (Math.abs(round2(received + tdsAmount) - target) < 0.015)
-        tdsAmount = round2(target - received);
-  const settles = round2(received + tdsAmount);
-  // of what it settles: the old due first, then this bill, then an advance (only when their balance is known); and
-  // what's still owed after
-  const towardsOld = Math.min(settles, oldDue);
-  const towardsBill = Math.min(round2(settles - towardsOld), billLeft);
-  const advance = tdsCan && picked?.balance && settles > dueNow ? round2(settles - dueNow) : 0;
-  const leftDue = Math.max(0, round2(dueNow - settles));
+  // a saved customer's is typed as what they want to settle; the TDS they deducted comes off it, and the rest is received
+  const wanted = tdsCan ? (parseAmount(receivedText) ?? 0) : round2(total - exchangeIn);
+  const received = tdsIs ? round2(wanted * (1 - SALE_TDS_RATE / 100)) : wanted;
+  const tdsAmount = round2(wanted - received);
+  const advance = tdsCan && picked?.balance && wanted > dueNow ? round2(wanted - dueNow) : 0;
   const panNeeded = tdsIs && !picked?.party?.hasPan;
   const panOk = !panNeeded || PAN.test(pan);
   // something came in, or the advance set off pays for it (all of it, or the rest stays owed)
@@ -713,13 +702,11 @@ export function useSaleEntryState({
     setGridModes({});
     setRefs({});
     setTdsOnIt(false);
-    setSetOffOn(true);
     setAdvanceOk(null);
   }, [total]);
   // someone else picked (or cash or credit changed): what was received starts again
   useEffect(() => {
     setReceivedText("");
-    setSetOffOn(true);
     setTdsOnIt(false);
     setPan("");
   }, [pickedId, kind]);
@@ -805,12 +792,14 @@ export function useSaleEntryState({
     // (a count's sale skips the products card: its items are checked here)
     amount: total > 0 && linesOk,
     money: kind !== null,
-    // nothing came in (the advance set off covers it): no account to place it in
+    // cash: how much is received (nothing, when the advance set off covers it);
     // credit: its due stage, the credit period never more than 365 days
     received:
       kind === "credit"
         ? creditDays === "" || Number(creditDays) <= 365
-        : (exchangeWalkIn && received === 0) || (receivedOk && (received === 0 || intoOk)),
+        : (exchangeWalkIn && received === 0) || receivedOk,
+    // where it came in, the whole of it
+    source: kind === "credit" || received === 0 || intoOk,
     customer:
       customer?.kind === "ledger" ||
       (customer?.kind === "party" &&
@@ -819,8 +808,8 @@ export function useSaleEntryState({
   };
   // a credit sale takes no money now: its stage after the customer is its Due (the bill, the old due, the due and the
   // credit period), always; an exchange's walk-in is a cash sale: no Cash or credit
-  // a count's sale starts on the cart: no products card
-  const STEPS = ALL_STEPS.filter((s) => !(s === "money" && exchangeWalkIn) && !(s === "products" && countLine));
+  // a count's sale starts on the cart: no products card; Source only when money comes in (cash)
+  const STEPS = ALL_STEPS.filter((s) => !(s === "money" && exchangeWalkIn) && !(s === "products" && countLine) && !(s === "source" && (kind !== "cash" || received === 0)));
   const [at, setAt] = useState<SaleStep>(countLine ? "amount" : "products");
   // a count's sale: the counted item put in once it's known, the whole shortage left, all from the counted godown, and
   // the sale dated the count's day
@@ -833,7 +822,7 @@ export function useSaleEntryState({
     // dated the count's day until changed
     setDay(countCap.date);
   }, [countCap]);
-  const current = STEPS.includes(at) ? at : "customer";
+  const current = STEPS.includes(at) ? at : at === "source" ? "received" : "customer";
   const index = STEPS.indexOf(current);
   const firstOpen = STEPS.findIndex((s) => !complete[s]);
   const ready = firstOpen === -1;
@@ -1365,12 +1354,12 @@ export function useSaleEntryState({
               ? tp("missing.creditDays")
               : received === 0
               ? t("missing.received")
-              : !panOk
-                ? t("missing.pan")
-                : // what's still to be placed, or (all placed) how an account got its part
-                  gridTotal < received
-                  ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
-                  : t("missing.into")
+              : t("missing.pan")
+            : s === "source"
+              ? // what's still to be placed, or (all placed) how an account got its part
+                gridTotal < received
+                ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
+                : t("missing.into")
             : s === "details"
               ? t("missing.date")
               : kind === "credit" || customer?.kind !== "party"
@@ -1490,6 +1479,7 @@ export function useSaleEntryState({
               // it wasn't saved
               customerLedgerId: customer?.kind === "ledger" ? customer.ledger.id : null,
               tdsDeducted: tdsIs,
+              settleAmount: tdsIs && wanted > 0 ? wanted : null,
               advanceSetOff: setOff > 0,
               customerPan: panNeeded ? pan : null,
               bankParts,
@@ -1643,22 +1633,14 @@ export function useSaleEntryState({
     received,
     receivedText,
     typeReceived,
-    heldAdvance,
     accountBefore,
-    setOffOn,
-    setSetOffOn,
     setOff,
-    billLeft,
     advance,
     askingAdvance,
     tdsCan,
     tdsOnIt: tdsIs,
     flipTds,
     tdsAmount,
-    settles,
-    towardsOld,
-    towardsBill,
-    leftDue,
     panNeeded,
     pan,
     setPan,

@@ -45,6 +45,7 @@ export function DetailsCard() {
       <label className={fieldRow}>
         <span>{tc("q.remarks")}</span>
         <MicField
+          beside
           onText={(said) =>
             setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
           }
