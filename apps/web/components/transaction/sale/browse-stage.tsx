@@ -13,8 +13,8 @@ import { matches, sizeText, StageBox, StageFoot, StageSection, wordsOf } from ".
 import { useSaleEntry } from "./state";
 
 // the products of a sale that's not on an order (or past the order's items, on one that is). On top the list bar: how many
-// products, the category, the sub-category once a category is picked, the brand once a sub-category is (each only with
-// more than one to choose from), and the search; it stays there while the products scroll under it. Then the products
+// products, the category (always), the sub-category once a category is picked, the brand once a sub-category is (these
+// two only with more than one to choose from), and the search; it stays there while the products scroll under it. Then the products
 // under their categories' headings (one picked: under its sub-categories'). What has no stock stays, greyed out after the
 // rest with "No stock"; so does a category or sub-category with nothing in stock, not to be picked. What's picked is kept
 // when an item is added and when coming back from the cart; the search clears once one is added
@@ -110,16 +110,15 @@ export function BrowseStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
             countLabel={tp("countLabel", { count: shown.length })}
             filters={
               <>
-                {categories.length > 1 && (
-                  <FilterPick
-                    surface="ivory"
-                    label={t("category")}
-                    allLabel={t("allCategories")}
-                    value={category?.id ?? null}
-                    options={categories.map((c) => ({ key: c.id, label: c.name, disabled: c.disabled, hint: c.hint }))}
-                    onPick={(id) => setBrowse({ categoryId: id, subCategoryId: null, brand: null })}
-                  />
-                )}
+                {/* (a lone category reads All categories until it's picked) */}
+                <FilterPick
+                  surface="ivory"
+                  label={t("category")}
+                  allLabel={t("allCategories")}
+                  value={categories.find((c) => c.id === browse.categoryId)?.id ?? null}
+                  options={categories.map((c) => ({ key: c.id, label: c.name, disabled: c.disabled, hint: c.hint }))}
+                  onPick={(id) => setBrowse({ categoryId: id, subCategoryId: null, brand: null })}
+                />
                 {subs.length > 1 && (
                   <FilterPick
                     surface="ivory"

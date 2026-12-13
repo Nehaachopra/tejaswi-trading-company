@@ -10,7 +10,7 @@ const BOLT =
 
 // how many of the packs are given so far (shared out among godowns, or a sale order's any-brand item among its brands):
 // Dispatched (going out) or Placed (coming in) and Remaining over a thick bar with their numbers inside it, the filled
-// part ending in a lightning edge with an ivory line along it. All given: the whole bar green. More than `total`: what
+// part ending in a lightning edge with an ivory line along it. All given: the filled part green, its edge at the right border. More than `total`: what
 // the total is (`totalLabel`), and Extra in red
 export function PackBar({
   total,
@@ -37,6 +37,9 @@ export function PackBar({
   const text = (n: number) => n.toLocaleString("en-IN");
   const room = (n: number) => Math.max(56, 30 + text(n).length * 11);
   const end = `clamp(${room(left.n)}px, ${share}%, calc(100% - ${room(right.n)}px))`;
+  // the filled part: none given, only the edge at the left border; all given, up to the edge at the right border
+  const none = added === 0;
+  const fill = none ? "14px" : done ? "calc(100% - 8px)" : `calc(${end} + 6px)`;
 
   return (
     <div className={cn("tabular flex min-w-0 flex-col gap-2 pt-1", className)}>
@@ -53,24 +56,25 @@ export function PackBar({
         aria-valuetext={`${left.label} ${text(left.n)}, ${right.label} ${text(right.n)}`}
         className={cn(
           "relative h-9 overflow-hidden rounded-control font-heading text-lg font-bold",
-          over ? "bg-danger" : done ? "bg-success" : "bg-chestnut/10",
+          over ? "bg-danger" : "bg-chestnut/10",
         )}
       >
-        {/* the ivory line along the edge, then the filled part over it */}
-        {added > 0 && !done && (
-          <>
-            <div
-              className="absolute inset-y-0 left-0 bg-ivory transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `calc(${end} + 14px)`, clipPath: BOLT }}
-            />
-            <div
-              className="absolute inset-y-0 left-0 bg-chestnut transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `calc(${end} + 6px)`, clipPath: BOLT }}
-            />
-          </>
-        )}
-        <span className={cn("absolute inset-y-0 left-3 leading-9", added > 0 && "text-ivory")}>{text(left.n)}</span>
-        <span className={cn("absolute inset-y-0 right-3 leading-9", (over || done) && "text-ivory")}>{text(right.n)}</span>
+        {/* the ivory line along the edge, then the filled part over it: always there, so it reads as a
+            bar that fills and not a plain row */}
+        <div
+          className="absolute inset-y-0 left-0 bg-ivory transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `calc(${fill} + 8px)`, clipPath: BOLT }}
+        />
+        <div
+          className={cn(
+            "absolute inset-y-0 left-0 transition-[width,background-color] duration-300 motion-reduce:transition-none",
+            done ? "bg-success" : "bg-chestnut",
+          )}
+          style={{ width: fill, clipPath: BOLT }}
+        />
+        {/* (a 0 sits just clear of the edge at its border) */}
+        <span className={cn("absolute inset-y-0 leading-9", none ? "left-7" : "left-3 text-ivory")}>{text(left.n)}</span>
+        <span className={cn("absolute inset-y-0 leading-9", done ? "right-7" : "right-3", (over || done) && "text-ivory")}>{text(right.n)}</span>
       </div>
     </div>
   );

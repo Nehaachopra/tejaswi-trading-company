@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
@@ -17,10 +16,10 @@ import { useSaleEntry } from "./state";
 const ANY = "|any|";
 
 // a dispatch on a sale order: a card for each item the order still waits for and the cart doesn't have, in the
-// order's own sequence. On top the list bar: how many items, the category, the sub-category once a category is picked,
-// the brand once a sub-category is (each only with more than one to choose from), and the search. An item with its
+// order's own sequence. On top the list bar: how many items, the category (always), the sub-category once a category is
+// picked, the brand once a sub-category is (these two only with more than one to choose from), and the search. An item with its
 // brand: the same card as any sale's. One of any brand: no name, price or photo; its Add opens the popup that shares it
-// out among the brands. What has no stock left comes last, greyed out with "Out of stock". At the end, Add other products
+// out among the brands. What has no stock left comes last, greyed out with "Out of stock"
 export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
   const {
     t,
@@ -39,9 +38,6 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
     openChoices,
     orderBrowse,
     setOrderBrowse,
-    setOthersOpen,
-    isAdmin,
-    openOrderEdit,
   } = useSaleEntry();
   const [search, setSearch] = useState("");
 
@@ -146,16 +142,6 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Edit order (the admin's): the order's own edit form, then back here with the cart as it was */}
-      {isAdmin && (
-        <button
-          type="button"
-          onClick={openOrderEdit}
-          className="-mb-1 flex min-h-9 w-fit items-center gap-1.5 self-end text-sm font-semibold underline-offset-4 hover:underline"
-        >
-          <Pencil className="size-4 shrink-0" aria-hidden /> {t("editOrder")}
-        </button>
-      )}
       <StageBox>
         {waiting.length === 0 ? (
           <p className="py-6 text-center text-sm opacity-70">{t("allOrderedInCart")}</p>
@@ -164,19 +150,17 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
             <ListBar
               surface="ivory"
               count={shown.length}
-              countLabel={t("orderItems")}
+              countLabel={t("items")}
               filters={
                 <>
-                  {categories.length > 1 && (
-                    <FilterPick
-                      surface="ivory"
-                      label={t("category")}
-                      allLabel={t("allCategories")}
-                      value={category}
-                      options={categories.map((c) => ({ key: c, label: titleCase(c) }))}
-                      onPick={(c) => setOrderBrowse({ category: c, sub: null, brand: null })}
-                    />
-                  )}
+                  <FilterPick
+                    surface="ivory"
+                    label={t("category")}
+                    allLabel={t("allCategories")}
+                    value={category}
+                    options={categories.map((c) => ({ key: c, label: titleCase(c) }))}
+                    onPick={(c) => setOrderBrowse({ category: c, sub: null, brand: null })}
+                  />
                   {subs.length > 1 && (
                     <FilterPick
                       surface="ivory"
@@ -208,14 +192,6 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
             )}
           </>
         )}
-        {/* anything the order doesn't have */}
-        <button
-          type="button"
-          onClick={() => setOthersOpen(true)}
-          className="flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-control border border-chestnut/35 px-4 text-sm font-semibold hover:bg-chestnut/[0.06] sm:w-auto sm:self-center"
-        >
-          <Plus className="size-4.5 shrink-0" aria-hidden /> {t("addOthers")}
-        </button>
       </StageBox>
       <StageFoot />
     </div>

@@ -255,13 +255,16 @@ export function SummaryCard({
 // filled in
 export function SummaryLines<S extends string>({
   type,
+  typeAction = null,
   items,
   current,
   reachable,
   onPick,
 }: {
-  // what kind of transaction it is ("Sale", "Purchase order"): the first line, Type over it (none: no Type line)
-  type?: string;
+  // what kind of transaction it is ("Sale", "Purchase order"; a dispatch's links its order): the first line, Type over it (none: no Type line)
+  type?: React.ReactNode;
+  // a button at the right of the Type line (a dispatch's Edit order)
+  typeAction?: React.ReactNode;
   items: SummaryItem<S>[];
   current: S;
   reachable: (s: S) => boolean;
@@ -275,11 +278,14 @@ export function SummaryLines<S extends string>({
     <dl className="flex flex-col border-t border-chestnut/15">
       {/* the transaction's type, first: Type, and under it what it is, as the other lines */}
       {type && (
-        <div className="flex flex-col items-start gap-0.5 border-b border-chestnut/15 py-2">
-          <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.08em] opacity-60">
-            {t("summaryType")}
-          </dt>
-          <dd className="w-full truncate font-semibold">{type}</dd>
+        <div className="flex items-center gap-3 border-b border-chestnut/15 py-2">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+            <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.08em] opacity-60">
+              {t("summaryType")}
+            </dt>
+            <dd className={cn("w-full font-semibold", typeAction ? "break-words" : "truncate")}>{type}</dd>
+          </div>
+          {typeAction}
         </div>
       )}
       {lines.map((l) => (

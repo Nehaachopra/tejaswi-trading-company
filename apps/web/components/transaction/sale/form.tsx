@@ -1,8 +1,10 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import Link from "~/components/ui/app-link";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 
 import { rupees, titleCase } from "~/lib/format";
@@ -113,8 +115,12 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     figures,
     exchange,
     order,
-    editingOrder,
     askClosed,
+    othersOpen,
+    showItems,
+    isAdmin,
+    openOrderEdit,
+    editingOrder,
     closeOrderEdit,
   } = useSaleEntry();
   // an exchange's page is named for the sale it's against
@@ -184,7 +190,34 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
   ];
   const linesView = (
     <SummaryLines<SaleStep>
-      type={title}
+      // (a dispatch: the order it's from, which opens its page)
+      type={
+        order
+          ? t.rich("typeFromOrder", {
+              number: order.orderId,
+              link: (chunks) => (
+                <Link href={`/order/sale/${order.id}`} className="underline underline-offset-2">
+                  {chunks}
+                </Link>
+              ),
+            })
+          : title
+      }
+      // Edit order (the admin's): the order's own edit form, then back here with the cart as it was
+      typeAction={
+        order && isAdmin ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSummaryOpen(false);
+              openOrderEdit();
+            }}
+            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-control border border-chestnut/35 px-3 text-xs font-semibold hover:bg-chestnut/[0.06]"
+          >
+            <Pencil className="size-3.5 shrink-0" aria-hidden /> {t("editOrder")}
+          </button>
+        ) : null
+      }
       items={summary}
       current={current}
       reachable={reachable}
@@ -195,11 +228,15 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     />
   );
 
+  // a dispatch's Add other products: the products stage's second card, with Back to the order's items
+  const onOthers = current === "products" && !!order && othersOpen;
+
   return (
     <EntryPage
       title={title}
       summaryLabel={t("summary")}
-      showBar={lines.length > 0}
+      // (a dispatch's from the start: its order and Edit order are in it)
+      showBar={lines.length > 0 || !!order}
       bar={
         <SummaryBar label={t("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
           {linesView}
@@ -229,14 +266,14 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         onCancel={() => askingAdvance?.(false)}
       />
       <StepCard
-        key={current}
+        key={onOthers ? "others" : current}
         id={current}
-        // a credit sale's card after the customer is its Due
-        name={t(current === "received" && kind === "credit" ? "steps.due" : `steps.${current}`)}
-        // Products names its own parts further down; so does Received while it asks a PAN (PAN, then Received)
-        hideName={current === "products" || (current === "received" && tdsCan && received > 0 && panNeeded)}
+        // a dispatch's products: Order items, then Other products; a credit sale's card after the customer is its Due
+        name={t(onOthers ? "otherProducts" : current === "products" && order ? "orderItems" : current === "received" && kind === "credit" ? "steps.due" : `steps.${current}`)}
+        // (Received names its own parts while it asks a PAN: PAN, then Received)
+        hideName={current === "received" && tdsCan && received > 0 && panNeeded}
         // (an exchange's first card goes back to its return)
-        onBack={index > 0 ? () => show(steps[index - 1]!) : (onExchangeBack ?? null)}
+        onBack={onOthers ? () => showItems(false) : index > 0 ? () => show(steps[index - 1]!) : (onExchangeBack ?? null)}
         // someone new being typed in: Change goes back to the search (as a receipt's); not for an order's buyer, who
         // stays the order's
         // (the customer stage has its own Change, beside Edit)

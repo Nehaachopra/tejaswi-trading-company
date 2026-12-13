@@ -100,9 +100,9 @@ export function ProductsStage({
         .filter((g) => g.packs.length > 0)
     : [];
 
-  // the filters: category, then its sub-categories; an open list sits under its filter and pushes the products down
+  // the filters: category, then its sub-categories; an open list is over the products
   const filters = (
-    <div className="flex items-start gap-2 overflow-x-auto [scrollbar-width:none]">
+    <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
       <FilterMenu
         surface="ivory"
         label={t("category")}

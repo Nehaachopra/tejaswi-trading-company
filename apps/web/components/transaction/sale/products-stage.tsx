@@ -1,7 +1,5 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
-
 import { rupees } from "~/lib/format";
 import { parseAmount } from "~/lib/price";
 
@@ -12,9 +10,9 @@ import { ProductDetailsCard } from "./product-details-card";
 import { useSaleEntry } from "./state";
 
 // a sale's products stage: the category first, then its products (BrowseStage). A dispatch on a sale order: the order's
-// items (OrderStage), and from Add other products the same browsing in their place, with ‹ back to the items
+// items (OrderStage), and from Add other products the same browsing as its own stage (its Back is the card's, see form)
 export function ProductsStage() {
-  const { t, order, orderPrice, othersOpen, setOthersOpen } = useSaleEntry();
+  const { order, orderPrice, othersOpen } = useSaleEntry();
   // a card's price with GST: the order's for what it waits for, else the saved one (– with none)
   const badge = (p: Pack) => {
     const price = parseAmount(orderPrice(p)) ?? p.priceAfterGst;
@@ -26,23 +24,7 @@ export function ProductsStage() {
   };
   return (
     <>
-      {order && !othersOpen ? (
-        <OrderStage badge={badge} />
-      ) : (
-        <>
-          {order && (
-            <button
-              type="button"
-              onClick={() => setOthersOpen(false)}
-              className="flex min-h-9 w-fit items-center gap-1.5 text-sm font-semibold"
-            >
-              <ChevronLeft className="size-5 shrink-0" aria-hidden />
-              {t("orderItems")}
-            </button>
-          )}
-          <BrowseStage badge={badge} />
-        </>
-      )}
+      {order && !othersOpen ? <OrderStage badge={badge} /> : <BrowseStage badge={badge} />}
       <ProductDetailsCard />
     </>
   );

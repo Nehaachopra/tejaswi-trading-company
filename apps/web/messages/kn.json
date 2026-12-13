@@ -2512,6 +2512,8 @@
       "brand": "ಬ್ರ್ಯಾಂಡ್",
       "orderItems": "ಆರ್ಡರ್ ಸಾಮಾನು",
       "addOthers": "ಇತರ ಉತ್ಪನ್ನಗಳನ್ನು ಸೇರಿಸಿ",
+      "otherProducts": "ಇತರ ಉತ್ಪನ್ನಗಳು",
+      "typeFromOrder": "<link>{number}</link> ಇಂದ ಮಾರಾಟ",
       "notAvailable": "ಲಭ್ಯವಿಲ್ಲ",
       "searchItems": "ಸಾಮಾನು ಹುಡುಕಿ",
       "outOfStock": "ಸ್ಟಾಕ್ ಖಾಲಿ",

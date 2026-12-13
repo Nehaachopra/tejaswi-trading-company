@@ -12,7 +12,7 @@ import { cn } from "~/lib/utils";
 // many are listed (a big number with its word, or a few figures side by side), then every filter and the search. Each
 // row stays one line and slides sideways when it runs out of room.
 // `surface` ivory: the same bar inside a card's scrolled box (a sale's products), chestnut on ivory, at the box's top
-// (on a phone, where the page itself scrolls, under the header); an open filter pushes the list down, as every list on a card does
+// (on a phone, where the page itself scrolls, under the header); an open filter's list is over the cards, as on a page
 export function ListBar({
   count,
   countLabel,
@@ -53,12 +53,12 @@ export function ListBar({
     };
   }, [ivory]);
   return (
-    <div ref={bar} className={ivory ? "sticky top-16 z-10 -mx-1 bg-ivory px-1 py-2 lg:-top-0.5" : FILTER_BAR}>
+    <div ref={bar} className={ivory ? "sticky top-16 z-20 -mx-1 bg-ivory px-1 py-2 lg:-top-0.5" : FILTER_BAR}>
       <div className="mx-auto flex w-full flex-col gap-4">
         {/* second row: a filter icon, every filter, then the search (16rem wide); always one row, sliding sideways when it runs out of room */}
         {(filters || search) && (
-          <div className={cn("flex flex-nowrap gap-2 overflow-x-auto scrollbar-none", ivory ? "items-start" : "items-center")}>
-            <SlidersHorizontal className={cn(icon, ivory && "my-3")} aria-hidden />
+          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
+            <SlidersHorizontal className={icon} aria-hidden />
             {filters}
             {search && (
               <FilterSearch

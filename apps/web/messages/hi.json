@@ -2512,6 +2512,8 @@
       "brand": "ब्रांड",
       "orderItems": "ऑर्डर का सामान",
       "addOthers": "दूसरे उत्पाद जोड़ें",
+      "otherProducts": "दूसरे उत्पाद",
+      "typeFromOrder": "<link>{number}</link> से बिक्री",
       "notAvailable": "उपलब्ध नहीं",
       "searchItems": "सामान खोजें",
       "outOfStock": "स्टॉक खत्म",

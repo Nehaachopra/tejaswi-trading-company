@@ -33,7 +33,7 @@ export function NextFoot() {
           <ChevronRight className="size-4 shrink-0" aria-hidden />
         </span>
       </button>
-      {tried && !complete.products && <FieldMessage>{missingOf("products")}</FieldMessage>}
+      {tried && !complete.products && <FieldMessage className="mt-2">{missingOf("products")}</FieldMessage>}
     </div>
   );
 }

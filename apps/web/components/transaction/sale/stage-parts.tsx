@@ -1,9 +1,11 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { packLabel } from "~/lib/format";
+import { cn } from "~/lib/utils";
 
 import type { Pack } from "../../product/products/product-tile";
 import { ToCartButton } from "../shared/products-stage";
@@ -24,8 +26,15 @@ export function sizeText(pack: Pick<Pack, "packSize" | "packSizeCode" | "packCou
 // at its top. On a phone the page itself scrolls, so the cards get the whole screen: the list bar stays under the
 // header, the Cart button above the bottom bar
 export function StageBox({ children }: { children: ReactNode }) {
+  const { order, othersOpen } = useSaleEntry();
   return (
-    <div className="-mx-1 flex flex-col gap-4 px-1 py-0.5 lg:max-h-[calc(100dvh-16rem)] lg:min-h-72 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">
+    <div
+      className={cn(
+        "-mx-1 flex flex-col gap-4 px-1 py-0.5 lg:min-h-72 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
+        // (a dispatch's other products have Back above them)
+        order && othersOpen ? "lg:max-h-[calc(100dvh-21rem)]" : "lg:max-h-[calc(100dvh-18rem)]",
+      )}
+    >
       {children}
     </div>
   );
@@ -46,14 +55,41 @@ export function StageSection({ name, children }: { name: string; children: React
   );
 }
 
-// on to the cart, and what's still missing once it was tapped: always in view on a phone, above the bottom bar (and its
-// raised +)
-export function StageFoot() {
-  const { cartRows, itemsTotal, next, checking, tried, complete, missingOf } = useSaleEntry();
+// on from a dispatch's order items to Other products
+function AddOthersButton({ className }: { className: string }) {
+  const { t, showItems } = useSaleEntry();
   return (
-    <div className="max-lg:sticky max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:-mx-1 max-lg:bg-ivory max-lg:px-1 max-lg:pb-6">
-      <ToCartButton count={cartRows.length} itemsTotal={itemsTotal} onNext={() => void next()} busy={checking} />
-      {tried && !complete.products && <FieldMessage>{missingOf("products")}</FieldMessage>}
-    </div>
+    <button
+      type="button"
+      onClick={() => showItems(true)}
+      className={cn(
+        "min-h-11 items-center justify-center gap-2 rounded-control border border-chestnut/35 px-5 text-sm font-semibold hover:bg-chestnut/[0.06]",
+        className,
+      )}
+    >
+      <Plus className="size-4.5 shrink-0" aria-hidden /> {t("addOthers")}
+    </button>
+  );
+}
+
+// on to the cart, and what's still missing once it was tapped: always in view on a phone, above the bottom bar (and its
+// raised +). On a dispatch's order items, Add other products is on its left; on a phone it's at the end of the items
+// instead, and scrolls with them
+export function StageFoot() {
+  const { order, othersOpen, cartRows, itemsTotal, next, checking, tried, complete, missingOf } = useSaleEntry();
+  const onItems = !!order && !othersOpen;
+  return (
+    <>
+      {onItems && <AddOthersButton className="flex w-full sm:hidden" />}
+      <div className="max-lg:sticky max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:-mx-1 max-lg:bg-ivory max-lg:px-1 max-lg:pb-6">
+        <div className="flex gap-2">
+          {onItems && <AddOthersButton className="mt-2 hidden shrink-0 sm:flex" />}
+          <div className="min-w-0 flex-1">
+            <ToCartButton count={cartRows.length} itemsTotal={itemsTotal} onNext={() => void next()} busy={checking} />
+          </div>
+        </div>
+        {tried && !complete.products && <FieldMessage className="mt-2">{missingOf("products")}</FieldMessage>}
+      </div>
+    </>
   );
 }

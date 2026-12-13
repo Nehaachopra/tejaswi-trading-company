@@ -6,11 +6,11 @@ import { Menu, MenuItem } from "~/components/ui/menu";
 import { FILTER_TRIGGER } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
-// how a filter looks on each surface: on the chestnut page a set filter turns ivory and its list floats over the page;
-// on an ivory card a set filter turns chestnut and its list sits under it, pushing what's below down
+// how a set filter looks on each surface: ivory on the chestnut page, chestnut on an ivory card. On both, its list opens
+// over what's below, never pushing it down; what's below fades back while it's open
 const LOOK = {
-  chestnut: { set: "border-ivory bg-ivory text-chestnut", extra: "", floating: true, inFlow: false },
-  ivory: { set: "border-chestnut bg-chestnut text-ivory", extra: "min-h-10 rounded-control", floating: false, inFlow: true },
+  chestnut: { set: "border-ivory bg-ivory text-chestnut", extra: "" },
+  ivory: { set: "border-chestnut bg-chestnut text-ivory", extra: "min-h-10 rounded-control" },
 } as const;
 
 // one filter dropdown: the "all" choice first, then each option; a pick closes it. Any list page or card borrows this
@@ -43,8 +43,7 @@ export function FilterMenu<K extends string>({
       surface={surface}
       align="left"
       boxed
-      floating={look.floating}
-      inFlow={look.inFlow}
+      floating
       disabled={disabled}
       triggerClassName={cn(FILTER_TRIGGER, look.extra, "shrink-0", value !== null && look.set, className)}
       trigger={

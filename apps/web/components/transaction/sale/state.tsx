@@ -303,7 +303,7 @@ export function useSaleEntryState({
     subCategoryId: null,
     brand: null,
   });
-  // a dispatch on an order: its items' filters, and whether the other products show in their place
+  // a dispatch on an order: its items' filters, and whether it's on Add other products
   const [orderBrowse, setOrderBrowse] = useState<{ category: string | null; sub: string | null; brand: string | null }>({
     category: null,
     sub: null,
@@ -833,11 +833,13 @@ export function useSaleEntryState({
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<SaleStep>(countLine ? "amount" : "products", (card) => {
+  const remember = useCardHistory<SaleStep | "others">(countLine ? "amount" : "products", (card) => {
     moveCard(() => {
       setTried(false);
       setEditingOrder(false);
-      setAt(card);
+      // (Add other products is the products stage's second card)
+      if (card === "others" || card === "products") setOthersOpen(card === "others");
+      setAt(card === "others" ? "products" : card);
     }, true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
@@ -849,7 +851,18 @@ export function useSaleEntryState({
       },
       STEPS.indexOf(step) < index,
     );
-    remember(step);
+    // (the products: back on the order's items or the other products, whichever it left)
+    remember(step === "products" && othersOpen ? "others" : step);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  // a dispatch's products: on to Add other products (`others`), or back to the order's items, moving as any stage does
+  function showItems(others: boolean) {
+    moveCard(() => {
+      setTried(false);
+      setOthersOpen(others);
+      setAt("products");
+    }, !others);
+    remember(others ? "others" : "products");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   // something missing: show it in red and put the cursor on its first field
@@ -1008,8 +1021,7 @@ export function useSaleEntryState({
     setTellMoves(false);
     if (to === "on") setAfter((a) => ({ ...a, n: a.n + 1 }));
     if (to === "items") {
-      setOthersOpen(false);
-      if (current !== "products") show("products");
+      if (othersOpen || current !== "products") showItems(false);
     }
   }
   // the form turns to the stock, prices and order as they are now. The cart keeps its prices, and its items made
@@ -1168,13 +1180,13 @@ export function useSaleEntryState({
     setAskClosed(true);
     return true;
   }
-  // Edit order, from a dispatch's items: the order's edit form in this one's place (the phone's Back comes back too).
+  // Edit order, from a dispatch's summary at any stage: the order's edit form in this one's place (the phone's Back comes back too).
   // Saved: the items turn to the order as it is now; what's in the cart past it is asked about at Cart
   const [editingOrder, setEditingOrder] = useState(false);
   const [edited, setEdited] = useState(0);
   function openOrderEdit() {
     if (closedNow()) return;
-    remember("products");
+    remember(current === "products" && othersOpen ? "others" : current);
     setEditingOrder(true);
     window.scrollTo({ top: 0 });
   }
@@ -1187,7 +1199,7 @@ export function useSaleEntryState({
   useEffect(() => {
     if (edited === 0 || closedNow()) return;
     readNow();
-    // (the order's items are in front of them as they now are: nothing to tell)
+    // (they changed the order themselves: nothing to tell)
     setMoves([]);
     // (once, when the order as edited has come)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1249,6 +1261,8 @@ export function useSaleEntryState({
   const onItems = current === "products" || current === "amount";
   // a stage picked on the summary: on from the items as Next
   function goTo(step: SaleStep) {
+    // (Products on a dispatch: its order's items)
+    if (step === "products" && othersOpen) return showItems(false);
     if (onItems && STEPS.indexOf(step) > index) void leaveItems(step);
     else show(step);
   }
@@ -1536,7 +1550,10 @@ export function useSaleEntryState({
     orderBrowse,
     setOrderBrowse,
     othersOpen,
-    setOthersOpen,
+    showItems,
+    openOrderEdit,
+    closeOrderEdit,
+    editingOrder,
     anyLineOf,
     anyPart,
     ownPart,
@@ -1545,9 +1562,6 @@ export function useSaleEntryState({
     productOf,
     itemLeft,
     onOrder: (productId: string) => onOrder(productId),
-    openOrderEdit,
-    closeOrderEdit,
-    editingOrder,
     askClosed: askClosed ? orderClosed : null,
     moves: tellMoves ? moves : [],
     // (going on to the cart or past it, with something more to send: the items can be seen first)

@@ -227,8 +227,9 @@ input[type="search"]::-webkit-search-cancel-button {
     opacity: 1;
   }
 }
+/* (backwards only: kept on after it ends, a filter's list in the card could open in the wrong spot) */
 .chat-rise {
-  animation: chat-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: chat-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .chat-pop {
   animation: chat-pop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;

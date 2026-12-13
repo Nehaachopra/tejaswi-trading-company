@@ -2513,6 +2513,8 @@
       "brand": "Brand",
       "orderItems": "Order items",
       "addOthers": "Add other products",
+      "otherProducts": "Other products",
+      "typeFromOrder": "Sale from <link>{number}</link>",
       "notAvailable": "Not available",
       "searchItems": "Search items",
       "outOfStock": "Out of stock",
