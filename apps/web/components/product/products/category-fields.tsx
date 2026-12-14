@@ -49,7 +49,12 @@ export function CategoryFields({
   pickEnd?: boolean;
 }) {
   const t = useTranslations("products.items");
+  const tc = useTranslations("products.categories");
   const categories = useCategories(true);
+  // the categories (with their sub-categories) aren't in yet
+  const waiting = categories.categories
+    ? null
+    : { failed: categories.loadFailed, text: tc(categories.loadFailed ? "loadError" : "loading") };
   const [adding, setAdding] = useState<"category" | "sub" | null>(null);
 
   // the active categories, and the new one typed (not saved yet) as a choice too
@@ -95,6 +100,7 @@ export function CategoryFields({
           invalid={categoryInvalid}
           pickEnd={pickEnd}
           // the + row's words: just what it adds
+          waiting={waiting}
           addLabel={t("category")}
           onAdd={() => setAdding("category")}
         />
@@ -114,6 +120,7 @@ export function CategoryFields({
             onPick={(id) => onChange({ subCategoryId: id })}
             invalid={subInvalid}
             pickEnd={pickEnd}
+            waiting={waiting}
             addLabel={t("subCategory")}
             onAdd={() => setAdding("sub")}
           />

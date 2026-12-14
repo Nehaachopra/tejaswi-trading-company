@@ -1,8 +1,7 @@
 import { useState } from "react";
 
-import { categoryInput, isNewName, newName, newNameId } from "~/providers/categories";
+import { categoryInput, newNameId } from "~/providers/categories";
 
-import { categoryUnits } from "../../product/products/pack-draft";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
 
 // products added while a transaction is filled in: held on the form only, and made in the transaction's own save, so
@@ -11,17 +10,14 @@ import type { Pack, ProductGroup } from "../../product/products/product-tile";
 // a new product as its popup gives it: one pack size, with its GST %. A category or sub-category not saved yet has
 // `new:<name>` for its id
 export type NewProduct = Pick<ProductGroup, "categoryId" | "categoryName" | "subCategoryId" | "subCategoryName" | "brand"> &
-  Pick<Pack, "packSize" | "packSizeCode" | "packCount"> & { gstPercent: number };
+  Pick<Pack, "packSize" | "packSizeCode" | "packCount"> & {
+    gstPercent: number;
+    // optional: its name, and its HSN (4 or 8 digits)
+    name?: string;
+    hsn?: string;
+  };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-// the units a category's products are sold in, the category by its id, or while it's only a name by that (an inactive
-// one's too)
-export const unitsOf = (products: ProductGroup[], categoryId: string | null) =>
-  categoryUnits(
-    products.map((g) => (categoryId && isNewName(categoryId) && same(g.categoryName, newName(categoryId)) ? { ...g, categoryId } : g)),
-    categoryId,
-  );
 
 // the same sub-category: by its id, or while it's only a name by that
 type Place = Pick<ProductGroup, "categoryName" | "subCategoryId" | "subCategoryName">;
@@ -31,10 +27,10 @@ const sameSub = (a: Place, b: Place) =>
 // a sub-category's products
 export const inSub = (products: ProductGroup[], place: Place) => products.filter((g) => sameSub(g, place));
 
-// the one already there with the same sub-category, brand and pack size, if any
+// the one already there with the same sub-category, brand, name and pack size, if any
 export function sameProduct(products: ProductGroup[], p: Omit<NewProduct, "gstPercent">) {
   for (const group of products) {
-    if (!sameSub(group, p) || group.name || !same(group.brand, p.brand)) continue;
+    if (!sameSub(group, p) || !same(group.brand, p.brand) || !same(group.name ?? "", p.name ?? "")) continue;
     const pack = group.packs.find((k) => k.packSize === p.packSize && k.packSizeCode === p.packSizeCode && k.packCount === p.packCount);
     if (pack) return { group, pack };
   }
@@ -51,8 +47,8 @@ function cardOf(p: NewProduct, productId: string): ProductGroup {
     subCategoryId: p.subCategoryId,
     subCategoryName: p.subCategoryName.toLowerCase(),
     brand: p.brand.trim().toLowerCase(),
-    name: null,
-    hsn4Digit: null,
+    name: p.name?.trim().toLowerCase() || null,
+    hsn4Digit: p.hsn ? p.hsn.slice(0, 4) : null,
     imageUrl: null,
     packs: [
       {
@@ -60,7 +56,7 @@ function cardOf(p: NewProduct, productId: string): ProductGroup {
         packSizeCode: p.packSizeCode,
         packSize: p.packSize,
         packCount: p.packCount,
-        hsn8Digit: null,
+        hsn8Digit: p.hsn?.length === 8 ? p.hsn : null,
         quantity: 0,
         reservedQuantity: 0,
         unreservedQuantity: 0,
@@ -111,8 +107,16 @@ export function useNewProducts() {
       const fresh = bought.filter((a) => a.isNew);
       return {
         newProducts: fresh.map(({ group: g }) => {
-          const { packSizeCode, packSize, packCount, gstPercent } = g.packs[0]!;
-          return { fromPurchase: true, ...categoryInput(g.categoryId, g.subCategoryId), brand: g.brand, packs: [{ packSizeCode, packSize, packCount, gstPercent: gstPercent! }] };
+          const { packSizeCode, packSize, packCount, gstPercent, hsn8Digit } = g.packs[0]!;
+          return {
+            fromPurchase: true,
+            ...categoryInput(g.categoryId, g.subCategoryId),
+            brand: g.brand,
+            name: g.name ?? undefined,
+            hsn4Digit: g.hsn4Digit ?? undefined,
+            hsn8Digit: hsn8Digit ?? undefined,
+            packs: [{ packSizeCode, packSize, packCount, gstPercent: gstPercent! }],
+          };
         }),
         makeActive: bought.filter((a) => !a.isNew).map(idOf),
         // a cart line's product: one saved, or which of the new ones

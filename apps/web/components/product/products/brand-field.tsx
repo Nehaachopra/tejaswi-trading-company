@@ -20,12 +20,16 @@ import { type ProductGroup, ProductImage } from "./product-tile";
 // a brand's length, as the products table takes it
 const BRAND_MAX = 50;
 
+// whether the products are in (useProducts, as it is)
+export type ProductsStatus = { products: unknown; loadFailed: boolean };
+
 // Brand as an accordion, as Sub-category: the brands the sub-category's products already have, every one open as a row
 // until one is picked, then collapsed to it with ▾; the last row, + Brand, opens a popup card with the name. A brand is
 // just the product's own word, so a new one is picked straight away (nothing to save first); one the sub-category
 // already has is shown, with Use it (picked) and Enter new, as a category's name is
 export function BrandField({
   products,
+  status,
   value,
   onChange,
   invalid,
@@ -33,6 +37,8 @@ export function BrandField({
 }: {
   // the sub-category's products, whose brands are the choices (A–Z)
   products: Pick<ProductGroup, "brand" | "imageUrl" | "subCategoryName">[];
+  // the products' own reading: till they're in, the brands can't all be shown
+  status: ProductsStatus;
   // the brand picked or added, as typed
   value: string;
   onChange: (brand: string) => void;
@@ -63,6 +69,7 @@ export function BrandField({
           onPick={(id) => onChange(id)}
           invalid={invalid}
           pickEnd
+          waiting={status.products ? null : { failed: status.loadFailed, text: t(status.loadFailed ? "loadError" : "loading") }}
           // the + row's words: just what it adds
           addLabel={t("brand")}
           onAdd={() => setAdding(true)}

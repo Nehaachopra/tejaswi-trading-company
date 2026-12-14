@@ -357,7 +357,6 @@
         "add": "Add",
         "packUnit": "Pack unit",
         "replacePhoto": "Replace photo",
-        "similar": "Similar products are already listed. Check this isn't one of them:",
         "packCount": "How many in a pack"
       },
       "ratePer": "Rate / {unit}",

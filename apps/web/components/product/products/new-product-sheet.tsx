@@ -4,13 +4,11 @@ import { ChevronLeft, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { fieldClass, SubmitButton } from "~/components/ui/card-form";
+import { SubmitButton } from "~/components/ui/card-form";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { FieldMessage } from "~/components/ui/field-message";
 import { Hint } from "~/components/ui/hint";
-import { NumberInput } from "~/components/ui/number-input";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
-import { RequiredMark } from "~/components/ui/required-mark";
 import { Sheet } from "~/components/ui/sheet";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { toast } from "~/components/ui/toast";
@@ -21,28 +19,21 @@ import { useProductActions, useProductOpening, useProducts } from "~/providers/p
 import { categoryInput, useCategoryCache } from "~/providers/categories";
 import { useGodowns } from "~/providers/stock";
 
-import { PickMenu } from "../../stock/pick-menu";
 import { PartyActiveField } from "../../entities/party-active-field";
-import { fieldRow, pickRow } from "../../transaction/shared/form-basics";
 import { categoryError } from "../categories/category-errors";
-import { BrandField } from "./brand-field";
-import { CategoryFields } from "./category-fields";
 import { costFigures, type CostDraft, CostDetails, emptyCost, settleCost } from "./cost-details";
-import { GstPicker } from "./gst-picker";
 import {
-  CODES,
   emptyPack,
   packInput,
   packKey,
   packProblems,
   type PackDraft,
   settle,
-  categoryUnits,
   wholeAbove0,
 } from "./pack-draft";
-import { PackCountInput } from "./pack-count-input";
 import { PhotoPicker } from "./photo-picker";
-import { brandChars, draftFrom } from "./product-details";
+import { draftFrom } from "./product-details";
+import { fieldProblems, ProductFields } from "./product-fields";
 import { type ProductGroup, productTitle } from "./product-tile";
 import { PriceDetails } from "./price-details";
 import { newStockRow, rowWrong, StockDetails, stockInput, type StockRow } from "./stock-details";
@@ -54,13 +45,6 @@ const ALL_STEPS: Step[] = ["product", "cost", "price", "stock", "other"];
 
 // a part's heading, as in Edit details; the line and room above the second part
 const heading = "-mb-1 text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
-// every value sits at the right end of its box, as in the rows
-const input = (bad: boolean) =>
-  cn(
-    "min-h-11 w-full min-w-0 px-3 text-right text-base placeholder:text-chestnut/50",
-    fieldClass(bad),
-  );
-
 // a product's popup card, Add and Edit alike, in parts sliding across (as the godown popup's): Product details (the
 // photo, category, sub-category, brand, name, pack size, HSN and GST %), Purchase cost details (optional: Cost and
 // Cost + GST a unit, and a pack's), Selling price details (price a pack), Stock details (optional: packs per godown),
@@ -195,13 +179,7 @@ export function NewProductSheet({
   }, [open, saved]);
 
   // what's missing or wrong: the product's details, and the pack size's
-  const bad = {
-    category: !categoryId,
-    subCategory: !subCategoryId,
-    brand: brand.trim() === "" || brand.trim().length > 50,
-    name: name.trim().length > 50,
-    hsn: hsn !== "" && !/^(\d{4}|\d{8})$/.test(hsn),
-  };
+  const bad = fieldProblems({ categoryId, subCategoryId, brand, name, hsn });
   const detailsOk = !Object.values(bad).some(Boolean);
   // from a purchase order an empty selling price is fine
   const problems = packProblems(pack);
@@ -265,18 +243,6 @@ export function NewProductSheet({
 
   // change the pack size; rate and price fill each other in
   const update = (patch: Partial<PackDraft>) => setPack((p) => settle({ ...p, ...patch }));
-
-  // an existing category picked: its unit is the one its products are sold in (kg, ltr ...), in every sub-category, and
-  // can't be changed; a category sold in more than one unit offers only those
-  const subUnits = categoryUnits(all.products ?? [], categoryId);
-  const lockedUnit = fixedUnit ?? (subUnits.length === 1 ? subUnits[0] : undefined);
-  const unitChoices = subUnits.length > 1 ? subUnits : CODES;
-  // (picking such a category sets that unit at once)
-  useEffect(() => {
-    const to = lockedUnit ?? (subUnits.length > 1 && !subUnits.includes(pack.packSizeCode) ? subUnits[0] : undefined);
-    if (to && to !== pack.packSizeCode) update({ packSizeCode: to });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the category's units change, or the pack is emptied
-  }, [lockedUnit, subUnits.join("|"), pack.packSizeCode]);
 
   // opened from a product (or editing one), and the category, sub-category or brand is no longer that product's
   const base = was ?? from;
@@ -552,149 +518,25 @@ export function NewProductSheet({
                   onBusy={setUploading}
                 />
 
-                {/* category, then its sub-categories (+ New) */}
-                <CategoryFields
-                  categoryId={categoryId}
-                  subCategoryId={subCategoryId}
+                <ProductFields
+                  value={{ categoryId, subCategoryId, brand, name, hsn, pack }}
                   onChange={(patch) => {
                     if (patch.categoryId !== undefined) setCategoryId(patch.categoryId);
-                    // the brands belong to the sub-category: a new one clears the brand picked, and the pack size, GST %
-                    // and price under it
-                    if (patch.subCategoryId !== subCategoryId && !editing) {
-                      setBrand("");
-                      setPack(emptyPack(0, fixedUnit));
-                      setCost(emptyCost());
-                    }
-                    setSubCategoryId(patch.subCategoryId);
+                    if (patch.subCategoryId !== undefined) setSubCategoryId(patch.subCategoryId);
+                    if (patch.brand !== undefined) setBrand(patch.brand);
+                    if (patch.name !== undefined) setName(patch.name);
+                    if (patch.hsn !== undefined) setHsn(patch.hsn);
+                    if (patch.pack !== undefined) setPack(patch.pack);
                   }}
-                  categoryInvalid={tried && bad.category}
-                  subInvalid={tried && bad.subCategory}
-                  labelClass={pickRow}
-                  pickEnd
+                  onRestart={() => setCost(emptyCost())}
+                  products={all.products ?? []}
+                  status={all}
+                  keep={!!editing}
+                  fixedUnit={fixedUnit}
+                  sizeLocked={sizeLocked}
+                  duplicate={duplicate}
+                  tried={tried}
                 />
-
-                {/* everything after the sub-category shows once one is picked */}
-                {categoryId && subCategoryId && (
-                  <>
-                    {/* brand: the sub-category's brands as an accordion with + Brand, then the optional name */}
-                    <BrandField
-                      products={(all.products ?? []).filter((g) => g.subCategoryId === subCategoryId)}
-                      value={brand}
-                      onChange={(b) => {
-                        // another brand: its pack size, GST %, price and cost start again
-                        if (b.trim().toLowerCase() !== brand.trim().toLowerCase() && !editing) {
-                          setPack(emptyPack(0, fixedUnit));
-                          setCost(emptyCost());
-                        }
-                        setBrand(b);
-                      }}
-                      invalid={tried && bad.brand}
-                      labelClass={pickRow}
-                    />
-                    <label className={fieldRow}>
-                      <span className="gap-1">
-                        {t("name")} <span className="text-xs opacity-60">{t("form.optional")}</span>
-                      </span>
-                      <input
-                        value={name}
-                        maxLength={50}
-                        onChange={(e) => setName(brandChars(e.target.value))}
-                        className={input(tried && bad.name)}
-                      />
-                    </label>
-
-                    {/* pack size: the size, and beside it its unit */}
-                    <div className={fieldRow}>
-                      <span>
-                        {t("form.packSize")}
-                        <RequiredMark />
-                      </span>
-                      {/* Edit, once it's been used: the size as plain text */}
-                      {sizeLocked ? (
-                        <span className="tabular flex min-h-11 items-center justify-end text-base">{packName}</span>
-                      ) : (
-                      <div className="flex min-w-0 items-start gap-2">
-                        <NumberInput
-                          aria-label={t("form.packSize")}
-                          value={pack.packSize}
-                          maxDigits={5}
-                          placeholder="25"
-                          onChange={(v) => update({ packSize: v.replace(/^0+/, "") })}
-                          aria-invalid={(tried && wrong.size) || duplicate || undefined}
-                          className={cn(input((tried && wrong.size) || duplicate), "tabular")}
-                        />
-                        {/* the unit: plain text, a little apart, when it's the product's or an existing sub-category's; a
-                            dropdown for a new product */}
-                        {lockedUnit ? (
-                          <span className="ml-2 grid min-h-11 shrink-0 place-items-center text-base">
-                            {unit}
-                          </span>
-                        ) : (
-                          // narrow (the units are short), so the size keeps room; its list opens in place, under
-                          // it, so the sheet's edge never cuts it off
-                          <div className="w-[4.25rem] shrink-0">
-                            <PickMenu
-                              label={t("form.packUnit")}
-                              current={unit}
-                              options={unitChoices.map((c) => ({ id: c, name: t(`form.units.${c}`) }))}
-                              picked={pack.packSizeCode}
-                              onPick={(c) =>
-                                update({ packSizeCode: c as PackDraft["packSizeCode"] })
-                              }
-                              matchWidth
-                              inFlow
-                              valueEnd
-                              className="gap-1 px-2"
-                            />
-                          </div>
-                        )}
-                        {/* × how many of that size make one pack */}
-                        <PackCountInput
-                          value={pack.packCount}
-                          onChange={(packCount) => update({ packCount })}
-                          invalid={(tried && wrong.size) || duplicate}
-                        />
-                      </div>
-                      )}
-                      {/* the product already has this pack size: said under the boxes */}
-                      {duplicate && (
-                        <FieldMessage className="mt-0">
-                          {t("form.errors.duplicate", {
-                            packs: packLabel(Number(pack.packSize), pack.packSizeCode, Number(pack.packCount)),
-                          })}
-                        </FieldMessage>
-                      )}
-                    </div>
-
-                    {/* HSN */}
-                    <label className={fieldRow}>
-                      <span>{t("hsn")}</span>
-                      <input
-                        value={hsn}
-                        inputMode="numeric"
-                        maxLength={8}
-                        placeholder="1006"
-                        onChange={(e) => setHsn(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                        aria-invalid={(tried && bad.hsn) || undefined}
-                        className={cn(input(tried && bad.hsn), "tabular")}
-                      />
-                    </label>
-
-                    {/* GST %, which the price and cost are split by */}
-                    <div className={pickRow}>
-                      <span>
-                        {t("gstLabel")}
-                        <RequiredMark />
-                      </span>
-                      <GstPicker
-                        value={pack.gstPercent}
-                        onPick={(gstPercent) => update({ gstPercent })}
-                        invalid={tried && wrong.gst}
-                        pickEnd
-                      />
-                    </div>
-                  </>
-                )}
               </div>
 
               {/* Purchase cost details (optional): ‹ back on top, then Per unit | Per pack for Cost, GST and Cost + GST */}

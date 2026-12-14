@@ -15,15 +15,17 @@ import type { usePurchaseData } from "~/providers/purchase";
 
 import { BrandField } from "../../product/products/brand-field";
 import { GstPicker } from "../../product/products/gst-picker";
+import { hsnOk, NameAndHsn } from "../../product/products/product-fields";
+import { unitsOf } from "../../product/products/pack-draft";
 import { fieldRow, pickRow } from "../shared/form-basics";
 import { MakeActiveAsk } from "../shared/make-active-ask";
-import { inSub, sameProduct, unitsOf } from "../shared/new-products";
+import { inSub, sameProduct } from "../shared/new-products";
 import { usePurchaseEntry } from "./state";
 
 type OrderItem = NonNullable<ReturnType<typeof usePurchaseData>["order"]>["lines"][number];
 
-// goods came for an order's item with no product yet: its category, sub-category and pack size from the order, the brand
-// and GST % from the bill. Add puts the product on the form and opens its product details card; it's made (with its
+// goods came for an order's item with no product yet: its category, sub-category and pack size from the order, the brand,
+// name, HSN and GST % from the bill. Add puts the product on the form and opens its product details card; it's made (with its
 // category and sub-category, when they were only names on the order) only when the purchase is saved. A brand already
 // there is used; one there but inactive: asked to make it active, with the save too
 export function OrderBrandPopup({
@@ -45,6 +47,9 @@ export function OrderBrandPopup({
   const all = useProducts({ includeInactive: true });
   const [brand, setBrand] = useState("");
   const [gst, setGst] = useState("");
+  // optional
+  const [name, setName] = useState("");
+  const [hsn, setHsn] = useState("");
   // Add tapped with something missing: it shows in red
   const [tried, setTried] = useState(false);
   const [askActive, setAskActive] = useState(false);
@@ -63,16 +68,16 @@ export function OrderBrandPopup({
 
   const everyProduct = [...(all.products ?? []), ...products];
   // this brand in the item's pack size, there already: on the form (active, or added here), or only inactive
-  const product = { ...place, ...size, brand };
+  const product = { ...place, ...size, brand, name, hsn };
   const here = sameProduct(products, product);
   const off = here ? null : sameProduct(all.products ?? [], product);
   const asksGst = brand.trim() !== "" && !here && !off;
-  const bad = { brand: brand.trim() === "", gst: asksGst && gst === "" };
+  const bad = { brand: brand.trim() === "", gst: asksGst && gst === "", hsn: asksGst && !hsnOk(hsn) };
 
   function add() {
     setTried(true);
     setError(null);
-    if (bad.brand || bad.gst || all.loading) return;
+    if (bad.brand || bad.gst || bad.hsn || all.loading) return;
     if (here) return onAdded(here.pack.productId);
     if (off) return setAskActive(true);
     // a category sold in one unit (kg, ltr ...) takes only that unit
@@ -85,7 +90,6 @@ export function OrderBrandPopup({
   const facts = [
     { label: to("category"), value: titleCase(item.category) },
     { label: to("subCategory"), value: titleCase(item.subCategory) },
-    { label: to("rows.pack"), value: packLabel(item.packSize, item.packSizeCode, item.packCount) },
   ];
 
   return (
@@ -109,6 +113,7 @@ export function OrderBrandPopup({
             {/* the brand, as in Add product: the sub-category's brands with + Brand. Another one starts the GST % again */}
             <BrandField
               products={inSub(everyProduct, place)}
+              status={all}
               value={brand}
               onChange={(b) => {
                 if (b.trim().toLowerCase() !== brand.trim().toLowerCase()) setGst("");
@@ -118,21 +123,41 @@ export function OrderBrandPopup({
               invalid={tried && bad.brand}
               labelClass={pickRow}
             />
-            {/* then its GST % (one there already in this pack size has its own) */}
-            <Reveal show={asksGst} gap="0.75rem">
-              <div className={pickRow}>
-                <span>
-                  {t("gstLabel")}
-                  <RequiredMark />
-                </span>
-                <GstPicker value={gst} onPick={setGst} invalid={tried && bad.gst} pickEnd />
+            {/* once there's a brand: the order's pack size, then its name, HSN and GST % (one there already has its own HSN
+                and GST %) */}
+            <Reveal show={brand.trim() !== ""} gap="0.75rem">
+              <div className="flex flex-col gap-3">
+                <div className={fieldRow}>
+                  <span>{to("rows.pack")}</span>
+                  <span className="min-w-0 px-3 text-right text-base font-semibold">
+                    {packLabel(item.packSize, item.packSizeCode, item.packCount)}
+                  </span>
+                </div>
+                <NameAndHsn
+                  name={name}
+                  hsn={asksGst ? hsn : null}
+                  onChange={(patch) => {
+                    if (patch.name !== undefined) setName(patch.name);
+                    if (patch.hsn !== undefined) setHsn(patch.hsn);
+                  }}
+                  tried={tried}
+                />
+                {asksGst && (
+                  <div className={pickRow}>
+                    <span>
+                      {t("gstLabel")}
+                      <RequiredMark />
+                    </span>
+                    <GstPicker value={gst} onPick={setGst} invalid={tried && bad.gst} pickEnd />
+                  </div>
+                )}
               </div>
             </Reveal>
           </div>
           {/* Add, always tappable; what's wrong under it */}
           <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
             <SubmitButton busy={all.loading}>{t("form.add")}</SubmitButton>
-            {tried && (bad.brand || bad.gst) && <FieldMessage className="mt-0">{t("form.errors.fill")}</FieldMessage>}
+            {tried && (bad.brand || bad.gst || bad.hsn) && <FieldMessage className="mt-0">{t("form.errors.fill")}</FieldMessage>}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
           </footer>
         </form>

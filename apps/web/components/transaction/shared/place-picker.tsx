@@ -3,6 +3,8 @@
 import { ChevronDown, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { FieldMessage } from "~/components/ui/field-message";
+import { Spinner } from "~/components/ui/icons/spinner";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
@@ -15,6 +17,9 @@ export type Place<Id extends string> = {
   hint?: string;
   disabled: boolean;
 };
+
+// choices still being read, or that couldn't be: what's said in place of the + row till they're in
+export type Waiting = { failed: boolean; text: string };
 
 // Cash, Bank or Cash + Bank (a receipt's Received into, a payment's Paid from), or one of the bank accounts, as an
 // accordion: every choice open as a row in one box until one is picked (each with what it holds, large; one that
@@ -36,6 +41,7 @@ export function PlacePicker<Id extends string>({
   pickEnd = false,
   addLabel,
   onAdd,
+  waiting = null,
 }: {
   label: string;
   places: Place<Id>[];
@@ -58,6 +64,8 @@ export function PlacePicker<Id extends string>({
   // a last row, + New ..., that starts adding a choice (a product's category or sub-category)
   addLabel?: string;
   onAdd?: () => void;
+  // the choices aren't in yet: no + till they are, so none is added that's there already
+  waiting?: Waiting | null;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -78,8 +86,21 @@ export function PlacePicker<Id extends string>({
     };
   }, [open]);
 
+  // still reading the choices, or couldn't
+  const waitingRow = waiting && (
+    <div className={cn("flex min-h-12 items-center px-3.5 py-2 text-sm", LINE)}>
+      {waiting.failed ? (
+        <FieldMessage className="mt-0">{waiting.text}</FieldMessage>
+      ) : (
+        <span role="status" className="flex items-center gap-2 text-chestnut/70">
+          <Spinner /> {waiting.text}
+        </span>
+      )}
+    </div>
+  );
+
   // nothing to pick and a + to add one: the + button straight away, in place of the list
-  if (places.length === 0 && onAdd && addLabel)
+  if (places.length === 0 && onAdd && addLabel && !waiting)
     return (
       <button
         type="button"
@@ -146,7 +167,8 @@ export function PlacePicker<Id extends string>({
           })}
           {/* + New ..., under the choices */}
           {/* (a chestnut-edged button, as the add button in every dropdown) */}
-          {addLabel && onAdd && (
+          {waitingRow}
+          {addLabel && onAdd && !waiting && (
             <div className={cn("flex px-3 py-2.5", LINE, alignEnd ? "justify-end" : "justify-start")}>
               <button
                 type="button"

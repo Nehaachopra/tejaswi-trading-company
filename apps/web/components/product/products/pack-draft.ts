@@ -1,3 +1,4 @@
+import { isNewName, newName } from "~/providers/categories";
 import { asField, packPriceFromRate, parseAmount, rateFromPackPrice } from "~/lib/price";
 
 export const CODES = ["KGS", "LTR", "BOX", "PCS"] as const;
@@ -74,4 +75,10 @@ export function categoryUnits(products: { categoryId: string; packs: { packSizeC
   if (!categoryId) return [];
   const found = new Set(products.filter((g) => g.categoryId === categoryId).flatMap((g) => g.packs.map((p) => p.packSizeCode)));
   return CODES.filter((c) => found.has(c));
+}
+
+// the same for a category that may be only a name yet (`new:<name>`): an inactive one's of that name too
+export function unitsOf(products: { categoryId: string; categoryName: string; packs: { packSizeCode: string }[] }[], categoryId: string | null) {
+  const name = categoryId && isNewName(categoryId) ? newName(categoryId).toLowerCase() : null;
+  return categoryUnits(name === null ? products : products.map((g) => (g.categoryName.toLowerCase() === name ? { ...g, categoryId: categoryId! } : g)), categoryId);
 }
