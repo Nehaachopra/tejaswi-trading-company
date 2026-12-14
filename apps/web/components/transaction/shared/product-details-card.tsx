@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 
 import { FieldMessage } from "~/components/ui/field-message";
 import { packLabel, rupees, titleCase } from "~/lib/format";
+import { useScrollLock } from "~/lib/use-scroll-lock";
 import { cn } from "~/lib/utils";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
 
@@ -34,7 +35,8 @@ export function ProductHead({
     <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-3", top ? "items-start" : "items-center")}>
       <ProductImage group={group} imageUrl={pack.imageUrl} className="size-24 shrink-0 [&_span]:text-2xl" />
       <div className="min-w-0">
-        <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>
+        {/* (an order's item of any brand has none) */}
+        {productTitle(group) && <p className="break-words font-heading text-base font-bold leading-6">{productTitle(group)}</p>}
         <p className="truncate text-xs opacity-70">
           {titleCase(group.categoryName)} | {titleCase(group.subCategoryName)}
         </p>
@@ -126,15 +128,11 @@ export function ProductDetailsCard({
   const [pane, setPane] = useState<"main" | "godowns">("main");
 
   // the page behind doesn't scroll, and Escape closes
+  useScrollLock();
   useEffect(() => {
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !escapeOff && onClose();
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [onClose, escapeOff]);
 
   // the two panels: as tall as the one showing, the other kept out of reach

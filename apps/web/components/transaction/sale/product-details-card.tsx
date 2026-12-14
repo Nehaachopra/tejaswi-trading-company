@@ -24,30 +24,35 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 // out). The New prices start from the saved ones. Below cost, Add asks first
 export function ProductDetailsCard() {
   const { cardFor, packOf, productOf, choosing, setChoosing } = useSaleEntry();
-  // an order's item of any brand: its own popup, and in its place the card of the brand being added or changed there
+  // an order's item of any brand: its own popup, staying open, and over it the card of the brand being added or changed there
   if (choosing) {
     const brand = choosing.brandFor ? packOf(choosing.brandFor) : null;
-    if (!brand) return <AnyBrandCard key={choosing.lineId} />;
-    const id = brand.pack.productId;
+    const id = brand?.pack.productId;
     const change = (next: (c: Choosing) => Choosing) => setChoosing((c) => c && next(c));
     return (
-      <CardBody
-        key={id}
-        group={brand.group}
-        pack={brand.pack}
-        brand={{
-          saved: choosing.lines.find((l) => l.productId === id),
-          put: (line) =>
-            change((c) => ({
-              ...c,
-              lines: c.lines.some((l) => l.productId === id)
-                ? c.lines.map((l) => (l.productId === id ? line : l))
-                : [...c.lines, line],
-            })),
-          remove: () => change((c) => ({ ...c, lines: c.lines.filter((l) => l.productId !== id) })),
-          back: () => change((c) => ({ ...c, brandFor: null })),
-        }}
-      />
+      <>
+        <AnyBrandCard key={choosing.lineId} />
+        {brand && id && (
+          <CardBody
+            key={id}
+            group={brand.group}
+            pack={brand.pack}
+            brand={{
+              saved: choosing.lines.find((l) => l.productId === id),
+              put: (line) =>
+                change((c) => ({
+                  ...c,
+                  lines: c.lines.some((l) => l.productId === id)
+                    ? c.lines.map((l) => (l.productId === id ? line : l))
+                    : [...c.lines, line],
+                })),
+              remove: () =>
+                change((c) => ({ ...c, lines: c.lines.filter((l) => l.productId !== id) })),
+              back: () => change((c) => ({ ...c, brandFor: null })),
+            }}
+          />
+        )}
+      </>
     );
   }
   const found = cardFor ? packOf(productOf(cardFor)) : null;

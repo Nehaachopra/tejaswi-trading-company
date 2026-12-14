@@ -1,19 +1,54 @@
 "use client";
 
-import { FixedBanner } from "../shared/amount-banner";
-import { PackBar } from "../shared/pack-bar";
-import { SourcesTable } from "./sources-table";
+import { useTranslations } from "next-intl";
+
+import { SourceStage as SharedStage } from "../shared/source-stage";
+import { UpiQr } from "../shared/upi-qr";
 import { useSaleEntry } from "./state";
 
-// a cash sale's source stage, after Payment (only when money comes in): To receive as settled there, how much of it has a
-// source so far (Received / Remaining), then the table of where it came in. Half the card wide on a wider screen
+// a cash sale's source stage, on the shared one: To receive as settled in Payment, and where it came in. By UPI, the QR code of our
+// account's UPI ID
 export function SourceStage() {
-  const { t, received, gridTotal } = useSaleEntry();
+  const { t, tried, received, gridTotal, gridPlaces, refs, setRefs, setGridText, setGridMode, qrItems, upiIdsOf, banks } = useSaleEntry();
+  const tf = useTranslations("transactions.receipt.form");
   return (
-    <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
-      <FixedBanner noSlot label={t("toReceiveOnly")} amount={received} />
-      <PackBar way="money" total={received} added={gridTotal} totalLabel={t("toReceiveOnly")} />
-      <SourcesTable />
-    </div>
+    <SharedStage
+      api={{
+        way: "received",
+        amountLabel: t("toReceiveOnly"),
+        amount: received,
+        placed: gridTotal,
+        modeLabel: tf("receivedBy"),
+        modeMissing: tf("pickMode"),
+        amountMissing: t("missing.received"),
+        places: gridPlaces,
+        refOf: (id, mode) => (refs[id]?.mode === mode ? refs[id]!.text : ""),
+        qrItems,
+        tried,
+        noUpi: (id) => (upiIdsOf(id).length === 0 ? t("noUpi") : null),
+        upiPart: (id, amount) => (
+          <UpiQr
+            key={id}
+            upiIds={upiIdsOf(id)}
+            payee={banks.find((b) => b.id === id)?.accountHolderName ?? ""}
+            amount={amount}
+            idAsRow
+            codeCentered
+            idLabel={tf("upiId")}
+          />
+        ),
+        upiBad: false,
+        put: (id, { amount, mode, ref }) => {
+          setGridText(id, String(amount));
+          setGridMode(id, mode);
+          if (mode) setRefs((all) => ({ ...all, [id]: { mode, text: ref } }));
+        },
+        // its amount and how it came in go (its reference is asked again with them)
+        clear: (id) => {
+          setGridText(id, "");
+          setGridMode(id, null);
+        },
+      }}
+    />
   );
 }

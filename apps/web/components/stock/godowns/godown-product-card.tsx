@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightLeft, Box } from "lucide-react";
+import { ArrowRightLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
@@ -8,6 +8,7 @@ import { ICON_BUTTON } from "~/components/ui/page-styles";
 import { packLabel } from "~/lib/format";
 
 import { productTitle, TileTop } from "../../product/products/product-tile";
+import { PackCount } from "../../transaction/shared/pack-count";
 
 import type { GodownProduct } from "./product-face";
 
@@ -33,13 +34,9 @@ export function GodownProductCard({
     <li className="on-ivory flex min-w-0 flex-col gap-2 rounded-control border border-chestnut/20 p-2.5 bg-ivory text-chestnut">
       <TileTop group={shown} pack={pack} onPack={setSelected} />
 
-      {/* the picked pack size's quantity behind a sack, and Move for it */}
+      {/* the picked pack size's quantity, and Move for it */}
       <div className="flex items-center justify-center">
-        <div className="flex flex-1 items-center justify-start gap-2 truncate rounded-lg tabular font-heading text-xl font-bold p-1">
-          {/* a sack before the count, as ₹ comes before a price */}
-          <Box className="size-3.5" />
-          {pack.quantity.toLocaleString("en-IN")}
-        </div>
+        <PackCount n={pack.quantity} label={t("quantity")} />
         {canMove && (
           <button
             type="button"

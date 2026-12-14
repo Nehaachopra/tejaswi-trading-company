@@ -1,11 +1,10 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { AlertProduct, alertPacks, ChangeAlert } from "~/components/ui/change-alert";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 
-import { ItemName } from "../shared/item-change";
 import { FoldedRow } from "./folded-row";
 import { ItemCard } from "./item-card";
 import { useSaleOrder } from "./state";
@@ -37,155 +36,70 @@ export function RowsStage() {
   return (
     <>
       {/* a row ordered at more than is free: asked before it goes on */}
-      <ConfirmDialog
-        open={askingRows.length > 0}
-        mustAnswer
-        tone="plain"
-        sideBySide
-        title={t("tooMany.title")}
-        body={
-          <span className="flex flex-col gap-3">
-            {/* each row: the category, then the sub-category and pack size side by side; then Ordered, Available and
-                Difference, a label-left / number-right line each */}
-            {askingRows.map((r) => (
-              <span
-                key={r.key}
-                className="flex flex-col gap-1 border-t border-chestnut/15 pt-3 first:border-t-0 first:pt-0"
-              >
-                <ItemName names={r} />
-                {/* the breakup, set apart from the name; a line above Difference */}
-                <span className="mt-2 flex flex-col gap-1">
-                  {[
-                    { label: t("tooMany.ordered"), n: r.quantity, line: false },
-                    { label: t("tooMany.available"), n: r.free, line: false },
-                    { label: t("tooMany.difference"), n: r.quantity - r.free, line: true },
-                  ].map((x) => (
-                    <span
-                      key={x.label}
-                      className={cn(
-                        "tabular flex items-baseline justify-between gap-4",
-                        x.line && "mt-0.5 border-t border-chestnut/15 pt-1.5",
-                      )}
-                    >
-                      <span>{x.label}</span>
-                      <b>{x.n.toLocaleString("en-IN")}</b>
-                    </span>
-                  ))}
-                </span>
-              </span>
-            ))}
-          </span>
-        }
-        confirmLabel={t("tooMany.yes")}
-        cancelLabel={t("tooMany.no")}
-        busy={false}
-        onConfirm={() => answerTooMany(true)}
-        onCancel={() => answerTooMany(false)}
-      />
-      {/* Next (or Edit's Save): a row whose stock changed while the rows were typed in, one at a time.
-          Stock: laid out as "more than is in stock" (the product, then Ordered, Available with the old figure struck
-          through and the new one beside it, Difference), then whether to change the quantity: Yes opens the row with
-          the new figures, No goes on */}
-      {/* (Edit: a row that went out meanwhile, laid out the same: Left to dispatch with the old figure struck through
-          and the new one beside it, and the row's quantity) */}
-      {/* a product made inactive meanwhile: the row, and why it can't be ordered; Remove, its only answer, takes
-          the row off and goes on */}
+      {askingRows.length > 0 && (
+        <ChangeAlert
+          heading={t("tooMany.title")}
+          yes={{ label: t("tooMany.yes"), onClick: () => answerTooMany(true) }}
+          no={{ label: t("tooMany.no"), onClick: () => answerTooMany(false) }}
+        >
+          {askingRows.map(({ key, quantity, free, ...names }) => (
+            <AlertProduct
+              key={key}
+              names={names}
+              rows={[
+                { label: t("tooMany.ordered"), now: alertPacks(quantity) },
+                { label: t("tooMany.available"), now: alertPacks(free) },
+                { label: t("tooMany.difference"), now: alertPacks(quantity - free), total: true },
+              ]}
+            />
+          ))}
+        </ChangeAlert>
+      )}
+      {/* Next (or Edit's Save): a row that changed while the rows were typed in, one at a time. A product made inactive:
+          Remove, its only answer, takes the row off and goes on. Edit, a row that went out (or came in) meanwhile, and
+          a row whose stock changed: Yes opens the row with the new figures, No goes on */}
       {changeRow?.kind === "inactive" ? (
-        <ConfirmDialog
-          open
-          tone="plain"
-          sideBySide
-          mustAnswer
-          title={t("changed.inactive.title")}
-          body={
-            <span className="flex flex-col gap-3">
-              <ItemName names={changeRow.names} />
-              <span className="font-semibold">{t("changed.inactive.body")}</span>
-            </span>
-          }
-          confirmLabel={t("changed.inactive.remove")}
-          cancelLabel={null}
-          busy={false}
-          onConfirm={removeInactive}
-          onCancel={() => {}}
-        />
-      ) : changeRow?.kind === "dispatch" ? (
-        <ConfirmDialog
-          open
-          tone="plain"
-          sideBySide
-          mustAnswer
-          title={t(sale ? "changed.dispatch.title" : "changed.receive.title")}
-          body={
-            <span className="flex flex-col gap-3">
-              <span className="flex flex-col gap-1">
-                <ItemName names={changeRow.names} />
-                <span className="mt-2 flex flex-col gap-1">
-                  <span className="tabular flex items-baseline justify-between gap-4">
-                    <span>{t(sale ? "changed.dispatch.left" : "changed.receive.left")}</span>
-                    <span className="flex items-baseline gap-2">
-                      <s className="opacity-60">{changeRow.was.toLocaleString("en-IN")}</s>
-                      <b>{changeRow.now.toLocaleString("en-IN")}</b>
-                    </span>
-                  </span>
-                  <span className="tabular flex items-baseline justify-between gap-4">
-                    <span>{t("changed.dispatch.quantity")}</span>
-                    <b>{changeRow.yours.toLocaleString("en-IN")}</b>
-                  </span>
-                </span>
-              </span>
-              <span className="font-semibold">
-                {t(sale ? "changed.dispatch.ask" : "changed.receive.ask", {
+        <ChangeAlert
+          heading={t("changed.inactive.title")}
+          question={t("changed.inactive.body")}
+          yes={{ label: t("changed.inactive.remove"), onClick: removeInactive }}
+        >
+          <AlertProduct names={changeRow.names} />
+        </ChangeAlert>
+      ) : changeRow ? (
+        <ChangeAlert
+          heading={t(changeRow.kind === "stock" ? "changed.stock.title" : sale ? "changed.dispatch.title" : "changed.receive.title")}
+          question={
+            changeRow.kind === "stock"
+              ? t("changed.stock.ask")
+              : t(sale ? "changed.dispatch.ask" : "changed.receive.ask", {
                   gone: (changeRow.was - changeRow.now).toLocaleString("en-IN"),
                   was: changeRow.was.toLocaleString("en-IN"),
-                })}
-              </span>
-            </span>
+                })
           }
-          confirmLabel={t("changed.yes")}
-          cancelLabel={t("changed.no")}
-          busy={false}
-          onConfirm={() => answerChange(false)}
-          onCancel={() => answerChange(true)}
-        />
-      ) : changeRow ? (
-        <ConfirmDialog
-          open
-          tone="plain"
-          sideBySide
-          mustAnswer
-          title={t("changed.stock.title")}
-          body={
-            <span className="flex flex-col gap-3">
-              <span className="flex flex-col gap-1">
-                <ItemName names={changeRow.names} />
-                <span className="mt-2 flex flex-col gap-1">
-                  <span className="tabular flex items-baseline justify-between gap-4">
-                    <span>{t("tooMany.ordered")}</span>
-                    <b>{changeRow.yours.toLocaleString("en-IN")}</b>
-                  </span>
-                  <span className="tabular flex items-baseline justify-between gap-4">
-                    <span>{t("tooMany.available")}</span>
-                    <span className="flex items-baseline gap-2">
-                      <s className="opacity-60">{changeRow.was.toLocaleString("en-IN")}</s>
-                      <b>{changeRow.now.toLocaleString("en-IN")}</b>
-                    </span>
-                  </span>
-                  <span className="tabular mt-0.5 flex items-baseline justify-between gap-4 border-t border-chestnut/15 pt-1.5">
-                    <span>{t("tooMany.difference")}</span>
-                    <b>{(changeRow.yours - changeRow.now).toLocaleString("en-IN")}</b>
-                  </span>
-                </span>
-              </span>
-              <span className="font-semibold">{t("changed.stock.ask")}</span>
-            </span>
-          }
-          confirmLabel={t("changed.yes")}
-          cancelLabel={t("changed.no")}
-          busy={false}
-          onConfirm={() => answerChange(false)}
-          onCancel={() => answerChange(true)}
-        />
+          yes={{ label: t("changed.yes"), onClick: () => answerChange(false) }}
+          no={{ label: t("changed.no"), onClick: () => answerChange(true) }}
+        >
+          <AlertProduct
+            names={changeRow.names}
+            rows={
+              changeRow.kind === "stock"
+                ? [
+                    { label: t("tooMany.ordered"), now: alertPacks(changeRow.yours) },
+                    { label: t("tooMany.available"), was: alertPacks(changeRow.was), now: alertPacks(changeRow.now) },
+                    { label: t("tooMany.difference"), now: alertPacks(changeRow.yours - changeRow.now), total: true },
+                  ]
+                : [
+                    {
+                      label: t(sale ? "changed.dispatch.left" : "changed.receive.left"),
+                      was: alertPacks(changeRow.was),
+                      now: alertPacks(changeRow.now),
+                    },
+                    { label: t("changed.dispatch.quantity"), now: alertPacks(changeRow.yours) },
+                  ]
+            }
+          />
+        </ChangeAlert>
       ) : null}
       <div className="flex min-w-0 flex-col gap-3">
         {/* two to a row where each still has room (a desktop), else one; a card keeps its own height */}

@@ -53,22 +53,26 @@ export function DetailsStage() {
             className={cn(input(false), "tabular uppercase")}
           />
         </label>
-        <label className={fieldRow}>
+        {/* on the app's calendar, which opens under it (not a label: a tap between two days would close it) */}
+        <div className={fieldRow}>
           <span>
             {tc("q.date")}
             <RequiredMark />
           </span>
           <DateInput
+            calendar
+            calendarBeside
+            calendarInFlow
             value={day}
             min={min}
             max={max}
-            // a day typed outside what the picker offers is left as it was
+            // a day outside what can be picked is left as it was
             onChange={(d) => setDay(d !== "" && (d > max || d < min) ? day : d)}
             calendarLabel={tc("q.date")}
             aria-invalid={(tried && day === "") || undefined}
             className={input(day === "")}
           />
-        </label>
+        </div>
       </div>
       <button
         type="button"

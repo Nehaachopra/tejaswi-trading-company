@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ChangeAlert } from "~/components/ui/change-alert";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { titleCase } from "~/lib/format";
 import { PurchaseOrderDataProvider, usePurchaseOrderData } from "~/providers/purchase-order";
@@ -90,18 +91,17 @@ function SaleOrderEditGate({ id, kind, from, onDiscard }: { id: string; kind: Or
       <>
         <EntryNote title={title}>{t("edit.notPending")}</EntryNote>
         {/* cancelled, or all of it gone out (or come in), while it was being edited: said, then on to the order */}
-        <ConfirmDialog
-          open={opened}
-          mustAnswer
-          tone="plain"
-          title={t(status === "cancelled" ? "parallel.cancelledTitle" : "parallel.doneTitle")}
-          body={t(status === "cancelled" ? "parallel.cancelledBody" : kind === "sale" ? "parallel.doneSale" : "parallel.donePurchase")}
-          confirmLabel={t(from ? "parallel.back" : "parallel.viewOrder")}
-          cancelLabel={null}
-          busy={false}
-          onConfirm={() => (from ? from.back() : router.replace(`/order/${kind}/${id}`))}
-          onCancel={() => {}}
-        />
+        {opened && (
+          <ChangeAlert
+            heading={t(status === "cancelled" ? "parallel.cancelledTitle" : "parallel.doneTitle")}
+            yes={{
+              label: t(from ? "parallel.back" : "parallel.viewOrder"),
+              onClick: () => (from ? from.back() : router.replace(`/order/${kind}/${id}`)),
+            }}
+          >
+            <p>{t(status === "cancelled" ? "parallel.cancelledBody" : kind === "sale" ? "parallel.doneSale" : "parallel.donePurchase")}</p>
+          </ChangeAlert>
+        )}
       </>
     );
   return <SaleOrderEntry onDiscard={onDiscard} kind={kind} from={from} onSending={setSending} edit={{ id, lines: read.doc.order.lines, edits: read.doc.order.edits }} />;

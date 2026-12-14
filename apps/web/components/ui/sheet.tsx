@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 
+import { useScrollLock } from "~/lib/use-scroll-lock";
 import { cn } from "~/lib/utils";
 
 // every sheet and drawer follows one rule: up from the bottom on phones, in from the right from 640px;
@@ -42,15 +43,14 @@ export function Sheet({
   // the page behind doesn't scroll while a sheet is open; padding takes the scrollbar's place so nothing shifts
   useEffect(() => {
     if (!open) return;
-    const { overflow, paddingRight } = document.body.style;
+    const { paddingRight } = document.body.style;
     const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.overflow = "hidden";
     if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
     return () => {
-      document.body.style.overflow = overflow;
       document.body.style.paddingRight = paddingRight;
     };
   }, [open]);
+  useScrollLock(open);
 
   // Escape closes a dismissible sheet while it's open
   useEffect(() => {

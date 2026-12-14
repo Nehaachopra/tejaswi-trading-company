@@ -2,7 +2,7 @@
 
 import { IndianRupee, Pencil, Plus, QrCode, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -14,48 +14,84 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { type BankMode } from "@repo/trpc/client";
 
-import { FixedBanner } from "../shared/amount-banner";
-import { BankRefField, ModeRows, refOkFor } from "../shared/bank-mode";
-import { fieldRow, input, pickRow, pickRowTwo } from "../shared/form-basics";
-import { PackBar } from "../shared/pack-bar";
-import { PlacePicker } from "../shared/place-picker";
-import { UpiQr } from "../shared/upi-qr";
-import { useSaleEntry } from "./state";
+import { FixedBanner } from "./amount-banner";
+import { BankRefField, ModeRows, refOkFor } from "./bank-mode";
+import { fieldRow, input, oneLineRow, pickRow, pickRowTwo } from "./form-basics";
+import { PackBar } from "./pack-bar";
+import { PlacePicker } from "./place-picker";
+import type { QrItem } from "./qr-spot";
+import { UpiQr } from "./upi-qr";
+import type { GridPlace } from "./split-grid";
 
-// where a cash sale's money came in (cash, a bank account), as a table: Source, Received and Actions (the pen, and the QR
-// code for an account by UPI). + Source, while some is still to be received, adds one in a popup; a tap on a row changes it
-export function SourcesTable() {
-  const e = useSaleEntry();
-  const { t, tried, received, gridTotal, gridPlaces, qrItems, upiIdsOf } = e;
+// what the Source stage needs: the amount, the places it can be in, and what a place by UPI needs (a sale: our account's
+// UPI IDs; a purchase: the supplier's)
+export type SourcesApi = {
+  // money coming in (a sale), or going out (a purchase: never more than a place holds)
+  way: "received" | "paid";
+  // To receive or To pay, and how much of it has a source so far
+  amountLabel: string;
+  amount: number;
+  placed: number;
+  // Received by or Paid by, what's said when it isn't picked, and when there's no amount
+  modeLabel: string;
+  modeMissing: string;
+  amountMissing: string;
+  // cash and every account, each with its part
+  places: GridPlace[];
+  refOf: (id: string, mode: BankMode) => string;
+  // an account's UPI QR codes, opened from its row
+  qrItems: QrItem[];
+  tried: boolean;
+  // an account that can't take it by UPI: why (under how it came in), nothing more asked
+  noUpi: (id: string) => string | null;
+  // its UPI part, once there's an amount (the QR code, a purchase's UPI ID too); and whether that ID is wrong
+  upiPart: (id: string, amount: number, tried: boolean) => ReactNode;
+  upiBad: boolean;
+  put: (id: string, part: { amount: number; mode: BankMode | null; ref: string }) => void;
+  clear: (id: string) => void;
+};
+
+// the Source stage of a cash sale and a cash purchase, after Payment (only when money moves): the amount as settled there, how
+// much of it has a source so far, then the table of where it came in or went from. Half the card wide on a wider screen
+export function SourceStage({ api }: { api: SourcesApi }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
+      <FixedBanner noSlot label={api.amountLabel} amount={api.amount} />
+      <PackBar way={barWay(api)} total={api.amount} added={api.placed} totalLabel={api.amountLabel} />
+      <SourcesTable api={api} />
+    </div>
+  );
+}
+const barWay = (api: SourcesApi) => (api.way === "paid" ? "paid" : "money");
+
+// where the money came in or went from (cash, a bank account), as a table: Source, Received or Paid, and Actions (the pen,
+// and the QR code for an account by UPI). + Source, while some is left, adds one in a popup; a tap on a row changes it
+function SourcesTable({ api }: { api: SourcesApi }) {
+  const t = useTranslations("transactions.sale");
+  const { tried, places, qrItems } = api;
   const tr = useTranslations("transactions.receipt");
   const tp = useTranslations("transactions.payment.form");
   // the popup: a new source, or the one being changed; and the account whose QR code is open
   const [editing, setEditing] = useState<{ id: string | null } | null>(null);
   const [qrFor, setQrFor] = useState<string | null>(null);
 
-  const rows = gridPlaces.filter((p) => p.amount > 0);
-  const left = Math.max(0, Math.round((received - gridTotal) * 100) / 100);
-  const canAdd = left > 0 && rows.length < gridPlaces.length;
+  const rows = places.filter((p) => p.amount > 0);
+  const left = Math.max(0, Math.round((api.amount - api.placed) * 100) / 100);
+  const canAdd = left > 0 && rows.length < places.length;
   const qr = qrItems.find((q) => q.key === qrFor) ?? null;
-
-  // a source taken out: its amount and how it came in go (its reference is asked again with them)
-  function clear(id: string) {
-    e.setGridText(id, "");
-    e.setGridMode(id, null);
-  }
 
   return (
     <div className="flex min-w-0 flex-col gap-3 pt-1">
       <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-1 border-b border-chestnut/15 text-sm">
         <li className="col-span-4 grid grid-cols-subgrid border-b border-chestnut/15 pb-1 text-xs font-semibold">
           <span className="opacity-60">{tr("source")}</span>
-          <span className="pr-1 text-right opacity-60">{t("packBar.received")}</span>
+          <span className="pr-1 text-right opacity-60">{t(`packBar.${api.way}`)}</span>
           <span className="col-span-2 text-center opacity-60">{t("anyBrand.actions")}</span>
         </li>
-        {rows.length === 0 && <li className="col-span-4 py-4 text-center opacity-70">{t("sources.none")}</li>}
+        {rows.length === 0 && <li className="col-span-4 py-4 text-center opacity-70">{t(api.way === "paid" ? "sources.nonePaid" : "sources.none")}</li>}
         {rows.map((p) => {
-          // (its account lost its UPI ID since it was added)
-          const bad = tried && p.id !== "cash" && (p.mode === null || (p.mode === "upi" && upiIdsOf(p.id).length === 0));
+          // (its account lost its UPI ID since it was added, or the supplier's was made wrong)
+          const bad = tried && p.id !== "cash" && (p.mode === null || (p.mode === "upi" && (api.noUpi(p.id) !== null || api.upiBad)));
           return (
             <li key={p.id} className="col-span-4 grid grid-cols-subgrid items-center py-1.5 [&+&]:border-t [&+&]:border-chestnut/15">
               <button
@@ -90,7 +126,7 @@ export function SourcesTable() {
         })}
       </ul>
 
-      {/* red once Next was tapped with some still to be received */}
+      {/* red once Next was tapped with some still left */}
       {canAdd && (
         <button
           type="button"
@@ -103,7 +139,7 @@ export function SourcesTable() {
         </button>
       )}
 
-      {editing && <SourcePopup id={editing.id} left={left} clear={clear} onClose={() => setEditing(null)} />}
+      {editing && <SourcePopup api={api} id={editing.id} left={left} onClose={() => setEditing(null)} />}
 
       {/* an account's UPI QR code for its amount */}
       {qr && (
@@ -117,52 +153,55 @@ export function SourcesTable() {
   );
 }
 
-// a source added or changed: the place, how much came into it (never more than what's left), then for an
-// account how it came in, by UPI the QR code for the amount, and its reference. Nothing is filled in to start with. Nothing changes in the table until Save
+// a source added or changed: the place (with what it holds, the admin's), how much came into it or goes from it (never more
+// than what's left, nor than it holds when it's paid from), then for an account how, by UPI the QR code for the amount, and
+// its reference. Nothing is filled in to start with. Nothing changes in the table until Save
 function SourcePopup({
+  api,
   id,
   left,
-  clear,
   onClose,
 }: {
+  api: SourcesApi;
   // the one being changed; null: a new one
   id: string | null;
-  // what's still to be received, as the table has it
+  // what's left, as the table has it
   left: number;
-  clear: (id: string) => void;
   onClose: () => void;
 }) {
-  const e = useSaleEntry();
-  const { t, gridPlaces, refs, upiIdsOf } = e;
+  const t = useTranslations("transactions.sale");
   const tr = useTranslations("transactions.receipt");
   const tf = useTranslations("transactions.receipt.form");
-  const was = gridPlaces.find((p) => p.id === id) ?? null;
+  const tp = useTranslations("transactions.payment.form");
+  const paying = api.way === "paid";
+  const was = api.places.find((p) => p.id === id) ?? null;
   const [placeId, setPlaceId] = useState(id);
   const [text, setText] = useState(was?.text ?? "");
   const [mode, setMode] = useState<BankMode | null>(was?.mode ?? null);
-  const [ref, setRef] = useState(was?.mode && refs[was.id]?.mode === was.mode ? refs[was.id]!.text : "");
+  const [ref, setRef] = useState(was?.mode ? api.refOf(was.id, was.mode) : "");
   const [refLeft, setRefLeft] = useState(false);
   // Save tapped with something missing: it shows in red
   const [tried, setTried] = useState(false);
-  // why the amount was cut to what's left
+  // why the amount was cut: to what's left, or to what the place holds
   const [capped, setCapped] = useState<number | null>(null);
 
   // the places not in the table yet, and the one being changed
-  const places = gridPlaces.filter((p) => p.id === id || p.amount === 0);
+  const places = api.places.filter((p) => p.id === id || p.amount === 0);
   const place = places.find((p) => p.id === placeId) ?? null;
   const isBank = !!place && place.id !== "cash";
   const most = Math.round((left + (was?.amount ?? 0)) * 100) / 100;
+  // paid from: never more than the place holds (not known to staff: the server checks)
+  const held = paying ? (place?.held ?? null) : null;
+  const cap = held === null ? most : Math.min(most, Math.max(0, held));
   const amount = Number(text) || 0;
-  const noUpi = isBank && mode === "upi" && upiIdsOf(place.id).length === 0;
-  const missing = !place ? t("sources.pick") : amount <= 0 ? t("missing.received") : null;
+  const noUpi = isBank && mode === "upi" ? api.noUpi(place.id) : null;
+  const missing = !place ? t("sources.pick") : amount <= 0 ? api.amountMissing : null;
 
   function save() {
     setTried(true);
-    if (!place || missing || (isBank && (!mode || noUpi || !refOkFor(mode, ref)))) return;
-    if (id && id !== place.id) clear(id);
-    e.setGridText(place.id, String(amount));
-    e.setGridMode(place.id, isBank ? mode : null);
-    if (isBank) e.setRefs((all) => ({ ...all, [place.id]: { mode: mode!, text: ref } }));
+    if (!place || missing || (isBank && (!mode || noUpi || (mode === "upi" && api.upiBad) || !refOkFor(mode, ref)))) return;
+    if (id && id !== place.id) api.clear(id);
+    api.put(place.id, { amount, mode: isBank ? mode : null, ref: isBank ? ref : "" });
     onClose();
   }
 
@@ -180,7 +219,7 @@ function SourcePopup({
             <button
               type="button"
               onClick={() => {
-                clear(id);
+                api.clear(id);
                 onClose();
               }}
               aria-label={t("remove")}
@@ -204,11 +243,11 @@ function SourcePopup({
         noValidate
         className="flex min-h-0 flex-1 flex-col"
       >
-        {/* what the other sources leave to be received (the same whatever is typed here), then Received / Remaining with
+        {/* what the other sources leave (the same whatever is typed here), then Received (or Paid) / Remaining with
             the amount typed counted in; both stay in view while the fields scroll */}
         <div className="flex shrink-0 flex-col gap-1 px-5 pt-3">
-          <FixedBanner noSlot label={t("toReceiveOnly")} amount={most} />
-          <PackBar way="money" total={e.received} added={Math.round((e.received - most + amount) * 100) / 100} totalLabel={t("toReceiveOnly")} />
+          <FixedBanner noSlot label={api.amountLabel} amount={most} />
+          <PackBar way={barWay(api)} total={api.amount} added={Math.round((api.amount - most + amount) * 100) / 100} totalLabel={api.amountLabel} />
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 [&_input]:text-right">
           <div className={place?.sub ? pickRowTwo : pickRow}>
@@ -221,7 +260,7 @@ function SourcePopup({
               bare
               alignEnd
               label={tr("source")}
-              places={places.map((p) => ({ id: p.id, name: p.name, sub: p.sub ?? undefined, disabled: false }))}
+              places={places.map((p) => ({ id: p.id, name: p.name, sub: p.sub ?? undefined, hint: paying && p.held !== null ? rupees(p.held) : undefined, disabled: paying && p.held !== null && p.held <= 0 }))}
               value={placeId}
               invalid={tried && !place}
               // another place: everything under it starts again, empty
@@ -236,9 +275,16 @@ function SourcePopup({
               }}
             />
           </div>
+          {/* what it holds (the admin's) */}
+          {held !== null && (
+            <div className={oneLineRow}>
+              <span>{tp("balance")}</span>
+              <span className="tabular flex min-h-12 items-center justify-end px-3.5 text-base font-semibold">{rupees(held)}</span>
+            </div>
+          )}
           <label className={fieldRow}>
             <span>
-              {t("packBar.received")}
+              {t(`packBar.${api.way}`)}
               <RequiredMark />
             </span>
             <span className={cn("relative block", amount > 0 && "text-ivory")}>
@@ -252,7 +298,7 @@ function SourcePopup({
                 onCapped={setCapped}
                 decimals={2}
                 maxDigits={13}
-                max={most}
+                max={cap}
                 placeholder="0"
                 aria-invalid={(tried && amount <= 0) || undefined}
                 className={cn(
@@ -264,7 +310,7 @@ function SourcePopup({
             </span>
             {capped !== null && (
               <FieldMessage tone="warning" className="mt-0">
-                {tf("capLeft", { amount: rupees(capped) })}
+                {paying ? tp(cap < most ? "capOnly" : "capLeft", { amount: rupees(capped) }) : tf("capLeft", { amount: rupees(capped) })}
               </FieldMessage>
             )}
           </label>
@@ -272,8 +318,8 @@ function SourcePopup({
             <div className={pickRow}>
               <ModeRows
                 alignEnd
-                label={tf("receivedBy")}
-                missing={tf("pickMode")}
+                label={api.modeLabel}
+                missing={api.modeMissing}
                 mode={mode}
                 tried={tried}
                 onPick={(m) => {
@@ -282,21 +328,11 @@ function SourcePopup({
                   setRefLeft(false);
                 }}
               />
-              {noUpi && <FieldMessage className="mt-0">{t("noUpi")}</FieldMessage>}
+              {noUpi && <FieldMessage className="mt-0">{noUpi}</FieldMessage>}
             </div>
           )}
           {/* by UPI, once there's an amount: the UPI ID and its QR code, right under how it came in */}
-          {isBank && mode === "upi" && !noUpi && amount > 0 && (
-            <UpiQr
-              key={place.id}
-              upiIds={upiIdsOf(place.id)}
-              payee={e.banks.find((b) => b.id === place.id)?.accountHolderName ?? ""}
-              amount={amount}
-              idAsRow
-              codeCentered
-              idLabel={tf("upiId")}
-            />
-          )}
+          {isBank && mode === "upi" && !noUpi && amount > 0 && api.upiPart(place.id, amount, tried)}
           {isBank && mode && !noUpi && (
             <BankRefField plain row mode={mode} text={ref} onText={setRef} left={refLeft} onLeave={() => setRefLeft(true)} tried={tried} />
           )}

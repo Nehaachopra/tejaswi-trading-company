@@ -1,25 +1,19 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
-import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { packLabel, titleCase } from "~/lib/format";
 
 import type { Pack } from "../../product/products/product-tile";
-import { TILE_GRID } from "../shared/cart-button";
 import { PlainTile } from "../shared/plain-tile";
+import { type OrderEntry, OrderItems } from "../shared/product-lists/order-items";
 import { Tile } from "../shared/products-stage";
-import { matches, sizeText, StageBox, StageFoot, wordsOf } from "./stage-parts";
+import { StageFoot } from "./stage-foot";
 import { useSaleEntry } from "./state";
 
-// the brand filter's choice for the items with none
-const ANY = "|any|";
-
-// a dispatch on a sale order: a card for each item the order still waits for and the cart doesn't have, in the
-// order's own sequence. On top the list bar: how many items, the category (always), the sub-category once a category is
-// picked, the brand once a sub-category is (these two only with more than one to choose from), and the search. An item with its
-// brand: the same card as any sale's. One of any brand: no name, price or photo; its Add opens the popup that shares it
-// out among the brands. What has no stock left comes last, greyed out with "Out of stock"
+// a dispatch on a sale order, on the shared list: a card for each item the order still waits for and the cart doesn't
+// have. An item with its brand: the same card as any sale's. One of any brand: no name, price or photo; its Add opens
+// the popup that shares it out among the brands. What has no stock left comes last, greyed out with "Out of stock"
 export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
   const {
     t,
@@ -39,20 +33,12 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
     orderBrowse,
     setOrderBrowse,
   } = useSaleEntry();
-  const [search, setSearch] = useState("");
-
-  // an item went in the cart: the search clears
-  const inCart = useRef(cartRows.length);
-  useEffect(() => {
-    if (cartRows.length > inCart.current) setSearch("");
-    inCart.current = cartRows.length;
-  }, [cartRows.length]);
 
   // what's still to add: each item with its product (one with a brand), and whether any of it can be sold now. One in
   // the cart leaves the list, unless the order needs more of it and there's none left to send: it stays, "Out of stock"
-  const waiting = (order?.lines ?? [])
+  const items = (order?.lines ?? [])
     .filter((l) => itemLeft(l) > 0)
-    .flatMap((l) => {
+    .flatMap((l): OrderEntry[] => {
       const product = l.productId ? packOf(l.productId) : null;
       // the products that can go for it, and how many of each the cart sends for it and how many more there are
       const packs = l.productId
@@ -80,119 +66,42 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
       return [
         {
           line: l,
-          product,
-          inStock,
-          brand: l.productId ? (product?.group.brand ?? l.title) : ANY,
+          brand: l.productId ? (product?.group.brand ?? l.title) : null,
+          canAdd: inStock,
+          card: product ? (
+            <Tile
+              key={l.id}
+              group={{ ...product.group, packs: [product.pack] }}
+              badge={badge}
+              canAdd={() => inStock}
+              offLabel={t("outOfStock")}
+              onAdd={setCardFor}
+              phoneShort={false}
+            />
+          ) : (
+            <PlainTile
+              key={l.id}
+              size={packLabel(l.packSize, l.packSizeCode, l.packCount)}
+              // (a product made inactive or deleted since: its name, and that it can't be sold)
+              name={l.productId ? titleCase(l.title) : null}
+              under={`${titleCase(l.category)} | ${titleCase(l.subCategory)}`}
+              off={inStock ? null : t(l.productId ? "notAvailable" : "outOfStock")}
+              actionLabel={t("add")}
+              onAction={() => openChoices(l.id)}
+            />
+          ),
         },
       ];
     });
 
-  // the filters, each from what the one before leaves
-  const unique = (list: string[]) => [...new Set(list)].sort((a, b) => a.localeCompare(b));
-  const categories = unique(waiting.map((w) => w.line.category));
-  const category = categories.find((c) => c === orderBrowse.category) ?? null;
-  const ofCategory = category ? waiting.filter((w) => w.line.category === category) : waiting;
-  const subs =
-    category || categories.length === 1 ? unique(ofCategory.map((w) => w.line.subCategory)) : [];
-  const sub = subs.length === 1 ? subs[0]! : (subs.find((s) => s === orderBrowse.sub) ?? null);
-  const ofSub = sub ? ofCategory.filter((w) => w.line.subCategory === sub) : ofCategory;
-  const brands = sub ? unique(ofSub.map((w) => w.brand)) : [];
-  const brand = brands.length > 1 ? (brands.find((b) => b === orderBrowse.brand) ?? null) : null;
-  const words = wordsOf(search);
-  const shown = ofSub.filter(
-    ({ line, brand: of }) =>
-      (!brand || of === brand) &&
-      matches(
-        words,
-        `${line.title} ${line.subCategory} ${line.category} ${sizeText(line)} ${line.productId ? "" : t("anyBrand.name")}`,
-      ),
-  );
-  const brandName = (b: string) => (b === ANY ? t("anyBrand.name") : titleCase(b));
-
-  const tiles = (list: typeof shown) => (
-    <ul className={TILE_GRID}>
-      {[...list.filter((w) => w.inStock), ...list.filter((w) => !w.inStock)].map((w) =>
-        w.product ? (
-          <Tile
-            key={w.line.id}
-            group={{ ...w.product.group, packs: [w.product.pack] }}
-            ordered={false}
-            orderLeft={() => 0}
-            badge={badge}
-            canAdd={() => w.inStock}
-            offLabel={t("outOfStock")}
-            onAdd={setCardFor}
-            phoneShort={false}
-          />
-        ) : (
-          <PlainTile
-            key={w.line.id}
-            size={packLabel(w.line.packSize, w.line.packSizeCode, w.line.packCount)}
-            // (a product made inactive or deleted since: its name, and that it can't be sold)
-            name={w.line.productId ? titleCase(w.line.title) : null}
-            under={`${titleCase(w.line.category)} | ${titleCase(w.line.subCategory)}`}
-            off={w.inStock ? null : t(w.line.productId ? "notAvailable" : "outOfStock")}
-            actionLabel={t("add")}
-            onAction={() => openChoices(w.line.id)}
-          />
-        ),
-      )}
-    </ul>
-  );
-
   return (
     <div className="flex flex-col gap-4">
-      <StageBox>
-        {waiting.length === 0 ? (
-          <p className="py-6 text-center text-sm opacity-70">{t("allOrderedInCart")}</p>
-        ) : (
-          <>
-            <ListBar
-              surface="ivory"
-              count={shown.length}
-              countLabel={t("items")}
-              filters={
-                <>
-                  <FilterPick
-                    surface="ivory"
-                    label={t("category")}
-                    allLabel={t("allCategories")}
-                    value={category}
-                    options={categories.map((c) => ({ key: c, label: titleCase(c) }))}
-                    onPick={(c) => setOrderBrowse({ category: c, sub: null, brand: null })}
-                  />
-                  {subs.length > 1 && (
-                    <FilterPick
-                      surface="ivory"
-                      label={t("subCategory")}
-                      allLabel={t("allSubCategories")}
-                      value={sub}
-                      options={subs.map((s) => ({ key: s, label: titleCase(s) }))}
-                      onPick={(s) => setOrderBrowse({ ...orderBrowse, sub: s, brand: null })}
-                    />
-                  )}
-                  {brands.length > 1 && (
-                    <FilterPick
-                      surface="ivory"
-                      label={t("brand")}
-                      allLabel={t("allBrands")}
-                      value={brand}
-                      options={brands.map((b) => ({ key: b, label: brandName(b) }))}
-                      onPick={(b) => setOrderBrowse({ ...orderBrowse, brand: b })}
-                    />
-                  )}
-                </>
-              }
-              search={{ label: t("searchItems"), value: search, onChange: setSearch }}
-            />
-            {shown.length === 0 ? (
-              <p className="py-6 text-center text-sm opacity-70">{t("notOnOrder")}</p>
-            ) : (
-              tiles(shown)
-            )}
-          </>
-        )}
-      </StageBox>
+      <OrderItems
+        items={items}
+        cartCount={cartRows.length}
+        browse={orderBrowse}
+        setBrowse={setOrderBrowse}
+      />
       <StageFoot />
     </div>
   );

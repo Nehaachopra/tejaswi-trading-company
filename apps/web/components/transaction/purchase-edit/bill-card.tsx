@@ -46,22 +46,26 @@ export function BillCard() {
           className={cn(input(numberBad), "tabular uppercase")}
         />
       </label>
-      <label className={fieldRow}>
+      {/* on the app's calendar, which opens under it (not a label: a tap between two days would close it) */}
+      <div className={fieldRow}>
         <span>
           {t("billDate")}
           <RequiredMark />
         </span>
         <DateInput
+          calendar
+          calendarBeside
+          calendarInFlow
           value={billDay}
           min={dayMin}
           max={dayMax}
-          // a day typed outside what the picker offers is left as it was
+          // a day outside what can be picked is left as it was
           onChange={(d) => setBillDay(d !== "" && (d > dayMax || d < dayMin) ? billDay : d)}
           calendarLabel={tc("q.date")}
           aria-invalid={dayBad || undefined}
           className={input(dayBad)}
         />
-      </label>
+      </div>
     </div>
   );
 }

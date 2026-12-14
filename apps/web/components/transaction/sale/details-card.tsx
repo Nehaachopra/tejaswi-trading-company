@@ -63,7 +63,7 @@ export function DetailsCard() {
   );
 }
 
-// the day as a row (today until changed; staff a week back at most), level with the left column above, then Save with the total on it, and why a save failed
+// the day as a row, on the app's calendar, which opens under it (today until changed; staff a week back at most), level with the left column above, then Save with the total on it, and why a save failed
 export function SaveBlock() {
   const { t, tc, isAdmin, day, setDay, tried, total, saving, save, saveError } = useSaleEntry();
   const today = indiaDay(new Date());
@@ -71,22 +71,26 @@ export function SaveBlock() {
   const max = today;
   return (
     <>
-      <label className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
+      {/* (not a label: a tap between two days would close the calendar) */}
+      <div className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
         <span>
           {tc("q.date")}
           <RequiredMark />
         </span>
         <DateInput
+          calendar
+          calendarBeside
+          calendarInFlow
           value={day}
           min={min}
           max={max}
-          // a day typed outside what the picker offers is left as it was
+          // a day outside what can be picked is left as it was
           onChange={(d) => setDay(d !== "" && (d > max || d < (min ?? "")) ? day : d)}
           calendarLabel={tc("q.date")}
           aria-invalid={(tried && day === "") || undefined}
           className={input(day === "")}
         />
-      </label>
+      </div>
       <button
         type="button"
         data-recheck

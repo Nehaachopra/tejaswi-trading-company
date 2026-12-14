@@ -44,6 +44,10 @@ function usePurchaseDataState(orderId: string | null) {
   return {
     // only an order still waiting for goods: a completed or cancelled one makes it a purchase of its own
     order: orderId !== null && order.data?.status === "pending" ? order.data : null,
+    // that order completed or cancelled (said when it happens while the arrival is being filled in)
+    orderClosed: orderId !== null && order.data && order.data.status !== "pending" ? order.data.status : null,
+    // the products and the order asked for again (after the order was edited from here)
+    refreshItems: () => Promise.all([products.refetch(), ...(orderId !== null ? [order.refetch()] : [])]),
     orderLedger: orderPartyId ? (orderLedger.data?.[0] ?? null) : null,
     products: products.data,
     categories: categories.data,

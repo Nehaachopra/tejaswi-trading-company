@@ -1,16 +1,39 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
-import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { AlertPerson, AlertProduct, alertPacks as packs, ChangeAlert } from "~/components/ui/change-alert";
 import { toast } from "~/components/ui/toast";
 import { packLabel, rupees, titleCase } from "~/lib/format";
-import { cn } from "~/lib/utils";
 
-import { productTitle } from "../../product/products/product-tile";
-import { ItemName, Packs, WhatChanged } from "../shared/item-change";
-import { PACK_TAG, ProductHead } from "../shared/product-details-card";
+import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { useSaleEntry } from "./state";
+
+// a product of the cart as an alert shows it, with its photo
+const shownProduct = ({ group, pack }: { group: ProductGroup; pack: Pack }) => ({
+  names: {
+    category: titleCase(group.categoryName),
+    sub: titleCase(group.subCategoryName),
+    brand: productTitle(group),
+    pack: packLabel(pack.packSize, pack.packSizeCode, pack.packCount),
+  },
+  image: pack.imageUrl,
+});
+
+// an order's item as an alert shows it
+type OrderItem = Pick<
+  NonNullable<ReturnType<typeof useSaleEntry>["order"]>["lines"][number],
+  "category" | "subCategory" | "productId" | "title" | "packSize" | "packSizeCode" | "packCount"
+>;
+const shownItem = (l: OrderItem) => ({
+  names: {
+    category: titleCase(l.category),
+    sub: titleCase(l.subCategory),
+    brand: l.productId ? titleCase(l.title) : "",
+    pack: packLabel(l.packSize, l.packSizeCode, l.packCount),
+  },
+});
 
 // an item of the cart that changed meanwhile, over whichever stage asked (Cart, the cart's Next or Save). Its price: the
 // item as the product details card shows it, its price and the new one, and whether to update it (Yes), or keep the
@@ -22,52 +45,22 @@ export function ChangeAsk() {
   if (kind === "inactive") return <InactiveAsk />;
   if (kind !== "price") return <TooManyAsk />;
   return (
-    <ConfirmDialog
-      open
-      mustAnswer
-      tone="plain"
-      sideBySide
-      title={t("changed.price.title")}
-      body={
-        <div className="mt-2 flex flex-col gap-3 text-chestnut">
-          {product && (
-            <>
-              <span className={PACK_TAG}>
-                {packLabel(product.pack.packSize, product.pack.packSizeCode, product.pack.packCount)}
-              </span>
-              <ProductHead top group={product.group} pack={product.pack} />
-            </>
-          )}
-          <span className="tabular flex items-baseline justify-between gap-4">
-            <span>{t("priceGst")}</span>
-            <span className="flex items-baseline gap-2">
-              <s className="opacity-60">{rupees(yours)}</s>
-              <b>{rupees(now)}</b>
-            </span>
-          </span>
-          <p className="font-semibold">{t("changed.price.ask")}</p>
-        </div>
-      }
-      confirmLabel={t("yes")}
-      cancelLabel={t("no")}
-      busy={false}
-      onConfirm={() => {
-        answerChange("update");
-        toast.success(t("changed.price.updated"));
+    <ChangeAlert
+      heading={t("changed.price.title")}
+      question={t("changed.price.ask")}
+      yes={{
+        label: t("yes"),
+        onClick: () => {
+          answerChange("update");
+          toast.success(t("changed.price.updated"));
+        },
       }}
-      onCancel={() => answerChange("continue")}
-    />
+      no={{ label: t("no"), onClick: () => answerChange("continue") }}
+    >
+      {product && <AlertProduct {...shownProduct(product)} rows={[{ label: t("priceGst"), was: rupees(yours), now: rupees(now) }]} />}
+    </ChangeAlert>
   );
 }
-
-// a product of the cart as the popups name it
-type Product = NonNullable<NonNullable<ReturnType<typeof useSaleEntry>["askingChange"]>["product"]>;
-const productNames = ({ group, pack }: Product) => ({
-  category: titleCase(group.categoryName),
-  sub: titleCase(group.subCategoryName),
-  brand: productTitle(group),
-  pack: packLabel(pack.packSize, pack.packSizeCode, pack.packCount),
-});
 
 // an item made inactive meanwhile: it can only come out
 function InactiveAsk() {
@@ -75,23 +68,13 @@ function InactiveAsk() {
   if (!askingChange) return null;
   const { product } = askingChange;
   return (
-    <ConfirmDialog
-      open
-      mustAnswer
-      tone="plain"
-      title={t("changed.inactive.title")}
-      body={
-        <div className="mt-2 flex flex-col gap-4">
-          {product && <ItemName names={productNames(product)} />}
-          <p className="font-semibold">{t("changed.inactive.body")}</p>
-        </div>
-      }
-      confirmLabel={t("changed.remove")}
-      cancelLabel={null}
-      busy={false}
-      onConfirm={() => answerChange("remove")}
-      onCancel={() => {}}
-    />
+    <ChangeAlert
+      heading={t("changed.inactive.title")}
+      question={t("changed.inactive.body")}
+      yes={{ label: t("changed.remove"), onClick: () => answerChange("remove") }}
+    >
+      {product && <AlertProduct {...shownProduct(product)} />}
+    </ChangeAlert>
   );
 }
 
@@ -122,113 +105,101 @@ function TooManyAsk() {
           : kind === "order"
             ? t("changed.order.cartMore")
             : t(now > 0 ? "changed.stock.cartMore" : "changed.stock.none");
-  const names = item ? nameOf(item) : product && productNames(product);
+  const shown = item ? shownItem(item) : product && shownProduct(product);
   // a count's item, with none to sell
   const stuck = !onOrder && now === 0 && kept(productId);
   const rows = [
-    {
-      label: kind === "godown" ? t("changed.stock.needed") : t("changed.cartQuantity"),
-      was: null,
-      now: yours,
-    },
+    { label: t(kind === "godown" ? "changed.stock.needed" : "changed.cartQuantity"), now: packs(yours) },
     kind === "godown"
-      ? { label: t("changed.stock.available"), was: null, now }
+      ? { label: t("changed.stock.available"), now: packs(now) }
       : dispatched
-        ? { label: t("changed.order.gone"), was: null, now: gone }
-        : { label: t(kind === "stock" ? "changed.stock.available" : partGone ? "leftToPlace" : "changed.order.ordered"), was, now },
-    { label: t(dispatched ? "changed.over" : "changed.difference"), was: null, now: yours - now },
+        ? { label: t("changed.order.gone"), now: packs(gone) }
+        : {
+            label: t(kind === "stock" ? "changed.stock.available" : partGone ? "leftToPlace" : "changed.order.ordered"),
+            was: packs(was),
+            now: packs(now),
+          },
+    { label: t(dispatched ? "changed.over" : "changed.difference"), now: packs(yours - now), total: true },
   ];
   return (
-    <ConfirmDialog
-      open
-      mustAnswer
-      tone="plain"
-      sideBySide
-      title={title}
-      body={
-        <div className="mt-2 flex flex-col gap-4">
-          {names && <ItemName names={names} />}
-          <div className="flex flex-col gap-1">
-            {rows.map((r, i) => (
-              <span
-                key={r.label}
-                className={cn("flex items-baseline justify-between gap-4", i === 2 && "mt-0.5 border-t border-chestnut/15 pt-1.5")}
-              >
-                <span>{r.label}</span>
-                <Packs was={r.was} now={r.now} />
-              </span>
-            ))}
-          </div>
-          {!stuck && (
-            <p className="font-semibold">
-              {t(!onOrder ? "changed.excess" : now > 0 ? "changed.reduceAsk" : "changed.removeAsk")}
-            </p>
-          )}
-        </div>
-      }
-      confirmLabel={t(onOrder ? "yes" : stuck ? "changed.ok" : "changed.remove")}
-      cancelLabel={onOrder ? t("no") : null}
-      busy={false}
-      onConfirm={() => {
-        if (onOrder) answerChange(now > 0 ? "change" : "remove");
-        else if (stuck) answerChange("back");
-        else if (answerChange("excess")) toast.success(t("changed.excessOut"));
+    <ChangeAlert
+      heading={title}
+      question={stuck ? null : t(!onOrder ? "changed.excess" : now > 0 ? "changed.reduceAsk" : "changed.removeAsk")}
+      yes={{
+        label: t(onOrder ? "yes" : stuck ? "changed.ok" : "changed.remove"),
+        onClick: () => {
+          if (onOrder) answerChange(now > 0 ? "change" : "remove");
+          else if (stuck) answerChange("back");
+          else if (answerChange("excess")) toast.success(t("changed.excessOut"));
+        },
       }}
-      onCancel={() => answerChange("continue")}
-    />
+      no={onOrder ? { label: t("no"), onClick: () => answerChange("continue") } : null}
+    >
+      {shown && <AlertProduct {...shown} rows={rows} />}
+    </ChangeAlert>
   );
 }
 
-// an order's item as the popups name it
-const nameOf = (l: {
-  category: string;
-  subCategory: string;
-  productId: string | null;
-  title: string;
-  packSize: number;
-  packSizeCode: "KGS" | "LTR" | "BOX" | "PCS";
-  packCount: number;
-}) => ({
-  category: titleCase(l.category),
-  sub: titleCase(l.subCategory),
-  brand: l.productId ? titleCase(l.title) : "",
-  pack: packLabel(l.packSize, l.packSizeCode, l.packCount),
-});
-
 // what the customer wants more of on a dispatch's order, as it was read again: each item added, or ordered in a larger
-// quantity, with who did it, and whether to add it (Yes goes to the order's items, No on to where Cart or Next was going)
+// quantity, under who did it. One: whether to add it to the cart. Several: a checkbox beside each, and whether to add
+// those ticked. Yes opens the card of each, one after another, to pick its brand and godowns; No goes on to where Cart
+// or Next was going
 export function OrderMoves() {
-  const { t, moves, closeMoves } = useSaleEntry();
-  const to = useTranslations("orders");
+  const { moves } = useSaleEntry();
+  // (mounted afresh each time it asks: nothing ticked)
+  return moves.length > 0 ? <MovesAsk /> : null;
+}
+
+function MovesAsk() {
+  const { t, moves, closeMoves, packOf } = useSaleEntry();
+  const to = useTranslations("orders.parallel");
+  const [ticked, setTicked] = useState<string[]>([]);
+  // Yes tapped with none ticked
+  const [tried, setTried] = useState(false);
+  const several = moves.length > 1;
+  const missing = several && tried && ticked.length === 0;
+  const names = [...new Set(moves.map((m) => m.who))];
   return (
-    <ConfirmDialog
-      open={moves.length > 0}
-      mustAnswer
-      tone="plain"
-      sideBySide
-      title={t("changed.order.added")}
-      body={
-        <div className="mt-2 flex flex-col gap-4">
-          {moves.map(({ item, why, was, now, who }) => (
-            <div key={item.id} className="flex flex-col gap-2.5 border-t border-chestnut/15 pt-4 first:border-t-0 first:pt-0">
-              <ItemName names={nameOf(item)} />
-              <div className="rounded-control border border-chestnut/25 px-3.5 py-3">
-                <WhatChanged
-                  who={who ?? to("parallel.someone")}
-                  was={why === "added" ? null : was}
-                  now={now}
+    <ChangeAlert
+      heading={t(several ? "changed.order.which" : moves[0]!.why === "added" ? "changed.order.added" : "changed.order.raised")}
+      question={t(several ? "changed.order.checkedAsk" : "changed.order.addAsk")}
+      yes={{
+        label: t("yes"),
+        onClick: () => {
+          if (several && ticked.length === 0) setTried(true);
+          else closeMoves(several ? ticked : [moves[0]!.item.id]);
+        },
+      }}
+      no={{ label: t("no"), onClick: () => closeMoves([]) }}
+      error={missing ? t("changed.order.pickOne") : null}
+    >
+      {names.map((who) => (
+        <AlertPerson key={who ?? ""} who={who ?? to("someone")}>
+          {moves
+            .filter((m) => m.who === who)
+            .map(({ item, why, was, now }) => {
+              const found = item.productId ? packOf(item.productId) : null;
+              return (
+                <AlertProduct
+                  key={item.id}
+                  {...(found ? shownProduct(found) : shownItem(item))}
+                  rows={[
+                    why === "added"
+                      ? { label: to("addedItem"), now: packs(now) }
+                      : { label: to("updatedQuantity"), was: packs(was), now: packs(now) },
+                  ]}
+                  checked={ticked.includes(item.id)}
+                  onCheck={
+                    several
+                      ? (on) => setTicked((all) => (on ? [...all, item.id] : all.filter((id) => id !== item.id)))
+                      : undefined
+                  }
+                  invalid={missing}
                 />
-              </div>
-            </div>
-          ))}
-          <p className="font-semibold">{t("changed.order.moreAsk")}</p>
-        </div>
-      }
-      confirmLabel={t("yes")}
-      cancelLabel={t("no")}
-      busy={false}
-      onConfirm={() => closeMoves("items")}
-      onCancel={() => closeMoves("on")}
-    />
+              );
+            })}
+        </AlertPerson>
+      ))}
+    </ChangeAlert>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, Pencil, Plus } from "lucide-react";
+import { Box, CircleAlert, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -14,6 +14,7 @@ import { useProducts } from "~/providers/products";
 
 import { CategoryPie } from "../categories/category-pie";
 import { CategoryPopup } from "../categories/category-popup";
+import { CategoryQuantities } from "../categories/category-quantities";
 import { NewProductSheet } from "./new-product-sheet";
 import { PriceCard } from "./price-card";
 import { type ProductGroup, ProductTile } from "./product-tile";
@@ -34,6 +35,8 @@ export function ProductsBoard() {
   // the category whose popup is open; read from the list each time, so the popup follows every change
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const editingCategory = allCategories.categories?.find((c) => c.id === editingCategoryId) ?? null;
+  // the category whose quantities are open (Quantity beside its heading)
+  const [quantitiesOf, setQuantitiesOf] = useState<{ id: string; name: string } | null>(null);
   const category = categories.categories?.find((c) => c.id === categoryId);
   const subs = category?.subCategories ?? [];
 
@@ -113,7 +116,7 @@ export function ProductsBoard() {
     <main className={`${PAGE} pb-16 flex flex-col gap-3 w-full`}>
       {/* everything behind an open sheet or the price card is inert: no taps, focus or scrolling of tiles and filters;
           the page's full width, as Stock's */}
-      <div inert={!!opened || adding || !!addingTo || !!priced || !!editingCategory} className="flex w-full flex-col gap-3">
+      <div inert={!!opened || adding || !!addingTo || !!priced || !!editingCategory || !!quantitiesOf} className="flex w-full flex-col gap-3">
         {/* the page's name, for screen readers only: the heading below says it visually */}
         <h1 className="sr-only">{t("title")}</h1>
 
@@ -194,19 +197,32 @@ export function ProductsBoard() {
           <div className="flex flex-col gap-3">
             {byCategory.map((c) => (
               <section key={c.id} aria-label={titleCase(c.name)}>
-                {/* the name with Edit category beside it, stuck under the filters; a chestnut edge on top and sides hides the card scrolling under it */}
+                {/* the name with Quantity and Edit category beside it, stuck under the filters; a chestnut edge on top and sides hides the card scrolling under it */}
                 <div className="sticky top-[calc(4rem+var(--list-bar-h,6rem))] z-10 flex items-center justify-between gap-3 bg-chestnut border-b-1 py-2 shadow-[0_-2px_0_var(--color-chestnut),-2px_0_0_var(--color-chestnut),2px_0_0_var(--color-chestnut)]">
                   <h2 className="min-w-0 truncate font-heading text-lg font-bold">{titleCase(c.name)}</h2>
                   {c.id && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingCategoryId(c.id)}
-                      aria-haspopup="dialog"
-                      aria-label={`${tc("edit")}: ${titleCase(c.name)}`}
-                      className="flex shrink-0 items-center gap-2 rounded-control border border-ivory/40 px-5 py-3 text-sm font-medium text-ivory transition-colors hover:border-ivory"
-                    >
-                      <Pencil className="size-4" aria-hidden /> {tc("edit")}
-                    </button>
+                    <div className="flex shrink-0 gap-2">
+                      {/* (its box alone on a phone) */}
+                      <button
+                        type="button"
+                        onClick={() => setQuantitiesOf({ id: c.id, name: c.name })}
+                        aria-haspopup="dialog"
+                        aria-label={`${t("quantity")}: ${titleCase(c.name)}`}
+                        title={t("quantity")}
+                        className="flex shrink-0 items-center gap-2 rounded-control border border-ivory/40 px-5 py-3 text-sm font-medium text-ivory transition-colors hover:border-ivory max-sm:px-3.5"
+                      >
+                        <Box className="size-4 max-sm:my-0.5" aria-hidden /> <span className="max-sm:hidden">{t("quantity")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCategoryId(c.id)}
+                        aria-haspopup="dialog"
+                        aria-label={`${tc("edit")}: ${titleCase(c.name)}`}
+                        className="flex shrink-0 items-center gap-2 rounded-control border border-ivory/40 px-5 py-3 text-sm font-medium text-ivory transition-colors hover:border-ivory"
+                      >
+                        <Pencil className="size-4" aria-hidden /> {tc("edit")}
+                      </button>
+                    </div>
                   )}
                 </div>
                 <ul className="on-ivory grid grid-cols-2 gap-3 rounded-control mt-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -232,6 +248,8 @@ export function ProductsBoard() {
 
       {/* a category's popup (from Edit beside its heading): its name, Active, and its sub-categories with their products */}
       <CategoryPopup category={editingCategory} onClose={() => setEditingCategoryId(null)} />
+      {/* its quantities: a row for each sub-category */}
+      {quantitiesOf && <CategoryQuantities category={quantitiesOf} onClose={() => setQuantitiesOf(null)} />}
 
       {/* a pack size's details drawer, the price card, and the new-product form */}
       {/* Edit product: Add product's own popup, filled in with the pack size */}

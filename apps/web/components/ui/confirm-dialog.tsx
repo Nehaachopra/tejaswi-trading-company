@@ -139,6 +139,8 @@ export function ConfirmDialog({
             <button
               type="button"
               autoFocus={plain}
+              // a tap with its error showing brings the error back
+              data-recheck={error ? true : undefined}
               onClick={onConfirm}
               disabled={busy || extra?.busy}
               aria-busy={busy}

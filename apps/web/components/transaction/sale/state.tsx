@@ -1012,15 +1012,32 @@ export function useSaleEntryState({
   // those not told yet, and the popup that tells them at Cart or the cart's Next
   const [moves, setMoves] = useState<OrderMove[]>([]);
   const [tellMoves, setTellMoves] = useState(false);
-  // `on`: on to where Cart or Next was going; `items`: to the order's items, to add what's new
-  function closeMoves(to: "on" | "items") {
+  // the items to add, their cards still to open (null: none being added)
+  const [adding, setAdding] = useState<string[] | null>(null);
+  // none to add: on to where Cart or Next was going
+  function closeMoves(add: string[]) {
     setMoves([]);
     setTellMoves(false);
-    if (to === "on") setAfter((a) => ({ ...a, n: a.n + 1 }));
-    if (to === "items") {
-      if (othersOpen || current !== "products") showItems(false);
-    }
+    if (add.length > 0) setAdding(add);
+    else setAfter((a) => ({ ...a, n: a.n + 1 }));
   }
+  // each one's card in turn, as the one before closes (added or not), for its brand, quantity and godowns; then the cart,
+  // to see the new total
+  useEffect(() => {
+    if (!adding || cardFor !== null || choosing) return;
+    const [id, ...rest] = adding;
+    if (id === undefined) {
+      setAdding(null);
+      setAfter((a) => ({ ...a, n: a.n + 1, stay: true }));
+      return;
+    }
+    setAdding(rest);
+    const item = order?.lines.find((l) => l.id === id);
+    if (item?.productId === null) openChoices(id);
+    else if (item && packOf(item.productId)) setCardFor(item.productId);
+    // (as a card closes, or the next comes up)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adding, cardFor, choosing]);
   // the form turns to the stock, prices and order as they are now. The cart keeps its prices, and its items made
   // inactive meanwhile still show (none of them free)
   function readNow() {

@@ -373,7 +373,8 @@
       "countLabel": "{count, plural, one {Product} other {Products}}",
       "purchasePrice": "Purchase price",
       "addPrice": "Add price",
-      "price": "Price"
+      "price": "Price",
+      "totalQuantity": "Total"
     }
   },
   "settings": {
@@ -2391,7 +2392,6 @@
       "hintGodowns": "Put every pack in a godown.",
       "packsWord": "{n, plural, one {pack} other {packs}}",
       "orderCap": "Only {n} more can arrive on this order.",
-      "noMoreFromOrder": "No more products from order left",
       "moreProducts": "More products",
       "firstProducts": "Back to the first products",
       "leftToPlace": "Left to place",
@@ -2475,7 +2475,10 @@
         "missingCost": "Please enter a cost for every item.",
         "billLeft": "Bill left",
         "missingReceive": "Please enter the amount to receive."
-      }
+      },
+      "typeFromOrder": "Purchase from <link>{number}</link>",
+      "failed": "Purchase failed",
+      "noOthers": "No other products."
     },
     "sale": {
       "title": "Sale",
@@ -2527,7 +2530,8 @@
         "none": "Nothing received yet",
         "add": "Add source",
         "edit": "Edit source",
-        "pick": "Please select the source."
+        "pick": "Please select the source.",
+        "nonePaid": "Nothing paid yet"
       },
       "anyBrand": {
         "name": "Any brand",
@@ -2540,20 +2544,27 @@
         "placed": "Placed",
         "received": "Received",
         "remaining": "Remaining",
-        "extra": "Extra"
+        "extra": "Extra",
+        "paid": "Paid",
+        "reserved": "Reserved",
+        "unreserved": "Unreserved"
       },
       "changed": {
         "remove": "Remove",
         "difference": "Difference",
         "order": {
-          "moreAsk": "Do you want to add more items?",
           "cartMore": "Cart has more items than what is ordered",
           "removed": "An item has been removed in order",
           "sent": "An item has already been dispatched",
           "ordered": "Order quantity",
-          "added": "Some items are added to the order",
+          "added": "An item has been added to the order",
           "sentSome": "Some items have already been dispatched",
-          "gone": "Dispatched quantity"
+          "gone": "Dispatched quantity",
+          "raised": "More of an item has been ordered",
+          "which": "Which of these items added to the order do you want to add to the cart?",
+          "addAsk": "Do you want to add it to the cart?",
+          "checkedAsk": "Do you want to add the checked items?",
+          "pickOne": "Please select at least one item."
         },
         "closed": {
           "title": "Sale failed",
@@ -3699,7 +3710,8 @@
       "pickOne": "Please select one.",
       "keepAsk": "Do you want to keep changes made by {name}?",
       "removedItem": "Removed item",
-      "updatedQuantity": "Updated quantity"
+      "updatedQuantity": "Updated quantity",
+      "changedTitle": "Order changed"
     }
   },
   "history": {

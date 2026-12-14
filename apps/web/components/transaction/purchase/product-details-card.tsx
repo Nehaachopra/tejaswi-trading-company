@@ -17,31 +17,65 @@ import { MoneyBox } from "../shared/figures-table";
 import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
-import { type CartLine, placedOf, usePurchaseEntry } from "./state";
+import { AnyBrandCard } from "./any-brand-card";
+import { type CartLine, type Choosing, placedOf, usePurchaseEntry } from "./state";
 
 // a purchase's product details card, on the shared one (as a purchase order's): what it cost on its last purchases; Basis |
 // Current | New for Cost per unit, Cost + GST (each fills the other) and Quantity (Current: what's in stock now; an
 // item its order waits for: the order's costs as Current, and Ordered with ⌄ opening what's in stock); the godowns the
 // packs go into; Add to cart (or Save; the bin takes one already in the cart out)
 export function ProductDetailsCard() {
-  const { cardFor, packOf } = usePurchaseEntry();
+  const { cardFor, packOf, choosing, setChoosing } = usePurchaseEntry();
+  // an order's item of any brand: its own popup, staying open, and over it the card of the brand being added or changed there
+  if (choosing) {
+    const brand = choosing.brandFor ? packOf(choosing.brandFor) : null;
+    const id = brand?.pack.productId;
+    const change = (next: (c: Choosing) => Choosing) => setChoosing((c) => c && next(c));
+    return (
+      <>
+        <AnyBrandCard key={choosing.lineId} />
+        {brand && id && (
+          <CardBody
+            key={id}
+            group={brand.group}
+            pack={brand.pack}
+            brand={{
+              saved: choosing.lines.find((l) => l.productId === id),
+              put: (line) =>
+                change((c) => ({
+                  ...c,
+                  lines: c.lines.some((l) => l.productId === id) ? c.lines.map((l) => (l.productId === id ? line : l)) : [...c.lines, line],
+                })),
+              remove: () => change((c) => ({ ...c, lines: c.lines.filter((l) => l.productId !== id) })),
+              back: () => change((c) => ({ ...c, brandFor: null })),
+            }}
+          />
+        )}
+      </>
+    );
+  }
   const found = cardFor ? packOf(cardFor) : null;
   if (!found) return null;
   // a fresh draft for each pack size opened
   return <CardBody key={found.pack.productId} group={found.group} pack={found.pack} />;
 }
 
-function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
+// `brand`: a brand of an any-brand item, added to that item's popup and not the cart: what was added of it there, and the
+// way back
+type BrandPick = { saved: CartLine | undefined; put: (line: CartLine) => void; remove: () => void; back: () => void };
+
+function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; brand?: BrandPick }) {
   const { ts, lines, putLine, removeLine, setCardFor, orderLine, orderLeft, orderCost, spotsOf, countCap, isEarly, markEarly, askFor, setAskFor } =
     usePurchaseEntry();
   // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
   const t = useTranslations("orders");
   const tp = useTranslations("transactions.purchase");
-  const saved = lines.find((l) => l.productId === pack.productId);
+  const saved = brand ? brand.saved : lines.find((l) => l.productId === pack.productId);
   // an arrival on a purchase order: how many of it the order still waits for (never more can come on it)
   const left = orderLeft(pack.productId);
-  const onOrder = left > 0 ? orderLine(pack.productId) : null;
+  const ordered = orderLine(pack.productId);
+  const onOrder = left > 0 ? ordered : null;
   // a new line starts with the quantity and costs empty; one its order waits for starts from the cost it was ordered at (an older
   // order's; orders have no price now)
   // (its quantity still empty: how many came is typed)
@@ -58,7 +92,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const inStock = spotsOf(pack.productId).reduce((a, g) => a + g.held, 0);
   // from an order: whether the Quantity row (what's in stock now) under Ordered shows
   const [stockOpen, setStockOpen] = useState(false);
-  const close = () => setCardFor(null);
+  const close = () => (brand ? brand.back() : setCardFor(null));
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
   // one of the costs typed: the others follow
@@ -67,11 +101,13 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const placed = placedOf(draft);
   const { total } = lineFigures(draft, unitsIn(pack), pack.gstPercent);
   const costOk = (Number(draft[draft.from]) || 0) > 0;
-  const ok = costOk && quantity >= 1 && placed === quantity;
+  // (more than the order waits for now: it changed, or more came, since this went in the cart)
+  const past = ordered !== null && quantity > left;
+  const ok = costOk && quantity >= 1 && !past && placed === quantity;
   // Add tapped with something missing: what's missing is marked red, and said under Add
   const [tried, setTried] = useState(false);
-  const bad = { cost: !costOk, quantity: quantity < 1, godowns: quantity >= 1 && placed !== quantity };
-  const error = !tried ? null : bad.cost ? tp("hintCost") : bad.quantity ? ts("hintQuantity") : bad.godowns ? tp("hintGodowns") : null;
+  const bad = { cost: !costOk, quantity: quantity < 1 || past, godowns: quantity >= 1 && placed !== quantity };
+  const error = !tried ? null : bad.cost ? tp("hintCost") : past ? tp("orderCap", { n: left.toLocaleString("en-IN") }) : bad.quantity ? ts("hintQuantity") : bad.godowns ? tp("hintGodowns") : null;
 
   // packs placed in a godown being counted now, not yet said to have been unloaded before its count began: asked over
   // the card on Add (at once when Next or Save opened it for this); No clears that godown's share, saying why under the
@@ -96,7 +132,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       return;
     }
     // only the godowns with something going into them
-    putLine({ ...draft, godowns: Object.fromEntries(Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0)) });
+    (brand?.put ?? putLine)({ ...draft, godowns: Object.fromEntries(Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0)) });
     close();
   }
 
@@ -127,8 +163,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       group={group}
       pack={pack}
       onClose={close}
-      onRemove={saved && !counted ? () => removeLine(pack.productId) : undefined}
-      removeLabel={ts("removeFromCart")}
+      onRemove={saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined}
+      removeLabel={ts(brand ? "remove" : "removeFromCart")}
       // what this pack size cost on its last purchases
       above={<CostChart productId={pack.productId} />}
       // Basis | Current | New: Current the order's costs (on an arrival) and what's in stock now
@@ -176,7 +212,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       }}
       total={total}
       error={error}
-      actionLabel={saved ? ts("saveLine") : ts("addToCart")}
+      actionLabel={saved ? ts("saveLine") : ts(brand ? "add" : "addToCart")}
       onDone={done}
       // (not while the question is open over it: Escape answers that)
       escapeOff={asking}

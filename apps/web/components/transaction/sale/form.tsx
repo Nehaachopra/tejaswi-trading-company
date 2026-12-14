@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -15,6 +14,8 @@ import type { ExchangeHandoff } from "../sale-return/state";
 
 import { partyLabel } from "../../account/party/party-kinds";
 import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
+import { EditOrderButton } from "../shared/edit-order-button";
+import { OrderClosed } from "../shared/order-closed";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { CartFoot, CartStage } from "./cart-stage";
 import { ChangeAsk, OrderMoves } from "./change-ask";
@@ -22,7 +23,6 @@ import { CustomerStage } from "./customer-stage";
 import { DueStage } from "./due-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyCard } from "./money-card";
-import { OrderClosed } from "./order-closed";
 import { ProductsStage } from "./products-stage";
 import { PaymentStage } from "./payment-stage";
 import { SourceStage } from "./source-stage";
@@ -143,7 +143,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     );
 
   // its order was completed or cancelled meanwhile: nothing more can go on it
-  if (askClosed && order) return <OrderClosed />;
+  if (askClosed && order) return <OrderClosed title={t("changed.closed.title")} status={askClosed} orderHref={`/order/sale/${order.id}`} />;
 
   // the order being edited from its dispatch: its edit form in this one's place, what's filled in here kept
   if (editingOrder && order)
@@ -210,16 +210,12 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       // Edit order (the admin's): the order's own edit form, then back here with the cart as it was
       typeAction={
         order && isAdmin ? (
-          <button
-            type="button"
+          <EditOrderButton
             onClick={() => {
               setSummaryOpen(false);
               openOrderEdit();
             }}
-            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-control border border-chestnut/35 px-3 text-xs font-semibold hover:bg-chestnut/[0.06]"
-          >
-            <Pencil className="size-3.5 shrink-0" aria-hidden /> {t("editOrder")}
-          </button>
+          />
         ) : null
       }
       items={summary}

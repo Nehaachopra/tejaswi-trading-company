@@ -9,6 +9,7 @@ import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { initials, packLabel, rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
+import { PackCount } from "../../transaction/shared/pack-count";
 import { type PackChip, PackChips } from "./pack-chips";
 
 export type ProductGroup = RouterOutputs["inventory"]["product"]["list"][number];
@@ -184,7 +185,8 @@ export function TileTopForPrice({
 }
 
 // one product: its pack sizes (a + fixed at the end opens Add product for it), name, photo (its pen-in-a-box opens
-// Details) and the selected pack's price with a pencil beside it (opens the price card)
+// Details) and the selected pack's price with a pencil beside it (opens the price card), then
+// its quantity under a line
 export function ProductTile({
   group,
   onDetails,
@@ -262,6 +264,11 @@ export function ProductTile({
           </button>
         </div>
       )}
+
+      {/* under a line, how many of the picked pack size there are, as a godown's card shows it */}
+      <div className="border-t border-chestnut/15 pt-1">
+        <PackCount n={pack.quantity} label={t("quantity")} />
+      </div>
     </li>
   );
 }
