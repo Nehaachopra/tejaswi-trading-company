@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, TriangleAlert, X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,24 +10,25 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
-import { toast } from "~/components/ui/toast";
 import { packLabel, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import { categoryInput, useCategoryCache } from "~/providers/categories";
-import { useProductActions, useProducts } from "~/providers/products";
+import { isNewName, newName, useCategories } from "~/providers/categories";
+import { useProducts } from "~/providers/products";
 
-import { categoryError } from "../../product/categories/category-errors";
 import { CategoryFields } from "../../product/products/category-fields";
 import { GstPicker } from "../../product/products/gst-picker";
-import { categoryUnits, CODES, type Code, percent, wholeAbove0 } from "../../product/products/pack-draft";
+import { CODES, type Code, percent, wholeAbove0 } from "../../product/products/pack-draft";
 import { brandChars } from "../../product/products/product-details";
-import { type ProductGroup, productTitle } from "../../product/products/product-tile";
+import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { similarProducts } from "../../product/products/similar";
 import { PackCountInput } from "../../product/products/pack-count-input";
 import { PickMenu } from "../../stock/pick-menu";
 import { Reveal } from "~/components/ui/reveal";
 import { ICON_BUTTON } from "~/components/ui/page-styles";
+import { AddTile } from "./add-tile";
 import { fieldRow, pickRow } from "./form-basics";
+import { MakeActiveAsk } from "./make-active-ask";
+import { type NewProduct, sameProduct, unitsOf } from "./new-products";
 
 // a box's value at its right end, as in the New product sheet
 const input = (bad: boolean) =>
@@ -47,14 +48,16 @@ function usualGst(products: ProductGroup[], subCategoryId: string) {
 
 // a purchase order's last product card: a dashed + New product. It opens a popup like the line card's, over the dimmed
 // page, with the five things a new product needs: category, sub-category, brand, pack size with its unit, and GST %
-// (filled in from the sub-category's other products, still changeable). Add product saves it at once, with no selling
-// price yet, and its line card opens next to type the cost and quantity. Products that look like it are listed as a
+// (filled in from the sub-category's other products, still changeable). Add product gives it to the form, which makes
+// it in its own save, with no selling price yet; its line card opens next to type the cost and quantity. Products that look like it are listed as a
 // warning. The ✕ closes it; a tap on the dim area or Escape only while nothing is typed, so nothing typed is lost
 export function NewProductCard({
   open,
   onOpen,
   onClose,
-  onCreated,
+  products,
+  onAdd,
+  onBringBack,
   tile = true,
   tileClassName,
 }: {
@@ -65,14 +68,18 @@ export function NewProductCard({
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
-  onCreated: (productId: string) => void;
+  // the form's products, those added on it and not saved yet too
+  products: ProductGroup[];
+  onAdd: (product: NewProduct) => void;
+  // one there already but inactive: to be made active with the form's save
+  onBringBack: (group: ProductGroup, pack: Pack) => void;
 }) {
   const t = useTranslations("products.items");
   const to = useTranslations("orders");
-  const { create, refreshProducts } = useProductActions();
-  const categoryCache = useCategoryCache();
+  const categories = useCategories(true);
   // every product, inactive too: for the usual GST % and the look-alike warning
-  const all = useProducts({ includeInactive: true }, open);
+  const saved = useProducts({ includeInactive: true }, open);
+  const all = [...(saved.products ?? []), ...products.filter((g) => isNewName(g.key))];
 
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [subCategoryId, setSubCategoryId] = useState<string | null>(null);
@@ -83,7 +90,8 @@ export function NewProductCard({
   const [unit, setUnit] = useState<Code>("KGS");
   const [gst, setGst] = useState("");
   const [tried, setTried] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [inactive, setInactive] = useState<ReturnType<typeof sameProduct>>(null);
 
   // each time it opens: empty
   useEffect(() => {
@@ -96,7 +104,8 @@ export function NewProductCard({
     setUnit("KGS");
     setGst("");
     setTried(false);
-    setServerError(null);
+    setError(null);
+    setInactive(null);
   }, [open]);
 
   // nothing typed yet: a tap outside or Escape may close it
@@ -117,7 +126,7 @@ export function NewProductCard({
 
   // an existing category's unit (kg, ltr ...) is the one its products are sold in, in every sub-category, and can't be
   // changed; one sold in more than one unit offers only those
-  const subUnits = categoryUnits(all.products ?? [], categoryId);
+  const subUnits = unitsOf(all, categoryId);
   const lockedUnit = subUnits.length === 1 ? subUnits[0] : undefined;
   const unitChoices = subUnits.length > 1 ? subUnits : CODES;
 
@@ -129,7 +138,7 @@ export function NewProductCard({
   // a sub-category picked: its usual GST % fills in (changeable)
   function pickSub(id: string | null) {
     setSubCategoryId(id);
-    const usual = id ? usualGst(all.products ?? [], id) : null;
+    const usual = id ? usualGst(all, id) : null;
     if (usual != null) setGst(String(usual));
   }
 
@@ -148,54 +157,39 @@ export function NewProductCard({
     pack: !!subCategoryId && brand.trim() !== "",
     gst: !!subCategoryId && brand.trim() !== "" && wholeAbove0(packSize),
   };
-  const similar = similarProducts(all.products ?? [], { brand, name: "", categoryId });
+  const similar = similarProducts(all, { brand, name: "", categoryId });
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
     setTried(true);
-    setServerError(null);
-    if (!ok) return;
-    try {
-      const created = await create.mutateAsync({
-        fromPurchase: true,
-        // a new category or sub-category goes with the product, made only if the product is saved
-        ...categoryInput(categoryId!, subCategoryId!),
-        brand,
-        packs: [{ packSizeCode: unit, packSize: Number(packSize), packCount: Number(packCount), gstPercent: Number(gst) }],
-      });
-      toast.success(t("form.toast.added", { name: productTitle(created) }));
-      refreshProducts();
-      void categoryCache.refresh();
-      const made = created.packs.find(
-        (p) => p.packSizeCode === unit && p.packSize === Number(packSize) && p.packCount === Number(packCount),
-      );
-      onClose();
-      if (made) onCreated(made.productId);
-    } catch (err) {
-      const key = categoryError(err);
-      setServerError(
-        t(
-          `form.errors.${key === "hasProducts" ? "inactive" : key === "invalidName" ? "check" : key}`,
-        ),
-      );
-    }
+    setError(null);
+    if (!ok || saved.loading) return;
+    const category = categories.categories?.find((c) => c.id === categoryId);
+    const product: NewProduct = {
+      // a new category or sub-category goes with the product, made only with the form's save
+      categoryId: categoryId!,
+      categoryName: category?.name ?? newName(categoryId!),
+      subCategoryId: subCategoryId!,
+      subCategoryName: category?.subCategories.find((s) => s.id === subCategoryId)?.name ?? newName(subCategoryId!),
+      brand,
+      packSizeCode: unit,
+      packSize: Number(packSize),
+      packCount: Number(packCount),
+      gstPercent: Number(gst),
+    };
+    // there already: said so; there but inactive (not among the form's): asked to make it active
+    const there = sameProduct(products, product);
+    if (there) return setError(t("form.errors.taken"));
+    const off = sameProduct(all, product);
+    if (off) return setInactive(off);
+    onClose();
+    onAdd(product);
   }
 
   return (
     <>
       {/* the dashed card after the last product */}
-      {tile && (
-      <li className={cn("flex min-w-0", tileClassName)}>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-2 rounded-control border border-dashed border-chestnut/40 p-3.5 text-sm font-semibold transition-colors hover:bg-chestnut/[0.04]"
-        >
-          <Plus className="size-6" aria-hidden />
-          {to("newProduct")}
-        </button>
-      </li>
-      )}
+      {tile && <AddTile label={to("newProduct")} onClick={onOpen} className={tileClassName} />}
 
       {/* the popup, straight on the page's body as the line card is, so nothing on the page sits over it */}
       {open &&
@@ -229,6 +223,7 @@ export function NewProductCard({
               <CategoryFields
                 categoryId={categoryId}
                 subCategoryId={subCategoryId}
+                added={all.filter((g) => isNewName(g.key))}
                 onChange={(patch) => {
                   if (patch.categoryId !== undefined) setCategoryId(patch.categoryId);
                   pickSub(patch.subCategoryId);
@@ -350,14 +345,13 @@ export function NewProductCard({
                   {tried && !ok && (
                     <FieldMessage className="mt-0">{t("form.errors.fill")}</FieldMessage>
                   )}
-                  {serverError && <FieldMessage className="mt-0">{serverError}</FieldMessage>}
+                  {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
                   <button
                     type="submit"
-                    disabled={create.isPending}
-                    aria-busy={create.isPending}
+                    aria-busy={tried && ok && saved.loading}
                     className="flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 font-heading text-lg font-bold text-ivory aria-busy:opacity-80"
                   >
-                    {create.isPending && <Spinner className="size-5" />}
+                    {tried && ok && saved.loading && <Spinner className="size-5" />}
                     {t("form.addTitle")}
                   </button>
                 </div>
@@ -366,6 +360,15 @@ export function NewProductCard({
           </div>,
           document.body,
         )}
+      <MakeActiveAsk
+        open={open && inactive !== null}
+        onYes={() => {
+          if (!inactive) return;
+          onClose();
+          onBringBack(inactive.group, inactive.pack);
+        }}
+        onNo={() => setInactive(null)}
+      />
     </>
   );
 }

@@ -103,17 +103,6 @@ export const waitingItemModel = z.object({
 
 export type WaitingItemModel = z.infer<typeof waitingItemModel>;
 
-// goods that arrived for an order's item with no product: the brand and GST % from the bill. `makeActive`: that brand's
-// pack size is there but inactive, and is switched back on
-export const addOrderBrandInputModel = z.object({
-  lineId: idModel,
-  brand: z.string().trim().min(1, "Please enter the brand.").max(50),
-  gstPercent: z.number().min(0).max(100).multipleOf(0.01),
-  makeActive: z.boolean().default(false),
-});
-
-export type AddOrderBrandInputModel = z.infer<typeof addOrderBrandInputModel>;
-
 export const purchaseOrderIdInputModel = z.object({ id: idModel });
 
 export type PurchaseOrderIdInputModel = z.infer<typeof purchaseOrderIdInputModel>;

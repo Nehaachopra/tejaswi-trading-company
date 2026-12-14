@@ -1,11 +1,9 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { parseAmount } from "~/lib/price";
-import { cn } from "~/lib/utils";
 
 import { AnyBrandCard as SharedCard } from "../shared/product-lists/any-brand-card";
 import { PackCount } from "../shared/pack-count";
@@ -13,9 +11,11 @@ import { OrderBrandPopup } from "./order-brand-popup";
 import { usePurchaseEntry } from "./state";
 
 // an arrival's item of any brand, on the shared popup (as a dispatch's): each brand at its cost with GST; fewer than the
-// order waits for, or all of it, never more. + Brand adds one that isn't a product yet, from the bill
+// order waits for, or all of it, never more. Add product, the last card in + Product's popup, adds one
+// that isn't there yet, from the bill (made when the purchase is saved)
 export function AnyBrandCard() {
   const { t, ts, heldNow, choosing, setChoosing, order, products, buyable, openLineOf, packOf, putChoices } = usePurchaseEntry();
+  const tp = useTranslations("products.items");
   const [adding, setAdding] = useState(false);
   const line = order?.lines.find((l) => l.id === choosing?.lineId);
   if (!choosing || !line) return null;
@@ -53,20 +53,12 @@ export function AnyBrandCard() {
         }}
         onClose={close}
         limit={quantity > left ? t("orderCap", { n: left.toLocaleString("en-IN") }) : null}
-        extraButton={
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            aria-haspopup="dialog"
-            className={cn(ADD_ON_IVORY, "sm:w-full")}
-          >
-            <Plus className="size-4" aria-hidden /> {ts("brand")}
-          </button>
-        }
+        onAddProduct={() => setAdding(true)}
       />
       {adding && (
         <OrderBrandPopup
           item={line}
+          title={tp("add")}
           onClose={() => setAdding(false)}
           onAdded={(productId) => {
             setAdding(false);

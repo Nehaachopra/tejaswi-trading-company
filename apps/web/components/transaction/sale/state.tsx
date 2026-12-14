@@ -36,6 +36,7 @@ import { momentOf } from "../shared/form-basics";
 import type { QrItem } from "../shared/qr-spot";
 import type { GridPlace } from "../shared/split-grid";
 import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
+import { type OrderMove, orderMovesOf } from "../shared/order-moves";
 import type { ExchangeHandoff } from "../sale-return/state";
 import { changesOf, leftOn, orderedOn, pastOrder, type SaleChange } from "./changes";
 
@@ -976,41 +977,10 @@ export function useSaleEntryState({
   };
   // what the customer wants more of on a dispatch's order, told as it's read again: an item added, or one ordered in a
   // larger quantity (in the cart or not). What leaves the order isn't told: only what's in the cart is asked about
-  type OrderMove = { item: OrderLine; why: "added" | "raised"; was: number; now: number; who: string | null };
-  const orderMoves = (): OrderMove[] => {
-    if (!order || !liveOrder) return [];
-    // who saved the edits that weren't there before
-    const who =
-      [
-        ...new Set(
-          liveOrder.edits
-            .filter((e) => !order.edits.some((x) => x.editId === e.editId))
-            .map((e) => e.byName),
-        ),
-      ].join(", ") || null;
-    const left = (l: OrderLine) => Math.max(0, l.quantity - l.delivered);
-    const same = (a: OrderLine, b: OrderLine) =>
-      a.id === b.id ||
-      (a.productId !== null
-        ? a.productId === b.productId
-        : b.productId === null &&
-          a.subCategoryId === b.subCategoryId &&
-          a.packSize === b.packSize &&
-          a.packSizeCode === b.packSizeCode &&
-          a.packCount === b.packCount);
-    const added = liveOrder.lines
-      .filter((x) => left(x) > 0 && !order.lines.some((l) => same(l, x)))
-      .map((x): OrderMove => ({ item: x, why: "added", was: 0, now: x.quantity, who }));
-    const raised = order.lines.flatMap((l): OrderMove[] => {
-      const kept = liveOrder.lines.find((x) => same(l, x));
-      return kept && left(kept) > 0 && kept.quantity > l.quantity
-        ? [{ item: kept, why: "raised", was: l.quantity, now: kept.quantity, who }]
-        : [];
-    });
-    return [...added, ...raised];
-  };
+  const orderMoves = () =>
+    order && liveOrder ? orderMovesOf(order, liveOrder, (l) => Math.max(0, l.quantity - l.delivered)) : [];
   // those not told yet, and the popup that tells them at Cart or the cart's Next
-  const [moves, setMoves] = useState<OrderMove[]>([]);
+  const [moves, setMoves] = useState<OrderMove<OrderLine>[]>([]);
   const [tellMoves, setTellMoves] = useState(false);
   // the items to add, their cards still to open (null: none being added)
   const [adding, setAdding] = useState<string[] | null>(null);

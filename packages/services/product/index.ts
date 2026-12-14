@@ -201,10 +201,11 @@ export default class ProductService {
   }
 
   // the product's category and sub-category: the ones picked, or new ones made here, inside the product's own save (a
-  // name an inactive one has switches that one back on; an active one's is refused)
+  // name an inactive one has switches that one back on; an active one's is refused, or used with `useSaved`)
   private async categoriesIn(
     tx: Tx,
     input: { categoryId?: string; newCategoryName?: string; subCategoryId?: string; newSubCategoryName?: string },
+    useSaved = false,
   ) {
     let categoryId = input.categoryId;
     if (input.newCategoryName !== undefined) {
@@ -212,7 +213,7 @@ export default class ProductService {
         .select({ id: categoriesTable.id, isActive: categoriesTable.isActive })
         .from(categoriesTable)
         .where(sql`lower(${categoriesTable.name}) = lower(${input.newCategoryName})`);
-      if (found?.isActive) throw new TRPCError({ code: "CONFLICT", message: "A category with this name already exists." });
+      if (found?.isActive && !useSaved) throw new TRPCError({ code: "CONFLICT", message: "A category with this name already exists." });
       if (found) await tx.update(categoriesTable).set({ isActive: true }).where(eq(categoriesTable.id, found.id));
       categoryId = found?.id ?? (await tx.insert(categoriesTable).values({ name: input.newCategoryName }).returning({ id: categoriesTable.id }))[0]!.id;
     }
@@ -222,7 +223,7 @@ export default class ProductService {
         .select({ id: subCategoriesTable.id, isActive: subCategoriesTable.isActive })
         .from(subCategoriesTable)
         .where(and(eq(subCategoriesTable.categoryId, categoryId!), sql`lower(${subCategoriesTable.name}) = lower(${input.newSubCategoryName})`));
-      if (found?.isActive) throw new TRPCError({ code: "CONFLICT", message: "This category already has a sub-category with this name." });
+      if (found?.isActive && !useSaved) throw new TRPCError({ code: "CONFLICT", message: "This category already has a sub-category with this name." });
       if (found) await tx.update(subCategoriesTable).set({ isActive: true }).where(eq(subCategoriesTable.id, found.id));
       subCategoryId =
         found?.id ??
@@ -238,10 +239,11 @@ export default class ProductService {
 
   // inside a save (a product of its own, or one added while recording a purchase): the product's pack sizes, each
   // with its first price; gives back each pack size's id, in the order given. A pack size that already exists fails
-  // the whole save (a unique violation, for the caller to word)
-  async createIn(tx: Tx, rawInput: CreateProductInputModel, actor: ActorModel): Promise<string[]> {
+  // the whole save (a unique violation, for the caller to word). `useSaved` (a purchase's new products): a new
+  // category or sub-category saved since under that name, by the product before it too, is used
+  async createIn(tx: Tx, rawInput: CreateProductInputModel, actor: ActorModel, { useSaved = false } = {}): Promise<string[]> {
     const input = createProductInputModel.parse(rawInput);
-    const { categoryId, subCategoryId } = await this.categoriesIn(tx, input);
+    const { categoryId, subCategoryId } = await this.categoriesIn(tx, input, useSaved);
     await this.assertActiveSubCategory(tx, categoryId, subCategoryId);
     // a category sold in one unit (kg, ltr ...) takes only that unit, in every sub-category
     const units = await tx
@@ -527,6 +529,19 @@ export default class ProductService {
       .returning({ id: productsTable.id });
     if (updated.length !== input.productIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
     return { success: true as const };
+  }
+
+  // inside a purchase's save: inactive pack sizes bought again, switched back on with their category and sub-category
+  async activateIn(tx: Tx, productIds: string[]) {
+    if (productIds.length === 0) return;
+    const rows = await tx
+      .update(productsTable)
+      .set({ isActive: true })
+      .where(and(inArray(productsTable.id, productIds), isNull(productsTable.deletedAt)))
+      .returning({ categoryId: productsTable.categoryId, subCategoryId: productsTable.subCategoryId });
+    if (rows.length !== productIds.length) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
+    await tx.update(categoriesTable).set({ isActive: true }).where(inArray(categoriesTable.id, rows.map((r) => r.categoryId)));
+    await tx.update(subCategoriesTable).set({ isActive: true }).where(inArray(subCategoriesTable.id, rows.map((r) => r.subCategoryId)));
   }
 
   // delete pack sizes with no quantity left and no open order waiting on them. One never used anywhere is removed

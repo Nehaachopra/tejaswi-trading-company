@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { NewProductCard } from "../shared/new-product-card";
 import { PackCount } from "../shared/pack-count";
@@ -11,9 +11,17 @@ import { usePurchaseEntry } from "./state";
 // a purchase's products (or past the order's items, on an arrival), on the shared list: every pack size that can be
 // bought (it has a GST %), with how many there are now. An arrival: not what the order has (any brand's too), which comes
 // from its own items. The admin's last card adds a new product
+// (made when the purchase is saved)
 export function BrowseStage() {
-  const { t, ts, heldNow, isAdmin, products, lines, buyable, order, orderLine, setCardFor, openItem, browse, setBrowse } = usePurchaseEntry();
+  const { t, ts, heldNow, isAdmin, products, lines, buyable, order, orderLine, setCardFor, addNew, bringBack, openItem, browse, setBrowse } = usePurchaseEntry();
   const [adding, setAdding] = useState(false);
+  // the one just added: its card opens once the form has it
+  const [made, setMade] = useState<string | null>(null);
+  useEffect(() => {
+    if (made === null) return;
+    openItem(made);
+    setMade(null);
+  }, [made, openItem]);
   return (
     <div className="flex flex-col gap-4">
       <BrowseProducts
@@ -37,7 +45,9 @@ export function BrowseStage() {
               open={adding}
               onOpen={() => setAdding(true)}
               onClose={() => setAdding(false)}
-              onCreated={openItem}
+              products={products}
+              onAdd={(p) => setMade(addNew(p))}
+              onBringBack={(group, pack) => setMade(bringBack(group, pack))}
             />
           )
         }

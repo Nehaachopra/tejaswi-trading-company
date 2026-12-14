@@ -1,39 +1,11 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useState } from "react";
-
-import { AlertPerson, AlertProduct, alertPacks as packs, ChangeAlert } from "~/components/ui/change-alert";
+import { AlertProduct, alertPacks as packs, ChangeAlert } from "~/components/ui/change-alert";
 import { toast } from "~/components/ui/toast";
-import { packLabel, rupees, titleCase } from "~/lib/format";
+import { rupees } from "~/lib/format";
 
-import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
+import { shownItem, shownProduct } from "../shared/order-moves";
 import { useSaleEntry } from "./state";
-
-// a product of the cart as an alert shows it, with its photo
-const shownProduct = ({ group, pack }: { group: ProductGroup; pack: Pack }) => ({
-  names: {
-    category: titleCase(group.categoryName),
-    sub: titleCase(group.subCategoryName),
-    brand: productTitle(group),
-    pack: packLabel(pack.packSize, pack.packSizeCode, pack.packCount),
-  },
-  image: pack.imageUrl,
-});
-
-// an order's item as an alert shows it
-type OrderItem = Pick<
-  NonNullable<ReturnType<typeof useSaleEntry>["order"]>["lines"][number],
-  "category" | "subCategory" | "productId" | "title" | "packSize" | "packSizeCode" | "packCount"
->;
-const shownItem = (l: OrderItem) => ({
-  names: {
-    category: titleCase(l.category),
-    sub: titleCase(l.subCategory),
-    brand: l.productId ? titleCase(l.title) : "",
-    pack: packLabel(l.packSize, l.packSizeCode, l.packCount),
-  },
-});
 
 // an item of the cart that changed meanwhile, over whichever stage asked (Cart, the cart's Next or Save). Its price: the
 // item as the product details card shows it, its price and the new one, and whether to update it (Yes), or keep the
@@ -136,70 +108,6 @@ function TooManyAsk() {
       no={onOrder ? { label: t("no"), onClick: () => answerChange("continue") } : null}
     >
       {shown && <AlertProduct {...shown} rows={rows} />}
-    </ChangeAlert>
-  );
-}
-
-// what the customer wants more of on a dispatch's order, as it was read again: each item added, or ordered in a larger
-// quantity, under who did it. One: whether to add it to the cart. Several: a checkbox beside each, and whether to add
-// those ticked. Yes opens the card of each, one after another, to pick its brand and godowns; No goes on to where Cart
-// or Next was going
-export function OrderMoves() {
-  const { moves } = useSaleEntry();
-  // (mounted afresh each time it asks: nothing ticked)
-  return moves.length > 0 ? <MovesAsk /> : null;
-}
-
-function MovesAsk() {
-  const { t, moves, closeMoves, packOf } = useSaleEntry();
-  const to = useTranslations("orders.parallel");
-  const [ticked, setTicked] = useState<string[]>([]);
-  // Yes tapped with none ticked
-  const [tried, setTried] = useState(false);
-  const several = moves.length > 1;
-  const missing = several && tried && ticked.length === 0;
-  const names = [...new Set(moves.map((m) => m.who))];
-  return (
-    <ChangeAlert
-      heading={t(several ? "changed.order.which" : moves[0]!.why === "added" ? "changed.order.added" : "changed.order.raised")}
-      question={t(several ? "changed.order.checkedAsk" : "changed.order.addAsk")}
-      yes={{
-        label: t("yes"),
-        onClick: () => {
-          if (several && ticked.length === 0) setTried(true);
-          else closeMoves(several ? ticked : [moves[0]!.item.id]);
-        },
-      }}
-      no={{ label: t("no"), onClick: () => closeMoves([]) }}
-      error={missing ? t("changed.order.pickOne") : null}
-    >
-      {names.map((who) => (
-        <AlertPerson key={who ?? ""} who={who ?? to("someone")}>
-          {moves
-            .filter((m) => m.who === who)
-            .map(({ item, why, was, now }) => {
-              const found = item.productId ? packOf(item.productId) : null;
-              return (
-                <AlertProduct
-                  key={item.id}
-                  {...(found ? shownProduct(found) : shownItem(item))}
-                  rows={[
-                    why === "added"
-                      ? { label: to("addedItem"), now: packs(now) }
-                      : { label: to("updatedQuantity"), was: packs(was), now: packs(now) },
-                  ]}
-                  checked={ticked.includes(item.id)}
-                  onCheck={
-                    several
-                      ? (on) => setTicked((all) => (on ? [...all, item.id] : all.filter((id) => id !== item.id)))
-                      : undefined
-                  }
-                  invalid={missing}
-                />
-              );
-            })}
-        </AlertPerson>
-      ))}
     </ChangeAlert>
   );
 }

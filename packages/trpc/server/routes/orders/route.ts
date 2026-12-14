@@ -2,7 +2,6 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import {
-  addOrderBrandInputModel,
   createPurchaseOrderInputModel,
   listPurchaseOrdersInputModel,
   purchaseOrderIdInputModel,
@@ -52,13 +51,6 @@ const purchaseOrderRouter = router({
     .input(z.void())
     .output(z.array(waitingItemModel))
     .query(() => purchaseOrderService.waiting()),
-
-  // goods arrived for an item with no product: its brand and GST %, from the bill
-  addBrand: adminProcedure
-    .meta({ openapi: { method: "POST", path: "/orders/purchase/brand", tags: ["orders"] } })
-    .input(addOrderBrandInputModel)
-    .output(z.object({ productId: z.string().uuid() }))
-    .mutation(({ ctx, input }) => purchaseOrderService.addBrand(input, ctx.session.user)),
 
   // a second save with the same key (a retry, a double tap) gets the first one's result
   create: adminProcedure

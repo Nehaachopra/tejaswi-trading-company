@@ -17,6 +17,7 @@ import {
   ProductImage,
   productTitle,
 } from "../../../product/products/product-tile";
+import { AddTile } from "../add-tile";
 import { PackBar } from "../pack-bar";
 import { PACK_TAG } from "../product-details-card";
 import { Tile } from "../products-stage";
@@ -50,7 +51,7 @@ export function AnyBrandCard({
   onDone,
   onClose,
   limit = null,
-  extraButton,
+  onAddProduct,
 }: {
   // the order's item
   line: Pick<Pack, "packSize" | "packSizeCode" | "packCount"> & {
@@ -84,11 +85,12 @@ export function AnyBrandCard({
   onClose: () => void;
   // why what's added can't go in the cart (a purchase: more than was ordered); a sale asks at Cart instead
   limit?: string | null;
-  // under + Product, while the order still needs some (a purchase's + Brand)
-  extraButton?: ReactNode;
+  // + Product's popup ends in Add product, for one that isn't a product yet (a purchase's, from the bill)
+  onAddProduct?: () => void;
 }) {
   const t = useTranslations("transactions.sale");
   const to = useTranslations("orders");
+  const tp = useTranslations("products.items");
   const [tried, setTried] = useState(false);
   // + Product tapped: the other brands' cards show over this one. Its ✕, a tap outside or Escape comes back here
   const [picking, setPicking] = useState(false);
@@ -218,7 +220,7 @@ export function AnyBrandCard({
             </ul>
 
             {/* + Product, while the order still needs some: opens the other brands' cards */}
-            {left > 0 && others.length > 0 && (
+            {left > 0 && (others.length > 0 || onAddProduct) && (
               <button
                 type="button"
                 onClick={() => setPicking(true)}
@@ -228,7 +230,6 @@ export function AnyBrandCard({
                 <Plus className="size-4" aria-hidden /> {to("rows.add")}
               </button>
             )}
-            {left > 0 && extraButton}
 
             {/* Add to cart (or Save), always tappable; under it what's missing, once tapped */}
             <div className="mt-1 flex flex-col gap-2">
@@ -251,7 +252,7 @@ export function AnyBrandCard({
       </div>
 
       {/* + Product's popup card, over this one: the pack size and ✕, the category | sub-category, then the other brands'
-          cards; Add opens that brand's own card in its place */}
+          cards (a purchase's last one adds a product); Add opens that brand's own card in its place */}
       {picking && (
         <div className={cn(SCRIM, "animate-fade-in")}>
           <div
@@ -291,6 +292,15 @@ export function AnyBrandCard({
                     phoneShort={false}
                   />
                 ))}
+                {onAddProduct && (
+                  <AddTile
+                    label={tp("add")}
+                    onClick={() => {
+                      setPicking(false);
+                      onAddProduct();
+                    }}
+                  />
+                )}
               </ul>
             </section>
           </div>

@@ -14,10 +14,13 @@ import { isNewName, newName, newNameId, useCategories } from "~/providers/catego
 import { fieldRow } from "../../transaction/shared/form-basics";
 import { PlacePicker } from "../../transaction/shared/place-picker";
 import { ExistsBox } from "./exists-box";
+import type { ProductGroup } from "./product-tile";
 import { type NameChoice, nameMatch } from "./similar";
 
 // a category's or sub-category's name, as the categories tables take it
 const NAME_MAX = 50;
+
+const NONE: never[] = [];
 
 // Category, then its sub-categories (shown once a category is picked), each an accordion as Paid from: every choice
 // open as a row until one is picked, then collapsed to it with ▾; the last row, + Category / + Sub-category, opens a
@@ -27,6 +30,7 @@ const NAME_MAX = 50;
 export function CategoryFields({
   categoryId,
   subCategoryId,
+  added = NONE,
   onChange,
   categoryInvalid = false,
   subInvalid,
@@ -35,6 +39,8 @@ export function CategoryFields({
 }: {
   categoryId: string | null;
   subCategoryId: string | null;
+  // products added on the same form and not saved yet: their new categories and sub-categories are choices too
+  added?: Pick<ProductGroup, "categoryId" | "subCategoryId">[];
   onChange: (patch: { categoryId?: string; subCategoryId: string | null }) => void;
   categoryInvalid?: boolean;
   subInvalid: boolean;
@@ -49,21 +55,27 @@ export function CategoryFields({
   // the active categories, and the new one typed (not saved yet) as a choice too
   const active = (categories.categories ?? []).filter((c) => c.isActive);
   const categoryPlaces = active.map((c) => ({ id: c.id, name: titleCase(c.name), disabled: false }));
-  if (categoryId && isNewName(categoryId))
-    categoryPlaces.push({ id: categoryId, name: titleCase(newName(categoryId)), disabled: false });
+  const newPlaces = (ids: (string | null)[]) =>
+    [...new Set(ids)].flatMap((id) => (id && isNewName(id) ? [{ id, name: titleCase(newName(id)), disabled: false }] : []));
+  const newCategories = newPlaces([...added.map((p) => p.categoryId), categoryId]);
+  categoryPlaces.push(...newCategories);
 
   // the picked category's active sub-categories (a new category has none yet), and a new one typed
   const category = active.find((c) => c.id === categoryId);
   const subPlaces = (category?.subCategories ?? [])
     .filter((s) => s.isActive)
     .map((s) => ({ id: s.id, name: titleCase(s.name), disabled: false }));
-  if (subCategoryId && isNewName(subCategoryId))
-    subPlaces.push({ id: subCategoryId, name: titleCase(newName(subCategoryId)), disabled: false });
+  const newSubs = newPlaces([...added.filter((p) => p.categoryId === categoryId).map((p) => p.subCategoryId), subCategoryId]);
+  subPlaces.push(...newSubs);
 
   // a name an active one already has isn't added again: it's shown, to use instead (a sub-category's within its
   // category); an inactive one's can be: saving switches that one back on
-  const categoryChoices = active.map((c) => ({ id: c.id, match: c.name, name: c.name }));
-  const subChoices = (category?.subCategories ?? []).filter((s) => s.isActive).map((s) => ({ id: s.id, match: s.name, name: s.name }));
+  const newChoices = (places: { id: string }[]) => places.map((p) => ({ id: p.id, match: newName(p.id), name: newName(p.id) }));
+  const categoryChoices = [...active.map((c) => ({ id: c.id, match: c.name, name: c.name })), ...newChoices(newCategories)];
+  const subChoices = [
+    ...(category?.subCategories ?? []).filter((s) => s.isActive).map((s) => ({ id: s.id, match: s.name, name: s.name })),
+    ...newChoices(newSubs),
+  ];
 
   return (
     <>

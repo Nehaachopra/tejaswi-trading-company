@@ -29,7 +29,7 @@ export const purchaseGodownPartModel = z.object({
 export const purchaseLineInputModel = z
   .object({
     productId: idModel.nullable().default(null),
-    newPack: z.object({ product: z.number().int().min(0).max(19), pack: z.number().int().min(0).max(19) }).nullable().default(null),
+    newPack: z.object({ product: z.number().int().min(0).max(99), pack: z.number().int().min(0).max(19) }).nullable().default(null),
     quantity: z.number().int().min(1).max(99_999),
     rateBeforeGst: rupeesModel.max(9_999_999.99),
     discount: rupeesModel.default(0),
@@ -69,8 +69,10 @@ export const createPurchaseInputModel = z
       .min(1, "Give the bill number.")
       .max(16)
       .regex(/^[A-Z0-9/-]+$/, "A bill number has only letters, digits, / and -."),
-    // products added with this purchase, each with its pack sizes, GST % and selling price, as on the Products page
-    newProducts: z.array(createProductInputModel).max(20).default([]),
+    // products added with this purchase, each with its pack sizes and GST %: made only in its save
+    newProducts: z.array(createProductInputModel).max(100).default([]),
+    // inactive ones bought here, made active in its save
+    makeActive: z.array(idModel).max(100).default([]),
     lines: z.array(purchaseLineInputModel).min(1, "Add an item.").max(100),
     // charges on the bill, each with GST in it (taken out at the highest GST rate among the items)
     freightCharges: rupeesModel.default(0),
@@ -114,6 +116,10 @@ export const createPurchaseInputModel = z
   .refine((p) => new Set(p.lines.filter((l) => l.productId).map((l) => l.productId)).size === p.lines.filter((l) => l.productId).length, {
     message: "Each pack size once.",
     path: ["lines"],
+  })
+  .refine((p) => new Set(p.makeActive).size === p.makeActive.length && p.makeActive.every((id) => p.lines.some((l) => l.productId === id)), {
+    message: "Only what's bought is made active.",
+    path: ["makeActive"],
   })
   // every new pack size is bought here, once, and each line's new pack is one that was added
   .superRefine((p, ctx) => {

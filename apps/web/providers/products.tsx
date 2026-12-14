@@ -17,10 +17,10 @@ export function usePriceHistory(productId: string) {
   return { history: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
-// one pack size's last purchase costs, for a purchase order's cost chart
-export function useCostHistory(productId: string) {
-  const q = trpc.inventory.product.costHistory.useQuery({ productId });
-  return { history: q.data, loading: q.isPending, loadFailed: q.isError };
+// one pack size's last purchase costs, for a purchase order's cost chart (null: a new product not saved yet, so none)
+export function useCostHistory(productId: string | null) {
+  const q = trpc.inventory.product.costHistory.useQuery({ productId: productId ?? "" }, { enabled: productId !== null });
+  return { history: q.data, loading: productId !== null && q.isPending, loadFailed: q.isError };
 }
 
 // a product's saves (add, details, price, delete) and what is read again after them

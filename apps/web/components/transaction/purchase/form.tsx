@@ -16,6 +16,7 @@ import { OrderClosed } from "../shared/order-closed";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { BillCard } from "./bill-card";
 import { CartStage } from "./cart-stage";
+import { ChangeAsk } from "./change-ask";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyCard } from "./money-card";
 import { DueStage } from "./due-stage";
@@ -85,6 +86,7 @@ function PurchaseEntryView() {
     show,
     goTo,
     next,
+    checking,
     figures,
     isAdmin,
     order,
@@ -215,6 +217,7 @@ function PurchaseEntryView() {
     >
       {leaveDialog}
       {sameNameDialog}
+      <ChangeAsk />
       {/* an advance in what's paid: asked before going on */}
       <ConfirmDialog
         open={askingAdvance !== null}
@@ -239,7 +242,7 @@ function PurchaseEntryView() {
         // (Products says it itself, under its Cart button)
         missing={tried && !complete[current] && current !== "products" ? missingOf(current) : null}
         // Cash or credit waits for a pick and moves on by itself; Products ends in its own Cart button; Details saves
-        end={current === "details" ? <SaveBlock /> : current === "money" || current === "products" ? null : <NextButton onClick={() => void next()} />}
+        end={current === "details" ? <SaveBlock /> : current === "money" || current === "products" ? null : <NextButton onClick={() => void next()} busy={checking} />}
       >
         {current === "products" ? (
           <ProductsStage />

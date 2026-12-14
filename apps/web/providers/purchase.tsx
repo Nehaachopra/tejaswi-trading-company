@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-import { type RouterInputs, TRPCClientError } from "@repo/trpc/client";
+import { type RouterInputs } from "@repo/trpc/client";
 import { trpc } from "~/trpc/client";
 
 type CreatePurchaseIn = RouterInputs["transactions"]["purchase"]["create"];
@@ -32,6 +32,8 @@ function usePurchaseDataState(orderId: string | null) {
   async function savePurchase(input: CreatePurchaseIn) {
     const purchase = await create.mutateAsync(input);
     void utils.inventory.product.list.invalidate();
+    // (new products bring their new categories)
+    void utils.inventory.category.list.invalidate();
     void utils.inventory.stock.invalidate();
     void utils.accounts.invalidate();
     void utils.transactions.payment.sources.invalidate();
@@ -54,6 +56,8 @@ function usePurchaseDataState(orderId: string | null) {
     godowns: godowns.data,
     stock: stock.data,
     sources: sources.data,
+    // neither the products nor the order being asked for again right now
+    settled: ![products, order].some((r) => r.isFetching),
     loading: reads.some((r) => r.isPending),
     loadFailed: reads.some((r) => r.isError),
     retryLoad: () => reads.forEach((r) => r.isError && void r.refetch()),
@@ -89,26 +93,4 @@ export function useAttachBill() {
     onSuccess: (purchase) => utils.transactions.purchase.get.setData({ transactionId: purchase.transactionId }, purchase),
   });
   return { attach: (transactionId: string, invoiceUrl: string | null) => m.mutate({ transactionId, invoiceUrl }), failed: m.isError };
-}
-
-// goods arrived for an order's item with no product yet: its brand and GST % make the product. The products, categories
-// and the order are read again before it answers, so the product is there to buy. `inactive`: that brand's pack size
-// exists but is inactive (asked whether to make it active)
-export function useAddOrderBrand() {
-  const utils = trpc.useUtils();
-  const m = trpc.orders.purchase.addBrand.useMutation();
-  async function addBrand(
-    input: RouterInputs["orders"]["purchase"]["addBrand"],
-  ): Promise<{ status: "added"; productId: string } | { status: "inactive" } | { status: "failed"; message: string | null }> {
-    try {
-      const { productId } = await m.mutateAsync(input);
-      await Promise.all([utils.inventory.product.list.invalidate(), utils.inventory.category.list.invalidate(), utils.orders.invalidate()]);
-      return { status: "added", productId };
-    } catch (error) {
-      if (!(error instanceof TRPCClientError)) return { status: "failed", message: null };
-      if (error.message === "This product is inactive.") return { status: "inactive" };
-      return { status: "failed", message: error.data ? error.message : null };
-    }
-  }
-  return { addBrand, adding: m.isPending };
 }

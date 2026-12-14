@@ -18,7 +18,6 @@ import { anyProduct } from "../product/any-product";
 import type { ActorModel } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import PartyService from "../party";
-import ProductService from "../product";
 import OrderEditService from "../order-shared";
 import { priceLines } from "../order-shared/figures";
 import { undoEdits } from "../order-shared/original";
@@ -29,8 +28,6 @@ import { assertSeen } from "../order-shared/seen";
 import { syncPurchaseOrderReceived } from "./moved";
 import { gstOf, placeIn } from "./waiting";
 import {
-  type AddOrderBrandInputModel,
-  addOrderBrandInputModel,
   type CreatePurchaseOrderInputModel,
   createPurchaseOrderInputModel,
   type ListPurchaseOrdersInputModel,
@@ -75,19 +72,7 @@ export default class PurchaseOrderService {
     private readonly settings = new SettingService(),
     private readonly parties = new PartyService(),
     private readonly edits = new OrderEditService(),
-    private readonly products = new ProductService(),
   ) {}
-
-  // a brand's save that hit a pack size already there: said in words
-  private async wordConflict<T>(save: () => Promise<T>): Promise<T> {
-    try {
-      return await save();
-    } catch (error) {
-      const code = ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code;
-      if (code === "23505") throw new TRPCError({ code: "CONFLICT", message: "This product already exists." });
-      throw error;
-    }
-  }
 
   // the items given, as the order keeps them: a saved sub-category by its id (a new item whose name is saved by now is
   // that one), else only the names, kept on the order till the goods arrive. Each with its pack size and GST %
@@ -207,61 +192,6 @@ export default class PurchaseOrderService {
       .where(and(eq(purchaseOrdersTable.status, "pending"), isNull(purchaseOrderProductsTable.productId), isNull(productsTable.id)));
     const items = rows.filter((r) => r.categoryName !== "").map((r) => ({ ...r, packSize: r.packSize!, packSizeCode: r.packSizeCode!, packCount: r.packCount! }));
     return [...new Map(items.map((r) => [itemKey(r), r])).values()];
-  }
-
-  // goods have come for an item with no product: the brand and GST % from the bill make it now (with no selling price),
-  // along with its category and sub-category when they were only names on the order; every other order waiting for
-  // those names gets them too. The same brand and pack size already there is used (an inactive one only when asked to
-  // switch it back on). Gives back the product, to buy
-  async addBrand(rawInput: AddOrderBrandInputModel, actor: ActorModel): Promise<{ productId: string }> {
-    const input = addOrderBrandInputModel.parse(rawInput);
-    return this.wordConflict(() =>
-      db.transaction(async (tx) => {
-        const [line] = await tx.select().from(purchaseOrderProductsTable).where(eq(purchaseOrderProductsTable.id, input.lineId));
-        if (!line || line.productId) throw new TRPCError({ code: "NOT_FOUND", message: "Item not found." });
-        await this.pendingIn(tx, line.purchaseOrderId);
-        const { category, sub } = await placeIn(tx, line);
-        const size = { packSize: line.packSize!, packSizeCode: line.packSizeCode!, packCount: line.packCount! };
-
-        const [there] = sub
-          ? await tx
-              .select({ id: productsTable.id, isActive: productsTable.isActive })
-              .from(productsTable)
-              .where(
-                and(
-                  eq(productsTable.subCategoryId, sub.id),
-                  sql`${productsTable.brand} = lower(${input.brand})`,
-                  isNull(productsTable.name),
-                  eq(productsTable.packSize, size.packSize),
-                  eq(productsTable.packSizeCode, size.packSizeCode),
-                  eq(productsTable.packCount, size.packCount),
-                  isNull(productsTable.deletedAt),
-                ),
-              )
-          : [];
-        if (there && !there.isActive && !input.makeActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product is inactive." });
-
-        // an inactive category or sub-category is switched back on with it
-        if (category && !category.isActive) await tx.update(categoriesTable).set({ isActive: true }).where(eq(categoriesTable.id, category.id));
-        if (sub && !sub.isActive) await tx.update(subCategoriesTable).set({ isActive: true }).where(eq(subCategoriesTable.id, sub.id));
-        if (there) {
-          if (!there.isActive) await tx.update(productsTable).set({ isActive: true }).where(eq(productsTable.id, there.id));
-          return { productId: there.id };
-        }
-        const [id] = await this.products.createIn(
-          tx,
-          {
-            fromPurchase: true,
-            ...(category ? { categoryId: category.id } : { newCategoryName: line.categoryName! }),
-            ...(sub ? { subCategoryId: sub.id } : { newSubCategoryName: line.subCategoryName! }),
-            brand: input.brand,
-            packs: [{ ...size, gstPercent: input.gstPercent }],
-          },
-          actor,
-        );
-        return { productId: id! };
-      }),
-    );
   }
 
   // a pending order changed, as a sale order is: its rows. A row kept (by its id) takes how many are still to come

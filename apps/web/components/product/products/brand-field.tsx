@@ -15,6 +15,7 @@ import { PlacePicker } from "../../transaction/shared/place-picker";
 import { ExistsBox } from "./exists-box";
 import { type NameChoice, nameMatch } from "./similar";
 import { brandChars } from "./product-details";
+import { type ProductGroup, ProductImage } from "./product-tile";
 
 // a brand's length, as the products table takes it
 const BRAND_MAX = 50;
@@ -24,14 +25,14 @@ const BRAND_MAX = 50;
 // just the product's own word, so a new one is picked straight away (nothing to save first); one the sub-category
 // already has is shown, with Use it (picked) and Enter new, as a category's name is
 export function BrandField({
-  brands,
+  products,
   value,
   onChange,
   invalid,
   labelClass,
 }: {
-  // the sub-category's brands, as saved (lower case)
-  brands: string[];
+  // the sub-category's products, whose brands are the choices (A–Z)
+  products: Pick<ProductGroup, "brand" | "imageUrl" | "subCategoryName">[];
   // the brand picked or added, as typed
   value: string;
   onChange: (brand: string) => void;
@@ -43,6 +44,8 @@ export function BrandField({
 
   // the brands, and one added here (not on any product yet) as a choice too
   const key = (b: string) => b.trim().toLowerCase();
+  const brands = [...new Set(products.map((g) => key(g.brand)))].sort();
+  const photoOf = (brand: string) => products.find((g) => key(g.brand) === brand && g.imageUrl)?.imageUrl ?? null;
   const places = brands.map((b) => ({ id: b, name: titleCase(b), disabled: false }));
   if (value.trim() !== "" && !brands.includes(key(value))) places.push({ id: key(value), name: titleCase(value.trim()), disabled: false });
 
@@ -71,6 +74,9 @@ export function BrandField({
         {adding && (
           <BrandForm
             choices={brands.map((b) => ({ id: b, match: b, name: b }))}
+            photoOf={photoOf}
+            // (one that has brands has its name on their products)
+            subName={titleCase(products[0]?.subCategoryName ?? "")}
             onUse={(brand) => {
               onChange(brand);
               setAdding(false);
@@ -86,53 +92,25 @@ export function BrandField({
   );
 }
 
-// + Brand's popup card on its own (a purchase order's row): the name, then Add
-export function BrandPopup({
-  open,
-  choices,
-  onUse,
-  onClose,
-  onAdd,
-  title,
-  initial = "",
-  submitLabel,
-}: {
-  open: boolean;
-  // (the row's pen: its own title, the brand added to change, and Save for Add)
-  title?: string;
-  initial?: string;
-  submitLabel?: string;
-  // the brands already there: the same one or one close to it shows, to use instead (its id is what Use it picks)
-  choices: NameChoice[];
-  onUse: (id: string) => void;
-  onClose: () => void;
-  onAdd: (name: string) => void;
-}) {
-  const t = useTranslations("products.items");
-  return (
-    <Sheet popup open={open} title={title ?? t("form.newBrand")} closeLabel={t("close")} onClose={onClose}>
-      {open && <BrandForm initial={initial} submitLabel={submitLabel} choices={choices} onUse={onUse} onAdd={onAdd} />}
-    </Sheet>
-  );
-}
-
 // the new brand's name as a row (label left, box right), then Add; an empty one is said under the box; one the
 // sub-category already has shows under it, with Use it (picked instead) and Enter new
 function BrandForm({
-  initial = "",
-  submitLabel,
+  subName,
   choices,
+  photoOf,
   onUse,
   onAdd,
 }: {
-  initial?: string;
-  submitLabel?: string;
+  // the sub-category, named when it has such a brand
+  subName: string;
   choices: NameChoice[];
+  // the photo of one of them (its initials without one), shown beside its name
+  photoOf: (brand: string) => string | null;
   onUse: (id: string) => void;
   onAdd: (name: string) => void;
 }) {
   const t = useTranslations("products.items");
-  const [name, setName] = useState(initial);
+  const [name, setName] = useState("");
   const [error, setError] = useState<"brandName" | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const found = nameMatch(name, choices);
@@ -173,8 +151,15 @@ function BrandForm({
         </label>
         {found && (
           <ExistsBox
-            heading={t(found.exact ? "form.errors.brandTaken" : "form.errors.brandSimilar")}
+            heading={t(found.exact ? "form.errors.brandTaken" : "form.errors.brandSimilar", { name: subName })}
             name={titleCase(found.choice.name)}
+            image={
+              <ProductImage
+                group={{ brand: found.choice.name }}
+                imageUrl={photoOf(found.choice.id)}
+                className="size-11 shrink-0 [&_span]:text-base"
+              />
+            }
             onUse={() => onUse(found.choice.id)}
             // the same one: Enter new clears the box; one only close to it: Use it alone (Add keeps the name typed)
             onNew={
@@ -192,7 +177,7 @@ function BrandForm({
       {/* Add, always tappable */}
       <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
         <SubmitButton busy={false} keepFocus>
-          {submitLabel ?? t("form.add")}
+          {t("form.add")}
         </SubmitButton>
       </footer>
     </form>

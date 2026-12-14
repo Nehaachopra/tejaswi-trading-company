@@ -330,8 +330,8 @@
           "fill": "Please fill in the highlighted fields.",
           "stockRow": "Please select a godown and enter the number of packs in each row.",
           "brandName": "Please enter a brand name of up to 50 characters.",
-          "brandTaken": "This sub-category already has a brand with this name.",
-          "brandSimilar": "This sub-category already has a brand with a similar name.",
+          "brandTaken": "{name} sub-category already has this brand name",
+          "brandSimilar": "{name} sub-category already has a similar brand name",
           "costNeeded": "Please enter the cost.",
           "used": "This pack size has been used (stock, orders, purchases or sales). Please deactivate it instead.",
           "priceInvalid": "Please enter a price (up to 2 decimals) and a GST % from 0 to 100.",
@@ -2388,7 +2388,7 @@
       "rate": "Rate",
       "newProduct": "New product",
       "noProducts": "No products yet. Add one with New product.",
-      "hintCost": "Type the cost.",
+      "hintCost": "Please enter the purchase price.",
       "hintGodowns": "Put every pack in a godown.",
       "packsWord": "{n, plural, one {pack} other {packs}}",
       "orderCap": "Only {n} more can arrive on this order.",
@@ -2478,7 +2478,12 @@
       },
       "typeFromOrder": "Purchase from <link>{number}</link>",
       "failed": "Purchase failed",
-      "noOthers": "No other products."
+      "noOthers": "No other products.",
+      "changed": {
+        "receivedSome": "Some items have already been received",
+        "received": "An item has already been received",
+        "receivedQuantity": "Received quantity"
+      }
     },
     "sale": {
       "title": "Sale",
@@ -3581,7 +3586,7 @@
     "basis": "Basis",
     "current": "Current",
     "new": "New",
-    "costGst": "Cost + GST",
+    "costGst": "Purchase price + GST",
     "costHistoryEmpty": "No cost history yet",
     "costHistorySummary": "Last cost {price}",
     "list": {
@@ -3689,8 +3694,8 @@
       "inactive": "This product is inactive. Make it active and use it?",
       "makeActive": "Make active",
       "no": "No",
-      "failed": "Couldn't add the brand. Check your connection and try again.",
-      "inactiveTitle": "Product inactive"
+      "inactiveTitle": "Product inactive",
+      "unit": "This category's products are sold in another unit."
     },
     "parallel": {
       "someone": "Someone",

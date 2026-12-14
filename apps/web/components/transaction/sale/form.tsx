@@ -16,9 +16,10 @@ import { partyLabel } from "../../account/party/party-kinds";
 import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
 import { EditOrderButton } from "../shared/edit-order-button";
 import { OrderClosed } from "../shared/order-closed";
+import { OrderMoves } from "../shared/order-moves";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { CartFoot, CartStage } from "./cart-stage";
-import { ChangeAsk, OrderMoves } from "./change-ask";
+import { ChangeAsk } from "./change-ask";
 import { CustomerStage } from "./customer-stage";
 import { DueStage } from "./due-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
@@ -81,6 +82,8 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     loading,
     loadFailed,
     retryLoad,
+    moves,
+    closeMoves,
     lines,
     packOf,
     total,
@@ -252,7 +255,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       {sameNameDialog}
       {/* an item whose stock or price changed, or that was made inactive, meanwhile */}
       <ChangeAsk />
-      <OrderMoves />
+      <OrderMoves moves={moves} closeMoves={closeMoves} packOf={packOf} />
       {/* an advance in the amount: asked before going on, with the customer's full name */}
       <ConfirmDialog
         open={askingAdvance !== null}

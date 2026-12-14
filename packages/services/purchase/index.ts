@@ -157,9 +157,10 @@ export default class PurchaseService {
     const billFrom = await this.billFromIn(tx, supplier.party.id, input.billFromAddressId);
     const intra = billFrom.stateCode === company.stateCode;
 
-    // new products bought with it, then every item's pack size
+    // new products bought with it (and inactive ones made active), then every item's pack size
     const added: string[][] = [];
-    for (const np of input.newProducts) added.push(await this.products.createIn(tx, np, actor));
+    for (const np of input.newProducts) added.push(await this.products.createIn(tx, np, actor, { useSaved: true }));
+    await this.products.activateIn(tx, input.makeActive);
     const products = await this.productsIn(tx, input, added);
 
     // each godown's part of each item is a line of its own: the item's discount is shared over its parts by quantity,

@@ -266,10 +266,6 @@ export function NewProductSheet({
   // change the pack size; rate and price fill each other in
   const update = (patch: Partial<PackDraft>) => setPack((p) => settle({ ...p, ...patch }));
 
-  // the brands a sub-category's products already have (none for a new sub-category), in A–Z order
-  const brandsOf = (sub: string) =>
-    [...new Set((all.products ?? []).filter((g) => g.subCategoryId === sub).map((g) => g.brand.toLowerCase()))].sort();
-
   // an existing category picked: its unit is the one its products are sold in (kg, ltr ...), in every sub-category, and
   // can't be changed; a category sold in more than one unit offers only those
   const subUnits = categoryUnits(all.products ?? [], categoryId);
@@ -582,7 +578,7 @@ export function NewProductSheet({
                   <>
                     {/* brand: the sub-category's brands as an accordion with + Brand, then the optional name */}
                     <BrandField
-                      brands={brandsOf(subCategoryId)}
+                      products={(all.products ?? []).filter((g) => g.subCategoryId === subCategoryId)}
                       value={brand}
                       onChange={(b) => {
                         // another brand: its pack size, GST %, price and cost start again

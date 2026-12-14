@@ -9,11 +9,14 @@ import { chip } from "../../transaction/shared/form-basics";
 export function ExistsBox({
   heading,
   name,
+  image = null,
   onUse,
   onNew,
 }: {
   heading: string;
   name: string;
+  // beside its name (a brand: its photo)
+  image?: React.ReactNode;
   onUse: () => void;
   // (none: no Enter new)
   onNew?: () => void;
@@ -24,7 +27,10 @@ export function ExistsBox({
   return (
     <div className="flex flex-col gap-3 rounded-control border border-chestnut/40 bg-chestnut/4 p-3">
       <span className="text-xs font-semibold">{heading}</span>
-      <span className="font-semibold">{name}</span>
+      <span className="flex min-w-0 items-center gap-3 font-semibold">
+        {image}
+        {name}
+      </span>
       <div className="flex flex-wrap gap-2">
         <button type="button" onPointerDown={keep} onClick={onUse} className={chip(true)}>
           {t("useIt")}

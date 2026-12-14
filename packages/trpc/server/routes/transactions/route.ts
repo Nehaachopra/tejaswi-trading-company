@@ -220,7 +220,7 @@ const purchaseRouter = router({
       if (input.newSupplier && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds suppliers." });
       // one from a stock count's Resolve: by the admin signed in to the stock count
       if (input.stockCountLineId) await countAdmin(ctx.session.sessionId);
-      if (input.newProducts.length > 0 && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds products." });
+      if (input.newProducts.length + input.makeActive.length > 0 && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds products." });
       // dated today or before (staff a few days back at most), within the user's saves a minute, and once per form
       checkDate(input.dateTime, ctx.session.user.role);
       const save = () => {

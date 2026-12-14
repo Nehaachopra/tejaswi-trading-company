@@ -1,13 +1,11 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { FieldMessage, useNudge } from "~/components/ui/field-message";
 import { packLabel, rupees } from "~/lib/format";
 import { unitsIn } from "~/lib/price";
-import { cn } from "~/lib/utils";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { CostChart } from "../order/new/cost-chart";
@@ -22,7 +20,7 @@ import { type CartLine, type Choosing, placedOf, usePurchaseEntry } from "./stat
 
 // a purchase's product details card, on the shared one (as a purchase order's): what it cost on its last purchases; Basis |
 // Current | New for Cost per unit, Cost + GST (each fills the other) and Quantity (Current: what's in stock now; an
-// item its order waits for: the order's costs as Current, and Ordered with ⌄ opening what's in stock); the godowns the
+// item its order waits for: the order's costs as Current, and Ordered); the godowns the
 // packs go into; Add to cart (or Save; the bin takes one already in the cart out)
 export function ProductDetailsCard() {
   const { cardFor, packOf, choosing, setChoosing } = usePurchaseEntry();
@@ -65,7 +63,7 @@ export function ProductDetailsCard() {
 type BrandPick = { saved: CartLine | undefined; put: (line: CartLine) => void; remove: () => void; back: () => void };
 
 function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; brand?: BrandPick }) {
-  const { ts, lines, putLine, removeLine, setCardFor, orderLine, orderLeft, orderCost, spotsOf, countCap, isEarly, markEarly, askFor, setAskFor } =
+  const { ts, lines, putLine, removeLine, setCardFor, orderLine, orderLeft, orderCost, spotsOf, isNew, countCap, isEarly, markEarly, askFor, setAskFor } =
     usePurchaseEntry();
   // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
@@ -90,8 +88,6 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
   const cutQty = useNudge();
   // what's in stock now, in every godown together (Quantity's Current)
   const inStock = spotsOf(pack.productId).reduce((a, g) => a + g.held, 0);
-  // from an order: whether the Quantity row (what's in stock now) under Ordered shows
-  const [stockOpen, setStockOpen] = useState(false);
   const close = () => (brand ? brand.back() : setCardFor(null));
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
@@ -165,8 +161,8 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
       onClose={close}
       onRemove={saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined}
       removeLabel={ts(brand ? "remove" : "removeFromCart")}
-      // what this pack size cost on its last purchases
-      above={<CostChart productId={pack.productId} />}
+      // what this pack size cost on its last purchases (a new product: none yet)
+      above={<CostChart productId={isNew(pack.productId) ? null : pack.productId} />}
       // Basis | Current | New: Current the order's costs (on an arrival) and what's in stock now
       headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
       rows={[
@@ -177,25 +173,11 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
           // the cursor starts here whenever the card opens
           input: <MoneyBox autoFocus invalid={tried && bad.cost} value={draft.priceGst} maxDigits={7} onChange={(v) => setFigure("priceGst", v)} label={t("costGst")} />,
         },
-        // from an order: Ordered, how many it still waits for beside the box (it starts at 0); its ⌄ shows what's in
-        // stock now. Otherwise just Quantity
-        ...(onOrder
-          ? [
-              {
-                key: "ordered",
-                label: (
-                  <button type="button" onClick={() => setStockOpen((o) => !o)} aria-expanded={stockOpen} className="flex items-center gap-1 text-left">
-                    {ts("ordered")}
-                    <ChevronDown className={cn("size-4 shrink-0 transition-transform", stockOpen && "rotate-180")} aria-hidden />
-                  </button>
-                ),
-                // what the order still waits for (all of it until some has come), as its tile shows
-                current: left.toLocaleString("en-IN"),
-                input: quantityBox,
-              },
-              ...(stockOpen ? [{ key: "stock", label: t("quantity"), current: inStock.toLocaleString("en-IN"), input: <span /> }] : []),
-            ]
-          : [{ key: "quantity", label: t("quantity"), current: inStock.toLocaleString("en-IN"), input: quantityBox }]),
+        // from an order: Ordered, how many it still waits for (as its tile shows) beside the box. Otherwise Quantity,
+        // with what's in stock now
+        onOrder
+          ? { key: "ordered", label: ts("ordered"), current: left.toLocaleString("en-IN"), input: quantityBox }
+          : { key: "quantity", label: t("quantity"), current: inStock.toLocaleString("en-IN"), input: quantityBox },
       ]}
       // the godowns the packs go into; a count's: the counted godown, not asked
       godowns={counted ? undefined : {
