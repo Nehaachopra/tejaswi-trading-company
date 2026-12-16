@@ -60,7 +60,9 @@ export function AnyBrandCard() {
         })}
         saved={choosing.saved}
         canAdd={() => true}
-        badge={(p) => <PackCount n={heldNow(p.productId)} label={ts("quantity")} />}
+        badge={(p) => (
+          <PackCount n={heldNow(p.productId)} label={ts("quantity")} className="justify-center" />
+        )}
         covered={adding || choosing.brandFor !== null}
         onOpenBrand={(productId) => setChoosing({ ...choosing, brandFor: productId })}
         onTakeOut={(productId) =>

@@ -25,10 +25,13 @@ export function CustomerStage() {
     setTried,
     show,
     orderLocked,
+    order,
     cashNew,
     setCashSearch,
   } = usePurchaseEntry();
   const picked = supplier?.kind === "ledger" ? supplier.ledger : null;
+  // an arrival on an order kept by name (not yet a supplier)
+  const byName = !!order && order.party.id === null;
   return (
     <PartySearchView
       // cash (the admin's): no search, only the new supplier's details
@@ -41,6 +44,8 @@ export function CustomerStage() {
               paymentKind: "supplier",
               value: supplier,
               onChange: (c) => {
+                // (Change on one picked in a cash purchase: the search, not an empty form)
+                if (c === null) setCashSearch(true);
                 setSupplier(c);
                 setEditingSupplier(false);
                 if (c?.kind === "party") setNewSupplier(emptyDraft());
@@ -61,6 +66,8 @@ export function CustomerStage() {
               ledger: picked,
               setLedger: (ledger) => setSupplier({ kind: "ledger", ledger }),
               close: () => setEditingSupplier(false),
+              // an arrival on an order: the order's supplier, their name and phone not changed here
+              fixedPersonal: orderLocked,
             }
           : null
       }
@@ -78,6 +85,10 @@ export function CustomerStage() {
             onlyPhone={!!matched}
             rows
             phoneFirst
+            // an arrival on an order kept by name: the order's name (and phone, when it has one) only shown, as a
+            // sale order's buyer on its dispatch; the rest is theirs to fill in
+            fixedName={byName}
+            fixedPhone={byName && !!order?.phone}
           />
         )
       }

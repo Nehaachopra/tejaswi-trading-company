@@ -61,6 +61,8 @@ export const transactionSummaryModel = z.object({
   drawnAs: z.enum(["money", "goods"]).nullable(),
   // a salary paid (not an advance): History tags its Payment row Salary
   salaryPaid: z.boolean(),
+  // a purchase whose goods came before the bill (no bill number yet): History tags it Bill pending
+  billPending: z.boolean().default(false),
 });
 
 export type TransactionSummaryModel = z.infer<typeof transactionSummaryModel>;

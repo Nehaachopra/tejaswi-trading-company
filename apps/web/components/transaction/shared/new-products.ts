@@ -97,10 +97,17 @@ export function useNewProducts() {
     bringBack,
     isNew: (productId: string) => added.some((a) => a.isNew && idOf(a) === productId),
     // (one made active meanwhile is in the saved ones already)
+    // a pack size of a brand already listed joins that brand's card, as its other sizes; anything else is a card of its own
     productsWith: (saved: ProductGroup[]) => {
       if (added.length === 0) return saved;
       const there = new Set(saved.flatMap((g) => g.packs.map((p) => p.productId)));
-      return [...saved, ...added.filter((a) => !there.has(idOf(a))).map((a) => a.group)];
+      const groups = saved.map((g) => ({ ...g, packs: [...g.packs] }));
+      for (const { group: a } of added.filter((x) => !there.has(idOf(x)))) {
+        const home = groups.find((g) => sameSub(g, a) && same(g.brand, a.brand) && same(g.name ?? "", a.name ?? ""));
+        if (home) home.packs.push(...a.packs);
+        else groups.push({ ...a, packs: [...a.packs] });
+      }
+      return groups;
     },
     savedWith: (cart: string[]) => {
       const bought = added.filter((a) => cart.includes(idOf(a)));

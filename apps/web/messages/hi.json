@@ -2388,6 +2388,9 @@
       "newProduct": "नया उत्पाद",
       "noProducts": "अभी कोई उत्पाद नहीं। नया उत्पाद से जोड़ें।",
       "hintCost": "कृपया खरीद मूल्य लिखें।",
+      "freeTitle": "100% छूट?",
+      "freeAsk": "क्या आपको 100% छूट मिली?",
+      "freeBillAsk": "क्या आपको पूरे बिल पर 100% छूट मिली?",
       "hintGodowns": "हर पैक किसी गोदाम में रखें।",
       "packsWord": "पैक",
       "orderCap": "इस पट्टी पर केवल {n} और आ सकते हैं।",
@@ -2405,6 +2408,7 @@
       "creditPeriod": "उधार अवधि",
       "days": "दिन",
       "billNumber": "बिल नंबर",
+      "billNumberOptional": "बिल नंबर (वैकल्पिक)",
       "billDate": "बिल तारीख",
       "billPhoto": "बिल",
       "takePhoto": "फोटो लें",
@@ -2482,7 +2486,8 @@
         "receivedSome": "कुछ उत्पाद पहले ही मिल चुके हैं",
         "received": "एक उत्पाद पहले ही मिल चुका है",
         "receivedQuantity": "मिली हुई मात्रा"
-      }
+      },
+      "newPack": "नया"
     },
     "sale": {
       "title": "बिक्री",
@@ -3882,6 +3887,7 @@
       }
     },
     "pendingReturn": "वापसी बाकी",
+    "billPending": "बिल बाकी",
     "replacements": "बदले में आया माल",
     "replacedPending": "{share}% बाकी",
     "editPurchase": "खरीद बदलें",

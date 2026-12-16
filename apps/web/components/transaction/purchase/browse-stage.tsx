@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 
 import { NewProductCard } from "../shared/new-product-card";
 import { PackCount } from "../shared/pack-count";
@@ -20,6 +21,7 @@ export function BrowseStage({ nested = false }: { nested?: boolean }) {
     ts,
     heldNow,
     isAdmin,
+    isNew,
     products,
     lines,
     buyable,
@@ -53,7 +55,17 @@ export function BrowseStage({ nested = false }: { nested?: boolean }) {
         inCart={lines.map((l) => l.productId)}
         canAdd={() => true}
         onAdd={setCardFor}
-        badge={(p) => <PackCount n={heldNow(p.productId)} label={ts("quantity")} />}
+        // how many there are now; a pack size added on this form (none held yet): New
+        badge={(p) =>
+          isNew(p.productId) ? (
+            <span className="flex w-full flex-1 items-center justify-center gap-2 rounded-lg p-1 font-heading text-xl font-bold">
+              <Sparkles className="size-3.5 shrink-0" fill="currentColor" aria-hidden />
+              {t("newPack")}
+            </span>
+          ) : (
+            <PackCount n={heldNow(p.productId)} label={ts("quantity")} className="justify-center" />
+          )
+        }
         browse={browse}
         setBrowse={setBrowse}
         empty={t(order ? "noOthers" : "noProducts")}

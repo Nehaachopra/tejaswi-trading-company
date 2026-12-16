@@ -27,7 +27,22 @@ export type UpiIdState = {
 // the payee's UPI ID, asked when they're paid by UPI and have none saved (a payment, a purchase): named for who's paid
 // (Supplier UPI ID …). In an account card (`row`): its name and a pen until the pen is tapped (with the ID once Saved);
 // then the box with Save under it (`tick`: a ✓ right beside the box instead, a payment's). Out of a card: the box at once
-export function UpiIdField({ show, label, row = false, tick = false, state }: { show: boolean; label: string; row?: boolean; tick?: boolean; state: UpiIdState }) {
+// (`saveBeside`: Save, in words, right beside the box: a purchase's)
+export function UpiIdField({
+  show,
+  label,
+  row = false,
+  tick = false,
+  saveBeside = false,
+  state,
+}: {
+  show: boolean;
+  label: string;
+  row?: boolean;
+  tick?: boolean;
+  saveBeside?: boolean;
+  state: UpiIdState;
+}) {
   const t = useTranslations("transactions.payment.form");
   const { typed, setTyped, shapeOk, ok, left, setLeft, editing, setEditing, tried } = state;
   const bad = (left || tried) && typed.trim() !== "" && !ok;
@@ -98,6 +113,19 @@ export function UpiIdField({ show, label, row = false, tick = false, state }: { 
                 <Check className="size-5" strokeWidth={2.5} aria-hidden />
               </button>
             )}
+            {saveBeside && (
+              <button
+                type="button"
+                data-recheck
+                // a tap keeps the box from losing focus first
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={keep}
+                disabled={typed.trim() === ""}
+                className="flex min-h-11 shrink-0 items-center justify-center rounded-control bg-chestnut px-4 text-sm font-semibold text-ivory disabled:opacity-40"
+              >
+                {t("saveUpi")}
+              </button>
+            )}
           </span>
           {bad && (
             <FieldMessage key={recheck} className="mt-0">
@@ -105,7 +133,7 @@ export function UpiIdField({ show, label, row = false, tick = false, state }: { 
             </FieldMessage>
           )}
           {/* Save, under the box: the full width on a phone, at the right edge wider */}
-          {!tick && (
+          {!tick && !saveBeside && (
             <button
               type="button"
               data-recheck

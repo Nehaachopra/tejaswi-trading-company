@@ -5,7 +5,7 @@ import { RequiredMark } from "~/components/ui/required-mark";
 import { cn } from "~/lib/utils";
 
 import { BillAttach } from "../purchase/bill-attach";
-import { BILL_NUMBER_MAX, billNumberOk } from "../purchase/state";
+import { BILL_NUMBER_MAX, billNumberFine } from "../purchase/state";
 import { fieldRow, input } from "../shared/form-basics";
 import { usePurchaseEdit } from "./state";
 
@@ -27,7 +27,7 @@ export function BillCard() {
     dayMax,
     tried,
   } = usePurchaseEdit();
-  const numberBad = tried && !billNumberOk(billNumber);
+  const numberBad = tried && !billNumberFine(billNumber);
   const dayBad = tried && billDay === "";
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -37,10 +37,8 @@ export function BillCard() {
         <BillAttach value={billUrl} onChange={setBillUrl} onBusy={setBillBusy} />
       </div>
       <label className={cn(fieldRow, "sm:col-start-1")}>
-        <span>
-          {t("billNumber")}
-          <RequiredMark />
-        </span>
+        {/* (optional: a purchase saved before its bill came gets the number here) */}
+        <span>{t("billNumberOptional")}</span>
         <input
           value={billNumber}
           maxLength={BILL_NUMBER_MAX}

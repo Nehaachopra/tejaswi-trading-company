@@ -207,7 +207,7 @@ export const debitNoteModel = z.object({
   noteDate: z.string(),
   status: z.enum(["active", "cancelled"]),
   company: companyModel,
-  purchase: z.object({ transactionId: idModel, assignedId: z.string(), invoiceDate: z.string(), supplierInvoiceNumber: z.string() }),
+  purchase: z.object({ transactionId: idModel, assignedId: z.string(), invoiceDate: z.string(), supplierInvoiceNumber: z.string().nullable() }),
   supplier: z.object({ name: z.string(), phone: z.string().nullable(), gstin: z.string().nullable() }),
   supplierCreditNote: z.object({ number: z.string().nullable(), date: z.string().nullable(), url: z.string().nullable() }).nullable(),
   supplyType: z.enum(["intra", "inter"]),

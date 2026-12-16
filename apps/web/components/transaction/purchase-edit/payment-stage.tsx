@@ -178,6 +178,7 @@ function usePaidCards(): AccountCardsApi {
       place.id === e.places.find((x) => x.amount > 0 && x.mode === "upi")?.id ? (
         <UpiIdField
           row
+          saveBeside
           show={e.asksUpi && !e.upiKept}
           label={e.tpf("supplierUpi")}
           state={e.upiId}

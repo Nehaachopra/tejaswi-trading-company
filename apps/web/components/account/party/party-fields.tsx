@@ -979,6 +979,7 @@ export function PartyFields({
   rows = false,
   photo = !rows,
   fixedName = false,
+  fixedPhone = false,
   phoneFirst = false,
   micBeside = false,
   asksAddresses = true,
@@ -1037,6 +1038,8 @@ export function PartyFields({
   photo?: boolean;
   // the name is set and only shown (a sale order's buyer on its dispatch); rows only
   fixedName?: boolean;
+  // the phone is set and only shown (a purchase order's supplier kept by name, on its arrival)
+  fixedPhone?: boolean;
   // rows: the phone alone on top, then the name and short name side by side (a sale's new customer on credit)
   phoneFirst?: boolean;
   // every mic just outside its box, on the right (an Others entry's party popup); otherwise inside it
@@ -1151,7 +1154,11 @@ export function PartyFields({
 
   // the phone: red from a first digit no phone starts with, or once Save was tried
   const phoneBad = !!show("phone") || phoneStartsBad(draft.phone) || !!phoneWrong;
-  const phone = (
+  const phone = fixedPhone ? (
+    <Field icon={Phone} label={t("phone")}>
+      <span className="tabular flex min-h-11 items-center text-base font-semibold">+91 {draft.phone}</span>
+    </Field>
+  ) : (
     <Field
       icon={Phone}
       label={t(phoneOptional ? "phone" : "phoneRequired")}

@@ -9,14 +9,15 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useTranslations } from "next-intl";
 import { fieldRow } from "../shared/form-basics";
-import { REFERENCE_MAX, REMARKS_MAX, input } from "./shared";
+import { REFERENCE_MAX, input } from "./shared";
 import { usePaymentEntry } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // the cash part's bill or voucher number and the remarks, a row each (the name on the left, the box on the right with
 // its mic beside it; side by side on a wider screen); each bank account's UTR or cheque number is asked in its own card
 // on the Amount card. The day and Save follow, last
 export function DetailsCard() {
-  const { tc, remarks, setRemarks, into, cashRef, setCashRef } = usePaymentEntry();
+  const { remarks, setRemarks, into, cashRef, setCashRef } = usePaymentEntry();
   const tp = useTranslations("transactions.payment.form");
   // a reference: capitals, digits, / and - only
   const asRef = (v: string) =>
@@ -43,21 +44,7 @@ export function DetailsCard() {
           </span>
         </label>
       )}
-      <label className={fieldRow}>
-        <span>{tc("q.remarks")}</span>
-        <span className="flex min-w-0 items-center gap-2">
-          <input
-            value={remarks}
-            maxLength={REMARKS_MAX}
-            placeholder={tc("hints.remarks")}
-            onChange={(e) => setRemarks(e.target.value)}
-            className={cn(input(false), "min-w-0 flex-1")}
-          />
-          <MicButton
-            onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}
-          />
-        </span>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }
@@ -65,8 +52,21 @@ export function DetailsCard() {
 // the day (picked on the app's calendar), then Save with the amount on it, and why a save failed. An edit (History)
 // keeps the day in its own month and saves its changes
 export function SaveBlock() {
-  const { tc, tp, creating, day, setDay, dayMin, dayMax, editing, saveError, tried, total, saving, save } =
-    usePaymentEntry();
+  const {
+    tc,
+    tp,
+    creating,
+    day,
+    setDay,
+    dayMin,
+    dayMax,
+    editing,
+    saveError,
+    tried,
+    total,
+    saving,
+    save,
+  } = usePaymentEntry();
   const te = useTranslations("history.payment.edit");
   return (
     <>

@@ -3,9 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { AlertProduct, ChangeAlert } from "~/components/ui/change-alert";
 import { FieldMessage, useNudge } from "~/components/ui/field-message";
 import { packLabel, rupees } from "~/lib/format";
-import { unitsIn } from "~/lib/price";
+import { parseAmount, unitsIn } from "~/lib/price";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { CostChart } from "../order/new/cost-chart";
@@ -14,6 +15,7 @@ import { emptyLine, lineFigures, type PriceField, settleLine } from "../order/ne
 import { MoneyBox } from "../shared/figures-table";
 import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
+import { shownProduct } from "../shared/order-moves";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { AnyBrandCard } from "./any-brand-card";
 import { type CartLine, type Choosing, placedOf, usePurchaseEntry } from "./state";
@@ -87,6 +89,9 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
     markEarly,
     askFor,
     setAskFor,
+    askFreeFor,
+    setChainFree,
+    weightedCostGst,
   } = usePurchaseEntry();
   // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
@@ -117,7 +122,22 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
             quantity: "",
             godowns: {},
           }
-        : { ...emptyLine(pack.productId), quantity: "", godowns: {} }),
+        : {
+            // nothing to start from: New starts at Current (what a pack costs now, with GST), when there's one
+            ...(weightedCostGst(pack) !== null
+              ? settleLine(
+                  {
+                    ...emptyLine(pack.productId),
+                    priceGst: String(weightedCostGst(pack)),
+                    from: "priceGst",
+                  },
+                  unitsIn(pack),
+                  pack.gstPercent,
+                )
+              : emptyLine(pack.productId)),
+            quantity: "",
+            godowns: {},
+          }),
   );
   // typed past what the order still waits for: cut to it, and it says so (until changed again)
   const cutQty = useNudge();
@@ -135,7 +155,12 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
   const quantity = Number(draft.quantity) || 0;
   const placed = placedOf(draft);
   const { total } = lineFigures(draft, unitsIn(pack), pack.gstPercent);
-  const costOk = (Number(draft[draft.from]) || 0) > 0;
+  // a price typed (₹0 is got free, asked at Add)
+  const costOk = parseAmount(draft[draft.from]) !== null;
+  const free = costOk && (parseAmount(draft[draft.from]) ?? 0) === 0;
+  // ₹0: Add asks first whether it came free (opened by Next for an item at ₹0 not yet answered: asked at once)
+  const [askFree, setAskFree] = useState(() => askFreeFor === pack.productId);
+  const fromNext = askFreeFor === pack.productId;
   // (more than the order waits for now: it changed, or more came, since this went in the cart)
   const past = ordered !== null && quantity > left;
   const ok = costOk && quantity >= 1 && !past && placed === quantity;
@@ -176,7 +201,7 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
     if (askFor === pack.productId) setAskFor(null);
   }, [askFor, pack.productId, setAskFor]);
 
-  function done() {
+  function done(freeOk = false) {
     if (lockedHere) {
       setAsking(true);
       return;
@@ -185,9 +210,15 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
       setTried(true);
       return;
     }
+    // free: asked first
+    if (free && !freeOk) {
+      setAskFree(true);
+      return;
+    }
     // only the godowns with something going into them
     (brand?.put ?? putLine)({
       ...draft,
+      freeOk: free,
       godowns: Object.fromEntries(
         Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0),
       ),
@@ -238,11 +269,8 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
         {
           key: "price",
           label: t("costGst"),
-          current: onOrder
-            ? orderCost(pack.productId)
-              ? rupees(Number(orderCost(pack.productId)))
-              : "–"
-            : "",
+          // what one pack costs now: its weighted average cost with GST (– before any was bought)
+          current: weightedCostGst(pack) !== null ? rupees(weightedCostGst(pack)!) : "–",
           // the cursor starts here whenever the card opens
           input: (
             <MoneyBox
@@ -291,10 +319,44 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
       total={total}
       error={error}
       actionLabel={saved ? ts("saveLine") : ts(brand ? "add" : "addToCart")}
-      onDone={done}
-      // (not while the question is open over it: Escape answers that)
-      escapeOff={asking}
+      onDone={() => done()}
+      // (not while a question is open over it: Escape answers that)
+      escapeOff={asking || askFree}
     >
+      {/* Add at ₹0: the alert asking whether it came free (its heading, the question, No | Yes) */}
+      {askFree && (
+        <ChangeAlert
+          heading={tp("freeTitle")}
+          question={tp("freeAsk")}
+          yes={{
+            label: ts("yes"),
+            onClick: () => {
+              setAskFree(false);
+              // (from Next: the next item at ₹0 not yet answered opens once this closes)
+              if (fromNext) setChainFree(true);
+              done(true);
+            },
+          }}
+          no={{
+            label: ts("no"),
+            // No: New goes back to Current (empty before any was bought), and the card stays open
+            onClick: () => {
+              setAskFree(false);
+              const now = weightedCostGst(pack);
+              setDraft((d) => ({
+                ...d,
+                ...settleLine(
+                  { ...d, priceGst: now !== null ? String(now) : "", from: "priceGst" },
+                  unitsIn(pack),
+                  pack.gstPercent,
+                ),
+              }));
+            },
+          }}
+        >
+          <AlertProduct {...shownProduct({ group, pack })} />
+        </ChangeAlert>
+      )}
       {/* packs placed in a godown being counted now: had they been unloaded into it before counting began? Yes keeps
           them (the purchase says so); No clears that godown's share */}
       {lockedHere && (

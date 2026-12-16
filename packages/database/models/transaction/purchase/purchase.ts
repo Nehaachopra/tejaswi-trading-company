@@ -105,8 +105,9 @@ export const purchasesTable = pgTable(
 
     remarks: varchar("remarks", { length: 1000 }),
 
-    // the supplier's own bill number, matched against GSTR-2B
-    supplierInvoiceNumber: varchar("supplier_invoice_number", { length: 16 }).notNull(),
+    // the supplier's own bill number, matched against GSTR-2B; null: goods came before the bill (Bill pending, its GST
+    // not claimed till the bill is in hand), given later by editing the purchase
+    supplierInvoiceNumber: varchar("supplier_invoice_number", { length: 16 }),
 
     // the supplier's invoice date; dates the purchase and is checked against the GSTR-3B lock
     invoiceDate: date("invoice_date").notNull().defaultNow(),

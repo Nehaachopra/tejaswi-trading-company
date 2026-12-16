@@ -87,6 +87,8 @@ export type CartLine = {
   godowns: Record<string, string>;
   // asked on Add to cart: yes, sell it below what a pack costs
   belowCostOk?: boolean;
+  // asked on Add to cart at ₹0: yes, give it free
+  freeOk?: boolean;
   // an item replaced on a return (Buy something else): fixed at the rate it first sold at (paise before GST); it can't
   // be changed or taken out
   fixedRate?: number;
@@ -1463,7 +1465,27 @@ export function useSaleEntryState({
     if (onItems && STEPS.indexOf(step) > index) void leaveItems(step);
     else show(step);
   }
+  // an item at ₹0 not yet answered: Next opens its card with the free question, one at a time (Yes opens the next)
+  const [askFreeFor, setAskFreeFor] = useState<string | null>(null);
+  function askNextFree() {
+    const id = lines.find((l) => parseAmount(l.newPrice) === 0 && !l.freeOk)?.productId ?? null;
+    if (id === null) return false;
+    setAskFreeFor(id);
+    setCardFor(id);
+    return true;
+  }
+  // answered Yes from Next: once its card closes, the next one (fresh from the cart); a card closed otherwise ends it
+  const [chainFree, setChainFree] = useState(false);
+  useEffect(() => {
+    if (cardFor !== null || askFreeFor === null) return;
+    const more = chainFree;
+    setChainFree(false);
+    if (!more || !askNextFree()) setAskFreeFor(null);
+    // (as the card closes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardFor, chainFree]);
   async function next() {
+    if (onItems && askNextFree()) return;
     if (onItems) return leaveItems(STEPS[index + 1]!);
     if (!complete[current]) return guide();
     // the amount leaves an advance: they say it's one before going on
@@ -1890,6 +1912,8 @@ export function useSaleEntryState({
     advance,
     askingAdvance,
     askingFree,
+    askFreeFor,
+    setChainFree,
     tdsCan,
     tdsOnIt: tdsIs,
     flipTds,

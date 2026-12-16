@@ -83,7 +83,7 @@ export function CartStage({
   locked?: boolean;
   // the cart alone, across the card, with no amounts (goods drawn: nothing to discount or charge)
   cartOnly?: boolean;
-  // only Items and the Amount beside the cart: no discount, charges or total (a sale order); no Amount while
+  // only the Amount beside the cart: no discount, charges or total (a sale order); no Amount while
   // `itemsTotal` is none (a row with no price)
   itemsOnly?: boolean;
   // on a phone the cards don't scroll in their own box: the page scrolls, and what's under them (+ Product, the
@@ -102,10 +102,18 @@ export function CartStage({
     { key: "discount", label: t("discount"), value: discount, set: setDiscount, max: discountMax },
     ...charges,
   ];
+  // how many items, over the cards, as a category's name over its products on the Products page
+  const heading = (
+    <h3 className="flex min-w-0 items-baseline gap-2 font-heading text-lg font-bold">
+      <span className="truncate">{t("items")}</span>
+      <span className="tabular shrink-0">{itemCount ?? count}</span>
+    </h3>
+  );
   // the cart alone: its cards (or a note while it's empty) across the card's full width, with no amounts beside
   if (cartOnly)
     return (
       <div className="flex min-w-0 flex-col gap-3">
+        {heading}
         <div className={SCROLL_BOX}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
         {children}
       </div>
@@ -113,19 +121,16 @@ export function CartStage({
   return (
     // the cart on the left (on a phone, first), the amounts on the right
     <div className="grid items-start gap-6 sm:grid-cols-2 sm:gap-12">
-      {/* the cart: its cards, or a note while it's empty */}
+      {/* the cart: how many items, then its cards, or a note while it's empty */}
       <div className="flex min-w-0 flex-col gap-3">
+        {heading}
         <div className={cn(SCROLL_BOX, flowOnPhone && "max-sm:max-h-none max-sm:min-h-0 max-sm:overflow-visible", flow && "max-h-none min-h-0 overflow-visible lg:max-h-none")}>{count === 0 ? <p className="py-6 text-center text-sm opacity-70">{t("cartEmpty")}</p> : cards}</div>
         {children}
       </div>
 
       {/* the amount breakup */}
       <div className="flex min-w-0 flex-col gap-4">
-        {/* how many items, then the cart's total as the Amount */}
-        <div className={plainRow}>
-          <span className="min-w-0">{t("items")}</span>
-          <span className={figure}>{itemCount ?? count}</span>
-        </div>
+        {/* the cart's total as the Amount */}
         {itemsTotal !== null && (
           <div className={plainRow}>
             <span className="min-w-0">{t("amount")}</span>

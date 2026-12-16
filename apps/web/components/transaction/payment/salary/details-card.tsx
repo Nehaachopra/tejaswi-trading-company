@@ -4,19 +4,19 @@ import { useTranslations } from "next-intl";
 
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
-import { MicField } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { indiaDay } from "../../../account/balance";
-import { input, REFERENCE_MAX, REMARKS_MAX } from "../../shared/form-basics";
+import { input, REFERENCE_MAX } from "../../shared/form-basics";
 import { useSalaryEntry } from "./state";
+import { RemarksRow } from "../../shared/remarks-row";
 
 // the reference (a bank payment's UTR or cheque no., a cash voucher no.) beside the remarks, as a receipt has them
 export function DetailsCard() {
-  const { t, tc, reference, setReference, remarks, setRemarks, cashUsed } = useSalaryEntry();
+  const { t, reference, setReference, remarks, setRemarks, cashUsed } = useSalaryEntry();
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -41,22 +41,7 @@ export function DetailsCard() {
             />
           </label>
         )}
-        <label className="flex flex-col gap-2.5 text-xs font-semibold">
-          {tc("q.remarks")}
-          <MicField
-            onText={(said) =>
-              setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
-            }
-          >
-            <input
-              value={remarks}
-              maxLength={REMARKS_MAX}
-              placeholder={tc("hints.remarks")}
-              onChange={(e) => setRemarks(e.target.value)}
-              className={cn(input(false), "pr-11")}
-            />
-          </MicField>
-        </label>
+        <RemarksRow value={remarks} onChange={setRemarks} />
       </div>
     </div>
   );
@@ -65,8 +50,22 @@ export function DetailsCard() {
 // the day (today to start with; never after it, picked on the app's calendar), then Save with the amount on it, and
 // why a save failed. An edit (History) keeps the day in its own month and saves its changes
 export function SaveBlock() {
-  const { t, tc, kind, day, setDay, tried, value, saving, creating, save, saveError, isEdit: editing, dayMin, dayMax } =
-    useSalaryEntry();
+  const {
+    t,
+    tc,
+    kind,
+    day,
+    setDay,
+    tried,
+    value,
+    saving,
+    creating,
+    save,
+    saveError,
+    isEdit: editing,
+    dayMin,
+    dayMax,
+  } = useSalaryEntry();
   const te = useTranslations("history.payment.edit");
   const busy = saving || creating;
   const today = indiaDay(new Date());
@@ -107,7 +106,9 @@ export function SaveBlock() {
           </>
         ) : (
           <>
-            <span>{editing ? te("save") : t(kind === "advance" ? "save.advance" : "save.salary")}</span>
+            <span>
+              {editing ? te("save") : t(kind === "advance" ? "save.advance" : "save.salary")}
+            </span>
             <span className="tabular">{rupees(value)}</span>
           </>
         )}

@@ -2,21 +2,21 @@
 
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
-import { MicField } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { indiaDay } from "../../account/balance";
-import { fieldRow, input, REMARKS_MAX } from "../shared/form-basics";
+import { fieldRow, input } from "../shared/form-basics";
 import { PlacePicker } from "../shared/place-picker";
 import { type Reason, REASON_MAX, REASONS, useReturnEntry } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // the Details card: why it came back (an accordion of the reasons, every one open until one is picked; Other asks
 // what), then the remarks (typed or spoken), each a row: label left, box right; the day and Save follow, last
 export function DetailsCard() {
-  const { t, tc, reasonKind, setReasonKind, reason, setReason, remarks, setRemarks, tried } =
+  const { t, reasonKind, setReasonKind, reason, setReason, remarks, setRemarks, tried } =
     useReturnEntry();
   const reasonBad =
     tried && (reasonKind === null || (reasonKind === "other" && reason.trim() === ""));
@@ -48,22 +48,7 @@ export function DetailsCard() {
           />
         )}
       </div>
-      <label className={cn(fieldRow, "sm:w-[calc(50%-0.75rem)]")}>
-        <span>{tc("q.remarks")}</span>
-        <MicField
-          onText={(said) =>
-            setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
-          }
-        >
-          <input
-            value={remarks}
-            maxLength={REMARKS_MAX}
-            placeholder={tc("hints.remarks")}
-            onChange={(e) => setRemarks(e.target.value)}
-            className={cn(input(false), "pr-11")}
-          />
-        </MicField>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }

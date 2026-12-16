@@ -4,19 +4,19 @@ import { useTranslations } from "next-intl";
 
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
-import { MicField } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { fieldRow, input, REFERENCE_MAX, REMARKS_MAX } from "../shared/form-basics";
+import { fieldRow, input, REFERENCE_MAX } from "../shared/form-basics";
 import { useDrawingEntry } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // money drawn: its reference (cheque, UPI or voucher no.), then the remarks (typed or spoken), as a sale's: rows, label
 // left, box right; the day and Save follow, last
 export function DetailsCard() {
-  const { t, tc, kind, reference, setReference, remarks, setRemarks } = useDrawingEntry();
+  const { t, kind, reference, setReference, remarks, setRemarks } = useDrawingEntry();
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
       {kind === "money" && (
@@ -40,18 +40,7 @@ export function DetailsCard() {
           />
         </label>
       )}
-      <label className={fieldRow}>
-        <span>{tc("q.remarks")}</span>
-        <MicField onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}>
-          <input
-            value={remarks}
-            maxLength={REMARKS_MAX}
-            placeholder={tc("hints.remarks")}
-            onChange={(e) => setRemarks(e.target.value)}
-            className={cn(input(false), "pr-11")}
-          />
-        </MicField>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }
@@ -59,7 +48,21 @@ export function DetailsCard() {
 // the day as a row, as a sale's (today to start with; never after it), level with the remarks above, then Save with
 // what it comes to on it, and why a save failed
 export function SaveBlock() {
-  const { t, tc, day, setDay, dayMin, dayMax, editing, tried, total, saving, creating, save, saveError } = useDrawingEntry();
+  const {
+    t,
+    tc,
+    day,
+    setDay,
+    dayMin,
+    dayMax,
+    editing,
+    tried,
+    total,
+    saving,
+    creating,
+    save,
+    saveError,
+  } = useDrawingEntry();
   const te = useTranslations("history.contra.edit");
   const busy = saving || creating;
   return (

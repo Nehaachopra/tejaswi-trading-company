@@ -288,6 +288,13 @@ export default class SaleEditService {
 
       const company = await this.settings.get("company", tx);
       const products = await this.sales.productsIn(tx, input);
+      // once something has come back on it, the charges and cash discount stay (the packs returned were priced with them)
+      const amountsMoved =
+        toPaise(input.discount) !== toPaise(Number(sale.discountAmount)) ||
+        toPaise(input.transportCharges) !== toPaise(Number(sale.shippingAmount)) ||
+        toPaise(input.packingCharges) !== toPaise(Number(sale.packagingAmount)) ||
+        toPaise(input.loadingCharges) !== toPaise(Number(sale.handlingAmount));
+      if (amountsMoved && locks.firstReturn) throw new TRPCError({ code: "BAD_REQUEST", message: "Something has come back on this sale, so its charges and discount stay as they were." });
       const { parts, priced, chargeTaxable, gstAll, off, total, roundOff } = figureSale(input, products);
 
       // the customer: the sale's own, or (a walk-in put on credit) one picked or added now
@@ -386,7 +393,9 @@ export default class SaleEditService {
       if (cgst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "outputCgst"), paise: -cgst });
       if (sgst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), paise: -sgst });
       if (igst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), paise: -igst });
-      await this.engine.post(tx, { transactionId: t.id, dateTime: input.dateTime, lines: netLines(raw) });
+      // (a bill made ₹0, all of it free and nothing paid: no lines to post)
+      const posting = netLines(raw);
+      if (posting.length > 0) await this.engine.post(tx, { transactionId: t.id, dateTime: input.dateTime, lines: posting });
 
       // the stock moves by what changed in each godown: more leaves (from what an open order holds back first), less
       // comes back free
@@ -541,7 +550,11 @@ export default class SaleEditService {
       // credit: due after its period (none: no set day); cash: no day
       const dueOn = input.kind === "credit" && input.creditPeriodDays !== null ? daysOn(indiaDay(input.dateTime), input.creditPeriodDays) : null;
       if (customer) {
-        if (due) {
+        if (due && total === 0) {
+          // made ₹0 (all of it free): it owes nothing, so its due goes, and what was settled on it is let go (their advance now)
+          await tx.delete(dueSettlementsTable).where(eq(dueSettlementsTable.dueId, due.id));
+          await tx.delete(duesTable).where(eq(duesTable.id, due.id));
+        } else if (due) {
           await tx.update(duesTable).set({ amount: fromPaise(total), dueOn }).where(eq(duesTable.id, due.id));
           let over = paid - total;
           for (const s of settlements) {

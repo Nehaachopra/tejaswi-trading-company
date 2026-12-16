@@ -136,9 +136,6 @@ export function useSaleEditState({
   // the prices it opened with: none changed (and still cash or credit as saved) means nothing about the money changes,
   // so Next on the cart goes straight to the details
   const [startLines] = useState(lines);
-  const pricesChanged = lines.some(
-    (l, i) => parseAmount(l.price) !== parseAmount(startLines[i]!.price),
-  );
   const [day, setDay] = useState(() => indiaDay(new Date(sale.dateTime)));
   // the vehicle it went in (as saved, until changed)
   const [vehicle, setVehicle] = useState(sale.vehicleNumber ?? "");
@@ -146,7 +143,16 @@ export function useSaleEditState({
   // the product details card over the page: the item whose price is being changed
   const [cardFor, setCardFor] = useState<string | null>(null);
 
-  // the cart, worked out as the server does: each item's figures, the charges and discount as saved, the total
+  // the cash discount and the charges, as saved till changed (something come back on it: kept as they are)
+  const asText = (n: number) => (n > 0 ? String(n) : "");
+  const [discount, setDiscount] = useState(asText(sale.discount));
+  const [transport, setTransport] = useState(asText(sale.transportCharges));
+  const [packing, setPacking] = useState(asText(sale.packingCharges));
+  const [loadingCharges, setLoadingCharges] = useState(asText(sale.loadingCharges));
+  const amountsLocked = sale.firstReturnDate !== null;
+  const paise = (v: string) => Math.round((parseAmount(v) ?? 0) * 100);
+
+  // the cart, worked out as the server does: each item's figures, the charges and discount as typed, the total
   // rounded to the rupee
   // (a price left as it was keeps the rate it was saved at, to the paisa)
   const figures = lines.map((l, i) => {
@@ -161,15 +167,21 @@ export function useSaleEditState({
   });
   const itemsPaise = figures.reduce((a, f) => a + f.total, 0);
   const itemsTotal = itemsPaise / 100;
-  const chargesPaise = Math.round(
-    (sale.transportCharges + sale.packingCharges + sale.loadingCharges) * 100,
-  );
+  const chargesPaise = paise(transport) + paise(packing) + paise(loadingCharges);
   const grossPaise = itemsPaise + chargesPaise;
-  const offPaise = Math.min(Math.round(sale.discount * 100), grossPaise);
+  const grossTotal = grossPaise / 100;
+  const offPaise = Math.min(paise(discount), grossPaise);
   const figuredPaise = grossPaise - offPaise;
   const totalPaise = Math.round(figuredPaise / 100) * 100;
   const roundOff = (totalPaise - figuredPaise) / 100;
   const total = totalPaise / 100;
+  // a price, the discount or a charge changed from what it opened with
+  const pricesChanged =
+    lines.some((l, i) => parseAmount(l.price) !== parseAmount(startLines[i]!.price)) ||
+    offPaise !== Math.round(sale.discount * 100) ||
+    paise(transport) !== Math.round(sale.transportCharges * 100) ||
+    paise(packing) !== Math.round(sale.packingCharges * 100) ||
+    paise(loadingCharges) !== Math.round(sale.loadingCharges * 100);
   // every price typed (₹0 is given free, asked at Save in its card)
   const pricesOk = lines.every((l) => parseAmount(l.price) !== null);
 
@@ -442,6 +454,7 @@ export function useSaleEditState({
   const changed =
     day !== indiaDay(new Date(sale.dateTime)) ||
     total !== sale.total ||
+    pricesChanged ||
     kind !== sale.kind ||
     vehicleChanged;
   const { dialog: leaveDialog } = useLeaveGuard(!saved && changed, onDiscard);
@@ -484,6 +497,10 @@ export function useSaleEditState({
       dateTime: momentOf(day),
       remarks: sale.remarks,
       vehicleNumber: vehicle.trim() || null,
+      discount: offPaise / 100,
+      transportCharges: paise(transport) / 100,
+      packingCharges: paise(packing) / 100,
+      loadingCharges: paise(loadingCharges) / 100,
       lines: lines.map((l, i) => {
         const s = savedLine(l.productId);
         return {
@@ -494,10 +511,6 @@ export function useSaleEditState({
           godowns: s.godowns,
         };
       }),
-      discount: sale.discount,
-      transportCharges: sale.transportCharges,
-      packingCharges: sale.packingCharges,
-      loadingCharges: sale.loadingCharges,
       kind,
       creditPeriodDays: credit && creditDays !== "" ? Number(creditDays) : null,
       cashAmount: moving && !credit ? gridPlaces[0]!.amount : 0,
@@ -556,6 +569,16 @@ export function useSaleEditState({
   }
 
   return {
+    discount,
+    setDiscount,
+    transport,
+    setTransport,
+    packing,
+    setPacking,
+    loadingCharges,
+    setLoadingCharges,
+    grossTotal,
+    amountsLocked,
     t,
     tc,
     locale,

@@ -37,6 +37,7 @@ export function CustomerStage() {
     setTried,
     orderLocked,
     orderBuyer,
+    order,
     walkIn,
   } = useSaleEntry();
   const picked = customer?.kind === "ledger" ? customer.ledger : null;
@@ -71,6 +72,8 @@ export function CustomerStage() {
               setLedger: (ledger) => setCustomer({ kind: "ledger", ledger }),
               close: () => setEditingCustomer(false),
               hold: { kept: customerEdit, keep: setCustomerEdit },
+              // a dispatch on an order: the order's customer, their name and phone not changed here
+              fixedPersonal: !!order?.customer.partyId,
             }
           : null
       }

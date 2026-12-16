@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 
-import { ChangeAlert } from "~/components/ui/change-alert";
+import { AlertProduct, ChangeAlert } from "~/components/ui/change-alert";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { packLabel, rupees } from "~/lib/format";
-import { parseAmount } from "~/lib/price";
+import { asField, parseAmount } from "~/lib/price";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { lineFigures } from "../sale/state";
 import { MoneyBox } from "../shared/figures-table";
+import { shownProduct } from "../shared/order-moves";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { type PriceLine, useSaleEdit } from "./state";
 
@@ -124,8 +125,20 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
               done(true);
             },
           }}
-          no={{ label: t("no"), onClick: () => setAskFree(false) }}
-        />
+          // No: New goes back to Current, the saved price (empty with none), and the card stays open
+          no={{
+            label: t("no"),
+            onClick: () => {
+              setAskFree(false);
+              setDraft((d) => ({
+                ...d,
+                price: pack.priceAfterGst != null ? asField(pack.priceAfterGst) : "",
+              }));
+            },
+          }}
+        >
+          <AlertProduct {...shownProduct({ group, pack })} />
+        </ChangeAlert>
       )}
       {/* below cost: asked whether to sell it that low */}
       <ConfirmDialog

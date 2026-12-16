@@ -12,7 +12,10 @@ export function PartyEditor({
   asksTypes = false,
   rows = false,
   hold = null,
+  fixedPersonal = false,
 }: {
+  // the name and phone only shown (an arrival on a purchase order: the order's supplier)
+  fixedPersonal?: boolean;
   // the changes kept by the form and saved only with it (a sale's customer), not at once
   hold?: { kept: HeldPartyEdit | null; keep: (kept: HeldPartyEdit) => void } | null;
   ledger: Pickable;
@@ -29,6 +32,7 @@ export function PartyEditor({
       rows={rows}
       // as rows (a transaction's stage): laid out as its new party is
       newPartyLook={rows}
+      fixedPersonal={fixedPersonal}
       onCancel={close}
       held={hold?.kept?.draft ?? null}
       onHold={

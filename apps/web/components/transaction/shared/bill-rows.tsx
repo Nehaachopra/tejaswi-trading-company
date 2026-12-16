@@ -14,13 +14,10 @@ export function BillRows({
   before,
   bill,
   due,
-  setOff,
 }: {
   before: AccountBefore;
   bill: number;
   due: number;
-  // how much of the advance comes off it
-  setOff: number;
 }) {
   const t = useTranslations("transactions.sale");
   const rows: LeftItem[] = [
@@ -28,8 +25,8 @@ export function BillRows({
       key: "account",
       label: t(before.kind === "advance" ? "oldAdvance" : "oldDue"),
       amount: before.amount,
+      // (no − before it: "Old advance" says it comes off)
       unknown: before.unknown,
-      minus: setOff > 0,
     },
     { key: "bill", label: t("billAmount"), amount: bill },
     { key: "total", label: t("totalDue"), amount: due, total: true, unknown: before.unknown },

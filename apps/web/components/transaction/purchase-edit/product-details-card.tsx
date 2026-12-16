@@ -11,6 +11,9 @@ import { type PriceField, settleLine } from "../order/new/state";
 import { MoneyBox } from "../shared/figures-table";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { type CostLine, usePurchaseEdit } from "./state";
+import { parseAmount } from "~/lib/price";
+import { AlertProduct, ChangeAlert } from "~/components/ui/change-alert";
+import { shownProduct } from "../shared/order-moves";
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -55,11 +58,14 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const total = value + Math.round((value * saved.gstRate) / 100);
   // what a pack was bought at here, with GST
   const savedGst = round2(saved.rateBeforeGst * (1 + saved.gstRate / 100));
-  // Save tapped with no cost: marked red, said under Save
+  // Save tapped with no cost: marked red, said under Save; ₹0: asked first whether it was a 100% discount
   const [tried, setTried] = useState(false);
+  const typed = parseAmount(draft[draft.from]);
+  const [askFree, setAskFree] = useState(false);
 
-  function done() {
-    if (rate <= 0) return setTried(true);
+  function done(freeOk = false) {
+    if (typed === null) return setTried(true);
+    if (typed === 0 && !freeOk) return setAskFree(true);
     putLine(draft);
     close();
   }
@@ -81,7 +87,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           input: (
             <MoneyBox
               autoFocus
-              invalid={tried && rate <= 0}
+              invalid={tried && typed === null}
               value={draft.priceGst}
               maxDigits={7}
               onChange={(v) => setFigure("priceGst", v)}
@@ -102,9 +108,35 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
         },
       ]}
       total={total}
-      error={tried && rate <= 0 ? tp("hintCost") : null}
+      error={tried && typed === null ? tp("hintCost") : null}
       actionLabel={ts("saveLine")}
-      onDone={done}
-    />
+      onDone={() => done()}
+      escapeOff={askFree}
+    >
+      {/* Save at ₹0: the alert asking whether it was a 100% discount (its heading, the product, the question, No | Yes);
+          No puts New back to Current, what it was bought at here, and the card stays open */}
+      {askFree && (
+        <ChangeAlert
+          heading={tp("freeTitle")}
+          question={tp("freeAsk")}
+          yes={{
+            label: ts("yes"),
+            onClick: () => {
+              setAskFree(false);
+              done(true);
+            },
+          }}
+          no={{
+            label: ts("no"),
+            onClick: () => {
+              setAskFree(false);
+              setFigure("priceGst", String(savedGst));
+            },
+          }}
+        >
+          <AlertProduct {...shownProduct({ group, pack })} />
+        </ChangeAlert>
+      )}
+    </CardFrame>
   );
 }

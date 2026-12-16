@@ -152,6 +152,17 @@ export default class PurchaseService {
     await this.transactions.assertOpen(tx, "gstr3b", input.dateTime);
     const company = await this.settings.get("company", tx);
 
+    // an arrival on an order kept by name, from someone added now: the order's name (and phone, when it has one), as
+    // the screen shows them, never others (as a sale order's buyer)
+    if (input.purchaseOrderId && input.newSupplier) {
+      const [order] = await tx
+        .select({ partyId: purchaseOrdersTable.partyId, name: purchaseOrdersTable.supplierName, phone: purchaseOrdersTable.supplierPhone })
+        .from(purchaseOrdersTable)
+        .where(eq(purchaseOrdersTable.id, input.purchaseOrderId));
+      const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+      if (order && order.partyId === null && (!same(input.newSupplier.details.name, order.name) || (order.phone && input.newSupplier.details.phone !== order.phone)))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "This order is from another supplier." });
+    }
     // who it's from and the address on the bill: its state against ours decides the GST
     const supplier = await this.supplierIn(tx, input);
     // a UPI ID typed for them in the payment goes on the supplier, for next time
@@ -203,10 +214,11 @@ export default class PurchaseService {
 
     // what it posts: Purchase up by the items' and charges' value and the round off, the GST we can claim up, the cash
     // discount as income; the supplier owed the total. Cash: what's paid now off the supplier, out of cash and banks
+    // (a ₹0 bill, all of it free: no ₹0 lines)
     const lines: PostingLine[] = [
-      { ledgerId: await this.accounts.ledgerId(tx, "purchase"), side: "debit", amount: (itemsValue + chargeTaxable + roundOff) / 100 },
-      { ledgerId: supplier.ledgerId, side: "credit", amount: total / 100 },
-    ];
+      { ledgerId: await this.accounts.ledgerId(tx, "purchase"), side: "debit" as const, amount: (itemsValue + chargeTaxable + roundOff) / 100 },
+      { ledgerId: supplier.ledgerId, side: "credit" as const, amount: total / 100 },
+    ].filter((l) => l.amount !== 0);
     if (cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputCgst"), side: "debit", amount: cgst / 100 });
     if (sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputSgst"), side: "debit", amount: sgst / 100 });
     if (igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputIgst"), side: "debit", amount: igst / 100 });
@@ -224,7 +236,7 @@ export default class PurchaseService {
       const cashLedger = cash > 0 ? await settleLedger(tx, this.accounts, "cash", null) : null;
       for (const b of input.bankParts) banks.push({ part: b, ledgerId: await settleLedger(tx, this.accounts, "bank", b.bankDetailsId) });
       paid = cash + banks.reduce((a, b) => a + toPaise(b.part.amount), 0);
-      if (paid <= 0 && setOff === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A cash purchase pays some money now." });
+      if (paid <= 0 && setOff === 0 && total > 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A cash purchase pays some money now." });
       const now = await this.accounts.balances([...(cashLedger ? [cashLedger] : []), ...banks.map((b) => b.ledgerId)]);
       if (cashLedger && cash > heldPaise(now.get(cashLedger)?.today)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That's more than there is in cash." });
       for (const b of banks) {
@@ -354,7 +366,8 @@ export default class PurchaseService {
     // we owe the supplier the bill (after the credit period, when there is one); what's paid now and an advance set
     // off settle it, their oldest dues first
     const day = indiaDay(input.dateTime);
-    await this.dues.createIn(tx, {
+    // (a ₹0 bill owes nothing)
+    if (total > 0) await this.dues.createIn(tx, {
       kind: "creditor",
       party: { id: supplier.party.id, name: supplier.party.name, phone: supplier.party.phone },
       transactionId: t.id,

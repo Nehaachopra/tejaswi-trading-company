@@ -80,8 +80,8 @@ function netLines(lines: { ledgerId: string; paise: number }[]): PostingLine[] {
     .map(([ledgerId, p]) => ({ ledgerId, side: p > 0 ? "debit" : "credit", amount: Math.abs(p) / 100 }));
 }
 
-// Editing a purchase (the admin's), as editing a sale: each item's rate (quantities, godowns, discounts and charges as
-// they are), the supplier's bill number and day (within its month), the vehicle and remarks.
+// Editing a purchase (the admin's), as editing a sale: each item's rate (quantities, godowns and item discounts as
+// they are), the cash discount and charges (as they are once something has gone back), the supplier's bill number and day (within its month), the vehicle and remarks.
 // Its old ledger effect is reversed and the new one posted; each pack's cost moves by what its packs' value changed;
 // its due follows the new total. What the edit leaves against what was paid is paid now or taken back (cash), or left
 // owed or as an advance (credit). Each edit is kept in the edit log; nothing changed records nothing
@@ -245,11 +245,17 @@ export default class PurchaseEditService {
       }
       // in the purchase's own order, so the charges spread the same way as when saved
       parts.sort((a, b) => oldParts.findIndex((o) => o.id === a.id) - oldParts.findIndex((o) => o.id === b.id));
-      // the charges and cash discount as they were
-      const charges = toPaise(Number(purchase.freightAmount)) + toPaise(Number(purchase.packagingAmount)) + toPaise(Number(purchase.handlingAmount)) + toPaise(Number(purchase.otherAmount));
-      const off = toPaise(Number(purchase.discountAmount));
+      // the charges and cash discount: as typed now, and as they were. Once something has gone back on it, they stay
+      // (the packs returned were costed with them)
+      const offWas = toPaise(Number(purchase.discountAmount));
+      const typedCharges = [input.freightCharges, input.packingCharges, input.loadingCharges, input.otherCharges].map(toPaise);
+      const savedCharges = [purchase.freightAmount, purchase.packagingAmount, purchase.handlingAmount, purchase.otherAmount].map((v) => toPaise(Number(v)));
+      const amountsMoved = toPaise(input.discount) !== offWas || typedCharges.some((c, i) => c !== savedCharges[i]);
+      if (amountsMoved && locks.firstReturn) throw new TRPCError({ code: "BAD_REQUEST", message: "Something has gone back on this purchase, so its charges and discount stay as they were." });
+      const charges = typedCharges.reduce((a, c) => a + c, 0);
+      const off = toPaise(input.discount);
       const now = figure(parts, charges, off);
-      const was = figure(oldParts, charges, off);
+      const was = figure(oldParts, savedCharges.reduce((a, c) => a + c, 0), offWas);
       const total = now.total;
       const intra = purchase.supplyType === "intra";
       const cgst = intra ? Math.floor(now.gstAll / 2) : 0;
@@ -310,7 +316,9 @@ export default class PurchaseEditService {
       if (sgst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "inputSgst"), paise: sgst });
       if (igst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "inputIgst"), paise: igst });
       if (off > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "discountReceived"), paise: -off });
-      await this.engine.post(tx, { transactionId: t.id, dateTime: input.dateTime, lines: netLines(raw) });
+      // (a bill made ₹0, all of it free and nothing paid: no lines to post)
+      const posting = netLines(raw);
+      if (posting.length > 0) await this.engine.post(tx, { transactionId: t.id, dateTime: input.dateTime, lines: posting });
 
       // each pack's cost moves by what its packs' value (with their share of the charges) changed, over what's held
       // now; a cost history row only when it changed
@@ -340,6 +348,11 @@ export default class PurchaseEditService {
           vehicleNumber: input.vehicleNumber,
           subtotal: fromPaise(now.itemsValue),
           gstAmount: fromPaise(now.gstAll),
+          discountAmount: fromPaise(off),
+          freightAmount: fromPaise(typedCharges[0]!),
+          packagingAmount: fromPaise(typedCharges[1]!),
+          handlingAmount: fromPaise(typedCharges[2]!),
+          otherAmount: fromPaise(typedCharges[3]!),
           transactedIn: input.kind,
           remarks: input.remarks,
           supplierInvoiceNumber: input.supplierInvoiceNumber,
@@ -377,8 +390,12 @@ export default class PurchaseEditService {
       // account shows); what was settled past it is let go (the newest first: their advance now); credit: due after its period
       // (none: no set day)
       const dueOn = input.kind === "credit" && input.creditPeriodDays !== null ? daysOn(indiaDay(input.dateTime), input.creditPeriodDays) : null;
-      if (due) {
-        const owedOnBill = total + takenBack;
+      const owedOnBill = total + takenBack;
+      if (due && owedOnBill === 0) {
+        // made ₹0 (all of it free): it owes nothing, so its due goes, and what was settled on it is let go (their advance now)
+        await tx.delete(dueSettlementsTable).where(eq(dueSettlementsTable.dueId, due.id));
+        await tx.delete(duesTable).where(eq(duesTable.id, due.id));
+      } else if (due) {
         await tx.update(duesTable).set({ amount: fromPaise(owedOnBill), dueOn }).where(eq(duesTable.id, due.id));
         let over = paid - Math.min(owedOnBill, paid);
         for (const s of settlements) {
@@ -388,6 +405,18 @@ export default class PurchaseEditService {
           else await tx.update(dueSettlementsTable).set({ amount: fromPaise(toPaise(s.amount) - take) }).where(eq(dueSettlementsTable.id, s.id));
           over -= take;
         }
+      } else if (owedOnBill > 0) {
+        // saved at ₹0 (no due then), now owing: a due for it, what was paid with it settling it
+        const dueId = await this.dues.createIn(tx, {
+          kind: "creditor",
+          party: { id: purchase.partyId!, name: purchase.partyNameSnapshot, phone: purchase.partyPhoneSnapshot },
+          transactionId: t.id,
+          amount: owedOnBill / 100,
+          dueOn,
+          terms: null,
+        });
+        const settled = Math.min(owedOnBill, -moneyAll);
+        if (settled > 0) await tx.insert(dueSettlementsTable).values({ dueId, transactionId: t.id, amount: fromPaise(settled) });
       }
       // what's paid now settles what we owe them, the oldest first, as a purchase's payment does
       if (paidNow + setOff > 0) await this.dues.settleOldestIn(tx, { kind: "creditor", partyId: purchase.partyId!, transactionId: t.id, amount: (paidNow + setOff) / 100 });
@@ -420,6 +449,8 @@ export default class PurchaseEditService {
         { field: "creditPeriodDays", old: creditBefore?.days ?? null, new: input.kind === "credit" ? input.creditPeriodDays : null },
         { field: "total", old: Number(t.amount), new: total / 100 },
         { field: "items", old: itemsOf(oldParts), new: itemsOf(parts) },
+        { field: "discount", old: offWas / 100, new: off / 100 },
+        { field: "charges", old: savedCharges.map((c) => c / 100), new: typedCharges.map((c) => c / 100) },
         { field: "vehicleNumber", old: purchase.vehicleNumber, new: input.vehicleNumber },
         { field: "bill", old: purchase.invoiceUrl, new: input.invoiceUrl },
         { field: "remarks", old: purchase.remarks, new: input.remarks },

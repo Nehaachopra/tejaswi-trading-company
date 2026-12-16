@@ -11,14 +11,15 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { fieldRow } from "../shared/form-basics";
-import { input, REFERENCE_MAX, REMARKS_MAX } from "./shared";
+import { input, REFERENCE_MAX } from "./shared";
 import { useReceiptEntry } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // the cash part's bill or voucher number and the remarks, a row each (the name on the left, the box on the right with
 // its mic beside it; side by side on a wider screen); each bank account's UTR or cheque number is asked in its own card
 // on the Amount card. The day and Save follow, last
 export function DetailsCard() {
-  const { tc, into, cashRef, setCashRef, remarks, setRemarks } = useReceiptEntry();
+  const { into, cashRef, setCashRef, remarks, setRemarks } = useReceiptEntry();
   const tp = useTranslations("transactions.payment.form");
   // a reference: capitals, digits, / and - only
   const asRef = (v: string) =>
@@ -45,29 +46,29 @@ export function DetailsCard() {
           </span>
         </label>
       )}
-      <label className={fieldRow}>
-        <span>{tc("q.remarks")}</span>
-        <span className="flex min-w-0 items-center gap-2">
-          <input
-            value={remarks}
-            maxLength={REMARKS_MAX}
-            placeholder={tc("hints.remarks")}
-            onChange={(e) => setRemarks(e.target.value)}
-            className={cn(input(false), "min-w-0 flex-1")}
-          />
-          <MicButton
-            onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}
-          />
-        </span>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }
 
 // the day, then Save with the total on it, and why a save failed
 export function SaveBlock() {
-  const { t, tc, tr, day, setDay, dayMin, dayMax, editing, tried, total, saving, creating, save, saveError } =
-    useReceiptEntry();
+  const {
+    t,
+    tc,
+    tr,
+    day,
+    setDay,
+    dayMin,
+    dayMax,
+    editing,
+    tried,
+    total,
+    saving,
+    creating,
+    save,
+    saveError,
+  } = useReceiptEntry();
   const te = useTranslations("history.receipt.edit");
   const busy = saving || creating;
   return (

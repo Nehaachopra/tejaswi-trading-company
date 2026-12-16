@@ -3,15 +3,15 @@
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { MicField } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { BillAttach } from "../purchase/bill-attach";
 import { BILL_NUMBER_MAX, billNumberOk } from "../purchase/state";
-import { fieldRow, input, REMARKS_MAX, VEHICLE_MAX } from "../shared/form-basics";
+import { fieldRow, input, VEHICLE_MAX } from "../shared/form-basics";
 import { useReplacement } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // the Bill card, as a purchase's: the supplier's bill on top (a photo or PDF, optional), then its number (capital
 // letters, digits, / and - only) and its date (not before the return, never after today) side by side, each a row
@@ -86,7 +86,7 @@ export function BillCard() {
 // the Details card, as a purchase's: the vehicle the packs came in (optional; capital letters and digits only) and the
 // remarks (typed or spoken), each a row, side by side on a wider screen; Save follows
 export function DetailsCard() {
-  const { ts, tc, vehicle, setVehicle, remarks, setRemarks } = useReplacement();
+  const { ts, vehicle, setVehicle, remarks, setRemarks } = useReplacement();
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
       <label className={fieldRow}>
@@ -109,22 +109,7 @@ export function DetailsCard() {
           className={cn(input(false), "tabular uppercase")}
         />
       </label>
-      <label className={fieldRow}>
-        <span>{tc("q.remarks")}</span>
-        <MicField
-          onText={(said) =>
-            setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
-          }
-        >
-          <input
-            value={remarks}
-            maxLength={REMARKS_MAX}
-            placeholder={tc("hints.remarks")}
-            onChange={(e) => setRemarks(e.target.value)}
-            className={cn(input(false), "pr-11")}
-          />
-        </MicField>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }

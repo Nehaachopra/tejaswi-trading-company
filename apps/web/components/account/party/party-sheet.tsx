@@ -61,8 +61,11 @@ export function PartyEdit({
   newPartyLook = false,
   held = null,
   onHold,
+  fixedPersonal = false,
 }: {
   partyId: string;
+  // the name and phone only shown, not changed (an arrival on a purchase order: the order's supplier)
+  fixedPersonal?: boolean;
   onSaved: (party: PartyModel) => void;
   // changes kept by the form and saved only with it (a sale's customer): what was kept before, to start from, and
   // where Save hands them (nothing is saved here)
@@ -138,6 +141,8 @@ export function PartyEdit({
         phoneFirst={newPartyLook}
         rows={rows}
         photo={photo}
+        fixedName={fixedPersonal}
+        fixedPhone={fixedPersonal}
       />
       {tried && !draftOk(draft) && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
       {error && <FieldMessage className="mt-0">{error}</FieldMessage>}

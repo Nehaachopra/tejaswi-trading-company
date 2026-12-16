@@ -18,6 +18,7 @@ import {
   SummaryCard,
   SummaryLines,
 } from "../shared/entry-frame";
+import { FixedPartyCard } from "../shared/fixed-party-card";
 import { productsLine, textLine } from "../shared/summary";
 import { BillCard } from "./bill-card";
 import { CartStage } from "./cart-stage";
@@ -134,6 +135,8 @@ function EditView() {
   // the summary, as a purchase's: the items, the total, cash or credit and what moves (or what we'll owe), the bill,
   // then the vehicle and remarks
   const summary: SummaryItem<EditStep>[] = [
+    // who it's from (fixed)
+    textLine<EditStep>("party", "cart", t("steps.supplier"), titleCase(purchase.supplier.name)),
     productsLine<EditStep>(
       "cart",
       ts("steps.products"),
@@ -244,7 +247,15 @@ function EditView() {
         }
       >
         {current === "cart" ? (
-          <CartStage />
+          // who it's from, fixed, then the cart
+          <div className="flex flex-col gap-4">
+            <FixedPartyCard
+              side="supplier"
+              partyId={purchase.supplier.partyId}
+              name={purchase.supplier.name}
+            />
+            <CartStage />
+          </div>
         ) : current === "money" ? (
           <MoneyStage />
         ) : current === "payment" ? (

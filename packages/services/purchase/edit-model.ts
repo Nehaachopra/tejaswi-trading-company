@@ -21,21 +21,29 @@ export const editPurchaseInputModel = z
     supplierBalanceSeen: z.number().nullable().default(null),
     // the supplier's bill date
     dateTime: z.coerce.date(),
+    // (none: goods came before the bill, Bill pending; given later by editing it)
     supplierInvoiceNumber: z
       .string()
       .trim()
       .toUpperCase()
-      .min(1, "Give the bill number.")
       .max(16)
-      .regex(/^[A-Z0-9/-]+$/, "A bill number has only letters, digits, / and -."),
+      .regex(/^[A-Z0-9/-]*$/, "A bill number has only letters, digits, / and -.")
+      .transform((v) => (v === "" ? null : v))
+      .nullable()
+      .default(null),
     lines: z
       .array(
         z
-          .object({ productId: idModel, rateBeforeGst: rupeesModel.max(9_999_999.99) })
-          .refine((l) => l.rateBeforeGst > 0, { message: "Give the rate.", path: ["rateBeforeGst"] }),
+          .object({ productId: idModel, rateBeforeGst: rupeesModel.max(9_999_999.99) }),
       )
       .min(1)
       .max(100),
+    // the cash discount and the charges (GST in them), as the bill now has them
+    discount: rupeesModel.default(0),
+    freightCharges: rupeesModel.default(0),
+    packingCharges: rupeesModel.default(0),
+    loadingCharges: rupeesModel.default(0),
+    otherCharges: rupeesModel.default(0),
     kind: z.enum(["cash", "credit"]),
     // cash: what's paid now (or taken back, when the bill went down), from cash and bank accounts
     cashAmount: rupeesModel.default(0),
@@ -76,7 +84,7 @@ export const purchaseForEditModel = z.object({
   transactionId: idModel,
   assignedId: z.string(),
   dateTime: z.date(),
-  supplierInvoiceNumber: z.string(),
+  supplierInvoiceNumber: z.string().nullable(),
   kind: z.enum(["cash", "credit"]),
   creditPeriodDays: z.number().int().nullable(),
   supplier: z.object({ ledgerId: idModel, partyId: idModel, name: z.string(), upiIds: z.array(z.string()) }),

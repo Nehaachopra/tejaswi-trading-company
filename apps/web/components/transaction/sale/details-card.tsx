@@ -2,15 +2,15 @@
 
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
-import { MicField } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { indiaDay } from "../../account/balance";
-import { earliestDay, fieldRow, input, REMARKS_MAX } from "../shared/form-basics";
+import { earliestDay, fieldRow, input } from "../shared/form-basics";
 import { useSaleEntry } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // length follows sales.vehicle_number
 const VEHICLE_MAX = 15;
@@ -19,7 +19,7 @@ const VEHICLE_MAX = 15;
 // remarks (typed or spoken), each a row: label left, box right (side by side on a wider screen); the day and Save
 // follow, last
 export function DetailsCard() {
-  const { t, tc, vehicle, setVehicle, remarks, setRemarks } = useSaleEntry();
+  const { t, vehicle, setVehicle, remarks, setRemarks } = useSaleEntry();
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
       <label className={fieldRow}>
@@ -42,23 +42,7 @@ export function DetailsCard() {
           className={cn(input(false), "tabular uppercase")}
         />
       </label>
-      <label className={fieldRow}>
-        <span>{tc("q.remarks")}</span>
-        <MicField
-          beside
-          onText={(said) =>
-            setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
-          }
-        >
-          <input
-            value={remarks}
-            maxLength={REMARKS_MAX}
-            placeholder={tc("hints.remarks")}
-            onChange={(e) => setRemarks(e.target.value)}
-            className={cn(input(false), "pr-11")}
-          />
-        </MicField>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }

@@ -253,7 +253,7 @@ export function DebitNoteView({
                   value={<span className="font-bold">{d.assignedId}</span>}
                 />
                 <Detail nowrap label={ti("dated")} value={dated(`${d.noteDate}T12:00:00+05:30`)} />
-                <Detail nowrap label={t("bill")} value={d.purchase.supplierInvoiceNumber} />
+                <Detail nowrap label={t("bill")} value={d.purchase.supplierInvoiceNumber ?? "–"} />
                 <Detail
                   nowrap
                   label={t("billDate")}

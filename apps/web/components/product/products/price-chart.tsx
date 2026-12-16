@@ -120,7 +120,7 @@ export function HistoryChart({
   const pts = points.map((p) => ({ label: day(p.at), axis: monthly ? month(p.at) : day(p.at), value: p.value }));
   const latest = pts[pts.length - 1]?.value;
   if (pts.length < least)
-    return <p className="py-4 text-center text-xs text-chestnut/60">{empty}</p>;
+    return <p className={`py-4 ${start ? "text-left" : "text-center"} text-xs text-chestnut/60`}>{empty}</p>;
 
   // the scales: one price alone sits in the middle; prices get a little room above and below
   const values = pts.map((p) => p.value);

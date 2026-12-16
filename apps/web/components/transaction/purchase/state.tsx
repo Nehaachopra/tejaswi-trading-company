@@ -57,10 +57,13 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // the supplier's own bill number: up to 16 letters, digits, / and -, as GST allows (as the server checks it)
 export const BILL_NUMBER_MAX = 16;
 export const billNumberOk = (v: string) => /^[A-Z0-9/-]{1,16}$/.test(v);
+// the bill number may wait (goods before the bill: Bill pending); one typed must be right
+export const billNumberFine = (v: string) => v === "" || billNumberOk(v);
 
 // one pack size in the cart, as a purchase order's line: the cost per unit with GST, the cost before GST and with GST
 // (each fills the others; `from` is the one typed last), how many, and how many go into each godown
-export type CartLine = OrderLine & { godowns: Record<string, string> };
+// (`freeOk`: its ₹0 price was answered Yes, got free)
+export type CartLine = OrderLine & { godowns: Record<string, string>; freeOk?: boolean };
 
 // a godown and how many of a pack size it holds now, and whether it's being counted (locked)
 export type GodownSpot = {
@@ -167,7 +170,8 @@ export function usePurchaseEntryState({
   const [creditDays, setCreditDays] = useState("30");
   // the supplier's bill: its number, its day (which dates the purchase) and its photo or PDF, when attached now
   const [billNumber, setBillNumber] = useState("");
-  const [billDay, setBillDay] = useState("");
+  // the bill's day: today until changed
+  const [billDay, setBillDay] = useState(() => indiaDay(new Date()));
   const [billUrl, setBillUrl] = useState<string | null>(null);
   const [billBusy, setBillBusy] = useState(false);
   // the vehicle the goods came in and remarks
@@ -567,12 +571,12 @@ export function usePurchaseEntryState({
     lines.every((l) => {
       const q = Number(l.quantity) || 0;
       // an ordered pack size: never more than the order still waits for
-      return (parseAmount(l[l.from]) ?? 0) > 0 && q >= 1 && placedOf(l) === q && !pastOrder(l);
+      return parseAmount(l[l.from]) !== null && q >= 1 && placedOf(l) === q && !pastOrder(l);
     });
   const complete: Record<PurchaseStep, boolean> = {
     products: linesOk,
     // (a count's purchase skips the products card: its items are checked here)
-    amount: total > 0 && linesOk,
+    amount: linesOk,
     money: kind !== null,
     supplier:
       (supplier?.kind === "ledger" && !!supplier.ledger.party?.city) ||
@@ -581,9 +585,9 @@ export function usePurchaseEntryState({
     paid:
       kind === "credit"
         ? creditDays === "" || Number(creditDays) <= 365
-        : (paid > 0 || setOff > 0) && (payCap === null || paid <= payCap),
+        : (paid > 0 || setOff > 0 || total === 0) && (payCap === null || paid <= payCap),
     source: kind === "credit" || paid === 0 || (splitOk && !upiTypedBad),
-    bill: billNumberOk(billNumber) && billDay !== "" && !billBusy,
+    bill: billNumberFine(billNumber) && billDay !== "" && !billBusy,
     details: true,
   };
   // a count's purchase starts on the cart: no products card. The source only when something's paid now
@@ -864,8 +868,49 @@ export function usePurchaseEntryState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adding, cardFor, choosing]);
   const onItems = current === "products" || current === "amount";
+  // a ₹0 bill from the discount (free items were asked about at Add): asked at Cart's Next whether it all came free
+  const [askingFree, setAskingFree] = useState<((go: boolean) => void) | null>(null);
+  function confirmFree() {
+    if (total !== 0 || offPaise === 0) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingFree(() => (go: boolean) => {
+        setAskingFree(null);
+        // No: the discount box empties (it was what took the bill to ₹0), and the cart stays
+        if (!go) typeDiscount("");
+        answer(go);
+      }),
+    );
+  }
+  // what one pack costs now, with GST (its weighted average cost; null before any was bought)
+  const weightedCostGst = (p: Pack) =>
+    p.weightedAverageCost != null
+      ? round2(p.weightedAverageCost * (1 + (p.gstPercent ?? 0) / 100))
+      : null;
+  // an item at ₹0 not yet answered: Next opens its card with the free question, one at a time (Yes opens the next)
+  const [askFreeFor, setAskFreeFor] = useState<string | null>(null);
+  const unansweredFree = () =>
+    lines.find((l) => parseAmount(l[l.from]) === 0 && !l.freeOk)?.productId ?? null;
+  function askNextFree() {
+    const id = unansweredFree();
+    if (id === null) return false;
+    setAskFreeFor(id);
+    setCardFor(id);
+    return true;
+  }
+  // answered Yes from Next: once its card closes, the next one (fresh from the cart); a card closed otherwise ends it
+  const [chainFree, setChainFree] = useState(false);
+  useEffect(() => {
+    if (cardFor !== null || askFreeFor === null) return;
+    const more = chainFree;
+    setChainFree(false);
+    if (!more || !askNextFree()) setAskFreeFor(null);
+    // (as the card closes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardFor, chainFree]);
   async function next() {
     if (closedNow()) return;
+    if (onItems && askNextFree()) return;
+    if (onItems && lines.length > 0 && current === "amount" && !(await confirmFree())) return;
     if (onItems) return lines.length === 0 ? guide() : readThen(STEPS[index + 1]!);
     if (!complete[current]) return guide();
     // what's paid leaves an advance: they say it's one before going on
@@ -900,8 +945,10 @@ export function usePurchaseEntryState({
     show("supplier");
   }
 
-  // cash, the admin's: the supplier stage is only the new supplier's details (no search)
-  const cashNew = kind === "cash" && isAdmin && !orderLocked && !cashSearch;
+  // cash, the admin's: the supplier stage is only the new supplier's details (no search). One of ours picked (Use on a
+  // phone they already have): shown as picked, with the search behind Change
+  const cashNew =
+    kind === "cash" && isAdmin && !orderLocked && !cashSearch && supplier?.kind !== "ledger";
 
   // what the card still needs, once Next or Save was tapped
   const missingOf = (s: PurchaseStep) =>
@@ -936,7 +983,7 @@ export function usePurchaseEntryState({
                     ? t("missing.upi")
                     : t("missing.into")
                 : s === "bill"
-                  ? !billNumberOk(billNumber)
+                  ? !billNumberFine(billNumber)
                     ? t("missing.billNumber")
                     : billDay === ""
                       ? t("missing.billDate")
@@ -1131,6 +1178,10 @@ export function usePurchaseEntryState({
     grossTotal: grossPaise / 100,
     roundOff,
     total,
+    askingFree,
+    askFreeFor,
+    setChainFree,
+    weightedCostGst,
     kind,
     pickKind,
     supplier,

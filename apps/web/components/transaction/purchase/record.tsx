@@ -255,7 +255,7 @@ export function PurchaseRecord({
                   value={<span className="font-bold">{d.assignedId}</span>}
                 />
                 <Detail label={t("dated")} value={dated(`${d.invoiceDate}T12:00:00+05:30`)} />
-                <Detail label={t("billNumber")} value={d.supplierInvoiceNumber} />
+                <Detail label={t("billNumber")} value={d.supplierInvoiceNumber ?? th("billPending")} />
                 <Detail label={t("payment")} value={terms} />
                 {/* the vehicle, last and alone on its row */}
                 <span className={cn(cell, "border-b border-r font-medium")}>{t("vehicle")}</span>
@@ -276,7 +276,7 @@ export function PurchaseRecord({
                 value: <span className="font-bold">{d.assignedId}</span>,
               },
               { key: "dated", label: t("dated"), value: dated(`${d.invoiceDate}T12:00:00+05:30`) },
-              { key: "bill", label: t("billNumber"), value: d.supplierInvoiceNumber },
+              { key: "bill", label: t("billNumber"), value: d.supplierInvoiceNumber ?? th("billPending") },
               { key: "payment", label: t("payment"), value: terms },
               { key: "vehicle", label: t("vehicle"), value: d.vehicleNumber ?? "—" },
             ]}

@@ -72,6 +72,12 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
                 {t(row.returned === "pending" ? "pendingReturn" : "returned")}
               </span>
             )}
+            {/* a purchase whose bill hasn't come yet: Bill pending, outlined (its GST waits for the bill) */}
+            {!cancelled && row.billPending && (
+              <span className="rounded-control border border-chestnut px-2 py-1 text-[0.75rem] font-semibold leading-none">
+                {t("billPending")}
+              </span>
+            )}
             {/* edited since it was saved: a small badge */}
             {!cancelled && row.lastEditedAt && (
               <span className="rounded-control bg-chestnut px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">

@@ -3,19 +3,20 @@
 import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { MicField } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { fieldRow, input, REMARKS_MAX, VEHICLE_MAX } from "../shared/form-basics";
+import { fieldRow, input, VEHICLE_MAX } from "../shared/form-basics";
 import { useSendEntry } from "./state";
+import { RemarksRow } from "../shared/remarks-row";
 
 // the Details card, as a purchase's: the vehicle the packs go in (optional; capital letters and digits only), the date
 // (not before the return, never after today) and the remarks (typed or spoken), each a row: label left, box right (side
 // by side on a wider screen); Save follows
 export function DetailsCard() {
-  const { ts, tc, pending, vehicle, setVehicle, day, setDay, today, remarks, setRemarks, tried } = useSendEntry();
+  const { ts, tc, pending, vehicle, setVehicle, day, setDay, today, remarks, setRemarks, tried } =
+    useSendEntry();
   const dayBad = tried && day === "";
   const min = pending.returnDate;
   return (
@@ -56,12 +57,7 @@ export function DetailsCard() {
           className={input(dayBad)}
         />
       </label>
-      <label className={fieldRow}>
-        <span>{tc("q.remarks")}</span>
-        <MicField onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}>
-          <input value={remarks} maxLength={REMARKS_MAX} placeholder={tc("hints.remarks")} onChange={(e) => setRemarks(e.target.value)} className={cn(input(false), "pr-11")} />
-        </MicField>
-      </label>
+      <RemarksRow value={remarks} onChange={setRemarks} />
     </div>
   );
 }

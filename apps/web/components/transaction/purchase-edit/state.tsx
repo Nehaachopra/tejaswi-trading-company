@@ -15,7 +15,7 @@ import type { useReturnSources } from "~/providers/sale-return";
 import { indiaDay } from "../../account/balance";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { type OrderLine, settleLine } from "../order/new/state";
-import { billNumberOk } from "../purchase/state";
+import { billNumberFine } from "../purchase/state";
 import { refOkFor } from "../shared/bank-mode";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
@@ -95,13 +95,23 @@ export function usePurchaseEditState({
   const putLine = (line: CostLine) =>
     setLines((all) => all.map((l) => (l.productId === line.productId ? line : l)));
   const [cardFor, setCardFor] = useState<string | null>(null);
-  const [billNumber, setBillNumber] = useState(p.supplierInvoiceNumber);
+  // (empty: Bill pending, the number given here once the bill comes)
+  const [billNumber, setBillNumber] = useState(p.supplierInvoiceNumber ?? "");
   const [billDay, setBillDay] = useState(() => indiaDay(new Date(p.dateTime)));
   const [vehicle, setVehicle] = useState(p.vehicleNumber ?? "");
   // the supplier's bill's file (as attached, until changed), and whether one is uploading
   const [billUrl, setBillUrl] = useState<string | null>(p.invoiceUrl);
   const [billBusy, setBillBusy] = useState(false);
   const [remarks, setRemarks] = useState(p.remarks ?? "");
+  // the cash discount and the charges, as saved till changed (a return made on it: kept as they are)
+  const asText = (n: number) => (n > 0 ? String(n) : "");
+  const [discount, setDiscount] = useState(asText(p.discount));
+  const [freight, setFreight] = useState(asText(p.freightCharges));
+  const [packing, setPacking] = useState(asText(p.packingCharges));
+  const [loadingCharges, setLoadingCharges] = useState(asText(p.loadingCharges));
+  const [otherCharges, setOtherCharges] = useState(asText(p.otherCharges));
+  const amountsLocked = p.firstReturnDate !== null;
+  const paise = (v: string) => Math.round((parseAmount(v) ?? 0) * 100);
 
   // each item's rate before GST, in paise: a cost left as it was (or typed again as it was saved, before GST or with
   // it) keeps the saved rate to the paisa, so re-typing it never counts as a change
@@ -116,7 +126,7 @@ export function usePurchaseEditState({
     return same ? Math.round(s.rateBeforeGst * 100) : Math.round(typed * 100);
   };
   // the cart, worked out as the server does: each item's value (its saved discount off) and GST, the charges and cash
-  // discount as saved, the total rounded to the rupee
+  // discount as typed, the total rounded to the rupee
   const figures = lines.map((l) => {
     const s = savedLine(l.productId);
     const rate = rateOf(l);
@@ -125,18 +135,25 @@ export function usePurchaseEditState({
     return { rate, value, tax, total: value + tax };
   });
   const itemsPaise = figures.reduce((a, f) => a + f.total, 0);
-  const chargesPaise = Math.round(
-    (p.freightCharges + p.packingCharges + p.loadingCharges + p.otherCharges) * 100,
-  );
-  const figuredPaise = itemsPaise + chargesPaise - Math.round(p.discount * 100);
+  const chargesPaise =
+    paise(freight) + paise(packing) + paise(loadingCharges) + paise(otherCharges);
+  // (the discount never more than the bill before it)
+  const grossTotal = (itemsPaise + chargesPaise) / 100;
+  const discountPaise = Math.min(paise(discount), itemsPaise + chargesPaise);
+  const figuredPaise = itemsPaise + chargesPaise - discountPaise;
   const totalPaise = Math.round(figuredPaise / 100) * 100;
   const total = totalPaise / 100;
   const roundOff = (totalPaise - figuredPaise) / 100;
   const itemsTotal = itemsPaise / 100;
-  const costsOk = figures.every((f) => f.rate > 0);
-  const pricesChanged = lines.some(
-    (l) => rateOf(l) !== Math.round(savedLine(l.productId).rateBeforeGst * 100),
-  );
+  // every cost typed (₹0 is got free, asked at its Save)
+  const costsOk = lines.every((l) => parseAmount(l[l.from]) !== null);
+  const pricesChanged =
+    lines.some((l) => rateOf(l) !== Math.round(savedLine(l.productId).rateBeforeGst * 100)) ||
+    discountPaise !== Math.round(p.discount * 100) ||
+    paise(freight) !== Math.round(p.freightCharges * 100) ||
+    paise(packing) !== Math.round(p.packingCharges * 100) ||
+    paise(loadingCharges) !== Math.round(p.loadingCharges * 100) ||
+    paise(otherCharges) !== Math.round(p.otherCharges * 100);
 
   // the money, asked whenever the total changed: cash or credit. The bill up, cash: any amount paid now, as a purchase's
   // payment (older dues first; past all that's due an advance), an advance with them set off unless switched off;
@@ -296,7 +313,7 @@ export function usePurchaseEditState({
   const capped = monthEnd < today ? monthEnd : today;
   const dayMax = p.firstReturnDate && p.firstReturnDate < capped ? p.firstReturnDate : capped;
   const complete: Record<EditStep, boolean> = {
-    cart: costsOk && total > 0,
+    cart: costsOk,
     money: kind !== null,
     payment: credit
       ? creditDays === "" || Number(creditDays) <= 365
@@ -306,7 +323,7 @@ export function usePurchaseEditState({
           (payNow === 0 || splitOk) &&
           !upiTypedBad
         : cashBack > 0 && splitOk,
-    bill: billNumberOk(billNumber) && billDay !== "" && !billBusy,
+    bill: billNumberFine(billNumber) && billDay !== "" && !billBusy,
     details: true,
   };
   const missingOf = (s: EditStep) =>
@@ -327,7 +344,7 @@ export function usePurchaseEditState({
                     ? t("missing.left", { amount: rupees(round2(moving - splitTotal)) })
                     : t("missing.into")
           : s === "bill"
-            ? !billNumberOk(billNumber)
+            ? !billNumberFine(billNumber)
               ? t("missing.billNumber")
               : billBusy
                 ? t("missing.billUpload")
@@ -388,7 +405,7 @@ export function usePurchaseEditState({
   // leaving with a change made asks first (not after the save, which goes on to its success card)
   const changed =
     pricesChanged ||
-    billNumber !== p.supplierInvoiceNumber ||
+    billNumber !== (p.supplierInvoiceNumber ?? "") ||
     billDay !== indiaDay(new Date(p.dateTime)) ||
     vehicle !== (p.vehicleNumber ?? "") ||
     remarks.trim() !== (p.remarks ?? "") ||
@@ -437,6 +454,11 @@ export function usePurchaseEditState({
         dateTime: momentOf(billDay),
         supplierInvoiceNumber: billNumber.trim(),
         lines: lines.map((l) => ({ productId: l.productId, rateBeforeGst: rateOf(l) / 100 })),
+        discount: discountPaise / 100,
+        freightCharges: paise(freight) / 100,
+        packingCharges: paise(packing) / 100,
+        loadingCharges: paise(loadingCharges) / 100,
+        otherCharges: paise(otherCharges) / 100,
         kind: k,
         creditPeriodDays:
           k === "credit"
@@ -486,6 +508,18 @@ export function usePurchaseEditState({
   }
 
   return {
+    discount,
+    setDiscount,
+    freight,
+    setFreight,
+    packing,
+    setPacking,
+    loadingCharges,
+    setLoadingCharges,
+    otherCharges,
+    setOtherCharges,
+    grossTotal,
+    amountsLocked,
     t,
     te,
     ts,

@@ -4,6 +4,7 @@ import { useLocale } from "next-intl";
 import { useState } from "react";
 
 import Link from "~/components/ui/app-link";
+import { ChangeAlert } from "~/components/ui/change-alert";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { rupees, titleCase } from "~/lib/format";
 import { PurchaseDataProvider } from "~/providers/purchase";
@@ -87,6 +88,7 @@ function PurchaseEntryView() {
     advance,
     paid,
     askingAdvance,
+    askingFree,
     supplier,
     newSupplier,
     places,
@@ -301,6 +303,15 @@ function PurchaseEntryView() {
           moved={balanceMoved}
           name={titleCase(supplier.ledger.party?.name ?? supplier.ledger.name)}
           onCheck={checkPayment}
+        />
+      )}
+      {/* a ₹0 bill from the discount: asked at Cart's Next whether it all came free */}
+      {askingFree && (
+        <ChangeAlert
+          heading={t("freeTitle")}
+          question={t("freeBillAsk")}
+          yes={{ label: ts("yes"), onClick: () => askingFree(true) }}
+          no={{ label: ts("no"), onClick: () => askingFree(false) }}
         />
       )}
       {/* an advance in what's paid: asked before going on */}

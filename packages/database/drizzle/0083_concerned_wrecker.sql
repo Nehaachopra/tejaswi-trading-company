@@ -1,0 +1,1 @@
+ALTER TABLE "purchases" ALTER COLUMN "supplier_invoice_number" DROP NOT NULL;

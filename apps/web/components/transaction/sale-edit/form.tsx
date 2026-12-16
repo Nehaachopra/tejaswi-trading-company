@@ -17,6 +17,7 @@ import {
   SummaryCard,
   SummaryLines,
 } from "../shared/entry-frame";
+import { FixedPartyCard } from "../shared/fixed-party-card";
 import { dateLine, productsLine, textLine } from "../shared/summary";
 import { CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
@@ -245,7 +246,16 @@ function EditView() {
         }
       >
         {current === "cart" ? (
-          <CartStage />
+          // who it's for, fixed (a walk-in: the buyer as typed), then the cart
+          <div className="flex flex-col gap-4">
+            <FixedPartyCard
+              side="customer"
+              partyId={sale.customer?.partyId ?? null}
+              name={sale.customer?.name ?? sale.buyer?.name ?? ""}
+              phone={sale.buyer?.phone ?? null}
+            />
+            <CartStage />
+          </div>
         ) : current === "money" ? (
           <MoneyStage />
         ) : current === "customer" ? (

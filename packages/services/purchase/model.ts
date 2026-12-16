@@ -36,7 +36,6 @@ export const purchaseLineInputModel = z
     godowns: z.array(purchaseGodownPartModel).min(1, "Pick a godown.").max(20),
   })
   .refine((l) => (l.productId === null) !== (l.newPack === null), { message: "Pick the product, or add a new one.", path: ["productId"] })
-  .refine((l) => l.rateBeforeGst > 0, { message: "Give the rate.", path: ["rateBeforeGst"] })
   .refine((l) => l.discount <= l.quantity * l.rateBeforeGst, { message: "The discount can't be more than the item's value.", path: ["discount"] })
   .refine((l) => l.godowns.reduce((a, g) => a + g.quantity, 0) === l.quantity, { message: "The godowns must add up to the quantity.", path: ["godowns"] })
   .refine((l) => new Set(l.godowns.map((g) => g.godownId)).size === l.godowns.length, { message: "Each godown once.", path: ["godowns"] });
@@ -65,13 +64,16 @@ export const createPurchaseInputModel = z
     // the address the bill is from (its state and GSTIN decide the GST): one of theirs, their default unless picked
     billFromAddressId: idModel.nullable().default(null),
     // the supplier's own bill number: up to 16 letters, digits, / and -, as GST allows
+    // (none: goods came before the bill, Bill pending; given later by editing it)
     supplierInvoiceNumber: z
       .string()
       .trim()
       .toUpperCase()
-      .min(1, "Give the bill number.")
       .max(16)
-      .regex(/^[A-Z0-9/-]+$/, "A bill number has only letters, digits, / and -."),
+      .regex(/^[A-Z0-9/-]*$/, "A bill number has only letters, digits, / and -.")
+      .transform((v) => (v === "" ? null : v))
+      .nullable()
+      .default(null),
     // products added with this purchase, each with its pack sizes and GST %: made only in its save
     newProducts: z.array(createProductInputModel).max(100).default([]),
     // inactive ones bought here, made active in its save
@@ -182,7 +184,7 @@ export const purchaseModel = z.object({
   kind: z.enum(["cash", "credit"]),
   // the bill's day
   invoiceDate: z.string(),
-  supplierInvoiceNumber: z.string(),
+  supplierInvoiceNumber: z.string().nullable(),
   invoiceUrl: z.string().nullable(),
   supplier: z.object({ partyId: idModel.nullable(), name: z.string(), shortName: z.string().nullable(), phone: z.string().nullable(), gstin: z.string().nullable() }),
   billFrom: purchaseAddressModel,

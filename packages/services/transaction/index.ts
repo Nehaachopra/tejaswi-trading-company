@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, desc, eq, gte, ilike, inArray, lt, lte, ne, or, sql } from "@repo/database";
+import { and, asc, db, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, or, sql } from "@repo/database";
 import { drawingsTable, dueSettlementsTable, duesTable, gstReturnFilingsTable, ledgerEntriesTable, ledgersTable, productGodownsTable, receiptsTable, saleOrderProductsTable, saleOrdersTable, purchaseProductsTable, purchaseReturnProductsTable, purchaseReturnsTable, purchasesTable, returnDeliveriesTable, saleProductsTable, saleReturnProductsTable, saleReturnsTable, salesTable, transactionEditLogsTable, transactionsTable } from "@repo/database/schema";
 import { openingBalanceRow } from "../accounts/opening";
 
@@ -366,6 +366,7 @@ export default class TransactionService {
     ]);
     const paidIn = await this.paidInOf(rows);
     const drawn = await this.drawnAsOf(rows);
+    const pending = await this.billPendingOf(rows);
     return rows.map((t) => ({
       id: t.id,
       type: t.type,
@@ -382,7 +383,19 @@ export default class TransactionService {
       transactedIn: paidIn.get(t.id) ?? null,
       drawnAs: drawn.get(t.id) ?? null,
       salaryPaid: t.type === "salary" && t.subType === "salary",
+      billPending: pending.has(t.id),
     }));
+  }
+
+  // the purchases among them with no bill number yet (goods came before the bill)
+  private async billPendingOf(rows: { id: string; type: string }[]) {
+    const ids = rows.filter((t) => t.type === "purchase").map((t) => t.id);
+    if (!ids.length) return new Set<string>();
+    const found = await db
+      .select({ id: purchasesTable.transactionId })
+      .from(purchasesTable)
+      .where(and(inArray(purchasesTable.transactionId, ids), isNull(purchasesTable.supplierInvoiceNumber)));
+    return new Set(found.map((p) => p.id));
   }
 
   // each sale's and purchase's Cash or Credit, as it was saved (other types: none)
@@ -844,6 +857,7 @@ export default class TransactionService {
       transactedIn: (await this.paidInOf([t])).get(t.id) ?? null,
       drawnAs: (await this.drawnAsOf([t])).get(t.id) ?? null,
       salaryPaid: t.type === "salary" && t.subType === "salary",
+      billPending: (await this.billPendingOf([t])).has(t.id),
       returns: t.type === "sale" ? await this.returnsOf(t.id) : t.type === "purchase" ? await this.purchaseReturnsOf(t.id) : [],
       replacementFor: await this.replacementFor(t.id, t.type),
       returnedShare: await this.returnedShare(t.id, t.type),

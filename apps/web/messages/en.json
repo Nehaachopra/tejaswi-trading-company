@@ -2389,6 +2389,9 @@
       "newProduct": "New product",
       "noProducts": "No products yet. Add one with New product.",
       "hintCost": "Please enter the purchase price.",
+      "freeTitle": "100% discount?",
+      "freeAsk": "Did you get 100% discount?",
+      "freeBillAsk": "Did you get 100% discount on the whole bill?",
       "hintGodowns": "Put every pack in a godown.",
       "packsWord": "{n, plural, one {pack} other {packs}}",
       "orderCap": "Only {n} more can arrive on this order.",
@@ -2406,6 +2409,7 @@
       "creditPeriod": "Credit period",
       "days": "days",
       "billNumber": "Bill number",
+      "billNumberOptional": "Bill number (optional)",
       "billDate": "Bill date",
       "billPhoto": "Bill",
       "takePhoto": "Take photo",
@@ -2483,7 +2487,8 @@
         "receivedSome": "Some items have already been received",
         "received": "An item has already been received",
         "receivedQuantity": "Received quantity"
-      }
+      },
+      "newPack": "New"
     },
     "sale": {
       "title": "Sale",
@@ -3883,6 +3888,7 @@
       }
     },
     "pendingReturn": "Pending return",
+    "billPending": "Bill pending",
     "replacements": "Replacements",
     "replacedPending": "{share}% pending",
     "editPurchase": "Edit purchase",

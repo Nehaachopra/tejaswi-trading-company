@@ -7,13 +7,14 @@ import { packLabel, rupees } from "~/lib/format";
 import { asField, parseAmount } from "~/lib/price";
 import { cn } from "~/lib/utils";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
-import { ChangeAlert } from "~/components/ui/change-alert";
+import { AlertProduct, ChangeAlert } from "~/components/ui/change-alert";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { MoneyBox } from "../shared/figures-table";
 import { QuantityBox } from "../shared/pack-parts";
 import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
+import { shownProduct } from "../shared/order-moves";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { AnyBrandCard } from "./any-brand-card";
 import { type CartLine, type Choosing, lineFigures, placedOf, useSaleEntry } from "./state";
@@ -110,6 +111,8 @@ function CardBody({
     anyPart,
     ownPart,
     freeForAny,
+    askFreeFor,
+    setChainFree,
   } = useSaleEntry();
   // a count's sale: this is the counted item, never more than the shortage left, all from the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
@@ -193,7 +196,9 @@ function CardBody({
   // below cost: Add asks first whether to sell it that low (a pack's cost with GST, to set against the price)
   const [askBelow, setAskBelow] = useState(false);
   // ₹0: Add asks first whether to give it free (instead of the loss question)
-  const [askFree, setAskFree] = useState(false);
+  const [askFree, setAskFree] = useState(() => askFreeFor === pack.productId);
+  // (opened by Next for an item at ₹0 not yet answered: asked at once)
+  const fromNext = askFreeFor === pack.productId;
   const costGst = round2((pack.weightedAverageCost ?? 0) * (1 + gst / 100));
   // Add tapped with something missing: what's missing is marked red, and said under Add
   const [tried, setTried] = useState(false);
@@ -248,6 +253,7 @@ function CardBody({
     (brand?.put ?? putLine)({
       ...draft,
       belowCostOk: belowCost,
+      freeOk: price === 0,
       godowns: Object.fromEntries(
         Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0),
       ),
@@ -444,11 +450,25 @@ function CardBody({
             label: t("yes"),
             onClick: () => {
               setAskFree(false);
+              // (from Next: the next item at ₹0 not yet answered opens once this closes)
+              if (fromNext) setChainFree(true);
               done(true);
             },
           }}
-          no={{ label: t("no"), onClick: () => setAskFree(false) }}
-        />
+          // No: New goes back to Current, the saved price (empty with none), and the card stays open
+          no={{
+            label: t("no"),
+            onClick: () => {
+              setAskFree(false);
+              setDraft((d) => ({
+                ...d,
+                newPrice: pack.priceAfterGst != null ? asField(pack.priceAfterGst) : "",
+              }));
+            },
+          }}
+        >
+          <AlertProduct {...shownProduct({ group, pack })} />
+        </ChangeAlert>
       )}
     </CardFrame>
   );
