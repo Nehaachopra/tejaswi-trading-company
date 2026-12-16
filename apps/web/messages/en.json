@@ -4017,6 +4017,47 @@
         "gstFiled": "Can't edit: this month's GSTR-3B is filed.",
         "rcmPaid": "Can't edit: its reverse-charge GST is already paid. Cancel that Tax paid payment first."
       }
+    },
+    "timeline": {
+      "sold": "Sold",
+      "purchased": "Purchased",
+      "returned": "Returned",
+      "returnCancelled": "Return cancelled",
+      "transactionId": "Transaction ID",
+      "returnedPacks": "Returned",
+      "notReturned": "Not returned",
+      "packsTotal": "Total",
+      "nothing": "Nothing sold",
+      "fields": {
+        "date": "Date",
+        "billNumber": "Bill number",
+        "kind": "Cash or credit",
+        "cash": "Cash",
+        "credit": "Credit",
+        "creditPeriod": "Credit period",
+        "days": "{n} days",
+        "noPeriod": "None",
+        "rate": "{name} rate",
+        "quantity": "{name} quantity",
+        "discount": "Discount",
+        "transport": "Transport",
+        "freight": "Freight",
+        "packing": "Packing",
+        "loading": "Loading",
+        "other": "Other charges",
+        "shipTo": "Delivered to",
+        "vehicle": "Vehicle",
+        "remarks": "Remarks",
+        "bill": "Supplier's bill",
+        "attached": "Attached",
+        "customer": "Customer",
+        "received": "Received",
+        "tds": "TDS",
+        "refunded": "Refunded",
+        "paid": "Paid",
+        "takenBack": "Taken back",
+        "total": "Total"
+      }
     }
   },
   "goodToKnow": {

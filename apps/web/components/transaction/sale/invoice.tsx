@@ -10,6 +10,7 @@ import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { amountInWords } from "~/lib/amount-words";
 import { packLabel, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
+import { QUIET_ON_IVORY, DOC_PAGE } from "~/components/ui/page-styles";
 import type { HistoryTransaction } from "~/providers/history";
 import { useSaleInvoice, useSaleShareKey } from "~/providers/sale";
 
@@ -17,8 +18,7 @@ import { DocStamp } from "../../history/doc-stamp";
 import { BlockedButton } from "../../history/blocked-button";
 import { CancelledNote } from "../../history/cancelled-note";
 import { EditedNote } from "../../history/edited-note";
-import { EditLog } from "../../history/edit-log";
-import { ReturnsLog } from "../../history/returns-log";
+import { RecordHead, RecordHistory } from "../../history/record-history";
 import { ReturnButton } from "../sale-return/return-button";
 import { saleWhatsAppHref } from "./share-link";
 
@@ -166,12 +166,59 @@ export function SaleInvoice({
   // that opens the invoice without a login
   const whatsApp = (key: string) => saleWhatsAppHref(d, key, (v) => t("whatsAppMessage", v));
 
+  // (in History they sit on the ivory head: outlined in chestnut, as other heads' buttons)
+  const button = record ? `${QUIET_ON_IVORY} min-h-11 disabled:opacity-50` : pill;
+  // its buttons: sending it on WhatsApp, the download and (the admin, from History) Edit sale
+  const buttons = (
+    <>
+      {/* WhatsApp only when the buyer's phone is kept, and never once cancelled */}
+      {!shared && !cancelled && d.buyer.phone && (
+        <button
+          type="button"
+          disabled={!link.key}
+          onClick={() => window.open(whatsApp(link.key!), "_blank", "noopener")}
+          aria-label={t("whatsApp")}
+          className={button}
+        >
+          <span className="whitespace-nowrap">{t("shareOn")}</span>
+          <WhatsAppIcon className="size-4 shrink-0" />
+        </button>
+      )}
+      {/* the download: the page printed as a PDF */}
+      <button type="button" onClick={() => window.print()} className={button}>
+        <Download className="size-4" aria-hidden /> {t("download")}
+      </button>
+      {/* Return: while something of it can still come back */}
+      {/* Edit sale: greyed once its GSTR-1 month is filed, it's a return's replacement, or every item came back; a
+          tap or hover says why */}
+      {canAsk &&
+        (blocked === "gstFiled" || record?.replacementFor || record?.allReturned ? (
+          <BlockedButton
+            className={button}
+            reason={th(
+              blocked === "gstFiled"
+                ? "editBlocked.gstFiledSale"
+                : record?.replacementFor
+                  ? "editBlocked.replacement"
+                  : "editBlocked.returnedSale",
+            )}
+          >
+            <Pencil className="size-4" aria-hidden /> {th("editSale")}
+          </BlockedButton>
+        ) : (
+          <Link href={`/history/${id}/edit`} className={button}>
+            <Pencil className="size-4" aria-hidden /> {th("editSale")}
+          </Link>
+        ))}
+    </>
+  );
+
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={history ? DOC_PAGE : "mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6"}>
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* back to the sale's page (or History), sending it on WhatsApp, the download and (the admin, from History) Cancel
-          sale; on a phone each button is full width, under the back link */}
+      {/* back to the sale's page (or History); off History its buttons beside it (on a phone full width, under the back
+          link) */}
       <div className="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         {shared ? (
           <span className="hidden sm:block" />
@@ -191,53 +238,10 @@ export function SaleInvoice({
             {history ? (record?.replacementFor?.assignedId ?? th("title")) : t("back")}
           </Link>
         )}
-        {/* (from History, on a phone the buttons sit two to a row) */}
-        <div
-          className={cn(
-            history ? "grid grid-cols-2" : "flex flex-col",
-            "gap-2 sm:flex sm:flex-row sm:items-center",
-          )}
-        >
-          {/* WhatsApp only when the buyer's phone is kept, and never once cancelled */}
-          {!shared && !cancelled && d.buyer.phone && (
-            <button
-              type="button"
-              disabled={!link.key}
-              onClick={() => window.open(whatsApp(link.key!), "_blank", "noopener")}
-              aria-label={t("whatsApp")}
-              className={pill}
-            >
-              <span className="whitespace-nowrap">{t("shareOn")}</span>
-              <WhatsAppIcon className="size-4 shrink-0" />
-            </button>
-          )}
-          {/* the download: the page printed as a PDF */}
-          <button type="button" onClick={() => window.print()} className={pill}>
-            <Download className="size-4" aria-hidden /> {t("download")}
-          </button>
-          {/* Return: while something of it can still come back */}
-          {/* Edit sale: greyed once its GSTR-1 month is filed, it's a return's replacement, or every item came back; a
-              tap or hover says why */}
-          {canAsk &&
-            (blocked === "gstFiled" || record?.replacementFor || record?.allReturned ? (
-              <BlockedButton
-                className={pill}
-                reason={th(
-                  blocked === "gstFiled"
-                    ? "editBlocked.gstFiledSale"
-                    : record?.replacementFor
-                      ? "editBlocked.replacement"
-                      : "editBlocked.returnedSale",
-                )}
-              >
-                <Pencil className="size-4" aria-hidden /> {th("editSale")}
-              </BlockedButton>
-            ) : (
-              <Link href={`/history/${id}/edit`} className={pill}>
-                <Pencil className="size-4" aria-hidden /> {th("editSale")}
-              </Link>
-            ))}
-        </div>
+        {/* the buttons: in History, in the page head under the back link; elsewhere here */}
+        {!record && (
+          <div className="flex flex-col gap-2 sm:flex sm:flex-row sm:items-center">{buttons}</div>
+        )}
       </div>
       {/* a cancelled one: when, by whom and why */}
       {record && cancelled && (
@@ -639,19 +643,35 @@ export function SaleInvoice({
         </div>
       </article>
 
-      {/* in History: the sale's returns, under the invoice */}
+      {/* in History, under the document: the head, its returned packs and the rest, then the buttons with Record return */}
       {record && (
-        <ReturnsLog
-          returns={record.returns}
-          returnOnly
-          share={record.returnedShare}
-          // Return: while something of it can still come back (the admin's)
-          action={canAsk && <ReturnButton id={id} saleDay={d.invoiceDate} className={pill} />}
+        <div className="no-print mt-6">
+          <RecordHead
+            record={record}
+            packs={quantity}
+            actions={
+              <>
+                {buttons}
+                {/* Record return: while something of it can still come back (the admin's) */}
+                {canAsk && <ReturnButton id={id} saleDay={d.invoiceDate} className={button} />}
+              </>
+            }
+          />
+        </div>
+      )}
+      {/* in History: its edits and returns, newest first, then when it was sold */}
+      {record && (
+        <RecordHistory
+          kind="sale"
+          record={record}
+          nameOf={(pid) => {
+            const l = d.lines.find((x) => x.productId === pid);
+            return l
+              ? `${titleCase(l.title)} ${packLabel(l.packSize, l.packSizeCode, l.packCount)}`
+              : "";
+          }}
         />
       )}
-
-      {/* and its edits: the date and the total as they changed */}
-      {record && <EditLog edits={record.edits} />}
     </main>
   );
 }

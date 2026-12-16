@@ -8,6 +8,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { amountInWords } from "~/lib/amount-words";
 import { useBankName } from "~/lib/bank-names";
 import { sentenceCase, titleCase } from "~/lib/format";
+import { DOC_PAGE } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { useSalaryVoucher } from "~/providers/saved";
@@ -22,7 +23,15 @@ import { band, cell, dated, Detail, money, pill } from "../../done/voucher";
 // day and the remarks, with Paid from under them; then the table (Sl, the employee, their transaction ID, the amount), and the amount with any advance taken back off it. Back to History and the download at the
 // top
 // (`record`: opened from History, its screen look; none: the voucher page from the success card, shown as printed)
-export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; record?: HistoryTransaction; isAdmin?: boolean }) {
+export function SalaryVoucher({
+  id,
+  record,
+  isAdmin = false,
+}: {
+  id: string;
+  record?: HistoryTransaction;
+  isAdmin?: boolean;
+}) {
   const t = useTranslations("transactions.voucher");
   const tp = useTranslations("transactions.payment.voucher");
   const ts = useTranslations("transactions.salary.voucher");
@@ -59,7 +68,16 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
   // there's more than one
   const sources = [
     ...(v.cashAmount > 0 || v.banks.length === 0
-      ? [{ key: "cash", name: t("cash"), mode: "—", account: "—", reference: v.cashReferenceNumber, amount: v.cashAmount }]
+      ? [
+          {
+            key: "cash",
+            name: t("cash"),
+            mode: "—",
+            account: "—",
+            reference: v.cashReferenceNumber,
+            amount: v.cashAmount,
+          },
+        ]
       : []),
     ...v.banks.map((b, i) => ({
       key: `bank-${i}`,
@@ -75,7 +93,7 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
 
   // Paid from: a row per place, a Total row once there's more than one
   const paidFrom = (
-        <div className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col">
       <p className={band}>{tp("receivedIn")}</p>
       <div className="overflow-x-auto">
         <table className="tabular w-full border-collapse text-left">
@@ -90,10 +108,17 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
           </thead>
           <tbody>
             {sources.map((row, i) => (
-              <tr key={row.key} className={cn(i < sources.length - 1 && "border-b border-chestnut/40")}>
+              <tr
+                key={row.key}
+                className={cn(i < sources.length - 1 && "border-b border-chestnut/40")}
+              >
                 <td className={td}>
                   {row.name}
-                  {row.account !== "—" && <span className="block whitespace-nowrap text-xs opacity-80">{row.account}</span>}
+                  {row.account !== "—" && (
+                    <span className="block whitespace-nowrap text-xs opacity-80">
+                      {row.account}
+                    </span>
+                  )}
                 </td>
                 <td className={td}>{row.mode}</td>
                 <td className={cn(td, "break-all")}>{row.reference ?? "—"}</td>
@@ -117,19 +142,28 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
   );
   // how it was paid, as a payment's printed voucher says it: Cash, the bank's way, or the two
   const bankWord = v.banks[0]?.mode ? t(`modes.${v.banks[0].mode}`) : t("bank");
-  const mode = v.banks.length === 0 ? t("cash") : v.cashAmount > 0 ? `${t("cash")} + ${bankWord}` : bankWord;
+  const mode =
+    v.banks.length === 0 ? t("cash") : v.cashAmount > 0 ? `${t("cash")} + ${bankWord}` : bankWord;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={record ? DOC_PAGE : "mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6"}>
       <h1 className="sr-only">{th("payment.title")}</h1>
 
       {/* back to History, and the download */}
       <div className="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <Link href={h ? "/history" : `/transaction/payment/salary/${id}`} className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
+        <Link
+          href={h ? "/history" : `/transaction/payment/salary/${id}`}
+          className="flex min-h-11 items-center gap-1.5 text-sm font-medium"
+        >
           <ArrowLeft className="size-4" aria-hidden /> {h ? th("title") : t("back")}
         </Link>
         {/* the download, then Edit payment (the admin's, from History; not once cancelled) */}
-        <div className={cn(h && isAdmin && !cancelled ? "grid grid-cols-2" : "flex flex-col", "gap-2 sm:flex sm:flex-row sm:items-center")}>
+        <div
+          className={cn(
+            h && isAdmin && !cancelled ? "grid grid-cols-2" : "flex flex-col",
+            "gap-2 sm:flex sm:flex-row sm:items-center",
+          )}
+        >
           <button type="button" onClick={() => window.print()} className={pill}>
             <Download className="size-4" aria-hidden /> {t("download")}
           </button>
@@ -141,28 +175,47 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
         </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
-      {record && cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
-      {record?.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {record && cancelled && (
+        <CancelledNote
+          at={record.cancelledAt}
+          by={record.cancelledByName}
+          reason={record.cancelReason}
+        />
+      )}
+      {record?.lastEditedAt && record.lastEditedByName && (
+        <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
+      )}
 
       {/* the voucher: the same frame as a payment's */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={tp("title")} screenTitle={h ? th("payment.title") : undefined} jurisdiction={t("jurisdiction", { place: v.company.jurisdiction })} />
+        <DocHead
+          title={tp("title")}
+          screenTitle={h ? th("payment.title") : undefined}
+          jurisdiction={t("jurisdiction", { place: v.company.jurisdiction })}
+        />
 
         <div className="border border-chestnut/40">
           {/* on the screen: as a payment's, two halves; Paid to's half left blank (salaries have no party block), what it
               was for, the day and remarks on the right with where it was paid from under them */}
           {h && (
-          <div className="grid border-b border-chestnut/40 sm:grid-cols-2 print:hidden">
-            <div aria-hidden className="hidden sm:block sm:border-r sm:border-chestnut/40" />
-            <div className="flex min-w-0 flex-col">
-              <div className="grid grid-cols-[auto_1fr] content-start border-b border-chestnut/40 [&>*:nth-child(2n)]:border-r-0 [&>*:nth-last-child(-n+2)]:border-b-0">
-                <Detail label={tp("for")} value={<span className="font-bold">{v.kind === "advance" ? ts("advanceLine") : tk("salary")}</span>} />
-                <Detail label={t("dated")} value={dated(v.dateTime)} />
-                {v.remarks && <Detail label={t("remarks")} value={v.remarks} />}
+            <div className="grid border-b border-chestnut/40 sm:grid-cols-2 print:hidden">
+              <div aria-hidden className="hidden sm:block sm:border-r sm:border-chestnut/40" />
+              <div className="flex min-w-0 flex-col">
+                <div className="grid grid-cols-[auto_1fr] content-start border-b border-chestnut/40 [&>*:nth-child(2n)]:border-r-0 [&>*:nth-last-child(-n+2)]:border-b-0">
+                  <Detail
+                    label={tp("for")}
+                    value={
+                      <span className="font-bold">
+                        {v.kind === "advance" ? ts("advanceLine") : tk("salary")}
+                      </span>
+                    }
+                  />
+                  <Detail label={t("dated")} value={dated(v.dateTime)} />
+                  {v.remarks && <Detail label={t("remarks")} value={v.remarks} />}
+                </div>
+                {paidFrom}
               </div>
-              {paidFrom}
             </div>
-          </div>
           )}
 
           {/* printed: our details, beside the voucher's (the day, what for, how) with the remarks and Paid from under them,
@@ -176,7 +229,8 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
                   <Phone className="size-3.5 shrink-0" aria-hidden /> {v.company.phone}
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{v.company.email}</span>
+                  <Mail className="size-3.5 shrink-0" aria-hidden />{" "}
+                  <span className="min-w-0 break-all">{v.company.email}</span>
                 </span>
                 <span>
                   {t("state")}: {v.company.state} {t("code")}: {v.company.stateCode}
@@ -188,7 +242,10 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
             <div className="flex min-w-0 flex-col border-b border-chestnut/40">
               <div className="grid grid-cols-[auto_1fr_auto_1fr] content-start [&>*:nth-child(4n)]:border-r-0">
                 <Detail label={t("dated")} value={dated(v.dateTime)} />
-                <Detail label={tp("for")} value={v.kind === "advance" ? ts("advanceLine") : tk("salary")} />
+                <Detail
+                  label={tp("for")}
+                  value={v.kind === "advance" ? ts("advanceLine") : tk("salary")}
+                />
                 <Detail label={t("mode")} value={mode} />
                 <span className={cn(cell, "border-b")} />
                 <span className={cn(cell, "border-b")} />
@@ -205,7 +262,9 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
                 <tr className="border-b border-chestnut/40 text-left">
                   <th className={cn(cell, "w-12 border-r font-semibold")}>{t("sl")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>{ts("employee")}</th>
-                  <th className={cn(cell, "border-r font-semibold")}>{th("receipt.transactionId")}</th>
+                  <th className={cn(cell, "border-r font-semibold")}>
+                    {th("receipt.transactionId")}
+                  </th>
                   <th className={cn(cell, LAST_COL, "text-right font-semibold")}>{t("amount")}</th>
                 </tr>
               </thead>
@@ -214,11 +273,19 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
                   <td className={cn(cell, "border-r")}>1</td>
                   {/* the employee: their name, then their phone, then their address */}
                   <td className={cn(cell, "border-r")}>
-                    <span className="block font-semibold">{sentenceCase(v.employee.name.toLowerCase())}</span>
-                    {v.employee.phone && <span className="block text-xs opacity-75">+91 {v.employee.phone}</span>}
+                    <span className="block font-semibold">
+                      {sentenceCase(v.employee.name.toLowerCase())}
+                    </span>
+                    {v.employee.phone && (
+                      <span className="block text-xs opacity-75">+91 {v.employee.phone}</span>
+                    )}
                     {v.employee.address && (
                       <span className="block text-xs opacity-75">
-                        {[v.employee.address.line1, v.employee.address.line2, `${v.employee.address.city} - ${v.employee.address.postalCode}`]
+                        {[
+                          v.employee.address.line1,
+                          v.employee.address.line2,
+                          `${v.employee.address.city} - ${v.employee.address.postalCode}`,
+                        ]
                           .filter(Boolean)
                           .map((part) => titleCase(part!))
                           .join(", ")}
@@ -226,7 +293,9 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
                     )}
                   </td>
                   {/* the employee's own payment number (each employee paid is a transaction of its own) */}
-                  <td className={cn(cell, "border-r whitespace-nowrap font-bold")}>{v.assignedId}</td>
+                  <td className={cn(cell, "border-r whitespace-nowrap font-bold")}>
+                    {v.assignedId}
+                  </td>
                   <td className={cn(cell, "text-right")}>{money(gross)}</td>
                 </tr>
                 {/* room below the row, as on the invoice */}
@@ -246,14 +315,21 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
           </div>
 
           {/* printed: the amount in words */}
-          <div className={cn("grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]", h && "hidden print:grid")}>
+          <div
+            className={cn(
+              "grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]",
+              h && "hidden print:grid",
+            )}
+          >
             <span className={cn(cell, "font-semibold sm:border-r")}>{t("inWords")}</span>
             <span className={cell}>{amountInWords(v.amount)}</span>
           </div>
         </div>
 
         {/* printed: computer generated, who paid it and the receiver's signature */}
-        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>{t("computerGenerated")}</p>
+        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>
+          {t("computerGenerated")}
+        </p>
         <div className={cn("mt-12 flex items-end justify-between gap-6", h && "hidden print:flex")}>
           <p>
             {tp("receivedBy")}: {v.createdByName}
@@ -263,7 +339,10 @@ export function SalaryVoucher({ id, record, isAdmin = false }: { id: string; rec
 
         {/* cancelled: stamped across it */}
         {cancelled && (
-          <p aria-label={t("cancelled")} className="pointer-events-none absolute inset-0 grid place-items-center">
+          <p
+            aria-label={t("cancelled")}
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
             <span className="-rotate-12 rounded-control border-4 border-danger px-6 py-2 font-heading text-4xl font-bold uppercase tracking-widest text-danger opacity-80">
               {t("cancelled")}
             </span>

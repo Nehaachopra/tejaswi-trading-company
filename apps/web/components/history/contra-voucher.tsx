@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { amountInWords } from "~/lib/amount-words";
 import { useBankName } from "~/lib/bank-names";
+import { DOC_PAGE } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { useSavedDeposit, useSavedTransfer, useSavedWithdrawal } from "~/providers/saved";
@@ -24,7 +25,17 @@ type ContraType = "deposit" | "withdrawal" | "transfer";
 // particulars, one line in the success card's words (Deposited into: SBI ••1234), and the amount; printed, the contra
 // voucher as issued, with our details and the amount in words. Back goes to History; Download prints it; the admin's
 // Edit opens its edit form
-export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type: ContraType; record: HistoryTransaction; isAdmin: boolean }) {
+export function ContraVoucher({
+  id,
+  type,
+  record,
+  isAdmin,
+}: {
+  id: string;
+  type: ContraType;
+  record: HistoryTransaction;
+  isAdmin: boolean;
+}) {
   const t = useTranslations("transactions.voucher");
   const tc = useTranslations("history.contra");
   const th = useTranslations("history");
@@ -65,11 +76,17 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
         : c.from && c.to
           ? transfer("transferred", { from: accountOf(c.from), to: accountOf(c.to) })
           : types(type);
-  const amountLabel = tc(type === "deposit" ? "amountDeposited" : type === "withdrawal" ? "amountWithdrawn" : "amountTransferred");
+  const amountLabel = tc(
+    type === "deposit"
+      ? "amountDeposited"
+      : type === "withdrawal"
+        ? "amountWithdrawn"
+        : "amountTransferred",
+  );
   const thCell = cn(cell, "border-r font-semibold");
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={DOC_PAGE}>
       <h1 className="sr-only">{types(type)}</h1>
 
       {/* back to History, and the download; on a phone the download is full width, under the back link */}
@@ -86,18 +103,36 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
           {isAdmin && !cancelled && (
             <Link href={`/history/${id}/edit`} className={pill}>
               <Pencil className="size-4" aria-hidden />{" "}
-              {tc(type === "deposit" ? "editDeposit" : type === "withdrawal" ? "editWithdrawal" : "editTransfer")}
+              {tc(
+                type === "deposit"
+                  ? "editDeposit"
+                  : type === "withdrawal"
+                    ? "editWithdrawal"
+                    : "editTransfer",
+              )}
             </Link>
           )}
         </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
-      {cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
-      {record.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {cancelled && (
+        <CancelledNote
+          at={record.cancelledAt}
+          by={record.cancelledByName}
+          reason={record.cancelReason}
+        />
+      )}
+      {record.lastEditedAt && record.lastEditedByName && (
+        <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
+      )}
 
       {/* the voucher itself: the same frame as the others; only its details and line differ */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={tc("title")} screenTitle={types(type)} jurisdiction={t("jurisdiction", { place: c.company.jurisdiction })} />
+        <DocHead
+          title={tc("title")}
+          screenTitle={types(type)}
+          jurisdiction={t("jurisdiction", { place: c.company.jurisdiction })}
+        />
 
         <div className="border border-chestnut/40">
           {/* on the screen: its details across the full width, two to a row on a wider screen; remarks when typed */}
@@ -109,7 +144,10 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
             )}
           >
             <Detail label={tc("type")} value={<span className="font-bold">{types(type)}</span>} />
-            <Detail label={th("receipt.transactionId")} value={<span className="font-bold">{c.assignedId}</span>} />
+            <Detail
+              label={th("receipt.transactionId")}
+              value={<span className="font-bold">{c.assignedId}</span>}
+            />
             <Detail label={t("dated")} value={dated(c.dateTime)} />
             <Detail label={tc("reference")} value={c.referenceNumber ?? "—"} />
           </div>
@@ -129,7 +167,8 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
                   <Phone className="size-3.5 shrink-0" aria-hidden /> {c.company.phone}
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{c.company.email}</span>
+                  <Mail className="size-3.5 shrink-0" aria-hidden />{" "}
+                  <span className="min-w-0 break-all">{c.company.email}</span>
                 </span>
                 <span>
                   {t("state")}: {c.company.state} {t("code")}: {c.company.stateCode}
@@ -139,7 +178,10 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
             </div>
             <div className="flex min-w-0 flex-col border-b border-chestnut/40">
               <div className="grid grid-cols-[auto_1fr_auto_1fr] content-start [&>*:nth-child(4n)]:border-r-0">
-                <Detail label={t("number")} value={<span className="font-bold">{c.assignedId}</span>} />
+                <Detail
+                  label={t("number")}
+                  value={<span className="font-bold">{c.assignedId}</span>}
+                />
                 <Detail label={t("dated")} value={dated(c.dateTime)} />
                 <Detail label={tc("type")} value={types(type)} />
                 <Detail label={tc("reference")} value={c.referenceNumber ?? "—"} />
@@ -197,7 +239,10 @@ export function ContraVoucher({ id, type, record, isAdmin }: { id: string; type:
 
         {/* cancelled: stamped across it */}
         {cancelled && (
-          <p aria-label={t("cancelled")} className="pointer-events-none absolute inset-0 grid place-items-center">
+          <p
+            aria-label={t("cancelled")}
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
             <span className="-rotate-12 rounded-control border-4 border-danger px-6 py-2 font-heading text-4xl font-bold uppercase tracking-widest text-danger opacity-80">
               {t("cancelled")}
             </span>

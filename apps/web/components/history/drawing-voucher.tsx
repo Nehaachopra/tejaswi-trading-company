@@ -7,11 +7,18 @@ import { useTranslations } from "next-intl";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { amountInWords } from "~/lib/amount-words";
 import { useBankName } from "~/lib/bank-names";
+import { DOC_PAGE } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { useSavedDrawing } from "~/providers/saved";
 
-import { Breakup, type BreakupRow, DocHead, LAST_COL, Remarks } from "../transaction/done/document-parts";
+import {
+  Breakup,
+  type BreakupRow,
+  DocHead,
+  LAST_COL,
+  Remarks,
+} from "../transaction/done/document-parts";
 import { band, cell, dated, Detail, money, pill } from "../transaction/done/voucher";
 import { CancelledNote } from "./cancelled-note";
 import { EditedNote } from "./edited-note";
@@ -23,7 +30,15 @@ import { EditLog } from "./edit-log";
 // GST %, the GST reversed and the line's amount) and a breakup of Cost, GST reversed and Amount drawn. Printed, the
 // drawing voucher as issued, with our details, the amount in words and signatures. Back goes to History; Download
 // prints it; the admin's Edit opens its edit form
-export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: HistoryTransaction; isAdmin: boolean }) {
+export function DrawingVoucher({
+  id,
+  record,
+  isAdmin,
+}: {
+  id: string;
+  record: HistoryTransaction;
+  isAdmin: boolean;
+}) {
   const t = useTranslations("transactions.voucher");
   const tc = useTranslations("history.contra");
   const th = useTranslations("history");
@@ -52,19 +67,37 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
   const type = `${types("drawing")} (${td(`kinds.${d.kind}`).toLowerCase()})`;
   // goods: a line per pack size, its godowns with how many from each, its cost and the GST reversed on it
   const items = Object.values(
-    d.lines.reduce<Record<string, { name: string; parts: string[]; quantity: number; unitCost: number; gstRate: number; itc: number }>>(
-      (all, l) => {
-        const it = (all[l.productId] ??= { name: l.name, parts: [], quantity: 0, unitCost: l.unitCost, gstRate: l.gstRate, itc: 0 });
-        it.parts.push(`${l.godownName} × ${l.quantity.toLocaleString("en-IN")}`);
-        it.quantity += l.quantity;
-        it.itc = Math.round((it.itc + l.itcReversal) * 100) / 100;
-        return all;
-      },
-      {},
-    ),
+    d.lines.reduce<
+      Record<
+        string,
+        {
+          name: string;
+          parts: string[];
+          quantity: number;
+          unitCost: number;
+          gstRate: number;
+          itc: number;
+        }
+      >
+    >((all, l) => {
+      const it = (all[l.productId] ??= {
+        name: l.name,
+        parts: [],
+        quantity: 0,
+        unitCost: l.unitCost,
+        gstRate: l.gstRate,
+        itc: 0,
+      });
+      it.parts.push(`${l.godownName} × ${l.quantity.toLocaleString("en-IN")}`);
+      it.quantity += l.quantity;
+      it.itc = Math.round((it.itc + l.itcReversal) * 100) / 100;
+      return all;
+    }, {}),
   );
   // money: its one line, in the success card's words
-  const moneyLine = td("drawnFrom", { place: d.bank ? `${bankName(d.bank.name)} ••${d.bank.last4}` : t("cash") });
+  const moneyLine = td("drawnFrom", {
+    place: d.bank ? `${bankName(d.bank.name)} ••${d.bank.last4}` : t("cash"),
+  });
   const breakup: BreakupRow[] = goods
     ? [
         { key: "cost", label: td("cost"), value: `₹${money(d.cost)}` },
@@ -75,7 +108,7 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
   const num = "text-right whitespace-nowrap";
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={DOC_PAGE}>
       <h1 className="sr-only">{types("drawing")}</h1>
 
       {/* back to History, and the download; on a phone the download is full width, under the back link */}
@@ -97,12 +130,24 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
         </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
-      {cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
-      {record.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {cancelled && (
+        <CancelledNote
+          at={record.cancelledAt}
+          by={record.cancelledByName}
+          reason={record.cancelReason}
+        />
+      )}
+      {record.lastEditedAt && record.lastEditedByName && (
+        <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
+      )}
 
       {/* the voucher itself: the same frame as the others */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={tw("title")} screenTitle={types("drawing")} jurisdiction={t("jurisdiction", { place: d.company.jurisdiction })} />
+        <DocHead
+          title={tw("title")}
+          screenTitle={types("drawing")}
+          jurisdiction={t("jurisdiction", { place: d.company.jurisdiction })}
+        />
 
         <div className="border border-chestnut/40">
           {/* on the screen: its details across the full width, two to a row on a wider screen; remarks when typed */}
@@ -114,7 +159,10 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
             )}
           >
             <Detail label={tc("type")} value={<span className="font-bold">{type}</span>} />
-            <Detail label={th("receipt.transactionId")} value={<span className="font-bold">{d.assignedId}</span>} />
+            <Detail
+              label={th("receipt.transactionId")}
+              value={<span className="font-bold">{d.assignedId}</span>}
+            />
             <Detail label={t("dated")} value={dated(d.dateTime)} />
             <Detail label={tc("reference")} value={d.referenceNumber ?? "—"} />
           </div>
@@ -134,7 +182,8 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
                   <Phone className="size-3.5 shrink-0" aria-hidden /> {d.company.phone}
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{d.company.email}</span>
+                  <Mail className="size-3.5 shrink-0" aria-hidden />{" "}
+                  <span className="min-w-0 break-all">{d.company.email}</span>
                 </span>
                 <span>
                   {t("state")}: {d.company.state} {t("code")}: {d.company.stateCode}
@@ -144,7 +193,10 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
             </div>
             <div className="flex min-w-0 flex-col border-b border-chestnut/40">
               <div className="grid grid-cols-[auto_1fr_auto_1fr] content-start [&>*:nth-child(4n)]:border-r-0">
-                <Detail label={t("number")} value={<span className="font-bold">{d.assignedId}</span>} />
+                <Detail
+                  label={t("number")}
+                  value={<span className="font-bold">{d.assignedId}</span>}
+                />
                 <Detail label={t("dated")} value={dated(d.dateTime)} />
                 <Detail label={tc("type")} value={type} />
                 <Detail label={tc("reference")} value={d.referenceNumber ?? "—"} />
@@ -180,11 +232,15 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
                         {it.name}
                         <span className="block text-xs opacity-75">{it.parts.join(", ")}</span>
                       </td>
-                      <td className={cn(cell, "border-r", num)}>{it.quantity.toLocaleString("en-IN")}</td>
+                      <td className={cn(cell, "border-r", num)}>
+                        {it.quantity.toLocaleString("en-IN")}
+                      </td>
                       <td className={cn(cell, "border-r", num)}>{money(it.unitCost)}</td>
                       <td className={cn(cell, "border-r", num)}>{it.gstRate}%</td>
                       <td className={cn(cell, "border-r", num)}>{money(it.itc)}</td>
-                      <td className={cn(cell, num)}>{money(Math.round((it.unitCost * it.quantity + it.itc) * 100) / 100)}</td>
+                      <td className={cn(cell, num)}>
+                        {money(Math.round((it.unitCost * it.quantity + it.itc) * 100) / 100)}
+                      </td>
                     </tr>
                   ))
                 ) : (
@@ -228,7 +284,10 @@ export function DrawingVoucher({ id, record, isAdmin }: { id: string; record: Hi
 
         {/* cancelled: stamped across it */}
         {cancelled && (
-          <p aria-label={t("cancelled")} className="pointer-events-none absolute inset-0 grid place-items-center">
+          <p
+            aria-label={t("cancelled")}
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
             <span className="-rotate-12 rounded-control border-4 border-danger px-6 py-2 font-heading text-4xl font-bold uppercase tracking-widest text-danger opacity-80">
               {t("cancelled")}
             </span>

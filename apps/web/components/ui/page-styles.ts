@@ -2,6 +2,8 @@
 
 // a page: the same width and the same left edge everywhere (a form adds more room below with its own pb)
 export const PAGE = "mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6";
+// a document in History (an invoice, a voucher): as wide as the other pages (Products'), at the bottom room for the bar
+export const DOC_PAGE = "mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6";
 
 // the filters' row, staying under the header while the list scrolls
 const BAR =
@@ -22,7 +24,8 @@ export const FILTER_ROW = "flex flex-wrap items-center gap-2 sm:flex-nowrap";
 // a list's search box on the chestnut page: see-through with a soft ivory edge, brighter while typing; its input
 export const SEARCH_BOX =
   "flex min-h-12 w-full min-w-0 items-center gap-2 rounded-control border border-ivory/40 px-3 focus-within:border-ivory";
-export const SEARCH_INPUT = "min-w-0 flex-1 bg-transparent text-base text-ivory outline-none placeholder:text-ivory/60";
+export const SEARCH_INPUT =
+  "min-w-0 flex-1 bg-transparent text-base text-ivory outline-none placeholder:text-ivory/60";
 
 // a dropdown in the filters; the same size as a filter chip
 export const FILTER_TRIGGER = "min-h-9 min-w-0 max-w-48 gap-1.5 px-3 text-sm";
@@ -37,7 +40,8 @@ export const HUB_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3";
 export const QUIET_BUTTON =
   "flex w-full items-center justify-center gap-2 rounded-control border border-ivory/40 px-5 py-3 text-sm font-medium text-ivory transition-colors sm:w-fit";
 
-export const QUIET_ON_IVORY = "flex w-full items-center justify-center gap-2 rounded-control border border-chestnut px-5 py-3 text-sm font-medium text-chestnut transition-colors sm:w-fit";
+export const QUIET_ON_IVORY =
+  "flex w-full items-center justify-center gap-2 rounded-control border border-chestnut px-5 py-3 text-sm font-medium text-chestnut transition-colors sm:w-fit";
 
 // a list's + Add button on the chestnut page
 export const ADD_BUTTON =
@@ -77,7 +81,9 @@ export const PICKED =
 export const ICON_BUTTON =
   "grid shrink-0 place-items-center rounded-control transition-colors hover:bg-current/[0.08] disabled:not-aria-busy:opacity-30 disabled:hover:bg-transparent aria-busy:opacity-80";
 // the same look for an icon inside a larger button: it fills when that button (marked `group`) is hovered
-export const ICON_SPOT = "grid shrink-0 place-items-center rounded-control transition-colors group-hover:bg-current/[0.08]";
+export const ICON_SPOT =
+  "grid shrink-0 place-items-center rounded-control transition-colors group-hover:bg-current/[0.08]";
 
 // a tag beside a page head's name (a godown's Main, a party's Debtor)
-export const HEAD_TAG = "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";
+export const HEAD_TAG =
+  "shrink-0 rounded-control border border-current px-2 py-0.5 text-xs font-semibold";

@@ -100,6 +100,9 @@ export const transactionModel = transactionSummaryModel.extend({
       transactionId: idModel,
       assignedId: z.string(),
       returnDate: z.string(),
+      // who saved it, and when
+      byName: z.string(),
+      at: z.date(),
       items: z.number().int(),
       total: z.number(),
       settledIn: z.enum(["cash", "credit", "both", "exchange"]),

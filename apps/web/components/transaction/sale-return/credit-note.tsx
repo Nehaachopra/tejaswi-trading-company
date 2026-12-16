@@ -8,6 +8,7 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { amountInWords } from "~/lib/amount-words";
 import { titleCase } from "~/lib/format";
+import { DOC_PAGE } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { type CreditNote, useCreditNote, useCreditNoteShareKey } from "~/providers/sale-return";
@@ -128,7 +129,7 @@ export function CreditNoteView({
         : null;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={history ? DOC_PAGE : "mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6"}>
       <h1 className="sr-only">{t("title")}</h1>
 
       {/* back to the return's page (from History: to its sale), sending it on WhatsApp, and the download (the page

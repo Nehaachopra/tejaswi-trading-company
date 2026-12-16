@@ -16,8 +16,8 @@ import { DocStamp } from "../../history/doc-stamp";
 import { BlockedButton } from "../../history/blocked-button";
 import { CancelledNote } from "../../history/cancelled-note";
 import { EditedNote } from "../../history/edited-note";
-import { EditLog } from "../../history/edit-log";
-import { ReturnsLog } from "../../history/returns-log";
+import { RecordHead, RecordHistory } from "../../history/record-history";
+import { QUIET_ON_IVORY, DOC_PAGE } from "~/components/ui/page-styles";
 import {
   Breakup,
   DocHead,
@@ -30,10 +30,6 @@ import { band, cell, dated, Detail, money } from "../done/voucher";
 import { PurchaseReturnButton } from "../purchase-return/return-button";
 
 type Purchase = RouterOutputs["transactions"]["purchase"]["get"];
-
-// a button's look on the chestnut page, as on the invoice
-const pill =
-  "on-ivory flex min-h-11 items-center justify-center gap-2 rounded-control bg-ivory px-3 text-sm font-semibold text-chestnut disabled:opacity-50 sm:px-4";
 
 // the supplier's address on one line: its line, landmark, then town - PIN
 const placeLine = (a: Purchase["billFrom"]) =>
@@ -150,12 +146,46 @@ export function PurchaseRecord({
         ]
       : [];
 
+  // its buttons, on the ivory head (outlined in chestnut, as other heads' buttons): the supplier's bill and (the admin's)
+  // Edit purchase
+  const button = `${QUIET_ON_IVORY} min-h-11 disabled:opacity-50`;
+  const buttons = (
+    <>
+      {d.invoiceUrl && (
+        <a href={d.invoiceUrl} target="_blank" rel="noopener noreferrer" className={button}>
+          <Receipt className="size-4" aria-hidden /> {t("bill")}
+        </a>
+      )}
+      {/* Edit purchase: greyed once its GSTR-3B month is filed, it's a return's replacement, or every item went back;
+          a tap or hover says why */}
+      {canAsk &&
+        (record.cancelBlockedBy === "gstFiled" || record.replacementFor || record.allReturned ? (
+          <BlockedButton
+            className={button}
+            reason={th(
+              record.cancelBlockedBy === "gstFiled"
+                ? "editBlocked.gstFiledPurchase"
+                : record.replacementFor
+                  ? "editBlocked.replacement"
+                  : "editBlocked.returnedPurchase",
+            )}
+          >
+            <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
+          </BlockedButton>
+        ) : (
+          <Link href={`/history/${id}/edit`} className={button}>
+            <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
+          </Link>
+        ))}
+    </>
+  );
+
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={DOC_PAGE}>
       <h1 className="sr-only">{t("title")}</h1>
 
-      {/* back to History, the supplier's bill, the download and (the admin's) Return; on a phone two to a row */}
-      <div className="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      {/* back to History */}
+      <div className="no-print mb-4 flex">
         {/* (a return's replacement: back to that return, where its Replacements are) */}
         <Link
           href={
@@ -166,36 +196,6 @@ export function PurchaseRecord({
           <ArrowLeft className="size-4" aria-hidden />{" "}
           {record.replacementFor ? record.replacementFor.assignedId : th("title")}
         </Link>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center">
-          {d.invoiceUrl && (
-            <a href={d.invoiceUrl} target="_blank" rel="noopener noreferrer" className={pill}>
-              <Receipt className="size-4" aria-hidden /> {t("bill")}
-            </a>
-          )}
-          {/* Edit purchase: greyed once its GSTR-3B month is filed, it's a return's replacement, or every item went back;
-              a tap or hover says why */}
-          {canAsk &&
-            (record.cancelBlockedBy === "gstFiled" ||
-            record.replacementFor ||
-            record.allReturned ? (
-              <BlockedButton
-                className={pill}
-                reason={th(
-                  record.cancelBlockedBy === "gstFiled"
-                    ? "editBlocked.gstFiledPurchase"
-                    : record.replacementFor
-                      ? "editBlocked.replacement"
-                      : "editBlocked.returnedPurchase",
-                )}
-              >
-                <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
-              </BlockedButton>
-            ) : (
-              <Link href={`/history/${id}/edit`} className={pill}>
-                <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
-              </Link>
-            ))}
-        </div>
       </div>
       {/* a cancelled one: when, by whom and why */}
       {cancelled && (
@@ -255,7 +255,10 @@ export function PurchaseRecord({
                   value={<span className="font-bold">{d.assignedId}</span>}
                 />
                 <Detail label={t("dated")} value={dated(`${d.invoiceDate}T12:00:00+05:30`)} />
-                <Detail label={t("billNumber")} value={d.supplierInvoiceNumber ?? th("billPending")} />
+                <Detail
+                  label={t("billNumber")}
+                  value={d.supplierInvoiceNumber ?? th("billPending")}
+                />
                 <Detail label={t("payment")} value={terms} />
                 {/* the vehicle, last and alone on its row */}
                 <span className={cn(cell, "border-b border-r font-medium")}>{t("vehicle")}</span>
@@ -276,7 +279,11 @@ export function PurchaseRecord({
                 value: <span className="font-bold">{d.assignedId}</span>,
               },
               { key: "dated", label: t("dated"), value: dated(`${d.invoiceDate}T12:00:00+05:30`) },
-              { key: "bill", label: t("billNumber"), value: d.supplierInvoiceNumber ?? th("billPending") },
+              {
+                key: "bill",
+                label: t("billNumber"),
+                value: d.supplierInvoiceNumber ?? th("billPending"),
+              },
               { key: "payment", label: t("payment"), value: terms },
               { key: "vehicle", label: t("vehicle"), value: d.vehicleNumber ?? "—" },
             ]}
@@ -488,19 +495,28 @@ export function PurchaseRecord({
         </p>
       </article>
 
-      {/* the purchase's returns, under it (each one's replacements are under its debit note) */}
-      <ReturnsLog
-        returns={record.returns}
-        returnOnly
-        share={record.returnedShare}
-        // Return: while something of it can still go back (the admin's)
-        action={
-          canAsk && <PurchaseReturnButton id={id} purchaseDay={d.invoiceDate} className={pill} />
-        }
+      {/* under the document, the head: its returned packs and the rest, then the buttons with Record return */}
+      <div className="no-print mt-6">
+        <RecordHead
+          record={record}
+          packs={quantity}
+          actions={
+            <>
+              {buttons}
+              {/* Record return: while something of it can still go back (the admin's) */}
+              {canAsk && (
+                <PurchaseReturnButton id={id} purchaseDay={d.invoiceDate} className={button} />
+              )}
+            </>
+          }
+        />
+      </div>
+      {/* its edits and returns, newest first, then when it was purchased */}
+      <RecordHistory
+        kind="purchase"
+        record={record}
+        nameOf={(pid) => titleCase(d.lines.find((x) => x.productId === pid)?.name ?? "")}
       />
-
-      {/* and its edits */}
-      <EditLog edits={record.edits} />
     </main>
   );
 }

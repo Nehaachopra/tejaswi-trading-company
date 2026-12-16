@@ -4016,6 +4016,47 @@
         "gstFiled": "ಬದಲಿಸಲಾಗದು: ಈ ತಿಂಗಳ GSTR-3B ಸಲ್ಲಿಸಲಾಗಿದೆ.",
         "rcmPaid": "ಬದಲಿಸಲಾಗದು: ಇದರ ರಿವರ್ಸ್-ಚಾರ್ಜ್ GST ಈಗಾಗಲೇ ಪಾವತಿಸಲಾಗಿದೆ. ಮೊದಲು ಆ ತೆರಿಗೆ ಪಾವತಿ ರದ್ದುಮಾಡಿ."
       }
+    },
+    "timeline": {
+      "sold": "ಮಾರಾಟವಾಯಿತು",
+      "purchased": "ಖರೀದಿಸಲಾಯಿತು",
+      "returned": "ಹಿಂತಿರುಗಿತು",
+      "returnCancelled": "ಹಿಂತಿರುಗಿಸುವಿಕೆ ರದ್ದು",
+      "transactionId": "ವಹಿವಾಟು ಐಡಿ",
+      "returnedPacks": "ಹಿಂತಿರುಗಿದ್ದು",
+      "notReturned": "ಹಿಂತಿರುಗದ್ದು",
+      "packsTotal": "ಒಟ್ಟು",
+      "nothing": "ಏನೂ ಇಲ್ಲ",
+      "fields": {
+        "date": "ದಿನಾಂಕ",
+        "billNumber": "ಬಿಲ್ ಸಂಖ್ಯೆ",
+        "kind": "ನಗದು ಅಥವಾ ಸಾಲ",
+        "cash": "ನಗದು",
+        "credit": "ಸಾಲ",
+        "creditPeriod": "ಸಾಲದ ಅವಧಿ",
+        "days": "{n} ದಿನಗಳು",
+        "noPeriod": "ಇಲ್ಲ",
+        "rate": "{name} ದರ",
+        "quantity": "{name} ಪ್ರಮಾಣ",
+        "discount": "ರಿಯಾಯಿತಿ",
+        "transport": "ಸಾಗಣೆ",
+        "freight": "ಸರಕು ಸಾಗಣೆ",
+        "packing": "ಪ್ಯಾಕಿಂಗ್",
+        "loading": "ಲೋಡಿಂಗ್",
+        "other": "ಇತರ ಶುಲ್ಕಗಳು",
+        "shipTo": "ತಲುಪಿಸಿದ್ದು",
+        "vehicle": "ವಾಹನ",
+        "remarks": "ಟಿಪ್ಪಣಿ",
+        "bill": "ಸರಬರಾಜುದಾರರ ಬಿಲ್",
+        "attached": "ಲಗತ್ತಿಸಲಾಗಿದೆ",
+        "customer": "ಗ್ರಾಹಕ",
+        "received": "ಬಂದದ್ದು",
+        "tds": "ಟಿಡಿಎಸ್",
+        "refunded": "ಮರುಪಾವತಿ",
+        "paid": "ಪಾವತಿಸಿದ್ದು",
+        "takenBack": "ವಾಪಸ್ ಪಡೆದದ್ದು",
+        "total": "ಒಟ್ಟು"
+      }
     }
   },
   "goodToKnow": {

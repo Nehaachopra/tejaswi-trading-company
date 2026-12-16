@@ -43,7 +43,6 @@ export type HistoryFilterValues = {
   search: string;
 };
 
-
 // the filters, under the header while the list scrolls: type, month (only months holding something), amount, then the
 // search (an ID or remarks); one row that scrolls sideways when it doesn't fit, the dropdown lists floating above it
 export function HistoryFilters({
@@ -61,7 +60,7 @@ export function HistoryFilters({
     // the bar across the page; the filters in the list's own column, starting where it starts (on a phone they scroll
     // sideways)
     <div className={FILTER_BAR}>
-      <div className="mx-auto flex w-full max-w-2xl flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
+      <div className="flex w-full max-w-2xl flex-nowrap items-center gap-2 overflow-x-auto scrollbar-none">
         <FilterMenu
           label={t("type")}
           allLabel={t("allTypes")}
@@ -87,7 +86,11 @@ export function HistoryFilters({
           onPick={(amount) => onChange({ ...value, amount })}
         />
         {/* the search, as short as the dropdowns */}
-        <FilterSearch label={t("search")} value={value.search} onChange={(search) => onChange({ ...value, search })} />
+        <FilterSearch
+          label={t("search")}
+          value={value.search}
+          onChange={(search) => onChange({ ...value, search })}
+        />
       </div>
     </div>
   );

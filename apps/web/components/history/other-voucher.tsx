@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { amountInWords } from "~/lib/amount-words";
 import { rupees } from "~/lib/format";
+import { DOC_PAGE } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 import { useOtherVoucher } from "~/providers/saved";
@@ -55,35 +56,63 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
   const thCell = cn(cell, "border-r font-semibold");
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={DOC_PAGE}>
       <h1 className="sr-only">{to("title")}</h1>
 
       {/* back to History, and the download; on a phone the download is full width, under the back link */}
       <div className="no-print mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <Link href={record ? "/history" : `/transaction/other/${id}`} className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
+        <Link
+          href={record ? "/history" : `/transaction/other/${id}`}
+          className="flex min-h-11 items-center gap-1.5 text-sm font-medium"
+        >
           <ArrowLeft className="size-4" aria-hidden /> {record ? th("title") : t("back")}
         </Link>
         {/* (from History, on a phone the buttons sit two to a row) */}
-        <div className={record && !cancelled ? "grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center" : undefined}>
-          <button type="button" onClick={() => window.print()} className={cn(pill, "w-full sm:w-auto")}>
+        <div
+          className={
+            record && !cancelled
+              ? "grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center"
+              : undefined
+          }
+        >
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className={cn(pill, "w-full sm:w-auto")}
+          >
             <Download className="size-4" aria-hidden /> {t("download")}
           </button>
           {/* Edit (from History; Others is the admin's); a product's opening stock is changed from the product, a
               ledger's opening balance in its Edit details */}
-          {record && !cancelled && record.cancelBlockedBy !== "openingStock" && record.cancelBlockedBy !== "openingBalance" && (
-            <Link href={`/history/${id}/edit`} className={pill}>
-              <Pencil className="size-4" aria-hidden /> {to("edit")}
-            </Link>
-          )}
+          {record &&
+            !cancelled &&
+            record.cancelBlockedBy !== "openingStock" &&
+            record.cancelBlockedBy !== "openingBalance" && (
+              <Link href={`/history/${id}/edit`} className={pill}>
+                <Pencil className="size-4" aria-hidden /> {to("edit")}
+              </Link>
+            )}
         </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
-      {record && cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
-      {record?.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {record && cancelled && (
+        <CancelledNote
+          at={record.cancelledAt}
+          by={record.cancelledByName}
+          reason={record.cancelReason}
+        />
+      )}
+      {record?.lastEditedAt && record.lastEditedByName && (
+        <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
+      )}
 
       {/* the voucher itself: the same frame as the others */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={to("title")} screenTitle={to("title")} jurisdiction={t("jurisdiction", { place: v.company.jurisdiction })} />
+        <DocHead
+          title={to("title")}
+          screenTitle={to("title")}
+          jurisdiction={t("jurisdiction", { place: v.company.jurisdiction })}
+        />
 
         <div className="border border-chestnut/40">
           {/* on the screen: its details, two to a row on a wider screen, then the narration */}
@@ -95,7 +124,10 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
             )}
           >
             <Detail label={tc("type")} value={<span className="font-bold">{type}</span>} />
-            <Detail label={th("receipt.transactionId")} value={<span className="font-bold">{v.assignedId}</span>} />
+            <Detail
+              label={th("receipt.transactionId")}
+              value={<span className="font-bold">{v.assignedId}</span>}
+            />
             <Detail label={t("dated")} value={dated(v.dateTime)} />
             <Detail label={tc("enteredBy")} value={v.createdByName || "—"} />
           </div>
@@ -113,7 +145,8 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
                   <Phone className="size-3.5 shrink-0" aria-hidden /> {v.company.phone}
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{v.company.email}</span>
+                  <Mail className="size-3.5 shrink-0" aria-hidden />{" "}
+                  <span className="min-w-0 break-all">{v.company.email}</span>
                 </span>
                 <span>
                   {t("state")}: {v.company.state} {t("code")}: {v.company.stateCode}
@@ -123,7 +156,10 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
             </div>
             <div className="flex min-w-0 flex-col border-b border-chestnut/40">
               <div className="grid grid-cols-[auto_1fr_auto_1fr] content-start [&>*:nth-child(4n)]:border-r-0">
-                <Detail label={t("number")} value={<span className="font-bold">{v.assignedId}</span>} />
+                <Detail
+                  label={t("number")}
+                  value={<span className="font-bold">{v.assignedId}</span>}
+                />
                 <Detail label={t("dated")} value={dated(v.dateTime)} />
                 <Detail label={tc("type")} value={type} />
                 <Detail label={tc("enteredBy")} value={v.createdByName || "—"} />
@@ -150,7 +186,9 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
                     <td className={cn(cell, "border-r")}>
                       <LineParticulars line={l} />
                     </td>
-                    <td className={cn(cell, "border-r", num)}>{l.side === "debit" ? money(l.amount) : ""}</td>
+                    <td className={cn(cell, "border-r", num)}>
+                      {l.side === "debit" ? money(l.amount) : ""}
+                    </td>
                     <td className={cn(cell, num)}>{l.side === "credit" ? money(l.amount) : ""}</td>
                   </tr>
                 ))}
@@ -189,7 +227,10 @@ export function OtherVoucher({ id, record }: { id: string; record?: HistoryTrans
 
         {/* cancelled: stamped across it */}
         {cancelled && (
-          <p aria-label={t("cancelled")} className="pointer-events-none absolute inset-0 grid place-items-center">
+          <p
+            aria-label={t("cancelled")}
+            className="pointer-events-none absolute inset-0 grid place-items-center"
+          >
             <span className="-rotate-12 rounded-control border-4 border-danger px-6 py-2 font-heading text-4xl font-bold uppercase tracking-widest text-danger opacity-80">
               {t("cancelled")}
             </span>
@@ -258,16 +299,24 @@ function LoanRows({ loan }: { loan: Loan }) {
         : loan.action === "addedSettles"
           ? to("loan.addedSettles")
           : loan.action === "settles"
-          ? to(isLoan ? "loan.settles" : "loan.settlesDue")
-          : to("loan.writtenOff");
+            ? to(isLoan ? "loan.settles" : "loan.settlesDue")
+            : to("loan.writtenOff");
   const terms =
     loan.repayment === "emi" && loan.emiAmount !== null
       ? to("loan.emi", { amount: rupees(loan.emiAmount), count: loan.emiCount ?? 0 })
       : loan.interestRate !== null
-        ? to("loan.interest", { rate: loan.interestRate, frequency: loan.frequency ? tf(loan.frequency).toLowerCase() : "" })
+        ? to("loan.interest", {
+            rate: loan.interestRate,
+            frequency: loan.frequency ? tf(loan.frequency).toLowerCase() : "",
+          })
         : null;
   const rows: [string, React.ReactNode][] = [
-    [what, <span key="n" className="font-bold">{loan.name}</span>],
+    [
+      what,
+      <span key="n" className="font-bold">
+        {loan.name}
+      </span>,
+    ],
     ...(terms ? [[to("loan.terms"), terms] as [string, React.ReactNode]] : []),
     ...(loan.dueOn ? [[to("loan.dueBack"), dated(loan.dueOn)] as [string, React.ReactNode]] : []),
   ];

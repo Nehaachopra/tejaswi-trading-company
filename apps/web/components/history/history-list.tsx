@@ -18,7 +18,12 @@ import { HistoryRow } from "./history-row";
 export function HistoryList() {
   const t = useTranslations("history");
   const locale = useLocale();
-  const [filters, setFilters] = useState<HistoryFilterValues>({ type: null, month: null, amount: null, search: "" });
+  const [filters, setFilters] = useState<HistoryFilterValues>({
+    type: null,
+    month: null,
+    amount: null,
+    search: "",
+  });
   // the search asked for once typing pauses
   const [search, setSearch] = useState("");
   useEffect(() => {
@@ -44,9 +49,12 @@ export function HistoryList() {
   useEffect(() => {
     const el = end.current;
     if (!el || !hasMore) return;
-    const seen = new IntersectionObserver(([e]) => {
-      if (e?.isIntersecting && !loadingMore) void loadMore();
-    }, { rootMargin: "400px" });
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        if (e?.isIntersecting && !loadingMore) void loadMore();
+      },
+      { rootMargin: "400px" },
+    );
     seen.observe(el);
     return () => seen.disconnect();
   }, [hasMore, loadingMore, loadMore]);
@@ -69,7 +77,7 @@ export function HistoryList() {
         <p className="mt-16 text-center text-ivory/70">{t("empty")}</p>
       ) : (
         // the list, narrower than the page, centred on it
-        <div className={cn("mx-auto flex w-full max-w-2xl flex-col", list.stale && "opacity-60")}>
+        <div className={cn("flex w-full max-w-2xl flex-col", list.stale && "opacity-60")}>
           {byMonth(rows, (row) => new Date(row.dateTime)).map((g) => (
             <section key={g.month} aria-label={monthName(g.month, locale)}>
               {/* the month, stuck under the filters (the header's 4rem and the filters' 3.25rem) */}

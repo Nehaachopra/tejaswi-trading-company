@@ -31,17 +31,27 @@ export function EditChanges({
   const locale = useLocale();
   // a day in words, a sum in rupees, a count, anything empty as a dash
   const day = (v: string | null) =>
-    v ? new Date(`${v}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—";
+    v
+      ? new Date(`${v}T12:00:00+05:30`).toLocaleDateString(`${locale}-IN`, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "Asia/Kolkata",
+        })
+      : "—";
   const money = (v: string | null) => (v === null ? "—" : rupees(Number(v)));
   const count = (v: string | null) => (v === null ? "—" : Number(v).toLocaleString("en-IN"));
   const plain = (v: string | null) => (v && v.trim() !== "" ? v : "—");
 
   const ITEM = new Set(["item_added", "item_removed", "quantity", "rate"]);
   const itemKey = (c: Change) => c.productId ?? `name:${c.itemName ?? ""}`;
-  // the old struck off, the new beside it
+  // the old struck off, the new beside it (on a phone the old above the new); none before: the new alone, on the
+  // label's line
   const change = (old: ReactNode, now: ReactNode) => (
-    <span className="flex flex-wrap items-baseline justify-end gap-x-2 font-semibold">
-      <s className="font-normal opacity-60">{old}</s>
+    <span className="flex flex-wrap items-baseline justify-end gap-x-2 font-semibold max-sm:flex-col max-sm:items-end">
+      {old !== "" && old !== null && old !== undefined && (
+        <s className="font-normal opacity-60">{old}</s>
+      )}
       <span>{now}</span>
     </span>
   );
@@ -49,13 +59,20 @@ export function EditChanges({
   // its price with GST, as the order's form asks it, from the row's GST % ("Purchase price + GST" on a purchase order,
   // so it isn't read as the selling price); before GST only when the GST % isn't known
   const withGst = (v: string | null, gst: number | null) =>
-    v === null || gst === null ? v : (Math.round(Number(v) * (1 + gst / 100) * 100 + 1e-6) / 100).toFixed(2);
+    v === null || gst === null
+      ? v
+      : (Math.round(Number(v) * (1 + gst / 100) * 100 + 1e-6) / 100).toFixed(2);
   const itemRows = (c: Change, gst: number | null) =>
     c.field === "rate"
-      ? { label: t(gst === null ? "rate" : sale ? "priceGst" : "purchasePriceGst"), value: change(money(withGst(c.from, gst)), money(withGst(c.to, gst))) }
+      ? {
+          label: t(gst === null ? "rate" : sale ? "priceGst" : "purchasePriceGst"),
+          value: change(money(withGst(c.from, gst)), money(withGst(c.to, gst))),
+        }
       : { label: t("quantity"), value: change(count(c.from ?? "0"), count(c.to ?? "0")) };
 
-  const items = [...new Map(e.changes.filter((c) => ITEM.has(c.field)).map((c) => [itemKey(c), c])).values()];
+  const items = [
+    ...new Map(e.changes.filter((c) => ITEM.has(c.field)).map((c) => [itemKey(c), c])).values(),
+  ];
   const others = e.changes.filter((c) => !ITEM.has(c.field));
   return (
     <dl className="tabular mt-1.5 flex flex-col divide-y divide-chestnut/15 border-t border-chestnut/15 text-sm">
@@ -84,10 +101,17 @@ export function EditChanges({
       })}
       {/* the order's own: label left, the change right */}
       {others.map((c) => {
-        const show = c.field === "expected_delivery" ? day : c.field === "party" ? (v: string | null) => (v ? titleCase(v) : "—") : plain;
+        const show =
+          c.field === "expected_delivery"
+            ? day
+            : c.field === "party"
+              ? (v: string | null) => (v ? titleCase(v) : "—")
+              : plain;
         return (
           <div key={c.field} className="flex items-baseline justify-between gap-3 py-2">
-            <dt className="min-w-0 opacity-70">{c.field === "party" ? t(sale ? "customer" : "supplier") : t(c.field as never)}</dt>
+            <dt className="min-w-0 opacity-70">
+              {c.field === "party" ? t(sale ? "customer" : "supplier") : t(c.field as never)}
+            </dt>
             <dd className="min-w-0 text-right">{change(show(c.from), show(c.to))}</dd>
           </div>
         );

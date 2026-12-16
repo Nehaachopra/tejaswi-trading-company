@@ -4016,6 +4016,47 @@
         "gstFiled": "बदल नहीं सकते: इस महीने का GSTR-3B फ़ाइल हो चुका है।",
         "rcmPaid": "बदल नहीं सकते: इसका रिवर्स-चार्ज GST भरा जा चुका है। पहले वह टैक्स भुगतान रद्द करें।"
       }
+    },
+    "timeline": {
+      "sold": "बेचा",
+      "purchased": "खरीदा",
+      "returned": "वापस आया",
+      "returnCancelled": "वापसी रद्द",
+      "transactionId": "लेन-देन आईडी",
+      "returnedPacks": "वापस",
+      "notReturned": "वापस नहीं",
+      "packsTotal": "कुल",
+      "nothing": "कुछ नहीं",
+      "fields": {
+        "date": "तारीख",
+        "billNumber": "बिल नंबर",
+        "kind": "नकद या उधार",
+        "cash": "नकद",
+        "credit": "उधार",
+        "creditPeriod": "उधार अवधि",
+        "days": "{n} दिन",
+        "noPeriod": "कोई नहीं",
+        "rate": "{name} दर",
+        "quantity": "{name} मात्रा",
+        "discount": "छूट",
+        "transport": "ढुलाई",
+        "freight": "भाड़ा",
+        "packing": "पैकिंग",
+        "loading": "लदाई",
+        "other": "अन्य शुल्क",
+        "shipTo": "भेजा गया",
+        "vehicle": "गाड़ी",
+        "remarks": "टिप्पणी",
+        "bill": "सप्लायर का बिल",
+        "attached": "लगा है",
+        "customer": "ग्राहक",
+        "received": "मिला",
+        "tds": "टीडीएस",
+        "refunded": "लौटाया",
+        "paid": "दिया",
+        "takenBack": "वापस लिया",
+        "total": "कुल"
+      }
     }
   },
   "goodToKnow": {

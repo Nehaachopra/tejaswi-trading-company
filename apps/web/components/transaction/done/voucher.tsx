@@ -9,6 +9,7 @@ import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { amountInWords } from "~/lib/amount-words";
 import { useBankName } from "~/lib/bank-names";
 import { sentenceCase, titleCase } from "~/lib/format";
+import { DOC_PAGE } from "~/components/ui/page-styles";
 import { cn } from "~/lib/utils";
 import type { HistoryTransaction } from "~/providers/history";
 
@@ -98,11 +99,21 @@ export const band =
   "bg-chestnut px-2 py-1.5 font-heading text-base font-bold text-ivory print:bg-[#3b1f14]";
 
 // one label and its value in the details grid (`nowrap`: the value stays on one line; the label wraps instead)
-export function Detail({ label, value, nowrap = false }: { label: string; value: React.ReactNode; nowrap?: boolean }) {
+export function Detail({
+  label,
+  value,
+  nowrap = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  nowrap?: boolean;
+}) {
   return (
     <>
       <span className={cn(cell, "border-b border-r font-medium")}>{label}</span>
-      <span className={cn(cell, "border-b border-r tabular", nowrap && "whitespace-nowrap")}>{value ?? "—"}</span>
+      <span className={cn(cell, "border-b border-r tabular", nowrap && "whitespace-nowrap")}>
+        {value ?? "—"}
+      </span>
     </>
   );
 }
@@ -119,9 +130,25 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
     r.settledIn === "cash" ? r.amount : r.settledIn === "cashAndBank" ? (r.cashAmount ?? 0) : 0;
   const bankAll = r.bankAmount ?? (r.settledIn === "bank" ? r.amount : 0);
   // (each with its reference: the cash part's bill or voucher number, each bank account's own)
-  const found: { key: string; name: string; mode: string; account: string; reference: string | null; amount: number }[] = [
+  const found: {
+    key: string;
+    name: string;
+    mode: string;
+    account: string;
+    reference: string | null;
+    amount: number;
+  }[] = [
     ...(r.settledIn !== "bank"
-      ? [{ key: "cash", name: t("cash"), mode: "—", account: "—", reference: r.cashReferenceNumber ?? null, amount: cashPart }]
+      ? [
+          {
+            key: "cash",
+            name: t("cash"),
+            mode: "—",
+            account: "—",
+            reference: r.cashReferenceNumber ?? null,
+            amount: cashPart,
+          },
+        ]
       : []),
     ...(r.bank
       ? [
@@ -148,7 +175,16 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
   const rows =
     found.length > 0
       ? found
-      : [{ key: "bank", name: t("bank"), mode: "—", account: "—", reference: null, amount: r.amount }];
+      : [
+          {
+            key: "bank",
+            name: t("bank"),
+            mode: "—",
+            account: "—",
+            reference: null,
+            amount: r.amount,
+          },
+        ];
   const thCell = cn(cell, "border-b border-r font-semibold last:border-r-0");
   const td = cn(cell, "border-r last:border-r-0");
   return (
@@ -168,10 +204,17 @@ function Sources({ r, label }: { r: Voucher; label: string }) {
           </thead>
           <tbody>
             {rows.map((row, i) => (
-              <tr key={row.key} className={cn(i < rows.length - 1 && "border-b border-chestnut/40")}>
+              <tr
+                key={row.key}
+                className={cn(i < rows.length - 1 && "border-b border-chestnut/40")}
+              >
                 <td className={td}>
                   {row.name}
-                  {row.account !== "—" && <span className="block whitespace-nowrap text-xs opacity-80">{row.account}</span>}
+                  {row.account !== "—" && (
+                    <span className="block whitespace-nowrap text-xs opacity-80">
+                      {row.account}
+                    </span>
+                  )}
                 </td>
                 <td className={td}>{row.mode}</td>
                 <td className={cn(td, "break-all")}>{row.reference ?? "—"}</td>
@@ -252,7 +295,16 @@ function useParticulars() {
       case "expense":
         return [[tp("expensePaid", { head: r.counterName.toLowerCase() }), r.amount]];
       case "taxPaid":
-        return [[tp("taxPaid", { head: /[csi]?gst|tds|tcs/i.exec(r.counterName)?.[0]?.toUpperCase() ?? r.counterName.toLowerCase() }), r.amount]];
+        return [
+          [
+            tp("taxPaid", {
+              head:
+                /[csi]?gst|tds|tcs/i.exec(r.counterName)?.[0]?.toUpperCase() ??
+                r.counterName.toLowerCase(),
+            }),
+            r.amount,
+          ],
+        ];
       default:
         return [[tp(r.kind as never), r.amount]];
     }
@@ -350,10 +402,16 @@ export function ReceiptVoucher({
       </p>
     );
 
-  const r = isPayment ? fromPayment(receipt.saved as Payment) : fromReceipt(receipt.saved as Receipt);
+  const r = isPayment
+    ? fromPayment(receipt.saved as Payment)
+    : fromReceipt(receipt.saved as Receipt);
   const p = r.party;
   // who it was paid to or received from: their full name, never the short name (a bank's or NBFC's loan: the lender)
-  const fromName = p ? titleCase(p.name.toLowerCase()) : r.lender ? r.lender.name : titleCase(r.counterName);
+  const fromName = p
+    ? titleCase(p.name.toLowerCase())
+    : r.lender
+      ? r.lender.name
+      : titleCase(r.counterName);
   // whether there's anyone to show: a party, or a bank's or NBFC's loan's lender
   const who = !!p || !!r.lender;
   const tds = r.tdsAmount ?? 0;
@@ -423,7 +481,9 @@ export function ReceiptVoucher({
       : []),
   ];
   const breakup: BreakupRow[] =
-    off.length > 0 ? [{ key: "total", label: base("total"), value: `₹${money(gross)}` }, ...off] : [];
+    off.length > 0
+      ? [{ key: "total", label: base("total"), value: `₹${money(gross)}` }, ...off]
+      : [];
   // a column head in the particulars
   const thCell = cn(cell, "border-r font-semibold");
   const cancelled = r.status === "cancelled";
@@ -442,7 +502,11 @@ export function ReceiptVoucher({
           {base("loanAccount")} : {r.lender.loanAccountNumber}
         </span>
       )}
-      {r.rcm && !p?.address?.gstin && <span>{r.rcm.supplierGstin ? `GSTIN : ${r.rcm.supplierGstin}` : ownWords("unregistered")}</span>}
+      {r.rcm && !p?.address?.gstin && (
+        <span>
+          {r.rcm.supplierGstin ? `GSTIN : ${r.rcm.supplierGstin}` : ownWords("unregistered")}
+        </span>
+      )}
       {p?.address && (
         <>
           <span className="flex items-start gap-1.5">
@@ -472,7 +536,7 @@ export function ReceiptVoucher({
   );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
+    <main className={history ? DOC_PAGE : "mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6"}>
       <h1 className="sr-only">{t("title")}</h1>
 
       {/* back to the receipt's page, sending it on WhatsApp, and the download; on a phone each button is full width,
@@ -489,7 +553,12 @@ export function ReceiptVoucher({
           </Link>
         )}
         {/* (from History, on a phone the buttons sit two to a row) */}
-        <div className={cn(h ? "grid grid-cols-2" : "flex flex-col", "gap-2 sm:flex sm:flex-row sm:items-center")}>
+        <div
+          className={cn(
+            h ? "grid grid-cols-2" : "flex flex-col",
+            "gap-2 sm:flex sm:flex-row sm:items-center",
+          )}
+        >
           {!shared && !(h && cancelled) && (
             <button
               type="button"
@@ -505,20 +574,11 @@ export function ReceiptVoucher({
           )}
           {/* the download: the GST copy kept as a file where there is one (the admin's), or the page printed as a PDF */}
           {storedCopy?.url ? (
-            <a
-              href={storedCopy.url}
-              target="_blank"
-              rel="noreferrer"
-              className={pill}
-            >
+            <a href={storedCopy.url} target="_blank" rel="noreferrer" className={pill}>
               <Download className="size-4" aria-hidden /> {t("download")}
             </a>
           ) : (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className={pill}
-            >
+            <button type="button" onClick={() => window.print()} className={pill}>
               <Download className="size-4" aria-hidden /> {t("download")}
             </button>
           )}
@@ -527,23 +587,38 @@ export function ReceiptVoucher({
           {h &&
             history.isAdmin &&
             !cancelled &&
-            (record?.cancelBlockedBy === "gstFiled" || (isPayment && record?.cancelBlockedBy === "rcmPaid") ? (
+            (record?.cancelBlockedBy === "gstFiled" ||
+            (isPayment && record?.cancelBlockedBy === "rcmPaid") ? (
               <BlockedButton
                 className={pill}
-                reason={isPayment ? th(`payment.editBlocked.${record!.cancelBlockedBy as "gstFiled" | "rcmPaid"}`) : th("editBlocked.gstFiledScrap")}
+                reason={
+                  isPayment
+                    ? th(`payment.editBlocked.${record!.cancelBlockedBy as "gstFiled" | "rcmPaid"}`)
+                    : th("editBlocked.gstFiledScrap")
+                }
               >
-                <Pencil className="size-4" aria-hidden /> {th(isPayment ? "editPayment" : "editReceipt")}
+                <Pencil className="size-4" aria-hidden />{" "}
+                {th(isPayment ? "editPayment" : "editReceipt")}
               </BlockedButton>
             ) : (
               <Link href={`/history/${id}/edit`} className={pill}>
-                <Pencil className="size-4" aria-hidden /> {th(isPayment ? "editPayment" : "editReceipt")}
+                <Pencil className="size-4" aria-hidden />{" "}
+                {th(isPayment ? "editPayment" : "editReceipt")}
               </Link>
             ))}
         </div>
       </div>
       {/* a cancelled one: when, by whom and why; an edited one: when it was last edited, and by whom */}
-      {record && cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
-      {record?.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {record && cancelled && (
+        <CancelledNote
+          at={record.cancelledAt}
+          by={record.cancelledByName}
+          reason={record.cancelReason}
+        />
+      )}
+      {record?.lastEditedAt && record.lastEditedByName && (
+        <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
+      )}
 
       {/* the voucher itself: the same frame as the sale invoice; only the table's columns and the breakup differ */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
@@ -571,9 +646,19 @@ export function ReceiptVoucher({
                 <div aria-hidden className="hidden sm:block sm:border-r sm:border-chestnut/40" />
               )}
               <div className="flex min-w-0 flex-col">
-                <div className={cn("grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 [&>*:nth-last-child(-n+2)]:border-b-0 border-b border-chestnut/40")}>
-                  <Detail label={t("for")} value={<span className="font-bold">{tk(r.kind as never)}</span>} />
-                  <Detail label={th("receipt.transactionId")} value={<span className="font-bold">{r.assignedId}</span>} />
+                <div
+                  className={cn(
+                    "grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 [&>*:nth-last-child(-n+2)]:border-b-0 border-b border-chestnut/40",
+                  )}
+                >
+                  <Detail
+                    label={t("for")}
+                    value={<span className="font-bold">{tk(r.kind as never)}</span>}
+                  />
+                  <Detail
+                    label={th("receipt.transactionId")}
+                    value={<span className="font-bold">{r.assignedId}</span>}
+                  />
                   <Detail label={t("dated")} value={dated(r.dateTime)} />
                   {r.remarks && <Detail label={t("remarks")} value={r.remarks} />}
                 </div>
@@ -645,7 +730,12 @@ export function ReceiptVoucher({
           {/* who it was paid to or received from, the full width (from History: printed only); a payment with no party
               (an expense to a head, a tax) has none */}
           {(who || !isPayment) && (
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40", h && "hidden print:flex")}>
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40",
+                h && "hidden print:flex",
+              )}
+            >
               <p className={cn(band, "break-words")}>
                 {t("from")}: {fromName}
               </p>
@@ -686,7 +776,9 @@ export function ReceiptVoucher({
                     {gstCols && (
                       <>
                         <td className={cn(cell, "border-r")}>{gstCols.value}</td>
-                        <td className={cn(cell, "border-r text-right")}>{money(gstCols.taxable)}</td>
+                        <td className={cn(cell, "border-r text-right")}>
+                          {money(gstCols.taxable)}
+                        </td>
                         <td className={cn(cell, "border-r text-right")}>{gstCols.rate}%</td>
                         {gstCols.taxes.map(([tax, amt]) => (
                           <td key={tax} className={cn(cell, "border-r text-right")}>
@@ -720,7 +812,12 @@ export function ReceiptVoucher({
           </div>
 
           {/* the amount in words: the chestnut figure */}
-          <div className={cn("grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]", h && "hidden print:grid")}>
+          <div
+            className={cn(
+              "grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]",
+              h && "hidden print:grid",
+            )}
+          >
             <span className={cn(cell, "font-semibold sm:border-r")}>{t("inWords")}</span>
             <span className={cell}>{amountInWords(r.amount)}</span>
           </div>
@@ -739,7 +836,9 @@ export function ReceiptVoucher({
         </div>
 
         {/* computer generated, and the signatures */}
-        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>{t("computerGenerated")}</p>
+        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>
+          {t("computerGenerated")}
+        </p>
         <div className={cn("mt-12 flex items-end justify-between gap-6", h && "hidden print:flex")}>
           <p>
             {t("receivedBy")}: {r.createdByName}
