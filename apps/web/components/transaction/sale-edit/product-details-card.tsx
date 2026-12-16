@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ChangeAlert } from "~/components/ui/change-alert";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { packLabel, rupees } from "~/lib/format";
 import { parseAmount } from "~/lib/price";
@@ -37,7 +38,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
 
   // the figures: the price, its rate before GST, and the line's total at the quantity sold
   const quantity = savedLine(pack.productId).quantity;
-  const price = parseAmount(draft.price) ?? 0;
+  const typed = parseAmount(draft.price);
+  const price = typed ?? 0;
   const { rate, total } = lineFigures(price, quantity, gst);
   const belowCost =
     pack.weightedAverageCost != null && rate < Math.round(pack.weightedAverageCost * 100);
@@ -45,10 +47,17 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   // Save tapped with no price: marked red, said under Save; below cost: asked first
   const [tried, setTried] = useState(false);
   const [askBelow, setAskBelow] = useState(false);
+  // ₹0: Save asks first whether to give it free (instead of the loss question)
+  const [askFree, setAskFree] = useState(false);
 
   function done(sellBelow = false) {
-    if (price <= 0) {
+    if (typed === null) {
       setTried(true);
+      return;
+    }
+    // free: asked first
+    if (price === 0 && !sellBelow) {
+      setAskFree(true);
       return;
     }
     if (belowCost && !sellBelow) {
@@ -75,7 +84,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
             <MoneyBox
               autoFocus
               value={draft.price}
-              invalid={tried && price <= 0}
+              invalid={tried && typed === null}
               maxDigits={7}
               label={`${t("priceGst")}: ${name}`}
               onChange={(v) => {
@@ -97,12 +106,27 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
         },
       ]}
       total={total}
-      error={tried && price <= 0 ? t("hintPrice") : null}
+      error={tried && typed === null ? t("hintPrice") : null}
       actionLabel={t("saveLine")}
       onDone={() => done()}
       // (not while the below-cost question is open: Escape answers that one)
-      escapeOff={askBelow}
+      escapeOff={askBelow || askFree}
     >
+      {/* Save at ₹0: the alert asking whether to give it free (its heading, the question, No | Yes) */}
+      {askFree && (
+        <ChangeAlert
+          heading={t("sellFreeTitle")}
+          question={t("sellFreeAsk")}
+          yes={{
+            label: t("yes"),
+            onClick: () => {
+              setAskFree(false);
+              done(true);
+            },
+          }}
+          no={{ label: t("no"), onClick: () => setAskFree(false) }}
+        />
+      )}
       {/* below cost: asked whether to sell it that low */}
       <ConfirmDialog
         open={askBelow}

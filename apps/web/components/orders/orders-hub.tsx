@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronRight, ClipboardCheck, ClipboardList } from "lucide-react";
+import { ClipboardCheck, ClipboardList } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useTranslations } from "next-intl";
 
 import { PAGE } from "~/components/ui/page-styles";
@@ -43,7 +44,7 @@ export function OrdersHub({ isAdmin }: { isAdmin: boolean }) {
           <li key={tile.href}>
             <Link
               href={tile.href}
-              className="on-ivory flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut"
+              className="tile-link on-ivory flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut"
             >
               {/* its icon (as on Home's tile), the name under it */}
               <tile.icon className="size-7" aria-hidden />
@@ -53,7 +54,7 @@ export function OrdersHub({ isAdmin }: { isAdmin: boolean }) {
                   <span className="opacity-70">{tl("statuses.pending")}</span>
                   <span className="tabular font-semibold">{tile.pending ?? "–"}</span>
                 </span>
-                <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+                <TileArrow className="opacity-60" />
               </span>
             </Link>
           </li>

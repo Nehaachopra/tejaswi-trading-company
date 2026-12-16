@@ -35,6 +35,7 @@ export function BrowseProducts({
   empty,
   backAbove,
   extra,
+  flat = false,
 }: {
   // each with only the pack sizes to list, those in the cart too
   products: ProductGroup[];
@@ -51,6 +52,8 @@ export function BrowseProducts({
   backAbove: boolean;
   // a last card after the products (a purchase's New product)
   extra?: ReactNode;
+  // under an order's items in the stage's box: no scrolling of its own
+  flat?: boolean;
 }) {
   const t = useTranslations("transactions.sale");
   const tp = useTranslations("products.items");
@@ -129,7 +132,7 @@ export function BrowseProducts({
       </>
     );
   return (
-    <StageBox backAbove={backAbove}>
+    <StageBox backAbove={backAbove} flat={flat}>
       <ListBar
         surface="ivory"
         count={shown.length}
@@ -187,7 +190,11 @@ export function BrowseProducts({
             : !category || categories.length === 1
               ? t("productNotFound")
               : t("notFound", {
-                  name: brand ? titleCase(brand) : subs.length > 1 && sub ? sub.name : category.name,
+                  name: brand
+                    ? titleCase(brand)
+                    : subs.length > 1 && sub
+                      ? sub.name
+                      : category.name,
                   level: brand ? "brand" : subs.length > 1 && sub ? "sub" : "category",
                 })}
         </p>

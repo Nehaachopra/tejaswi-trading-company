@@ -2,16 +2,20 @@
 
 import { packLabel, titleCase } from "~/lib/format";
 
-import { productTitle } from "../../product/products/product-tile";
+import { type ReactNode, useState } from "react";
+
+import { type Pack, productTitle } from "../../product/products/product-tile";
 import { OrderItemTile } from "../shared/order-item-tile";
 import { type OrderEntry, OrderItems } from "../shared/product-lists/order-items";
+import { AddOthersButton, PartHeading, StageBox } from "../shared/product-lists/parts";
+import { BrowseStage } from "./browse-stage";
 import { StageFoot } from "./stage-foot";
 import { useSaleEntry } from "./state";
 
 // a dispatch on a sale order, on the shared list: a card for each item the order still waits for and the cart doesn't
 // have. An item with its brand: the same card as any sale's. One of any brand: no name, price or photo; its Add opens
 // the popup that shares it out among the brands. What has no stock left comes last, greyed out with "Out of stock"
-export function OrderStage() {
+export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
   const {
     t,
     products,
@@ -29,7 +33,10 @@ export function OrderStage() {
     openChoices,
     orderBrowse,
     setOrderBrowse,
+    onOrder,
   } = useSaleEntry();
+  // other products: shown once Add other products is tapped (already, with one of them in the cart)
+  const [othersShown, setOthersShown] = useState(() => lines.some((l) => !onOrder(l.productId)));
 
   // what's still to add: each item with its product (one with a brand), and whether any of it can be sold now. One in
   // the cart leaves the list, unless the order needs more of it and there's none left to send: it stays, "Out of stock"
@@ -91,14 +98,30 @@ export function OrderStage() {
       ];
     });
 
+  // the order's items, then under them other products, each part with its heading and its own filters, in one box
+  // that scrolls; the Cart under it
   return (
     <div className="flex flex-col gap-4">
-      <OrderItems
-        items={items}
-        cartCount={cartRows.length}
-        browse={orderBrowse}
-        setBrowse={setOrderBrowse}
-      />
+      <StageBox>
+        <div className="flex flex-col gap-3">
+          <PartHeading label={t("orderItems")} />
+          <OrderItems
+            flat
+            items={items}
+            cartCount={cartRows.length}
+            browse={orderBrowse}
+            setBrowse={setOrderBrowse}
+          />
+        </div>
+        {/* Add other products under the last row of the order's items; once tapped, other products under a line */}
+        {othersShown ? (
+          <div className="mt-4 border-t border-chestnut/15 pt-4">
+            <BrowseStage nested badge={badge} />
+          </div>
+        ) : (
+          <AddOthersButton onClick={() => setOthersShown(true)} className="flex w-full sm:w-fit" />
+        )}
+      </StageBox>
       <StageFoot />
     </div>
   );

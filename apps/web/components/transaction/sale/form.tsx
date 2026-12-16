@@ -387,11 +387,9 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         name={t(
           onOthers
             ? "otherProducts"
-            : current === "products" && order
-              ? "orderItems"
-              : current === "received" && kind === "credit"
-                ? "steps.due"
-                : `steps.${current}`,
+            : current === "received" && kind === "credit"
+              ? "steps.due"
+              : `steps.${current}`,
         )}
         // (Received names its own parts while it asks a PAN: PAN, then Received)
         hideName={current === "received" && tdsCan && received > 0 && panNeeded}

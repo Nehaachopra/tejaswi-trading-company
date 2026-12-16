@@ -101,8 +101,21 @@
   a:has(> .link-spinner) {
     pointer-events: none;
   }
-  a:has(> .link-spinner) svg:not(.link-spinner) {
+  a:has(> .link-spinner):not(.tile-link) svg:not(.link-spinner) {
     display: none;
+  }
+  /* a tile's own link (TileArrow): its spinner takes the arrow's place instead, the tile's other icons stay */
+  .tile-link > .link-spinner,
+  .tile-arrow-wait {
+    display: none;
+  }
+  .arrow-tile:has(.tile-link > .link-spinner) .tile-arrow,
+  .tile-link:has(> .link-spinner) .tile-arrow {
+    display: none;
+  }
+  .arrow-tile:has(.tile-link > .link-spinner) .tile-arrow-wait,
+  .tile-link:has(> .link-spinner) .tile-arrow-wait {
+    display: inline-block;
   }
   :focus-visible {
     outline: 2px solid var(--color-ivory);

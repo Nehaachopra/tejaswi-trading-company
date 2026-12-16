@@ -1,7 +1,8 @@
 "use client";
 
-import { Calendar, ChevronRight, Angry, HandCoins, MapPin, Meh, Phone, Smile } from "lucide-react";
+import { Calendar, Angry, HandCoins, MapPin, Meh, Phone, Smile } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useTranslations } from "next-intl";
 
 import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
@@ -62,7 +63,7 @@ export function DueTile({
 
   return (
     // the whole tile opens the party's dues (its link stretched over it); the action sits above that
-    <li className="on-ivory relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut">
+    <li className="arrow-tile on-ivory relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut">
       {/* the earliest open due date, then the standing with its face */}
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1 text-xs font-semibold text-chestnut/60">
@@ -82,7 +83,7 @@ export function DueTile({
       <span className="my-2 flex min-w-0 flex-col gap-0.5">
         <Link
           href={`/dues/${kind}/${p.partyId}`}
-          className="truncate text-base font-bold after:absolute after:inset-0 after:rounded-control"
+          className="tile-link truncate text-base font-bold after:absolute after:inset-0 after:rounded-control"
         >
           {p.shortName ?? local(p.partyName)}
         </Link>
@@ -125,7 +126,7 @@ export function DueTile({
               </a>
             )
           )}
-          <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+          <TileArrow className="opacity-60" />
         </span>
       </span>
     </li>

@@ -551,7 +551,8 @@ export default class SaleEditService {
             else await tx.update(dueSettlementsTable).set({ amount: fromPaise(toPaise(s.amount) - take) }).where(eq(dueSettlementsTable.id, s.id));
             over -= take;
           }
-        } else {
+        } else if (total > 0) {
+          // (a ₹0 bill owes nothing)
           const dueId = await this.dues.createIn(tx, {
             kind: "debtor",
             party: { id: customer.party.id, name: customer.party.name, phone: customer.party.phone },
@@ -578,7 +579,8 @@ export default class SaleEditService {
 
       // a pack size added with no selling price saved: the price it sold at becomes its price, unless sold at a loss
       for (const [i, l] of input.lines.entries()) {
-        if (!products[i]!.unpriced || l.belowCostOk || before.has(l.productId)) continue;
+        // (never ₹0: given free)
+        if (!products[i]!.unpriced || l.belowCostOk || before.has(l.productId) || l.rateBeforeGst === 0) continue;
         const priceAfterGst = Math.round(toPaise(l.rateBeforeGst) * (1 + products[i]!.gstRate / 100)) / 100;
         await this.products.setPriceIn(tx, l.productId, priceAfterGst, products[i]!.gstRate, actor);
       }

@@ -5,7 +5,6 @@ import {
   Ban,
   Calendar,
   Check,
-  ChevronRight,
   CircleAlert,
   Hash,
   MapPin,
@@ -13,6 +12,7 @@ import {
   Truck,
 } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -162,7 +162,9 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
           </p>
         ) : shown.length === 0 ? (
           // (Pending picked: "No pending orders.")
-          <p className="mt-16 text-center text-ivory/70">{tl(status === "pending" ? "emptyPending" : "empty")}</p>
+          <p className="mt-16 text-center text-ivory/70">
+            {tl(status === "pending" ? "emptyPending" : "empty")}
+          </p>
         ) : (
           <ul className={cn("grid gap-3 sm:grid-cols-3", list.stale && "opacity-60")}>
             {shown.map((o) => (
@@ -170,7 +172,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
               <li
                 key={o.id}
                 className={cn(
-                  "on-ivory group relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut",
+                  "arrow-tile on-ivory group relative flex flex-col gap-2.5 rounded-control bg-ivory p-3.5 text-chestnut",
                   o.status === "cancelled" && "opacity-65",
                   // a pending order: the summary ticket's zigzag along its bottom
                   o.status === "pending" && "ticket-bottom",
@@ -211,7 +213,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <Link
                       href={`/order/${kind}/${o.id}`}
-                      className="truncate text-base font-bold after:absolute after:inset-0 after:rounded-control"
+                      className="tile-link truncate text-base font-bold after:absolute after:inset-0 after:rounded-control"
                     >
                       {titleCase(o.who)}
                     </Link>
@@ -262,7 +264,7 @@ export function OrdersBoard({ kind }: { kind: Kind }) {
                     )}
                     {/* an icon spot: it fills when the tile is hovered */}
                     <span className={`${ICON_SPOT} size-9`}>
-                      <ChevronRight className="size-5" aria-hidden />
+                      <TileArrow />
                     </span>
                   </span>
                 </span>

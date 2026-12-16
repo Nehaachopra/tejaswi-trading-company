@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 
 import { cn } from "~/lib/utils";
 
@@ -40,6 +40,7 @@ export function AccountCard({
   inactive?: boolean;
 }) {
   const card = cn(
+    "tile-link",
     "flex w-full min-w-0 items-center gap-2 rounded-control border p-2 pl-4 text-left",
     inactive
       ? "border-dashed border-ivory/60 text-ivory"
@@ -50,7 +51,10 @@ export function AccountCard({
       <span className="min-w-0 flex-1 py-1.5">
         <span className="flex min-w-0 items-center gap-2">
           <span
-            className={cn("truncate font-bold", plainName ? "text-base" : "font-heading text-xl leading-7")}
+            className={cn(
+              "truncate font-bold",
+              plainName ? "text-base" : "font-heading text-xl leading-7",
+            )}
             title={title}
           >
             {name}
@@ -65,13 +69,13 @@ export function AccountCard({
       {oneLine ? (
         <span className="flex shrink-0 items-center gap-2 pr-2">
           {amount}
-          <ChevronRight className="size-5 opacity-60" aria-hidden />
+          <TileArrow className="opacity-60" />
         </span>
       ) : (
         <span className="flex shrink-0 flex-col items-end gap-1 py-1.5 pr-2">
           {amount}
           {postDated && <span className="tabular text-xs opacity-70">{postDated}</span>}
-          <ChevronRight className="size-5 opacity-60" aria-hidden />
+          <TileArrow className="opacity-60" />
         </span>
       )}
     </>

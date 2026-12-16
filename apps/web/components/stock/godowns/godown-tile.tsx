@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useTranslations } from "next-intl";
 
 import type { RouterOutputs } from "@repo/trpc/client";
@@ -20,7 +20,7 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
   return (
     <li
       className={cn(
-        "relative flex flex-col justify-end gap-2.5 rounded-control border p-3.5",
+        "arrow-tile relative flex flex-col justify-end gap-2.5 rounded-control border p-3.5",
         isActive
           ? "on-ivory border-ivory bg-ivory text-chestnut"
           : "border-dashed border-ivory/60 text-ivory",
@@ -28,10 +28,12 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
     >
       {/* the name (the link stretched over the tile) with its tags */}
       <span className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="font-heading text-md font-bold">{godown.type === "office" ? t("office") : t("godown")}</span>
+        <span className="font-heading text-md font-bold">
+          {godown.type === "office" ? t("office") : t("godown")}
+        </span>
         <Link
           href={`/stock/${godown.godownId}`}
-          className="min-w-0 truncate font-heading text-xl font-bold after:absolute after:inset-0 after:rounded-control"
+          className="tile-link min-w-0 truncate font-heading text-xl font-bold after:absolute after:inset-0 after:rounded-control"
         >
           {godown.godownName}
         </Link>
@@ -53,7 +55,7 @@ export function GodownTile({ godown, isActive }: { godown: GodownStock; isActive
             {godown.productCount.toLocaleString("en-IN")}
           </span>
         </span>
-        <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+        <TileArrow className="opacity-60" />
       </span>
     </li>
   );

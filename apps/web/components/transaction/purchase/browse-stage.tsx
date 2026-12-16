@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { NewProductCard } from "../shared/new-product-card";
 import { PackCount } from "../shared/pack-count";
 import { BrowseProducts } from "../shared/product-lists/browse-products";
+import { PartHeading } from "../shared/product-lists/parts";
 import { StageFoot } from "./stage-foot";
 import { usePurchaseEntry } from "./state";
 
@@ -12,7 +13,8 @@ import { usePurchaseEntry } from "./state";
 // bought (it has a GST %), with how many there are now. An arrival: not what the order has (any brand's too), which comes
 // from its own items. The admin's last card adds a new product
 // (made when the purchase is saved)
-export function BrowseStage() {
+// (`nested`: under the order's items in their stage's box, with its own heading and filters; the stage has the Cart)
+export function BrowseStage({ nested = false }: { nested?: boolean }) {
   const {
     t,
     ts,
@@ -38,13 +40,16 @@ export function BrowseStage() {
     openItem(made);
     setMade(null);
   }, [made, openItem]);
+  const listed = products.map((g) => ({
+    ...g,
+    packs: g.packs.filter((p) => buyable(p) && orderLine(p.productId) === null),
+  }));
   return (
     <div className="flex flex-col gap-4">
+      {nested && <PartHeading label={ts("otherProducts")} />}
       <BrowseProducts
-        products={products.map((g) => ({
-          ...g,
-          packs: g.packs.filter((p) => buyable(p) && orderLine(p.productId) === null),
-        }))}
+        products={listed}
+        flat={nested}
         inCart={lines.map((l) => l.productId)}
         canAdd={() => true}
         onAdd={setCardFor}
@@ -68,7 +73,7 @@ export function BrowseStage() {
           )
         }
       />
-      <StageFoot />
+      {!nested && <StageFoot />}
     </div>
   );
 }

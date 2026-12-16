@@ -24,6 +24,8 @@ import { DetailsStage } from "./details-stage";
 import { DueStage } from "./due-stage";
 import { MoneyStage } from "./money-stage";
 import { PaymentStage } from "./payment-stage";
+import { ChangeAlert } from "~/components/ui/change-alert";
+
 import { BalanceMovedAlert } from "../shared/balance-moved";
 import { type EditStep, SaleEditProvider, useSaleEdit, useSaleEditState } from "./state";
 
@@ -116,6 +118,7 @@ function EditView() {
     setSummaryOpen,
     show,
     next,
+    askingFree,
     back,
     tried,
     complete,
@@ -207,6 +210,15 @@ function EditView() {
           onCheck={checkPayment}
         />
       )}
+      {/* a ₹0 bill from the discount: asked at Cart's Next whether it all goes free */}
+      {askingFree && (
+        <ChangeAlert
+          heading={t("sellFreeTitle")}
+          question={t("freeBillAsk")}
+          yes={{ label: t("yes"), onClick: () => askingFree(true) }}
+          no={{ label: t("no"), onClick: () => askingFree(false) }}
+        />
+      )}
       <StepCard
         key={current}
         id={current}
@@ -228,7 +240,7 @@ function EditView() {
           current === "details" ? (
             <DetailsStage />
           ) : current === "money" ? null : (
-            <NextButton onClick={next} />
+            <NextButton onClick={() => void next()} />
           )
         }
       >

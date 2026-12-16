@@ -320,8 +320,8 @@ function PurchaseEntryView() {
         id={current}
         // an arrival's products: Order items, then Other products; a credit purchase's card after the supplier is its Due
         name={
-          current === "products" && order
-            ? ts(onOthers ? "otherProducts" : "orderItems")
+          current === "products" && onOthers
+            ? ts("otherProducts")
             : current === "paid" && kind === "credit"
               ? t("steps.due")
               : current === "supplier" || current === "paid" || current === "bill"

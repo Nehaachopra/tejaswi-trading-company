@@ -33,12 +33,15 @@ export function OrderItems({
   cartCount,
   browse,
   setBrowse,
+  flat = false,
 }: {
   items: OrderEntry[];
   // how many are in the cart: one more clears the search
   cartCount: number;
   browse: OrderBrowse;
   setBrowse: (b: OrderBrowse) => void;
+  // inside the stage's own box (with other products under it): no scrolling of its own
+  flat?: boolean;
 }) {
   const t = useTranslations("transactions.sale");
   const [search, setSearch] = useState("");
@@ -74,7 +77,7 @@ export function OrderItems({
   const brandName = (b: string) => (b === ANY ? t("anyBrand.name") : titleCase(b));
 
   return (
-    <StageBox>
+    <StageBox flat={flat}>
       {items.length === 0 ? (
         <p className="py-6 text-center text-sm opacity-70">{t("allOrderedInCart")}</p>
       ) : (

@@ -62,7 +62,7 @@ export function OrderItemTile({
             type="button"
             onClick={onAction}
             aria-label={`${actionLabel}: ${name ?? ""} ${under} ${size}`}
-            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-control border border-chestnut/35 px-3 text-xs font-semibold hover:bg-chestnut/[0.06]"
+            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-control border border-chestnut/35 bg-ivory px-3 text-xs font-semibold hover:bg-ivory/80"
           >
             <Plus className="size-4" aria-hidden /> {actionLabel}
           </button>

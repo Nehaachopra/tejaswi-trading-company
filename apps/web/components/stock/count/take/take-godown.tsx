@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronRight } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -63,7 +64,12 @@ export function CountStatus({
     );
   if (status !== "submitted") return null;
   return (
-    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", mismatched ? "text-danger" : "text-success")}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-sm font-semibold",
+        mismatched ? "text-danger" : "text-success",
+      )}
+    >
       <Check className="size-4" aria-hidden />
       {t("statusCounted")}
     </span>
@@ -76,20 +82,26 @@ export function CountStatus({
 export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
   const tg = useTranslations("stock.godowns");
   return (
-    <li className="on-ivory relative flex flex-col justify-end gap-2.5 rounded-control border border-ivory bg-ivory p-3.5 text-chestnut">
+    <li className="arrow-tile on-ivory relative flex flex-col justify-end gap-2.5 rounded-control border border-ivory bg-ivory p-3.5 text-chestnut">
       {/* its count status on its own row above the name, at the right, as an order tile's status */}
       {godown.status !== "not_started" && (
         <span className="flex justify-end">
-          <CountStatus status={godown.status} mismatched={godown.mismatched} lockedUntil={godown.lockedUntil} />
+          <CountStatus
+            status={godown.status}
+            mismatched={godown.mismatched}
+            lockedUntil={godown.lockedUntil}
+          />
         </span>
       )}
 
       {/* the name (the link stretched over the tile) with its tags */}
       <span className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="font-heading text-md font-bold">{godown.type === "office" ? tg("office") : tg("godown")}</span>
+        <span className="font-heading text-md font-bold">
+          {godown.type === "office" ? tg("office") : tg("godown")}
+        </span>
         <Link
           href={`/stock/count/take/${godown.godownId}`}
-          className="min-w-0 truncate font-heading text-xl font-bold after:absolute after:inset-0 after:rounded-control"
+          className="tile-link min-w-0 truncate font-heading text-xl font-bold after:absolute after:inset-0 after:rounded-control"
         >
           {godown.godownName}
         </Link>
@@ -102,7 +114,7 @@ export function TakeGodownCard({ godown }: { godown: TakeGodown }) {
           <span className="opacity-70">{tg("itemsLabel")}</span>
           <span className="tabular font-semibold">{godown.items.toLocaleString("en-IN")}</span>
         </span>
-        <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+        <TileArrow className="opacity-60" />
       </span>
     </li>
   );

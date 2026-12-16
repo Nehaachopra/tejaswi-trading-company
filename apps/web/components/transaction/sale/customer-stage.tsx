@@ -227,7 +227,6 @@ function CashBuyer({ onChange }: { onChange?: () => void }) {
 function OrderBuyer() {
   const {
     t,
-    complete,
     buyerName,
     setBuyerName,
     buyerPhone,

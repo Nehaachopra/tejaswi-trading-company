@@ -3,21 +3,9 @@
 import { StageFoot as SharedFoot } from "../shared/product-lists/parts";
 import { usePurchaseEntry } from "./state";
 
-// the end of a purchase's products stages: on to the cart (and from an order's items, Add other products; from other
-// products, back to Order items)
+// the end of a purchase's products stage: on to the cart (an order's items and other products are on one stage)
 export function StageFoot() {
-  const {
-    order,
-    othersOpen,
-    showItems,
-    lines,
-    itemsTotal,
-    next,
-    checking,
-    tried,
-    complete,
-    missingOf,
-  } = usePurchaseEntry();
+  const { lines, itemsTotal, next, checking, tried, complete, missingOf } = usePurchaseEntry();
   return (
     <SharedFoot
       count={lines.length}
@@ -25,9 +13,6 @@ export function StageFoot() {
       onNext={() => void next()}
       busy={checking}
       missing={tried && !complete.products ? missingOf("products") : null}
-      onAddOthers={order && !othersOpen ? () => showItems(true) : null}
-      // (other products on an order: back to its items)
-      onOrderItems={order && othersOpen ? () => showItems(false) : null}
     />
   );
 }

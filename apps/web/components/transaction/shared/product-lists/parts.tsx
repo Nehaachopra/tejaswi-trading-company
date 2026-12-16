@@ -27,11 +27,15 @@ export function sizeText(pack: Pick<Pack, "packSize" | "packSizeCode" | "packCou
 // header, the Cart button above the bottom bar. `backAbove`: the stage has Back above it (an order's other products)
 export function StageBox({
   backAbove = false,
+  flat = false,
   children,
 }: {
   backAbove?: boolean;
+  // one part of a stage whose box holds two (an order's items, then other products): no scrolling of its own
+  flat?: boolean;
   children: ReactNode;
 }) {
+  if (flat) return <div className="flex flex-col gap-4">{children}</div>;
   return (
     <div
       className={cn(
@@ -46,7 +50,7 @@ export function StageBox({
 
 // the button beside the cart that moves between an order's items and other products: + Add other products, or back to
 // Order items
-function AddOthersButton({
+export function AddOthersButton({
   onClick,
   className,
   back = false,
@@ -73,6 +77,11 @@ function AddOthersButton({
       {t(back ? "orderItems" : "addOthers")}
     </button>
   );
+}
+
+// a part's heading in a stage holding two (an order's items, then other products): its name, as a stage's
+export function PartHeading({ label }: { label: string }) {
+  return <h3 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{label}</h3>;
 }
 
 // on to the cart, and what's still missing once it was tapped: always in view on a phone, above the bottom bar (and its

@@ -1,7 +1,8 @@
 "use client";
 
-import { CalendarDays, ChevronRight, Hash } from "lucide-react";
+import { CalendarDays, Hash } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -47,7 +48,9 @@ export function ReturnsLog({
       right={
         <>
           {/* once anything has gone back, refunded or replaced */}
-          {share != null && share > 0 && <HeadShare share={share} label={t("returnedShare", { share })} onLeftSide={true} />}
+          {share != null && share > 0 && (
+            <HeadShare share={share} label={t("returnedShare", { share })} onLeftSide={true} />
+          )}
           {action}
         </>
       }
@@ -128,7 +131,15 @@ export function ReturnsLog({
 }
 
 // a log heading's share: a thin bar filled ivory (green at 100%), its words beside it ("40% returned")
-export function HeadShare({ share, label, onLeftSide }: { share: number; label: string, onLeftSide: boolean }) {
+export function HeadShare({
+  share,
+  label,
+  onLeftSide,
+}: {
+  share: number;
+  label: string;
+  onLeftSide: boolean;
+}) {
   return (
     <span className="mr-auto flex items-center gap-2 sm:mr-0">
       {onLeftSide && <span className="tabular text-xs font-semibold text-ivory/70">{label}</span>}
@@ -141,7 +152,10 @@ export function HeadShare({ share, label, onLeftSide }: { share: number; label: 
         className="block h-1.5 w-20 overflow-hidden rounded-full bg-ivory/20"
       >
         {/* all of it (100%): green */}
-        <i className={cn("block h-full rounded-full", share >= 100 ? "bg-success" : "bg-ivory")} style={{ width: `${share}%` }} />
+        <i
+          className={cn("block h-full rounded-full", share >= 100 ? "bg-success" : "bg-ivory")}
+          style={{ width: `${share}%` }}
+        />
       </span>
       {!onLeftSide && <span className="tabular text-xs font-semibold text-ivory/70">{label}</span>}
     </span>
@@ -179,7 +193,13 @@ export function LogSection({
           </div>
         )}
       </div>
-      {bare ? children : <div className="on-ivory shrink-0 overflow-hidden rounded-control bg-ivory text-chestnut">{children}</div>}
+      {bare ? (
+        children
+      ) : (
+        <div className="on-ivory shrink-0 overflow-hidden rounded-control bg-ivory text-chestnut">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -205,11 +225,11 @@ export function LogCell({
   under?: ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-chestnut/[0.05] sm:px-4 sm:py-3">
+    <div className="arrow-tile relative flex min-h-16 items-center gap-3 px-3 py-2.5 hover:bg-chestnut/[0.05] sm:px-4 sm:py-3">
       <Link
         href={href}
         aria-label={`${openLabel}: ${id}`}
-        className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-chestnut"
+        className="tile-link absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-chestnut"
       />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col gap-1">
         {/* the ID and its copy button | the total */}
@@ -239,7 +259,7 @@ export function LogCell({
           {under}
         </span>
       </span>
-      <ChevronRight className="pointer-events-none size-5 shrink-0 text-chestnut/50" aria-hidden />
+      <TileArrow className="pointer-events-none text-chestnut/50" />
     </div>
   );
 }
@@ -258,7 +278,10 @@ function PendingBar({ share, label }: { share: number; label: string }) {
         className="block h-1.5 w-full overflow-hidden rounded-full bg-chestnut/12"
       >
         {/* all back (0% pending): green */}
-        <i className={cn("block h-full rounded-full", share === 0 ? "bg-success" : "bg-chestnut")} style={{ width: `${100 - share}%` }} />
+        <i
+          className={cn("block h-full rounded-full", share === 0 ? "bg-success" : "bg-chestnut")}
+          style={{ width: `${100 - share}%` }}
+        />
       </span>
 
       <span className="shrink-0 whitespace-nowrap text-xs text-chestnut/65">{label}</span>

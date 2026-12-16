@@ -7,6 +7,8 @@ import { packLabel, titleCase } from "~/lib/format";
 import { productTitle } from "../../product/products/product-tile";
 import { OrderItemTile } from "../shared/order-item-tile";
 import { type OrderEntry, OrderItems } from "../shared/product-lists/order-items";
+import { AddOthersButton, PartHeading, StageBox } from "../shared/product-lists/parts";
+import { BrowseStage } from "./browse-stage";
 import { OrderBrandPopup } from "./order-brand-popup";
 import { StageFoot } from "./stage-foot";
 import { usePurchaseEntry } from "./state";
@@ -29,6 +31,10 @@ export function OrderStage() {
     orderBrowse,
     setOrderBrowse,
   } = usePurchaseEntry();
+  // other products: shown once Add other products is tapped (already, with one of them in the cart)
+  const [othersShown, setOthersShown] = useState(() =>
+    lines.some((l) => orderLine(l.productId) === null),
+  );
   // the order's item its first brand is being added to
   const [brandFor, setBrandFor] = useState<string | null>(null);
   const item = order?.lines.find((l) => l.id === brandFor);
@@ -72,14 +78,30 @@ export function OrderStage() {
       };
     });
 
+  // the order's items, then under them other products, each part with its heading and its own filters, in one box
+  // that scrolls; the Cart under it
   return (
     <div className="flex flex-col gap-4">
-      <OrderItems
-        items={items}
-        cartCount={lines.length}
-        browse={orderBrowse}
-        setBrowse={setOrderBrowse}
-      />
+      <StageBox>
+        <div className="flex flex-col gap-3">
+          <PartHeading label={ts("orderItems")} />
+          <OrderItems
+            flat
+            items={items}
+            cartCount={lines.length}
+            browse={orderBrowse}
+            setBrowse={setOrderBrowse}
+          />
+        </div>
+        {/* Add other products under the last row of the order's items; once tapped, other products under a line */}
+        {othersShown ? (
+          <div className="mt-4 border-t border-chestnut/15 pt-4">
+            <BrowseStage nested />
+          </div>
+        ) : (
+          <AddOthersButton onClick={() => setOthersShown(true)} className="flex w-full sm:w-fit" />
+        )}
+      </StageBox>
       <StageFoot />
       {item && (
         <OrderBrandPopup

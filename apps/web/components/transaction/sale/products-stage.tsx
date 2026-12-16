@@ -22,7 +22,7 @@ export function ProductsStage() {
   };
   return (
     <>
-      {order && !othersOpen ? <OrderStage /> : <BrowseStage badge={badge} />}
+      {order && !othersOpen ? <OrderStage badge={badge} /> : <BrowseStage badge={badge} />}
       <ProductDetailsCard />
     </>
   );

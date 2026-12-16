@@ -1,7 +1,8 @@
 "use client";
 
-import { CalendarDays, ChevronRight, Clock, Hash, IndianRupee, Package, Wallet } from "lucide-react";
+import { CalendarDays, Clock, Hash, IndianRupee, Package, Wallet } from "lucide-react";
 import Link from "~/components/ui/app-link";
+import { TileArrow } from "~/components/ui/tile-arrow";
 import { useLocale, useTranslations } from "next-intl";
 
 import type { RouterOutputs } from "@repo/trpc/client";
@@ -12,8 +13,16 @@ export type HistoryRowData = RouterOutputs["transactions"]["history"]["list"][nu
 
 // when it happened, as the row shows it: "20 Nov, 4:12 pm"
 const when = (at: Date, locale: string) => {
-  const day = at.toLocaleDateString(`${locale}-IN`, { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-  const time = at.toLocaleTimeString(`${locale}-IN`, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const day = at.toLocaleDateString(`${locale}-IN`, {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  });
+  const time = at.toLocaleTimeString(`${locale}-IN`, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  });
   return `${day}, ${time}`;
 };
 
@@ -30,7 +39,10 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
     <li className="border-t border-chestnut/15 first:border-t-0">
       <Link
         href={`/history/${row.id}`}
-        className={cn("on-ivory flex items-center justify-between gap-3 px-4 py-3 hover:bg-chestnut/[0.04]", cancelled && "opacity-60")}
+        className={cn(
+          "tile-link on-ivory flex items-center justify-between gap-3 px-4 py-3 hover:bg-chestnut/[0.04]",
+          cancelled && "opacity-60",
+        )}
       >
         {/* the type, then the ID and when */}
         <span className="flex min-w-0 flex-col gap-1">
@@ -39,19 +51,32 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
             {tt(row.type === "salary" ? "payment" : row.type)}
             {/* a salary paid: a Salary tag beside Payment, on green */}
             {row.salaryPaid && (
-              <span className="rounded-control bg-success px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">{tt("salary")}</span>
+              <span className="rounded-control bg-success px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">
+                {tt("salary")}
+              </span>
             )}
-            {cancelled && <span className="rounded-control bg-chestnut/60 px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">{t("cancelled")}</span>}
+            {cancelled && (
+              <span className="rounded-control bg-chestnut/60 px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">
+                {t("cancelled")}
+              </span>
+            )}
             {/* goods back on it, as the Edited badge: Returned on green; Pending return (replacements still to come) on
                 red, the only red badge */}
             {!cancelled && row.returned && (
-              <span className={cn("rounded-control px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory", row.returned === "pending" ? "bg-danger" : "bg-success")}>
+              <span
+                className={cn(
+                  "rounded-control px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory",
+                  row.returned === "pending" ? "bg-danger" : "bg-success",
+                )}
+              >
                 {t(row.returned === "pending" ? "pendingReturn" : "returned")}
               </span>
             )}
             {/* edited since it was saved: a small badge */}
             {!cancelled && row.lastEditedAt && (
-              <span className="rounded-control bg-chestnut px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">{t("edited")}</span>
+              <span className="rounded-control bg-chestnut px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">
+                {t("edited")}
+              </span>
             )}
           </span>
           <span className="tabular flex flex-col flex-wrap gap-x-3.5 gap-y-1 text-xs text-chestnut/60 sm:flex-row">
@@ -66,14 +91,22 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
             {/* a sale or purchase: Cash or Credit, beside when */}
             {row.transactedIn && (
               <span className="flex items-center gap-1">
-                {row.transactedIn === "credit" ? <Clock className="size-3.5" aria-hidden /> : <Wallet className="size-3.5" aria-hidden />}
+                {row.transactedIn === "credit" ? (
+                  <Clock className="size-3.5" aria-hidden />
+                ) : (
+                  <Wallet className="size-3.5" aria-hidden />
+                )}
                 {t(row.transactedIn === "credit" ? "paidCredit" : "paidCash")}
               </span>
             )}
             {/* a drawing: Money or Goods, beside when */}
             {row.drawnAs && (
               <span className="flex items-center gap-1">
-                {row.drawnAs === "goods" ? <Package className="size-3.5" aria-hidden /> : <IndianRupee className="size-3.5" aria-hidden />}
+                {row.drawnAs === "goods" ? (
+                  <Package className="size-3.5" aria-hidden />
+                ) : (
+                  <IndianRupee className="size-3.5" aria-hidden />
+                )}
                 {td(row.drawnAs)}
               </span>
             )}
@@ -81,8 +114,15 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
         </span>
         {/* the amount and the arrow */}
         <span className="flex shrink-0 items-center gap-2">
-          <span className={cn("tabular font-heading text-lg font-bold leading-none", cancelled && "line-through")}>{rupees(row.amount)}</span>
-          <ChevronRight className="size-5 text-chestnut/50" aria-hidden />
+          <span
+            className={cn(
+              "tabular font-heading text-lg font-bold leading-none",
+              cancelled && "line-through",
+            )}
+          >
+            {rupees(row.amount)}
+          </span>
+          <TileArrow className="text-chestnut/50" />
         </span>
       </Link>
     </li>

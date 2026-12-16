@@ -170,7 +170,8 @@ export function useSaleEditState({
   const totalPaise = Math.round(figuredPaise / 100) * 100;
   const roundOff = (totalPaise - figuredPaise) / 100;
   const total = totalPaise / 100;
-  const pricesOk = lines.every((l) => (parseAmount(l.price) ?? 0) > 0);
+  // every price typed (₹0 is given free, asked at Save in its card)
+  const pricesOk = lines.every((l) => parseAmount(l.price) !== null);
 
   // cash or credit (as saved, until changed), and credit's period (as saved; 30 days for a cash sale put on credit)
   const [kind, setKind] = useState<"cash" | "credit">(sale.kind);
@@ -323,7 +324,7 @@ export function useSaleEditState({
   const untouched = !pricesChanged && kind === sale.kind;
   const [jumped, setJumped] = useState(false);
   const complete: Record<EditStep, boolean> = {
-    cart: total > 0 && pricesOk,
+    cart: pricesOk,
     money: true,
     customer:
       !needsCustomer ||
@@ -400,13 +401,25 @@ export function useSaleEditState({
       50,
     );
   }
-  function next() {
+  // a ₹0 bill from the discount (free items were asked about at their Save): asked at Cart's Next whether it all goes free
+  const [askingFree, setAskingFree] = useState<((go: boolean) => void) | null>(null);
+  function confirmFree() {
+    if (total !== 0 || offPaise === 0) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingFree(() => (go: boolean) => {
+        setAskingFree(null);
+        answer(go);
+      }),
+    );
+  }
+  async function next() {
     if (!complete[current]) return guide();
     // the cart as it was: straight to the details (Back comes back to the cart)
     if (current === "cart" && untouched) {
       setJumped(true);
       return show("details");
     }
+    if (current === "cart" && !(await confirmFree())) return;
     setJumped(false);
     show(STEPS[index + 1]!);
   }
@@ -557,6 +570,7 @@ export function useSaleEditState({
     itemsTotal,
     roundOff,
     total,
+    askingFree,
     kind,
     credit,
     pickKind,
