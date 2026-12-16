@@ -50,6 +50,8 @@ const returnBaseModel = z.object({
   // made when the form opened: a second save with it (a retry, a double tap) gets the first one's result
   saveKey: z.string().uuid().nullable().default(null),
   saleTransactionId: idModel,
+  // the customer's balance as the screen showed it (₹, owed +, advance −): changed meanwhile, the return is refused
+  customerBalanceSeen: z.number().nullable().default(null),
   dateTime: z.coerce.date(),
   lines: z.array(returnLineInputModel).min(1, "Add an item.").max(100),
   reasonKind: returnReasonModel,

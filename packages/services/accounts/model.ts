@@ -260,6 +260,14 @@ export type ReceiptKind = z.infer<typeof receiptKindModel>;
 // the sub-groups a party's ledger can sit in (a landlord's Rent payable aside, which its own pages use)
 export const PARTY_MASTERS = ["debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees"];
 
+// who a sale can be made to: any party we deal with (customers, suppliers, both, Others, agents, employees), never a
+// landlord or a lender. Selling to them never changes what they are to us
+export const BUYER_MASTERS = ["debtors", "creditors", "debtorCreditors", "parties", "agents", "employees"];
+
+// who a supplier payment can go to: any party we deal with (suppliers, customers, both, Others, agents), never an
+// employee (salary has its own screen), a landlord or a lender
+export const SELLER_MASTERS = ["debtors", "creditors", "debtorCreditors", "parties", "agents"];
+
 // Round off too: only the paise a tax payment is rounded by go there, never picked as an expense
 export const OWN_SCREEN_LEDGERS = ["sale", "purchase", "saleReturn", "purchaseReturn", "salary", "badDebts", "discountGiven", "interestPaid", "roundOff"];
 
@@ -297,8 +305,8 @@ export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey:
   const party = PARTY_MASTERS.includes(l.masterKey ?? "");
   // a loan received can come from a bank or NBFC
   if (kind === "loanTaken" && l.masterKey === "lenders") return true;
-  // money from someone buying from us: a customer, a both or an employee (who buys as an employee), never only a supplier
-  if (kind === "customer") return l.masterKey === "debtors" || l.masterKey === "debtorCreditors" || l.masterKey === "employees";
+  // money from someone buying from us: anyone a sale can be made to (a supplier, an employee… too)
+  if (kind === "customer") return BUYER_MASTERS.includes(l.masterKey ?? "");
   if (PARTY_RECEIPT_KINDS.includes(kind)) return party;
   if (l.masterKey !== null || l.referenceId !== null || (l.key !== null && OWN_SCREEN_LEDGERS.includes(l.key))) return false;
   if (kind === "capital") return l.key === "capital";
@@ -326,8 +334,8 @@ export function fitsPaymentKind(kind: PaymentKind, l: { head: string; masterKey:
   const party = PARTY_MASTERS.includes(l.masterKey ?? "");
   // a loan from a bank or NBFC, and its interest, go to that lender
   if (LOAN_PAYMENT_KINDS.includes(kind) && l.masterKey === "lenders") return true;
-  // money to someone we buy from: a supplier or a both, never only a customer
-  if (kind === "supplier") return l.masterKey === "creditors" || l.masterKey === "debtorCreditors";
+  // money to someone we buy from: any party but an employee, a landlord or a lender (a customer too)
+  if (kind === "supplier") return SELLER_MASTERS.includes(l.masterKey ?? "");
   if (PARTY_PAYMENT_KINDS.includes(kind)) return party;
   if (kind === "taxPaid") return l.key !== null && TAX_LEDGERS.includes(l.key);
   if (l.masterKey !== null || l.referenceId !== null || (l.key !== null && OWN_SCREEN_LEDGERS.includes(l.key))) return false;
@@ -342,8 +350,8 @@ export const pickLedgersInputModel = z.object({
   paymentKind: paymentKindModel.nullable().default(null),
   // who an expense was paid to, not customers or suppliers: for rent the landlords, otherwise (a transporter, a broker)
   // parties with no sale or purchase
-  // (or "employee": the salary form's search, the ledgers in Employees)
-  payee: z.enum(["other", "employee"]).nullable().default(null),
+  // (or "employee": the salary form's search, the ledgers in Employees; "buyer": a sale's customer search, BUYER_MASTERS)
+  payee: z.enum(["other", "employee", "buyer"]).nullable().default(null),
   search: z.string().trim().max(60).default(""),
   // one party's own ledger only (a sale order's customer, picked for its dispatch): the search is left aside
   partyId: z.string().uuid().nullable().default(null),

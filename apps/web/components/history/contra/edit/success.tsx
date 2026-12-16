@@ -11,11 +11,14 @@ import { useBankName } from "~/lib/bank-names";
 import { rupees } from "~/lib/format";
 import { type EditableContraKind } from "~/providers/contra-edit";
 import { useSavedDeposit, useSavedTransfer, useSavedWithdrawal } from "~/providers/saved";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /history/[id]/edit/done for a deposit, a withdrawal or a transfer, as an edited payment's: Edit successful, its
 // transaction ID with its copy button, its row as on a new one's success card (Deposited into: SBI ••1234), and back to
 // it in History
 export function ContraEditSuccess({ kind, id }: { kind: EditableContraKind; id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const te = useTranslations("history.contra.edit");
   const deposit = useTranslations("transactions.deposit.success");
   const withdrawal = useTranslations("transactions.withdrawal.success");
@@ -52,7 +55,7 @@ export function ContraEditSuccess({ kind, id }: { kind: EditableContraKind; id: 
         <section role="status" className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8">
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{te(`done.${kind}`)}</h2>

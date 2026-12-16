@@ -1,20 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { packLabel, titleCase } from "~/lib/format";
 
-import type { Pack } from "../../product/products/product-tile";
-import { PlainTile } from "../shared/plain-tile";
+import { productTitle } from "../../product/products/product-tile";
+import { OrderItemTile } from "../shared/order-item-tile";
 import { type OrderEntry, OrderItems } from "../shared/product-lists/order-items";
-import { Tile } from "../shared/products-stage";
 import { StageFoot } from "./stage-foot";
 import { useSaleEntry } from "./state";
 
 // a dispatch on a sale order, on the shared list: a card for each item the order still waits for and the cart doesn't
 // have. An item with its brand: the same card as any sale's. One of any brand: no name, price or photo; its Add opens
 // the popup that shares it out among the brands. What has no stock left comes last, greyed out with "Out of stock"
-export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
+export function OrderStage() {
   const {
     t,
     products,
@@ -68,26 +65,26 @@ export function OrderStage({ badge }: { badge: (pack: Pack) => ReactNode }) {
           line: l,
           brand: l.productId ? (product?.group.brand ?? l.title) : null,
           canAdd: inStock,
-          card: product ? (
-            <Tile
-              key={l.id}
-              group={{ ...product.group, packs: [product.pack] }}
-              badge={badge}
-              canAdd={() => inStock}
-              offLabel={t("outOfStock")}
-              onAdd={setCardFor}
-              phoneShort={false}
-            />
-          ) : (
-            <PlainTile
+          // as a godown's tile: the pack size and category | sub-category, then how many are still to go and Add
+          card: (
+            <OrderItemTile
               key={l.id}
               size={packLabel(l.packSize, l.packSizeCode, l.packCount)}
-              // (a product made inactive or deleted since: its name, and that it can't be sold)
-              name={l.productId ? titleCase(l.title) : null}
+              // (a named product's name; one made inactive or deleted since: its name, and that it can't be sold)
+              name={product ? productTitle(product.group) : l.productId ? titleCase(l.title) : null}
               under={`${titleCase(l.category)} | ${titleCase(l.subCategory)}`}
-              off={inStock ? null : t(l.productId ? "notAvailable" : "outOfStock")}
+              remaining={itemLeft(l) - sent}
+              off={
+                product
+                  ? inStock
+                    ? null
+                    : t("outOfStock")
+                  : inStock
+                    ? null
+                    : t(l.productId ? "notAvailable" : "outOfStock")
+              }
               actionLabel={t("add")}
-              onAction={() => openChoices(l.id)}
+              onAction={() => (product ? setCardFor(product.pack.productId) : openChoices(l.id))}
             />
           ),
         },

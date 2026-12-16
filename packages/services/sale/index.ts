@@ -27,6 +27,7 @@ import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
+import { lockAccount, onceMoreIfDeadlocked } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
@@ -70,6 +71,9 @@ const typed = (a: SaleAddressInputModel): Place => ({
 // outside it; one discount comes off the total. A cash sale has no customer (an optional name and phone); a credit sale's
 // customer is picked or added, becomes a customer if they weren't, and owes it as a due. The month locks once its
 // GSTR-1 is filed. Stock, ledgers, the due and the sale are saved together or not at all
+// (kept here for the edit and the return, which import them with the sale)
+export { lockAccount, onceMoreIfDeadlocked };
+
 export default class SaleService {
   constructor(
     private readonly accounts = new AccountsService(),
@@ -101,17 +105,28 @@ export default class SaleService {
     return a ? this.addressOf(tx, partyId, a.id) : null;
   }
 
-  // the credit sale's customer: their ledger picked (a party's, active), or a party added now; either way a customer
-  async customerIn(tx: Tx, input: Pick<CreateSaleInputModel, "customerLedgerId" | "newCustomer">) {
+  // the sale's customer: their ledger picked (any party's, active; what they are to us stays as it is), or a party
+  // added now (as a customer)
+  async customerIn(
+    tx: Tx,
+    input: Pick<CreateSaleInputModel, "customerLedgerId" | "newCustomer"> & Partial<Pick<CreateSaleInputModel, "customerEdit" | "customerBalanceSeen">>,
+    actor?: ActorModel,
+  ) {
     let ledgerId = input.customerLedgerId;
     if (input.newCustomer) ledgerId = (await this.parties.createIn(tx, input.newCustomer, "customer")).ledgerId;
-    const [ledger] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, ledgerId!));
-    if (!ledger || ledger.referenceTable !== "parties" || !ledger.referenceId) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
+    // their account locked before its balance is read: another sale or receipt of theirs saving now waits till this one
+    // is done, then reads what it left (so an advance or a due is never used twice)
+    const ledger = await lockAccount(tx, ledgerId!, input.customerBalanceSeen ?? null);
+    if (ledger.referenceTable !== "parties" || !ledger.referenceId) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
+    // their details changed in the sale's Edit: saved now, with the sale
+    if (input.customerEdit) {
+      if (input.customerEdit.id !== ledger.referenceId) throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this customer's." });
+      await this.parties.updateIn(tx, input.customerEdit, actor!);
+    }
     const [party] = await tx.select().from(partiesTable).where(eq(partiesTable.id, ledger.referenceId));
     if (!party) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
     if (!party.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${party.name} is inactive.` });
-    // their first sale makes them a customer (their ledger moves to Debtors)
-    await this.parties.addRoleIn(tx, party.id, "customer");
+    // (selling to someone never changes what they are to us: a supplier, an employee or anyone in Others stays so)
     // what they owed before this sale, in paise (nothing when their account is in credit)
     // and the advance they have with us (their account in credit)
     const balance = toPaise(Number(ledger.balance));
@@ -152,10 +167,14 @@ export default class SaleService {
 
   async create(rawInput: CreateSaleInputModel, actor: ActorModel): Promise<SavedSaleModel> {
     const input = createSaleInputModel.parse(rawInput);
-    return db.transaction(async (tx) => {
-      const { saved } = await this.createIn(tx, input, actor);
-      return saved;
-    });
+    // (two saves locking the same accounts in a different order, a sale and a receipt of the same customer at the
+    // same moment: the database stops one, and it's saved again once, after the other)
+    return onceMoreIfDeadlocked(() =>
+      db.transaction(async (tx) => {
+        const { saved } = await this.createIn(tx, input, actor);
+        return saved;
+      }),
+    );
   }
 
   // a sale inside a save. An exchange's walk-in brings `exchangeIn` (paise): what their return came to, counted as
@@ -178,7 +197,7 @@ export default class SaleService {
 
       // who it's to and where it goes: a credit sale's customer with their bill-to (their default unless picked) and
       // ship-to (one of theirs, or typed); a cash sale's typed address (our place of business unless changed)
-      const customer = input.kind === "credit" || input.customerLedgerId ? await this.customerIn(tx, input) : null;
+      const customer = input.kind === "credit" || input.customerLedgerId ? await this.customerIn(tx, input, actor) : null;
       const billTo = customer
         ? input.billToAddressId
           ? await this.addressOf(tx, customer.party.id, input.billToAddressId)
@@ -231,7 +250,8 @@ export default class SaleService {
           if (input.tdsDeducted) for (const target of targets) if (Math.abs(received + tds - target) <= 1) tds = target - received;
           settles = received + tds;
           // any part of what they owe, this bill included; nothing at all (and no advance set off) is a credit sale
-          if (received <= 0 && setOff === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A cash sale takes some money now." });
+          // (a ₹0 bill, everything given free, takes nothing)
+          if (received <= 0 && setOff === 0 && total > 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A cash sale takes some money now." });
           if (tds > 0) {
             // TDS is deducted against a PAN: theirs as saved, or given now and kept
             if (!customer.party.pan && !input.customerPan) throw new TRPCError({ code: "BAD_REQUEST", message: "Give the customer's PAN." });
@@ -258,7 +278,8 @@ export default class SaleService {
       if (sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), side: "credit", amount: sgst / 100 });
       if (igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), side: "credit", amount: igst / 100 });
 
-      const t = await this.transactions.create(tx, { type: "sale", dateTime: input.dateTime, amount: total / 100, remarks: input.remarks, lines }, actor);
+      // (a free item, or a ₹0 bill, posts nothing for it: a ₹0 bill saves with no ledger entries)
+      const t = await this.transactions.create(tx, { type: "sale", dateTime: input.dateTime, amount: total / 100, remarks: input.remarks, lines: lines.filter((l) => l.amount > 0) }, actor);
       // a sale recorded for a stock count's mismatch settles that count line (all of it, or part)
       if (input.stockCountLineId) {
         await this.stockCounts.settleBy(tx, input.stockCountLineId, "sale", { transactionId: t.id, lines: input.lines }, actor);
@@ -272,7 +293,8 @@ export default class SaleService {
         const [order] = await tx.select().from(saleOrdersTable).where(eq(saleOrdersTable.id, input.saleOrderId)).for("update");
         if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
         if (order.status !== "pending") throw new TRPCError({ code: "PRECONDITION_FAILED", message: `This order is ${order.status}.` });
-        if (order.partyId && customer && customer.party.id !== order.partyId) {
+        // (a saved customer's order goes only to them: never to someone else, nor to a walk-in)
+        if (order.partyId && (!customer || customer.party.id !== order.partyId)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "This order is for another customer." });
         }
         // an order kept by name: on credit the customer (added now, their name and phone as corrected, or one of ours
@@ -283,7 +305,7 @@ export default class SaleService {
             (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
           if (customer) {
             await tx.update(saleOrdersTable).set({ partyId: customer.party.id, customerName: null }).where(eq(saleOrdersTable.id, order.id));
-          } else if (input.buyer?.name && !same(input.buyer.name, order.customerName)) {
+          } else if (!same(input.buyer?.name, order.customerName)) {
             throw new TRPCError({ code: "BAD_REQUEST", message: "This order is for another customer." });
           }
         }
@@ -334,7 +356,7 @@ export default class SaleService {
           partyId: party?.id ?? null,
           partyNameSnapshot: (party?.name ?? input.buyer?.name ?? "").slice(0, 150),
           partyPhoneSnapshot: party?.phone ?? (input.buyer?.phone || null),
-          partyEmailSnapshot: party?.email ?? null,
+          partyEmailSnapshot: party?.email ?? (input.buyer?.email || null),
           billToAddressId: billTo?.id ?? null,
           billToGstinSnapshot: billTo?.gstin ?? null,
           billToAddressLine1Snapshot: billTo?.line1.slice(0, 200) ?? null,
@@ -432,7 +454,8 @@ export default class SaleService {
 
       // a saved customer's cash sale: the bill is a due, and what it settled goes to their dues oldest first (this
       // bill's last); anything past them stays on their account
-      if (customer && input.kind === "cash") {
+      // (a ₹0 bill owes nothing: no due)
+      if (customer && input.kind === "cash" && total > 0) {
         await this.dues.createIn(tx, {
           kind: "debtor",
           party: { id: customer.party.id, name: customer.party.name, phone: customer.party.phone },
@@ -446,7 +469,7 @@ export default class SaleService {
       }
 
       // a credit sale: the customer owes it, due after the credit period when there is one
-      if (customer && input.kind === "credit") {
+      if (customer && input.kind === "credit" && total > 0) {
         const day = indiaDay(input.dateTime);
         await this.dues.createIn(tx, {
           kind: "debtor",
@@ -464,7 +487,8 @@ export default class SaleService {
       // a pack size sold with no selling price saved: the price it sold at (GST included) becomes its price, unless it
       // was sold at a loss
       for (const [i, l] of input.lines.entries()) {
-        if (!products[i]!.unpriced || l.belowCostOk) continue;
+        // (nor when it went free: ₹0 never becomes a price)
+        if (!products[i]!.unpriced || l.belowCostOk || l.rateBeforeGst === 0) continue;
         const priceAfterGst = Math.round(toPaise(l.rateBeforeGst) * (1 + products[i]!.gstRate / 100)) / 100;
         await this.products.setPriceIn(tx, l.productId, priceAfterGst, products[i]!.gstRate, actor);
       }
@@ -569,7 +593,7 @@ export default class SaleService {
       paidAtSale: Math.min(settledAtSale, toPaise(Number(t.amount))) / 100,
       dueOn: due?.dueOn ?? null,
       company: await this.settings.get("company"),
-      buyer: { name: s.partyNameSnapshot, shortName: row.shortName ?? null, phone: s.partyPhoneSnapshot, gstin: s.billToGstinSnapshot },
+      buyer: { name: s.partyNameSnapshot, shortName: row.shortName ?? null, phone: s.partyPhoneSnapshot, email: s.partyEmailSnapshot, gstin: s.billToGstinSnapshot },
       billTo: s.billToCitySnapshot
         ? place(s.billToAddressLine1Snapshot, s.billToAddressLine2Snapshot, s.billToCitySnapshot, s.billToDistrictSnapshot, s.billToStateSnapshot, s.billToStateCodeSnapshot, s.billToPostalCodeSnapshot)
         : null,

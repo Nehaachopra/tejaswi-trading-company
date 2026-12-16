@@ -15,17 +15,23 @@ import { useAttachBill, useSavedPurchase } from "~/providers/purchase";
 
 import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
 import { BillAttach } from "./bill-attach";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /transaction/purchase/[id], where a saved purchase lands: as the sale's success card, that it worked, its transaction
 // ID with its copy button, then the items and total in one box; the supplier's bill (attach it here, or take it off with
 // its bin), and the way to a new transaction
 export function PurchaseSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("transactions.purchase.done");
   const tp = useTranslations("transactions.purchase");
   const read = useSavedPurchase(id);
   const ts = useTranslations("transactions.sale.done");
   // ?countDay= (a purchase for a stock count's excess): the count's day, "YYYY-MM-DD"
-  const countDay = useSearchParams().get("countDay")?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? null;
+  const countDay =
+    useSearchParams()
+      .get("countDay")
+      ?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? null;
   const attach = useAttachBill();
 
   return (
@@ -41,10 +47,13 @@ export function PurchaseSuccess({ id }: { id: string }) {
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
       ) : (
-        <section role="status" className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8">
+        <section
+          role="status"
+          className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8"
+        >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{t("title")}</h2>
@@ -54,7 +63,9 @@ export function PurchaseSuccess({ id }: { id: string }) {
           <p className="flex w-full max-w-lg min-w-0 items-center justify-between gap-4 rounded-control border border-chestnut/25 py-1.5 pl-4 pr-2 text-left">
             <span className="text-sm font-semibold">{t("number")}</span>
             <span className="flex min-w-0 items-center gap-1">
-              <span className="truncate font-heading text-xl font-bold">{read.purchase.assignedId}</span>
+              <span className="truncate font-heading text-xl font-bold">
+                {read.purchase.assignedId}
+              </span>
               <CopyButton value={read.purchase.assignedId} />
             </span>
           </p>
@@ -62,10 +73,20 @@ export function PurchaseSuccess({ id }: { id: string }) {
           {/* the items and the total, a row each in one box */}
           <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
             {[
-              { key: "items", label: t("items"), value: read.purchase.lines.length.toLocaleString("en-IN") },
+              {
+                key: "items",
+                label: t("items"),
+                value: read.purchase.lines.length.toLocaleString("en-IN"),
+              },
               { key: "total", label: t("total"), value: rupees(read.purchase.total) },
             ].map((r, i) => (
-              <p key={r.key} className={cn("flex items-baseline justify-between gap-4 py-3", i > 0 && "border-t border-chestnut/15")}>
+              <p
+                key={r.key}
+                className={cn(
+                  "flex items-baseline justify-between gap-4 py-3",
+                  i > 0 && "border-t border-chestnut/15",
+                )}
+              >
                 <span className="text-sm font-semibold">{r.label}</span>
                 <span className="min-w-0 truncate font-heading text-xl font-bold">{r.value}</span>
               </p>

@@ -16,6 +16,9 @@ export const editPurchaseInputModel = z
   .object({
     transactionId: idModel,
     saveKey: z.string().uuid().nullable().default(null),
+    // the supplier's balance as the screen showed it (₹, debit +, credit −; post-dated entries included). Changed
+    // meanwhile (another purchase or payment of theirs saved first): refused, so it's checked again before saving
+    supplierBalanceSeen: z.number().nullable().default(null),
     // the supplier's bill date
     dateTime: z.coerce.date(),
     supplierInvoiceNumber: z
@@ -55,7 +58,8 @@ export const editPurchaseInputModel = z
       .transform((v) => (v === "" ? null : v))
       .nullable()
       .default(null),
-    remarks: z.string().trim().max(1000).nullable().default(null),
+    // (kept on its transaction too, which holds 100)
+    remarks: z.string().trim().max(100).nullable().default(null),
     // the supplier's bill's photo or PDF (none: taken off, or never attached)
     invoiceUrl: imageUrlModel.nullable().default(null),
   })

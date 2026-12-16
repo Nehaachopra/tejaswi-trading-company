@@ -12,7 +12,20 @@ import { BILL_NUMBER_MAX, billNumberOk, usePurchaseEntry } from "./state";
 // letters, digits, / and - only, as GST allows) and its date (which dates the purchase; staff a week back at most) side
 // by side, each a row: label left, box right
 export function BillCard() {
-  const { t, tc, isAdmin, billNumber, setBillNumber, billDay, setBillDay, billUrl, setBillUrl, setBillBusy, tried, today } = usePurchaseEntry();
+  const {
+    t,
+    tc,
+    isAdmin,
+    billNumber,
+    setBillNumber,
+    billDay,
+    setBillDay,
+    billUrl,
+    setBillUrl,
+    setBillBusy,
+    tried,
+    today,
+  } = usePurchaseEntry();
   const numberBad = tried && !billNumberOk(billNumber);
   const dayBad = tried && billDay === "";
   return (
@@ -60,7 +73,9 @@ export function BillCard() {
           min={earliestDay(isAdmin)}
           max={today}
           // a day outside what can be picked is left as it was
-          onChange={(d) => setBillDay(d !== "" && (d > today || d < (earliestDay(isAdmin) ?? "")) ? billDay : d)}
+          onChange={(d) =>
+            setBillDay(d !== "" && (d > today || d < (earliestDay(isAdmin) ?? "")) ? billDay : d)
+          }
           calendarLabel={tc("q.date")}
           aria-invalid={dayBad || undefined}
           className={input(dayBad)}

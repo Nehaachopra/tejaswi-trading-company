@@ -24,6 +24,7 @@ import {
 import type { StateCode } from "../../account/party/party-kinds";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import type { LedgerChoice, Pickable } from "../pickers/ledger-picker";
+import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-moved";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { tdsOn } from "../receipt/shared";
 import { lineFigures, SALE_TDS_RATE } from "../sale/state";
@@ -75,18 +76,32 @@ export function walkInParty(sale: SaleForEdit): PartyDraft {
       : null;
   const bill = typed(sale.billTo);
   const ship = typed(sale.shipTo);
-  const same = bill && ship && JSON.stringify({ ...bill, key: "" }) === JSON.stringify({ ...ship, key: "" });
-  const addresses = [bill ?? ship, !same && bill ? ship : null].filter((a): a is AddressDraft => a !== null);
+  const same =
+    bill && ship && JSON.stringify({ ...bill, key: "" }) === JSON.stringify({ ...ship, key: "" });
+  const addresses = [bill ?? ship, !same && bill ? ship : null].filter(
+    (a): a is AddressDraft => a !== null,
+  );
   return {
     ...emptyParty(),
     name: sale.buyer?.name ?? "",
     phone: sale.buyer?.phone ?? "",
-    ...(addresses.length > 0 ? { addresses: addresses.map((a, i) => ({ ...a, isDefault: i === 0 })) } : {}),
+    ...(addresses.length > 0
+      ? { addresses: addresses.map((a, i) => ({ ...a, isDefault: i === 0 })) }
+      : {}),
   };
 }
 
 // everything an edit holds and works out. Made once in SaleEditEntry; every stage reads it with useSaleEdit()
-export function useSaleEditState({ sale, ledger, products, banks, saveEdit, saving: editSaving, saved, onDiscard }: SaleEditInput) {
+export function useSaleEditState({
+  sale,
+  ledger: ledgerIn,
+  products,
+  banks,
+  saveEdit,
+  saving: editSaving,
+  saved,
+  onDiscard,
+}: SaleEditInput) {
   const t = useTranslations("transactions.sale");
   const tc = useTranslations("transactions.chat");
   // (the due stage's words are a purchase's)
@@ -96,23 +111,34 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
 
   // each pack size with its product, to find an item's name, photo, saved price and GST %
   const packs = new Map<string, { group: ProductGroup; pack: Pack }>();
-  for (const group of products) for (const pack of group.packs) packs.set(pack.productId, { group, pack });
+  for (const group of products)
+    for (const pack of group.packs) packs.set(pack.productId, { group, pack });
   const packOf = (id: string) => packs.get(id) ?? null;
+  // the sale's customer's ledger as read when the form opened; its balance replaced when Save finds it changed meanwhile
+  const [ledger, setLedger] = useState(ledgerIn);
+  // Save refused because their balance changed (another sale or receipt of theirs saved first): it before and now,
+  // told in an alert before going back to Payment
+  const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
   const savedLine = (id: string) => sale.lines.find((l) => l.productId === id)!;
 
   // the answers: each item's price (starting at what it sold at, with GST) and the day
   const [lines, setLines] = useState<PriceLine[]>(() =>
     sale.lines.map((l) => ({
       productId: l.productId,
-      price: String(round2(l.rateBeforeGst * (1 + (packOf(l.productId)?.pack.gstPercent ?? 0) / 100))),
+      price: String(
+        round2(l.rateBeforeGst * (1 + (packOf(l.productId)?.pack.gstPercent ?? 0) / 100)),
+      ),
       belowCostOk: true,
     })),
   );
-  const putPrice = (line: PriceLine) => setLines((all) => all.map((l) => (l.productId === line.productId ? line : l)));
+  const putPrice = (line: PriceLine) =>
+    setLines((all) => all.map((l) => (l.productId === line.productId ? line : l)));
   // the prices it opened with: none changed (and still cash or credit as saved) means nothing about the money changes,
   // so Next on the cart goes straight to the details
   const [startLines] = useState(lines);
-  const pricesChanged = lines.some((l, i) => parseAmount(l.price) !== parseAmount(startLines[i]!.price));
+  const pricesChanged = lines.some(
+    (l, i) => parseAmount(l.price) !== parseAmount(startLines[i]!.price),
+  );
   const [day, setDay] = useState(() => indiaDay(new Date(sale.dateTime)));
   // the vehicle it went in (as saved, until changed)
   const [vehicle, setVehicle] = useState(sale.vehicleNumber ?? "");
@@ -126,7 +152,8 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   const figures = lines.map((l, i) => {
     const quantity = savedLine(l.productId).quantity;
     const gst = packOf(l.productId)?.pack.gstPercent ?? 0;
-    if (parseAmount(l.price) !== parseAmount(startLines[i]!.price)) return lineFigures(parseAmount(l.price) ?? 0, quantity, gst);
+    if (parseAmount(l.price) !== parseAmount(startLines[i]!.price))
+      return lineFigures(parseAmount(l.price) ?? 0, quantity, gst);
     const rate = Math.round(savedLine(l.productId).rateBeforeGst * 100);
     const value = rate * quantity;
     const tax = Math.round((value * gst) / 100);
@@ -134,7 +161,9 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   });
   const itemsPaise = figures.reduce((a, f) => a + f.total, 0);
   const itemsTotal = itemsPaise / 100;
-  const chargesPaise = Math.round((sale.transportCharges + sale.packingCharges + sale.loadingCharges) * 100);
+  const chargesPaise = Math.round(
+    (sale.transportCharges + sale.packingCharges + sale.loadingCharges) * 100,
+  );
   const grossPaise = itemsPaise + chargesPaise;
   const offPaise = Math.min(Math.round(sale.discount * 100), grossPaise);
   const figuredPaise = grossPaise - offPaise;
@@ -147,7 +176,11 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   const [kind, setKind] = useState<"cash" | "credit">(sale.kind);
   const credit = kind === "credit";
   const [creditDays, setCreditDays] = useState(() =>
-    sale.kind === "credit" ? (sale.creditPeriodDays === null ? "" : String(sale.creditPeriodDays)) : "30",
+    sale.kind === "credit"
+      ? sale.creditPeriodDays === null
+        ? ""
+        : String(sale.creditPeriodDays)
+      : "30",
   );
   const walkIn = !sale.customer;
   // a walk-in put on credit needs a customer: one of ours picked, or added now with the sale's name, phone and
@@ -158,7 +191,10 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   const needsCustomer = walkIn && credit;
   const picked = needsCustomer && customer?.kind === "ledger" ? customer.ledger : null;
   // a new customer's phone that one of ours already has shows them instead
-  const matches = usePhoneMatches(needsCustomer && customer?.kind === "party" ? newParty.phone : "", "customer");
+  const matches = usePhoneMatches(
+    needsCustomer && customer?.kind === "party" ? newParty.phone : "",
+    "customer",
+  );
   const matched = matches[0] ?? null;
 
   // what the edit leaves: the new total less what was paid towards the bill; more owed (plus) or paid over (minus).
@@ -171,7 +207,8 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   const refunding = kind === "cash" && balance < 0;
   // what the customer owes from before: the sale's own customer, leaving out what this sale itself still has owed on
   // it; a customer picked now (a walk-in put on credit), all they owe
-  const balanceOf = (l: Pickable | null) => (l?.balance ? (l.balance.today.side === "debit" ? 1 : -1) * l.balance.today.amount : 0);
+  const balanceOf = (l: Pickable | null) =>
+    l?.balance ? (l.balance.today.side === "debit" ? 1 : -1) * l.balance.today.amount : 0;
   const oldDue = ledger?.party
     ? Math.max(0, round2(balanceOf(ledger) - (sale.total - editPaid)))
     : picked?.party
@@ -180,7 +217,10 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   // a customer's cash with something left to receive, as a cash sale's: an advance of theirs (their account besides this
   // bill, in credit) set off unless switched off, the TDS they deducted (a switch) and their PAN when none is saved
   const tdsCan = kind === "cash" && !walkIn && balance > 0;
-  const heldAdvance = tdsCan && ledger?.party ? Math.max(0, round2(-(balanceOf(ledger) - (sale.total - editPaid)))) : 0;
+  const heldAdvance =
+    tdsCan && ledger?.party
+      ? Math.max(0, round2(-(balanceOf(ledger) - (sale.total - editPaid))))
+      : 0;
   const [setOffOn, setSetOffOn] = useState(true);
   const setOff = tdsCan && setOffOn ? Math.min(heldAdvance, editDueLeft) : 0;
   const [tdsOnIt, setTdsOnIt] = useState(false);
@@ -197,18 +237,32 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   // paid over: a customer's typed (any part, the rest stays as their advance), a walk-in's all of it
   const [receivedText, setReceivedText] = useState("");
   const typed = parseAmount(receivedText) ?? 0;
-  const received = credit ? 0 : balance < 0 ? (walkIn ? -balance : Math.min(typed, -balance)) : walkIn ? balance : Math.min(typed, most);
+  const received = credit
+    ? 0
+    : balance < 0
+      ? walkIn
+        ? -balance
+        : Math.min(typed, -balance)
+      : walkIn
+        ? balance
+        : Math.min(typed, most);
   // the TDS on what came in (a paisa off the bill or all they owe from rounding taken as exactly that), and what it
   // settles; it goes to the older dues first, then this bill
   let tdsAmount = tdsIs && received > 0 ? tdsOn(received, SALE_TDS_RATE) : 0;
   if (tdsIs && received > 0)
-    for (const target of [round2(editDueLeft - setOff), most]) if (Math.abs(round2(received + tdsAmount) - target) < 0.015) tdsAmount = round2(target - received);
+    for (const target of [round2(editDueLeft - setOff), most])
+      if (Math.abs(round2(received + tdsAmount) - target) < 0.015)
+        tdsAmount = round2(target - received);
   const settles = round2(received + tdsAmount);
   const towardsOld = tdsCan ? Math.min(settles, oldDue) : 0;
-  const towardsBill = tdsCan ? Math.min(round2(settles - towardsOld), round2(editDueLeft - setOff)) : 0;
+  const towardsBill = tdsCan
+    ? Math.min(round2(settles - towardsOld), round2(editDueLeft - setOff))
+    : 0;
   // what stays owed on the account: the old due and this bill, less what was paid, the advance set off and what's
   // settled now (a refund gives back only what's paid over, so the old due stays)
-  const editLeft = refunding ? oldDue : Math.max(0, round2(oldDue + editDueLeft - setOff - settles));
+  const editLeft = refunding
+    ? oldDue
+    : Math.max(0, round2(oldDue + editDueLeft - setOff - settles));
   // a customer's refund of only part of what was paid over: the rest stays as their advance
   const refundAdvanceLeft = refunding ? Math.max(0, round2(-balance - received)) : 0;
 
@@ -231,13 +285,19 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   });
   const gridTotal = round2(gridPlaces.reduce((sum, p) => sum + p.amount, 0));
   const gridAccs = gridPlaces.filter((p) => p.id !== "cash" && p.amount > 0);
-  const refOf = (id: string, mode: BankMode | null) => (mode && refs[id]?.mode === mode ? refs[id]!.text : "");
+  const refOf = (id: string, mode: BankMode | null) =>
+    mode && refs[id]?.mode === mode ? refs[id]!.text : "";
   const upiIdsOf = (id: string) => banks.find((b) => b.id === id)?.upiIds ?? [];
   // the cards add up to what's received; every account says how, with a reference that fits, and UPI has a UPI ID
   const intoOk =
     received > 0 &&
     gridTotal === received &&
-    gridAccs.every((p) => p.mode !== null && refOkFor(p.mode, refOf(p.id, p.mode)) && (p.mode !== "upi" || upiIdsOf(p.id).length > 0));
+    gridAccs.every(
+      (p) =>
+        p.mode !== null &&
+        refOkFor(p.mode, refOf(p.id, p.mode)) &&
+        (p.mode !== "upi" || upiIdsOf(p.id).length > 0),
+    );
   // the total (a price) or cash or credit changed: what's received starts again; what's received changed: where it came
   // in starts again
   useEffect(() => setReceivedText(""), [total, kind]);
@@ -265,10 +325,17 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   const complete: Record<EditStep, boolean> = {
     cart: total > 0 && pricesOk,
     money: true,
-    customer: !needsCustomer || customer?.kind === "ledger" || (customer?.kind === "party" && !matched && partyOk(newParty, true)),
+    customer:
+      !needsCustomer ||
+      customer?.kind === "ledger" ||
+      (customer?.kind === "party" && !matched && partyOk(newParty, true)),
     // credit: its period never more than 365 days
     // (nothing about the money changed: nothing to take now)
-    payment: untouched || (credit ? creditDays === "" || Number(creditDays) <= 365 : balance === 0 || (((received > 0 && intoOk) || (received === 0 && setOff > 0)) && panOk)),
+    payment:
+      untouched ||
+      (credit
+        ? creditDays === "" || Number(creditDays) <= 365
+        : balance === 0 || (((received > 0 && intoOk) || (received === 0 && setOff > 0)) && panOk)),
     details: day !== "",
   };
   const missingOf = (s: EditStep) =>
@@ -283,22 +350,29 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
             : refunding && received === 0
               ? tp("missing.paid")
               : received === 0 && setOff === 0
-              ? t("missing.received")
-              : !panOk
-                ? t("missing.pan")
-              : gridTotal < received
-                ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
-                : t("missing.into");
+                ? t("missing.received")
+                : !panOk
+                  ? t("missing.pan")
+                  : gridTotal < received
+                    ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
+                    : t("missing.into");
 
   // moving between stages: the phone's Back goes to the stage before
-  const STEPS: EditStep[] = ["cart", "money", ...(needsCustomer ? (["customer"] as const) : []), "payment", "details"];
+  const STEPS: EditStep[] = [
+    "cart",
+    "money",
+    ...(needsCustomer ? (["customer"] as const) : []),
+    "payment",
+    "details",
+  ];
   const [at, setAt] = useState<EditStep>("cart");
   const current = STEPS.includes(at) ? at : "money";
   const index = STEPS.indexOf(current);
   const firstOpen = STEPS.findIndex((s) => !complete[s]);
   const ready = firstOpen === -1;
   // (a stage skipped can't be opened from the summary)
-  const reachable = (s: EditStep) => STEPS.includes(s) && STEPS.indexOf(s) <= (ready ? STEPS.length - 1 : firstOpen);
+  const reachable = (s: EditStep) =>
+    STEPS.includes(s) && STEPS.indexOf(s) <= (ready ? STEPS.length - 1 : firstOpen);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const remember = useCardHistory<EditStep>("cart", (card) => {
     moveCard(() => {
@@ -321,7 +395,10 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   // something missing: show it in red and put the cursor on its first field
   function guide() {
     setTried(true);
-    setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
+    setTimeout(
+      () => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(),
+      50,
+    );
   }
   function next() {
     if (!complete[current]) return guide();
@@ -349,7 +426,11 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
   }
 
   // leaving with a change made asks first (not after the save, which goes on to its success card)
-  const changed = day !== indiaDay(new Date(sale.dateTime)) || total !== sale.total || kind !== sale.kind || vehicleChanged;
+  const changed =
+    day !== indiaDay(new Date(sale.dateTime)) ||
+    total !== sale.total ||
+    kind !== sale.kind ||
+    vehicleChanged;
   const { dialog: leaveDialog } = useLeaveGuard(!saved && changed, onDiscard);
 
   // the save: everything as saved, with the new prices, the day, and what moves now (cash only)
@@ -364,7 +445,8 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
       ? t("errors.network")
       : code === "TOO_MANY_REQUESTS"
         ? t("errors.busy")
-        : (code === "BAD_REQUEST" || code === "CONFLICT" || code === "PRECONDITION_FAILED") && e.message
+        : (code === "BAD_REQUEST" || code === "CONFLICT" || code === "PRECONDITION_FAILED") &&
+            e.message
           ? e.message
           : code === "NOT_FOUND"
             ? t("errors.gone")
@@ -391,7 +473,13 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
       vehicleNumber: vehicle.trim() || null,
       lines: lines.map((l, i) => {
         const s = savedLine(l.productId);
-        return { productId: l.productId, quantity: s.quantity, rateBeforeGst: figures[i]!.rate / 100, belowCostOk: l.belowCostOk, godowns: s.godowns };
+        return {
+          productId: l.productId,
+          quantity: s.quantity,
+          rateBeforeGst: figures[i]!.rate / 100,
+          belowCostOk: l.belowCostOk,
+          godowns: s.godowns,
+        };
       }),
       discount: sale.discount,
       transportCharges: sale.transportCharges,
@@ -402,17 +490,28 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
       cashAmount: moving && !credit ? gridPlaces[0]!.amount : 0,
       bankParts:
         moving && !credit
-          ? gridAccs.map((p) => ({ bankDetailsId: p.id, amount: p.amount, mode: p.mode!, referenceNumber: refOf(p.id, p.mode).trim() || null }))
+          ? gridAccs.map((p) => ({
+              bankDetailsId: p.id,
+              amount: p.amount,
+              mode: p.mode!,
+              referenceNumber: refOf(p.id, p.mode).trim() || null,
+            }))
           : [],
       // a walk-in put on credit: the customer picked or added now (billed and sent to their own address)
       tdsDeducted: tdsIs && received > 0,
       advanceSetOff: setOff > 0,
       customerPan: panNeeded ? pan : null,
       customerLedgerId: needsCustomer && customer?.kind === "ledger" ? customer.ledger.id : null,
+      // the sale's customer's balance as shown: changed meanwhile, the edit is refused and told
+      customerBalanceSeen: ledger?.party && ledger.balance ? balanceSeen(ledger.balance) : null,
       newCustomer: needsCustomer && customer?.kind === "party" ? partyInput(newParty) : null,
       // otherwise where it was billed and sent, as saved (a walk-in's typed name, phone and addresses too)
       ...(sale.customer
-        ? { billToAddressId: sale.billTo && "addressId" in sale.billTo ? sale.billTo.addressId : null, shipTo: sale.shipTo }
+        ? {
+            billToAddressId:
+              sale.billTo && "addressId" in sale.billTo ? sale.billTo.addressId : null,
+            shipTo: sale.shipTo,
+          }
         : needsCustomer
           ? {}
           : {
@@ -427,8 +526,20 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
       router.replace(`/history/${done.transactionId}/edit/done`);
     } catch (err) {
       setSaving(false);
+      // their balance changed meanwhile: the new one taken, and told
+      const now = balanceNowOf(err);
+      if (now !== null && ledger) {
+        setBalanceMoved({ was: ledger.balance ? balanceSeen(ledger.balance) : 0, now });
+        setLedger({ ...ledger, balance: asBalanceParts(now) });
+        return;
+      }
       setSaveError(saveErrorOf(err));
     }
+  }
+  // the alert's one answer: back to Payment, to check it with the new balance
+  function checkPayment() {
+    setBalanceMoved(null);
+    show("payment");
   }
 
   return {
@@ -490,7 +601,8 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
     typeReceived: setReceivedText,
     gridPlaces,
     setGridText: (id: string, text: string) => setGridTexts((all) => ({ ...all, [id]: text })),
-    setGridMode: (id: string, mode: BankMode | null) => setGridModes((all) => ({ ...all, [id]: mode })),
+    setGridMode: (id: string, mode: BankMode | null) =>
+      setGridModes((all) => ({ ...all, [id]: mode })),
     gridTotal,
     upiIdsOf,
     refs,
@@ -518,6 +630,8 @@ export function useSaleEditState({ sale, ledger, products, banks, saveEdit, savi
     save,
     saving: saving || editSaving,
     saveError,
+    balanceMoved,
+    checkPayment,
   };
 }
 

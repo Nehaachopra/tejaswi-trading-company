@@ -105,12 +105,15 @@ export function StepCard({
   id,
   name,
   onBack,
+  backDisabled = false,
   onChange,
   missing,
   end,
   hideName = false,
   children,
 }: {
+  // Back can't be tapped while the save is going through (it would leave the card mid-save)
+  backDisabled?: boolean;
   id: string;
   name: string;
   // the name for screen readers only (a salary's Amount card, whose meter says what it's about)
@@ -133,7 +136,8 @@ export function StepCard({
         <button
           type="button"
           onClick={onBack}
-          className="-mb-1 flex min-h-9 w-fit items-center gap-1.5 text-sm font-semibold"
+          disabled={backDisabled}
+          className="-mb-1 flex min-h-9 w-fit items-center gap-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ArrowLeft className="size-4" aria-hidden /> {tr("back")}
         </button>

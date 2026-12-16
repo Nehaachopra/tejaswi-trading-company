@@ -9,7 +9,20 @@ import { useSaleEntry } from "./state";
 // a cash sale's source stage, on the shared one: To receive as settled in Payment, and where it came in. By UPI, the QR code of our
 // account's UPI ID
 export function SourceStage() {
-  const { t, tried, received, gridTotal, gridPlaces, refs, setRefs, setGridText, setGridMode, qrItems, upiIdsOf, banks } = useSaleEntry();
+  const {
+    t,
+    tried,
+    received,
+    gridTotal,
+    gridPlaces,
+    refs,
+    setRefs,
+    setGridText,
+    setGridMode,
+    qrItems,
+    upiIdsOf,
+    banks,
+  } = useSaleEntry();
   const tf = useTranslations("transactions.receipt.form");
   return (
     <SharedStage

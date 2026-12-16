@@ -10,11 +10,14 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useSavedSale } from "~/providers/sale";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /history/[id]/edit/done, where a saved edit lands: the sale's success card with Edit successful: its transaction ID
 // with its copy button and the invoice beside it (under it on a phone), then the items and new total in one box, and
 // back to the sale in History
 export function SaleEditSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("transactions.sale.done");
   const te = useTranslations("transactions.sale.edit");
   const read = useSavedSale(id);
@@ -38,7 +41,7 @@ export function SaleEditSuccess({ id }: { id: string }) {
         >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{te("done")}</h2>

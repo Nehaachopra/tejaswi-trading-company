@@ -15,7 +15,11 @@ const PDF_MAX = 10 * 1024 * 1024;
 
 // send it to the API, which stores it and answers with its link
 async function upload(body: Blob): Promise<string> {
-  const res = await fetch("/uploads/bill", { method: "POST", body, headers: { "Content-Type": body.type } });
+  const res = await fetch("/uploads/bill", {
+    method: "POST",
+    body,
+    headers: { "Content-Type": body.type },
+  });
   if (!res.ok) throw new Error(`upload ${res.status}`);
   return ((await res.json()) as { url: string }).url;
 }
@@ -39,8 +43,19 @@ export function BillAttach({
 }) {
   const tb = useTranslations("transactions.purchase");
   const tn = useTranslations("transactions.purchaseReturn.noteAttach");
-  const t = (key: "billTooBig" | "billFailed" | "billUploading" | "billAttached" | "billRemove" | "takePhoto" | "upload") =>
-    note && (key === "billFailed" || key === "billAttached" || key === "billRemove") ? tn(key) : tb(key);
+  const t = (
+    key:
+      | "billTooBig"
+      | "billFailed"
+      | "billUploading"
+      | "billAttached"
+      | "billRemove"
+      | "takePhoto"
+      | "upload",
+  ) =>
+    note && (key === "billFailed" || key === "billAttached" || key === "billRemove")
+      ? tn(key)
+      : tb(key);
   const camera = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -65,11 +80,25 @@ export function BillAttach({
     }
   }
 
-  const button = "flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-4 text-sm font-semibold hover:bg-chestnut/[0.06] disabled:opacity-50 sm:w-auto";
+  const button =
+    "flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-4 text-sm font-semibold hover:bg-chestnut/[0.06] disabled:opacity-50 sm:w-auto";
   return (
     <div className="flex flex-col gap-2">
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
-      <input ref={file} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
+      <input
+        ref={file}
+        type="file"
+        accept="image/*,application/pdf"
+        className="hidden"
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
       {busy ? (
         <p className="flex min-h-11 items-center gap-2 text-sm">
           <Spinner className="size-4" /> {t("billUploading")}
@@ -78,7 +107,13 @@ export function BillAttach({
         // attached: a preview, a bill's shape (the photo; a PDF as its icon), that opens it, and the bin always over its
         // corner
         <div className="relative h-44 w-36 overflow-hidden rounded-control border border-chestnut/25 bg-ivory">
-          <a href={value} target="_blank" rel="noreferrer" aria-label={t("billAttached")} className="grid size-full place-items-center">
+          <a
+            href={value}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("billAttached")}
+            className="grid size-full place-items-center"
+          >
             {value.endsWith(".pdf") ? (
               <span className="flex flex-col items-center gap-1 text-xs font-semibold">
                 <FileText className="size-8" aria-hidden /> PDF
@@ -102,7 +137,11 @@ export function BillAttach({
       ) : (
         <div className={cn("flex flex-col gap-2 sm:flex-row")}>
           {/* the camera: a phone or tablet only (a laptop's file chooser has none) */}
-          <button type="button" onClick={() => camera.current?.click()} className={cn(button, "hidden pointer-coarse:flex")}>
+          <button
+            type="button"
+            onClick={() => camera.current?.click()}
+            className={cn(button, "hidden pointer-coarse:flex")}
+          >
             <Camera className="size-4" aria-hidden /> {t("takePhoto")}
           </button>
           <button type="button" onClick={() => file.current?.click()} className={button}>

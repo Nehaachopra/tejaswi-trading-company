@@ -9,30 +9,61 @@ import { usePurchaseEntry } from "./state";
 // party (the admin's) asks their details right here: the phone first (needed), then the name and the rest, no email.
 // Cash (the admin's): no search, those details straight away
 export function CustomerStage() {
-  const { t, tc, isAdmin, complete, supplier, setSupplier, newSupplier, setNewSupplier, editingSupplier, setEditingSupplier, matched, tried, setTried, show, orderLocked, cashNew, setCashSearch } = usePurchaseEntry();
+  const {
+    t,
+    tc,
+    isAdmin,
+    complete,
+    supplier,
+    setSupplier,
+    newSupplier,
+    setNewSupplier,
+    editingSupplier,
+    setEditingSupplier,
+    matched,
+    tried,
+    setTried,
+    show,
+    orderLocked,
+    cashNew,
+    setCashSearch,
+  } = usePurchaseEntry();
   const picked = supplier?.kind === "ledger" ? supplier.ledger : null;
   return (
     <PartySearchView
       // cash (the admin's): no search, only the new supplier's details
-      search={cashNew ? null : {
-        purpose: "payment",
-        receiptKind: null,
-        paymentKind: "supplier",
-        value: supplier,
-        onChange: (c) => {
-          setSupplier(c);
-          setEditingSupplier(false);
-          if (c?.kind === "party") setNewSupplier(emptyDraft());
-          // one picked from the list with an address moves on by itself; a new one waits for their details
-          if (c?.kind === "ledger" && c.ledger.party?.city) show("paid");
-        },
-        canAdd: isAdmin,
-        // an arrival on a purchase order is from the order's supplier
-        locked: orderLocked && supplier?.kind === "ledger",
-        onEdit: isAdmin && picked?.party ? () => setEditingSupplier((on) => !on) : undefined,
-        placeholder: tc("hints.from"),
-      }}
-      editor={picked?.party ? { open: editingSupplier, ledger: picked, setLedger: (ledger) => setSupplier({ kind: "ledger", ledger }), close: () => setEditingSupplier(false) } : null}
+      search={
+        cashNew
+          ? null
+          : {
+              purpose: "payment",
+              receiptKind: null,
+              paymentKind: "supplier",
+              value: supplier,
+              onChange: (c) => {
+                setSupplier(c);
+                setEditingSupplier(false);
+                if (c?.kind === "party") setNewSupplier(emptyDraft());
+                // one picked from the list with an address moves on by itself; a new one waits for their details
+                if (c?.kind === "ledger" && c.ledger.party?.city) show("paid");
+              },
+              canAdd: isAdmin,
+              // an arrival on a purchase order is from the order's supplier
+              locked: orderLocked && supplier?.kind === "ledger",
+              onEdit: isAdmin && picked?.party ? () => setEditingSupplier((on) => !on) : undefined,
+              placeholder: tc("hints.from"),
+            }
+      }
+      editor={
+        picked?.party
+          ? {
+              open: editingSupplier,
+              ledger: picked,
+              setLedger: (ledger) => setSupplier({ kind: "ledger", ledger }),
+              close: () => setEditingSupplier(false),
+            }
+          : null
+      }
       // one with no address: the bill needs where it's from
       noAddress={picked?.party && !picked.party.city ? t("noAddress") : null}
       form={
@@ -61,13 +92,23 @@ export function CustomerStage() {
         supplier?.kind === "party"
           ? {
               complete: complete.supplier,
-              face: { name: newSupplier.name, shortName: newSupplier.shortName || null, types: ["supplier"], phone: newSupplier.phone || null, city: newSupplier.addresses[0]?.city || null },
+              face: {
+                name: newSupplier.name,
+                shortName: newSupplier.shortName || null,
+                types: ["supplier"],
+                phone: newSupplier.phone || null,
+                city: newSupplier.addresses[0]?.city || null,
+              },
             }
           : null
       }
       match={
         supplier?.kind === "party" && matched
-          ? { ledger: matched, onUse: () => setSupplier({ kind: "ledger", ledger: matched }), onChangePhone: () => setNewSupplier((d) => ({ ...d, phone: "" })) }
+          ? {
+              ledger: matched,
+              onUse: () => setSupplier({ kind: "ledger", ledger: matched }),
+              onChangePhone: () => setNewSupplier((d) => ({ ...d, phone: "" })),
+            }
           : null
       }
     />

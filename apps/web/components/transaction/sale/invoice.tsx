@@ -20,8 +20,16 @@ import { EditedNote } from "../../history/edited-note";
 import { EditLog } from "../../history/edit-log";
 import { ReturnsLog } from "../../history/returns-log";
 import { ReturnButton } from "../sale-return/return-button";
+import { saleWhatsAppHref } from "./share-link";
 
-import { Breakup, DocHead, LAST_COL, ScreenDetails, LeftQuantity, Remarks } from "../done/document-parts";
+import {
+  Breakup,
+  DocHead,
+  LAST_COL,
+  ScreenDetails,
+  LeftQuantity,
+  Remarks,
+} from "../done/document-parts";
 import { band, cell, dated, Detail, money } from "../done/voucher";
 
 type Invoice = RouterOutputs["transactions"]["sale"]["invoice"];
@@ -84,7 +92,10 @@ export function SaleInvoice({
   // how many of each product went back on its returns (History only): its row shows what's left
   const returnedOf = new Map((record?.returnedLines ?? []).map((r) => [r.productId, r.quantity]));
   const canAsk = !!history?.isAdmin && !cancelled;
-  const blocked = record?.cancelBlockedBy && record.cancelBlockedBy !== "cancelled" ? record.cancelBlockedBy : null;
+  const blocked =
+    record?.cancelBlockedBy && record.cancelBlockedBy !== "cancelled"
+      ? record.cancelBlockedBy
+      : null;
   // who it's billed to: their full name, never the short name (as the vouchers)
   const buyer = d.buyer.name.trim() ? titleCase(d.buyer.name) : t("walkIn");
   // the payment terms at the sale: paid in full, credit (due by its day), or part received with the rest due (credit)
@@ -117,37 +128,43 @@ export function SaleInvoice({
   const itemsTotal = Math.round((sum((l) => l.taxable) + itemsGst) * 100) / 100;
   // the charges (part of the supply): each a row under the items, its GST at the highest rate among them
   const chargeRate = Math.max(0, ...d.lines.map((l) => l.gstRate));
-  const charges = d.charges.map((c) => ({ ...c, label: ts(c.key === "loading" ? "loadingCharges" : c.key), total: Math.round((c.taxable + c.gst) * 100) / 100 }));
+  const charges = d.charges.map((c) => ({
+    ...c,
+    label: ts(c.key === "loading" ? "loadingCharges" : c.key),
+    total: Math.round((c.taxable + c.gst) * 100) / 100,
+  }));
   const add = (a: number, b: number) => Math.round((a + b) * 100) / 100;
-  const chargeSum = (pick: (c: (typeof charges)[number]) => number) => charges.reduce((a, c) => add(a, pick(c)), 0);
+  const chargeSum = (pick: (c: (typeof charges)[number]) => number) =>
+    charges.reduce((a, c) => add(a, pick(c)), 0);
   // the table's Total: the items and the charges, with their GST
-  const tableTotal = add(itemsTotal, chargeSum((c) => c.total));
+  const tableTotal = add(
+    itemsTotal,
+    chargeSum((c) => c.total),
+  );
   // under the table: the cash discount off (after GST, which stays on the full value), then the round off (the amount
   // rounded to the rupee); the amount closes it. Total first, when either changes it
   const breakup =
     d.discount > 0 || d.roundOff !== 0
       ? [
           { key: "total", label: t("total"), value: `₹${money(tableTotal)}` },
-          ...(d.discount > 0 ? [{ key: "discount", label: ts("discount"), value: `− ₹${money(d.discount)}` }] : []),
+          ...(d.discount > 0
+            ? [{ key: "discount", label: ts("discount"), value: `− ₹${money(d.discount)}` }]
+            : []),
           ...(d.roundOff !== 0
-            ? [{ key: "roundOff", label: ts("roundOff"), value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}` }]
+            ? [
+                {
+                  key: "roundOff",
+                  label: ts("roundOff"),
+                  value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}`,
+                },
+              ]
             : []),
         ]
       : [];
 
   // WhatsApp opened on the customer's chat with a message ready to send: the invoice number, the amount and the link
   // that opens the invoice without a login
-  const whatsApp = (key: string) => {
-    const url = `${window.location.origin}/voucher/sale/${d.transactionId}?k=${encodeURIComponent(key)}`;
-    const text = t("whatsAppMessage", {
-      number: d.assignedId,
-      amount: money(d.total),
-      company: c.name,
-      url,
-    });
-    const to = d.buyer.phone ? `91${d.buyer.phone.replace(/\D/g, "").slice(-10)}` : "";
-    return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
-  };
+  const whatsApp = (key: string) => saleWhatsAppHref(d, key, (v) => t("whatsAppMessage", v));
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
@@ -161,10 +178,17 @@ export function SaleInvoice({
         ) : (
           <Link
             // (a return's replacement, from History: back to that return, where its Replacements are)
-            href={history ? (record?.replacementFor ? `/history/${record.replacementFor.transactionId}` : "/history") : `/transaction/sale/${id}`}
+            href={
+              history
+                ? record?.replacementFor
+                  ? `/history/${record.replacementFor.transactionId}`
+                  : "/history"
+                : `/transaction/sale/${id}`
+            }
             className="flex min-h-11 items-center gap-1.5 text-sm font-medium"
           >
-            <ArrowLeft className="size-4" aria-hidden /> {history ? (record?.replacementFor?.assignedId ?? th("title")) : t("back")}
+            <ArrowLeft className="size-4" aria-hidden />{" "}
+            {history ? (record?.replacementFor?.assignedId ?? th("title")) : t("back")}
           </Link>
         )}
         {/* (from History, on a phone the buttons sit two to a row) */}
@@ -198,7 +222,13 @@ export function SaleInvoice({
             (blocked === "gstFiled" || record?.replacementFor || record?.allReturned ? (
               <BlockedButton
                 className={pill}
-                reason={th(blocked === "gstFiled" ? "editBlocked.gstFiledSale" : record?.replacementFor ? "editBlocked.replacement" : "editBlocked.returnedSale")}
+                reason={th(
+                  blocked === "gstFiled"
+                    ? "editBlocked.gstFiledSale"
+                    : record?.replacementFor
+                      ? "editBlocked.replacement"
+                      : "editBlocked.returnedSale",
+                )}
               >
                 <Pencil className="size-4" aria-hidden /> {th("editSale")}
               </BlockedButton>
@@ -210,13 +240,25 @@ export function SaleInvoice({
         </div>
       </div>
       {/* a cancelled one: when, by whom and why */}
-      {record && cancelled && <CancelledNote at={record.cancelledAt} by={record.cancelledByName} reason={record.cancelReason} />}
+      {record && cancelled && (
+        <CancelledNote
+          at={record.cancelledAt}
+          by={record.cancelledByName}
+          reason={record.cancelReason}
+        />
+      )}
       {/* an edited one: when it was last edited, and by whom */}
-      {record?.lastEditedAt && record.lastEditedByName && <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />}
+      {record?.lastEditedAt && record.lastEditedByName && (
+        <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
+      )}
 
       {/* the invoice itself */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={t("title")} screenTitle={history ? ts("title") : undefined} jurisdiction={t("jurisdiction", { place: c.jurisdiction })} />
+        <DocHead
+          title={t("title")}
+          screenTitle={history ? ts("title") : undefined}
+          jurisdiction={t("jurisdiction", { place: c.jurisdiction })}
+        />
         {/* a cancelled sale: a faded CANCELLED stamp across it (printed too), over everything but not in the way */}
         {cancelled ? (
           <DocStamp label={th("stamp")} tone="danger" />
@@ -228,8 +270,15 @@ export function SaleInvoice({
 
         <div className={cn("border border-chestnut/40", h && "flex flex-col print:block")}>
           {/* our details (printed only), and the invoice's */}
-          <div className={cn("grid", h ? "print:grid-cols-[1fr_1.5fr]" : "sm:grid-cols-[1fr_1.5fr]")}>
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40 sm:border-r", h && "hidden print:flex print:border-r")}>
+          <div
+            className={cn("grid", h ? "print:grid-cols-[1fr_1.5fr]" : "sm:grid-cols-[1fr_1.5fr]")}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40 sm:border-r",
+                h && "hidden print:flex print:border-r",
+              )}
+            >
               <p className={band}>{c.name}</p>
               <div className={cn(cell, "flex flex-col gap-0.5 break-words")}>
                 <span>{c.address}</span>
@@ -248,49 +297,76 @@ export function SaleInvoice({
               </div>
             </div>
             {/* the details, then our terms and the remarks under their last row (printed only) */}
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40", h && "hidden print:flex")}>
-            <div className="grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 sm:grid-cols-[auto_1fr_auto_1fr] sm:[&>*:nth-child(2n)]:border-r sm:[&>*:nth-child(4n)]:border-r-0">
-              <Detail
-                label={t("number")}
-                value={<span className="font-bold">{d.assignedId}</span>}
-              />
-              <Detail label={t("dated")} value={dated(`${d.invoiceDate}T12:00:00+05:30`)} />
-              <Detail label={t("payment")} value={terms} />
-              <Detail
-                label={t("placeOfSupply")}
-                value={d.shipTo.state ? `${d.shipTo.state} (${d.shipTo.stateCode ?? ""})` : null}
-              />
-              {/* the vehicle, last and alone on its row: its value runs to the end, so the line under it (over the
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40",
+                h && "hidden print:flex",
+              )}
+            >
+              <div className="grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 sm:grid-cols-[auto_1fr_auto_1fr] sm:[&>*:nth-child(2n)]:border-r sm:[&>*:nth-child(4n)]:border-r-0">
+                <Detail
+                  label={t("number")}
+                  value={<span className="font-bold">{d.assignedId}</span>}
+                />
+                <Detail label={t("dated")} value={dated(`${d.invoiceDate}T12:00:00+05:30`)} />
+                <Detail label={t("payment")} value={terms} />
+                <Detail
+                  label={t("placeOfSupply")}
+                  value={d.shipTo.state ? `${d.shipTo.state} (${d.shipTo.stateCode ?? ""})` : null}
+                />
+                {/* the vehicle, last and alone on its row: its value runs to the end, so the line under it (over the
                   terms) is whole */}
-              <span className={cn(cell, "border-b border-r font-medium")}>{t("vehicle")}</span>
-              <span className={cn(cell, "tabular border-b sm:col-span-3 sm:border-r-0!")}>{d.vehicleNumber ?? "—"}</span>
-            </div>
-            <div className={cn(cell, "border-b break-words", h && "hidden print:block")}>
-              <span className="font-semibold">{t("terms")}:</span>
-              <ol className="mt-0.5 list-decimal pl-4 text-xs">
-                <li>{t("term1")}</li>
-                <li>{t("term2")}</li>
-              </ol>
-            </div>
-            <Remarks label={t("remarks")} text={d.remarks} />
+                <span className={cn(cell, "border-b border-r font-medium")}>{t("vehicle")}</span>
+                <span className={cn(cell, "tabular border-b sm:col-span-3 sm:border-r-0!")}>
+                  {d.vehicleNumber ?? "—"}
+                </span>
+              </div>
+              <div className={cn(cell, "border-b break-words", h && "hidden print:block")}>
+                <span className="font-semibold">{t("terms")}:</span>
+                <ol className="mt-0.5 list-decimal pl-4 text-xs">
+                  <li>{t("term1")}</li>
+                  <li>{t("term2")}</li>
+                </ol>
+              </div>
+              <Remarks label={t("remarks")} text={d.remarks} />
             </div>
           </div>
 
           {/* on the screen: just the number, date, payment, vehicle and remarks (when typed) */}
           {h && (
-          <ScreenDetails
-            rows={[
-              { key: "number", label: t("number"), value: <span className="font-bold">{d.assignedId}</span> },
-              { key: "dated", label: t("dated"), value: dated(`${d.invoiceDate}T12:00:00+05:30`) },
-              { key: "payment", label: t("payment"), value: terms },
-              { key: "vehicle", label: t("vehicle"), value: d.vehicleNumber ?? "—" },
-            ]}
-            remarks={{ label: t("remarks"), text: d.remarks }}
-          />
+            <ScreenDetails
+              rows={[
+                {
+                  key: "number",
+                  label: t("number"),
+                  value: <span className="font-bold">{d.assignedId}</span>,
+                },
+                {
+                  key: "dated",
+                  label: t("dated"),
+                  value: dated(`${d.invoiceDate}T12:00:00+05:30`),
+                },
+                { key: "payment", label: t("payment"), value: terms },
+                { key: "vehicle", label: t("vehicle"), value: d.vehicleNumber ?? "—" },
+              ]}
+              remarks={{ label: t("remarks"), text: d.remarks }}
+            />
           )}
           {/* who it's billed to, and where it goes: on the screen, on top */}
-          <div className={cn("grid border-b border-chestnut/40", h ? cn("order-first print:order-none print:grid-cols-2", d.billTo && "sm:grid-cols-2") : "sm:grid-cols-2")}>
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40 sm:border-b-0", h && !d.billTo ? "print:border-r" : "sm:border-r")}>
+          <div
+            className={cn(
+              "grid border-b border-chestnut/40",
+              h
+                ? cn("order-first print:order-none print:grid-cols-2", d.billTo && "sm:grid-cols-2")
+                : "sm:grid-cols-2",
+            )}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40 sm:border-b-0",
+                h && !d.billTo ? "print:border-r" : "sm:border-r",
+              )}
+            >
               <p className={cn(band, "break-words")}>
                 {t("billTo")}: {buyer}
               </p>
@@ -310,6 +386,11 @@ export function SaleInvoice({
                 {d.buyer.phone && (
                   <span className="flex items-center gap-1.5">
                     <Phone className="size-3.5 shrink-0" aria-hidden /> {d.buyer.phone}
+                  </span>
+                )}
+                {d.buyer.email && (
+                  <span className="flex items-center gap-1.5 break-all">
+                    <Mail className="size-3.5 shrink-0" aria-hidden /> {d.buyer.email}
                   </span>
                 )}
                 {d.buyer.gstin && <span>GSTIN : {d.buyer.gstin}</span>}
@@ -338,7 +419,12 @@ export function SaleInvoice({
             <table className="tabular w-full min-w-[40rem] border-collapse text-[0.8125rem] [&_td]:px-1.5 [&_th]:px-1.5">
               <thead>
                 {/* held on top while the rows scroll (its bottom line drawn as a shadow, which stays with it) */}
-                <tr className={cn("text-left [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-ivory [&>th]:shadow-[inset_0_-1px_0_rgb(90_42_26/0.4)] print:[&>th]:static", h )}>
+                <tr
+                  className={cn(
+                    "text-left [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-ivory [&>th]:shadow-[inset_0_-1px_0_rgb(90_42_26/0.4)] print:[&>th]:static",
+                    h,
+                  )}
+                >
                   <th className={cn(cell, "w-10 border-r font-semibold")}>{t("sl")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>{t("particulars")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>HSN</th>
@@ -362,7 +448,13 @@ export function SaleInvoice({
               </thead>
               <tbody>
                 {d.lines.map((l, i) => (
-                  <tr key={l.productId} className={cn("align-top", (returnedOf.get(l.productId) ?? 0) >= l.quantity && "row-returned")}>
+                  <tr
+                    key={l.productId}
+                    className={cn(
+                      "align-top",
+                      (returnedOf.get(l.productId) ?? 0) >= l.quantity && "row-returned",
+                    )}
+                  >
                     <td className={cn(cell, "border-r")}>{i + 1}</td>
                     {/* the category on top, then the brand and pack size */}
                     <td className={cn(cell, "border-r")}>
@@ -371,7 +463,10 @@ export function SaleInvoice({
                     </td>
                     <td className={cn(cell, "border-r")}>{l.hsn ?? ""}</td>
                     <td className={cn(cell, "border-r text-right")}>
-                      <LeftQuantity billed={l.quantity} returned={returnedOf.get(l.productId) ?? 0} />
+                      <LeftQuantity
+                        billed={l.quantity}
+                        returned={returnedOf.get(l.productId) ?? 0}
+                      />
                     </td>
                     <td className={cn(cell, "border-r text-right")}>{money(l.rate)}</td>
                     <td className={cn(cell, "border-r text-right")}>{money(l.discount)}</td>
@@ -404,13 +499,21 @@ export function SaleInvoice({
                       <td className={cn(cell, "border-r")} />
                       <td className={cn(cell, "border-r text-right")}>{quantity}</td>
                       <td className={cn(cell, "border-r")} />
-                      <td className={cn(cell, "border-r text-right")}>{money(sum((l) => l.discount))}</td>
-                      <td className={cn(cell, "border-r text-right")}>{money(sum((l) => l.taxable))}</td>
+                      <td className={cn(cell, "border-r text-right")}>
+                        {money(sum((l) => l.discount))}
+                      </td>
+                      <td className={cn(cell, "border-r text-right")}>
+                        {money(sum((l) => l.taxable))}
+                      </td>
                       <td className={cn(cell, "border-r")} />
                       {intra ? (
                         <>
-                          <td className={cn(cell, "border-r text-right")}>{money(sum((l) => halves(l.gst)[0]))}</td>
-                          <td className={cn(cell, "border-r text-right")}>{money(sum((l) => halves(l.gst)[1]))}</td>
+                          <td className={cn(cell, "border-r text-right")}>
+                            {money(sum((l) => halves(l.gst)[0]))}
+                          </td>
+                          <td className={cn(cell, "border-r text-right")}>
+                            {money(sum((l) => halves(l.gst)[1]))}
+                          </td>
                         </>
                       ) : (
                         <td className={cn(cell, "border-r text-right")}>{money(itemsGst)}</td>
@@ -418,7 +521,10 @@ export function SaleInvoice({
                       <td className={cn(cell, "text-right")}>{money(itemsTotal)}</td>
                     </tr>
                     {charges.map((c, i) => (
-                      <tr key={c.key} className={cn("align-top", i === 0 && "border-t border-chestnut/40")}>
+                      <tr
+                        key={c.key}
+                        className={cn("align-top", i === 0 && "border-t border-chestnut/40")}
+                      >
                         <td className={cn(cell, "border-r")} />
                         <td className={cn(cell, "border-r")}>{c.label}</td>
                         <td className={cn(cell, "border-r")} />
@@ -429,8 +535,12 @@ export function SaleInvoice({
                         <td className={cn(cell, "border-r text-right")}>{chargeRate}%</td>
                         {intra ? (
                           <>
-                            <td className={cn(cell, "border-r text-right")}>{money(halves(c.gst)[0])}</td>
-                            <td className={cn(cell, "border-r text-right")}>{money(halves(c.gst)[1])}</td>
+                            <td className={cn(cell, "border-r text-right")}>
+                              {money(halves(c.gst)[0])}
+                            </td>
+                            <td className={cn(cell, "border-r text-right")}>
+                              {money(halves(c.gst)[1])}
+                            </td>
                           </>
                         ) : (
                           <td className={cn(cell, "border-r text-right")}>{money(c.gst)}</td>
@@ -458,20 +568,42 @@ export function SaleInvoice({
                     {money(sum((l) => l.discount))}
                   </td>
                   <td className={cn(cell, "border-r text-right")}>
-                    {money(add(sum((l) => l.taxable), chargeSum((c) => c.taxable)))}
+                    {money(
+                      add(
+                        sum((l) => l.taxable),
+                        chargeSum((c) => c.taxable),
+                      ),
+                    )}
                   </td>
                   <td className={cn(cell, "border-r")} />
                   {intra ? (
                     <>
                       <td className={cn(cell, "border-r text-right")}>
-                        {money(add(sum((l) => halves(l.gst)[0]), chargeSum((c) => halves(c.gst)[0])))}
+                        {money(
+                          add(
+                            sum((l) => halves(l.gst)[0]),
+                            chargeSum((c) => halves(c.gst)[0]),
+                          ),
+                        )}
                       </td>
                       <td className={cn(cell, "border-r text-right")}>
-                        {money(add(sum((l) => halves(l.gst)[1]), chargeSum((c) => halves(c.gst)[1])))}
+                        {money(
+                          add(
+                            sum((l) => halves(l.gst)[1]),
+                            chargeSum((c) => halves(c.gst)[1]),
+                          ),
+                        )}
                       </td>
                     </>
                   ) : (
-                    <td className={cn(cell, "border-r text-right")}>{money(add(itemsGst, chargeSum((c) => c.gst)))}</td>
+                    <td className={cn(cell, "border-r text-right")}>
+                      {money(
+                        add(
+                          itemsGst,
+                          chargeSum((c) => c.gst),
+                        ),
+                      )}
+                    </td>
                   )}
                   <td className={cn(cell, "text-right")}>{money(tableTotal)}</td>
                 </tr>
@@ -486,14 +618,21 @@ export function SaleInvoice({
           </div>
 
           {/* the amount in words */}
-          <div className={cn("grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]", h && "hidden print:grid")}>
+          <div
+            className={cn(
+              "grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]",
+              h && "hidden print:grid",
+            )}
+          >
             <span className={cn(cell, "font-semibold sm:border-r")}>{t("inWords")}</span>
             <span className={cell}>{amountInWords(d.total)}</span>
           </div>
         </div>
 
         {/* computer generated, and the signatures */}
-        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>{t("computerGenerated")}</p>
+        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>
+          {t("computerGenerated")}
+        </p>
         <div className={cn("mt-12 flex items-end justify-between gap-6", h && "hidden print:flex")}>
           <p>{t("receiver")}</p>
           <p className="font-semibold">{t("signatory")}</p>

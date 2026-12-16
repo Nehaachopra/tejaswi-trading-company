@@ -26,6 +26,7 @@ import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
+import { lockAccount, onceMoreIfDeadlocked } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
@@ -80,8 +81,9 @@ export default class PurchaseService {
   private async supplierIn(tx: Tx, input: ReturnType<typeof createPurchaseInputModel.parse>) {
     let ledgerId = input.supplierLedgerId;
     if (input.newSupplier) ledgerId = (await this.parties.createIn(tx, input.newSupplier, "supplier")).ledgerId;
-    const [ledger] = await tx.select().from(ledgersTable).where(eq(ledgersTable.id, ledgerId!));
-    if (!ledger || ledger.referenceTable !== "parties" || !ledger.referenceId) throw new TRPCError({ code: "NOT_FOUND", message: "Supplier not found." });
+    // their account locked before its balance is read, and refused if it moved since the screen read it
+    const ledger = await lockAccount(tx, ledgerId!, input.supplierBalanceSeen);
+    if (ledger.referenceTable !== "parties" || !ledger.referenceId) throw new TRPCError({ code: "NOT_FOUND", message: "Supplier not found." });
     const [party] = await tx.select().from(partiesTable).where(eq(partiesTable.id, ledger.referenceId));
     if (!party) throw new TRPCError({ code: "NOT_FOUND", message: "Supplier not found." });
     if (!party.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${party.name} is inactive.` });
@@ -133,10 +135,10 @@ export default class PurchaseService {
   async create(rawInput: CreatePurchaseInputModel, actor: ActorModel): Promise<SavedPurchaseModel> {
     const input = createPurchaseInputModel.parse(rawInput);
     try {
-      return await db.transaction(async (tx) => {
+      return await onceMoreIfDeadlocked(() => db.transaction(async (tx) => {
         const { purchaseId: _, ...saved } = await this.createIn(tx, input, actor);
         return saved;
-      });
+      }));
     } catch (error) {
       const code = ((error as { cause?: { code?: string } })?.cause ?? (error as { code?: string }))?.code;
       if (code === "23505") throw new TRPCError({ code: "CONFLICT", message: "One of the new pack sizes already exists for this product." });

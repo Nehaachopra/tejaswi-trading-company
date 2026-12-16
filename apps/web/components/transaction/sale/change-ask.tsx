@@ -29,7 +29,12 @@ export function ChangeAsk() {
       }}
       no={{ label: t("no"), onClick: () => answerChange("continue") }}
     >
-      {product && <AlertProduct {...shownProduct(product)} rows={[{ label: t("priceGst"), was: rupees(yours), now: rupees(now) }]} />}
+      {product && (
+        <AlertProduct
+          {...shownProduct(product)}
+          rows={[{ label: t("priceGst"), was: rupees(yours), now: rupees(now) }]}
+        />
+      )}
     </ChangeAlert>
   );
 }
@@ -57,7 +62,19 @@ function InactiveAsk() {
 function TooManyAsk() {
   const { t, askingChange, answerChange, kept } = useSaleEntry();
   if (!askingChange) return null;
-  const { kind, was, now, yours, godown, office, sent, ordered = 0, product, productId, item } = askingChange;
+  const {
+    kind,
+    was,
+    now,
+    yours,
+    godown,
+    office,
+    sent,
+    ordered = 0,
+    product,
+    productId,
+    item,
+  } = askingChange;
   const place = { godown: godown ?? "", kind: office ? "office" : "godown" };
   const onOrder = kind === "order" || kind === "dropped";
   // an order's item some of which has gone out: "more than ordered" only when the cart is past all that was ordered
@@ -81,22 +98,39 @@ function TooManyAsk() {
   // a count's item, with none to sell
   const stuck = !onOrder && now === 0 && kept(productId);
   const rows = [
-    { label: t(kind === "godown" ? "changed.stock.needed" : "changed.cartQuantity"), now: packs(yours) },
+    {
+      label: t(kind === "godown" ? "changed.stock.needed" : "changed.cartQuantity"),
+      now: packs(yours),
+    },
     kind === "godown"
       ? { label: t("changed.stock.available"), now: packs(now) }
       : dispatched
         ? { label: t("changed.order.gone"), now: packs(gone) }
         : {
-            label: t(kind === "stock" ? "changed.stock.available" : partGone ? "leftToPlace" : "changed.order.ordered"),
+            label: t(
+              kind === "stock"
+                ? "changed.stock.available"
+                : partGone
+                  ? "leftToPlace"
+                  : "changed.order.ordered",
+            ),
             was: packs(was),
             now: packs(now),
           },
-    { label: t(dispatched ? "changed.over" : "changed.difference"), now: packs(yours - now), total: true },
+    {
+      label: t(dispatched ? "changed.over" : "changed.difference"),
+      now: packs(yours - now),
+      total: true,
+    },
   ];
   return (
     <ChangeAlert
       heading={title}
-      question={stuck ? null : t(!onOrder ? "changed.excess" : now > 0 ? "changed.reduceAsk" : "changed.removeAsk")}
+      question={
+        stuck
+          ? null
+          : t(!onOrder ? "changed.excess" : now > 0 ? "changed.reduceAsk" : "changed.removeAsk")
+      }
       yes={{
         label: t(onOrder ? "yes" : stuck ? "changed.ok" : "changed.remove"),
         onClick: () => {

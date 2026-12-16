@@ -9,10 +9,13 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { PAGE } from "~/components/ui/page-styles";
 import { rupees } from "~/lib/format";
 import { useSavedReceipt } from "~/providers/saved";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /history/[id]/edit/done for a receipt, as an edited purchase's: Edit successful, its transaction ID with its copy
 // button, the new amount in a box, and back to the receipt in History
 export function ReceiptEditSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const te = useTranslations("history.receipt.edit");
   const read = useSavedReceipt(id, true);
 
@@ -32,7 +35,7 @@ export function ReceiptEditSuccess({ id }: { id: string }) {
         <section role="status" className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8">
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{te("done")}</h2>

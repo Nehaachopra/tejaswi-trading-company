@@ -14,7 +14,12 @@ import { usePurchaseData } from "~/providers/purchase";
 import { useCountLine } from "~/providers/stock-count";
 
 import { indiaDay } from "../../account/balance";
-import { draftInput as partyInput, draftOk as partyOk, emptyDraft as emptyParty, type PartyDraft } from "../../account/party/party-fields";
+import {
+  draftInput as partyInput,
+  draftOk as partyOk,
+  emptyDraft as emptyParty,
+  type PartyDraft,
+} from "../../account/party/party-fields";
 import { useSameNameConfirm } from "../../account/party/same-name";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
@@ -30,11 +35,22 @@ import { momentOf } from "../shared/form-basics";
 import { type OrderMove, orderMovesOf } from "../shared/order-moves";
 import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 import { useNewProducts } from "../shared/new-products";
+import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-moved";
 
 // the cards, in order: the cart, the amount (charges, a cash discount), cash or credit, who it's from, what's paid now
 // (cash) or the credit period (credit), where it's paid from (cash, when something is), the supplier's bill, then the vehicle, remarks and Save
-export type PurchaseStep = "products" | "amount" | "money" | "supplier" | "paid" | "source" | "bill" | "details";
-const ALL_STEPS: PurchaseStep[] = ["products", "amount", "money", "supplier", "paid", "source", "bill", "details"];
+export type PurchaseStep =
+  "products" | "amount" | "money" | "supplier" | "paid" | "source" | "bill" | "details";
+const ALL_STEPS: PurchaseStep[] = [
+  "products",
+  "amount",
+  "money",
+  "supplier",
+  "paid",
+  "source",
+  "bill",
+  "details",
+];
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -47,18 +63,37 @@ export const billNumberOk = (v: string) => /^[A-Z0-9/-]{1,16}$/.test(v);
 export type CartLine = OrderLine & { godowns: Record<string, string> };
 
 // a godown and how many of a pack size it holds now, and whether it's being counted (locked)
-export type GodownSpot = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
+export type GodownSpot = {
+  godownId: string;
+  name: string;
+  held: number;
+  counting: boolean;
+  countingBy?: string | null;
+  office?: boolean;
+};
 
 // the godowns' parts of a line, as numbers
-export const placedOf = (line: Pick<CartLine, "godowns">) => Object.values(line.godowns).reduce((a, v) => a + (Number(v) || 0), 0);
+export const placedOf = (line: Pick<CartLine, "godowns">) =>
+  Object.values(line.godowns).reduce((a, v) => a + (Number(v) || 0), 0);
 
 // an order's item of any brand being shared out among its brands: the brands added so far, the one whose card is
 // open, and whether it was in the cart already. Nothing of it is in the cart until Add to cart
-export type Choosing = { lineId: string; lines: CartLine[]; brandFor: string | null; saved: boolean };
+export type Choosing = {
+  lineId: string;
+  lines: CartLine[];
+  brandFor: string | null;
+  saved: boolean;
+};
 
 // everything the purchase form holds and works out. Made once in PurchaseEntry; every card reads it with
 // usePurchaseEntry()
-export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean; onDiscard: () => void }) {
+export function usePurchaseEntryState({
+  isAdmin,
+  onDiscard,
+}: {
+  isAdmin: boolean;
+  onDiscard: () => void;
+}) {
   const t = useTranslations("transactions.purchase");
   const ts = useTranslations("transactions.sale");
   const tc = useTranslations("transactions.chat");
@@ -71,7 +106,24 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // a purchase for a count's excess: only the counted pack size, into the counted godown, at most the excess left
   const countCap = counted?.kind === "purchase" ? counted : null;
   const sameName = useSameNameConfirm();
-  const { products: savedProducts, categories, godowns, stock, sources, order: liveOrder, orderClosed, refreshItems, orderLedger, settled, loading, loadFailed, retryLoad, savePurchase, saving: creating, saved } = usePurchaseData();
+  const {
+    products: savedProducts,
+    categories,
+    godowns,
+    stock,
+    sources,
+    order: liveOrder,
+    orderClosed,
+    refreshItems,
+    orderLedger,
+    settled,
+    loading,
+    loadFailed,
+    retryLoad,
+    savePurchase,
+    saving: creating,
+    saved,
+  } = usePurchaseData();
 
   // products added here (new ones, and inactive ones to make active) stay on the form till Save, which makes them
   const added = useNewProducts();
@@ -93,6 +145,10 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // the supplier, searched and picked, or someone new (their details typed on the card); a picked one's details
   // changed here (the admin's)
   const [supplier, setSupplier] = useState<LedgerChoice>(null);
+  // Save refused because their balance changed (another purchase or payment of theirs saved first): it before and now,
+  // told in an alert before going back to Payment
+  const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
+
   const [newSupplier, setNewSupplier] = useState<PartyDraft>(() => emptyParty());
   const [editingSupplier, setEditingSupplier] = useState(false);
   // cash: Change on the new supplier's form turns to the search, to pick one already added
@@ -125,7 +181,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
 
   // each pack size with its product, to find a line's name, photo and GST %
   const packs = new Map<string, { group: ProductGroup; pack: Pack }>();
-  for (const group of products) for (const pack of group.packs) packs.set(pack.productId, { group, pack });
+  for (const group of products)
+    for (const pack of group.packs) packs.set(pack.productId, { group, pack });
   // (one in the cart made inactive meanwhile still shows, as it was, till it's asked about)
   const active = new Set(packs.keys());
   const [known, setKnown] = useState<Record<string, { group: ProductGroup; pack: Pack }>>({});
@@ -133,7 +190,9 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const packOf = (id: string) => packs.get(id) ?? null;
   const nameOf = (id: string) => {
     const p = packOf(id);
-    return p ? `${productTitle(p.group)} ${packLabel(p.pack.packSize, p.pack.packSizeCode, p.pack.packCount)}` : "";
+    return p
+      ? `${productTitle(p.group)} ${packLabel(p.pack.packSize, p.pack.packSizeCode, p.pack.packCount)}`
+      : "";
   };
   // a pack size can be bought once it has a GST %
   const buyable = (p: Pack) => p.gstPercent != null;
@@ -151,7 +210,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
         (l) =>
           l.productId === null &&
           (isNewName(group.subCategoryId)
-            ? l.category.toLowerCase() === group.categoryName && l.subCategory.toLowerCase() === group.subCategoryName
+            ? l.category.toLowerCase() === group.categoryName &&
+              l.subCategory.toLowerCase() === group.subCategoryName
             : l.subCategoryId === group.subCategoryId) &&
           l.packSize === pack.packSize &&
           l.packSizeCode === pack.packSizeCode &&
@@ -168,35 +228,60 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // an any-brand item's popup: opened from its card, or from one of its brands in the cart with all of them in it
   const [choosingNow, setChoosing] = useState<Choosing | null>(null);
   // (its item taken off the order meanwhile: closed)
-  const choosing = choosingNow && order?.lines.some((l) => l.id === choosingNow.lineId) ? choosingNow : null;
+  const choosing =
+    choosingNow && order?.lines.some((l) => l.id === choosingNow.lineId) ? choosingNow : null;
   // the cart as it would be: while that popup is open, with the brands added there for it
-  const cartNow = choosing ? [...lines.filter((l) => openLineOf(l.productId)?.id !== choosing.lineId), ...choosing.lines] : lines;
+  const cartNow = choosing
+    ? [...lines.filter((l) => openLineOf(l.productId)?.id !== choosing.lineId), ...choosing.lines]
+    : lines;
   // how many of a pack size the order still waits for (never more can come on it), and what one pack was ordered at
   // (with GST, before the order's discount, which goes in the Discount box instead; none agreed: nothing filled in)
   const orderLeft = (productId: string) => {
     const l = orderLine(productId);
     if (!l) return 0;
     // (an item of no brand may come as two brands: what the cart takes of the other one counts too)
-    const others = cartNow.reduce((a, c) => (c.productId !== productId && orderLine(c.productId)?.id === l.id ? a + (Number(c.quantity) || 0) : a), 0);
+    const others = cartNow.reduce(
+      (a, c) =>
+        c.productId !== productId && orderLine(c.productId)?.id === l.id
+          ? a + (Number(c.quantity) || 0)
+          : a,
+      0,
+    );
     return Math.max(0, l.quantity - l.received - others);
   };
   // more of an ordered pack size in the cart than the order still waits for (the order changed, or more came, meanwhile)
-  const pastOrder = (l: CartLine) => orderLine(l.productId) !== null && (Number(l.quantity) || 0) > orderLeft(l.productId);
+  const pastOrder = (l: CartLine) =>
+    orderLine(l.productId) !== null && (Number(l.quantity) || 0) > orderLeft(l.productId);
   const orderCost = (productId: string) => {
     const l = orderLine(productId);
-    return l && l.total !== null && l.quantity > 0 ? String(round2((l.total + l.orderDiscountShare) / l.quantity)) : "";
+    return l && l.total !== null && l.quantity > 0
+      ? String(round2((l.total + l.orderDiscountShare) / l.quantity))
+      : "";
   };
   // every active godown, with how many of a pack size it holds now
   const spotsOf = (productId: string): GodownSpot[] =>
     (godowns ?? []).map((g) => {
-      const held = stock?.find((s) => s.godownId === g.id)?.products.flatMap((p) => p.packs).find((p) => p.productId === productId)?.quantity ?? 0;
-      return { godownId: g.id, name: g.godownName, held, counting: g.beingCounted, countingBy: g.countingBy, office: g.type === "office" };
+      const held =
+        stock
+          ?.find((s) => s.godownId === g.id)
+          ?.products.flatMap((p) => p.packs)
+          .find((p) => p.productId === productId)?.quantity ?? 0;
+      return {
+        godownId: g.id,
+        name: g.godownName,
+        held,
+        counting: g.beingCounted,
+        countingBy: g.countingBy,
+        office: g.type === "office",
+      };
     });
 
   // how many of each pack size there are now, in every godown together
   const held = useMemo(() => {
     const all = new Map<string, number>();
-    for (const g of stock ?? []) for (const p of g.products) for (const k of p.packs) all.set(k.productId, (all.get(k.productId) ?? 0) + k.quantity);
+    for (const g of stock ?? [])
+      for (const p of g.products)
+        for (const k of p.packs) all.set(k.productId, (all.get(k.productId) ?? 0) + k.quantity);
     return all;
   }, [stock]);
   const heldNow = (productId: string) => held.get(productId) ?? 0;
@@ -210,7 +295,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const itemsTotal = itemsPaise / 100;
   const paise = (v: string) => Math.round((parseAmount(v) ?? 0) * 100);
   // the charges, each typed with GST in it (taken out at the highest GST rate among the items, as the server does)
-  const chargesPaise = paise(freight) + paise(packing) + paise(loadingCharges) + paise(otherCharges);
+  const chargesPaise =
+    paise(freight) + paise(packing) + paise(loadingCharges) + paise(otherCharges);
   // the bill before the cash discount, the discount (never more than the bill), then the total rounded to the rupee
   // (the difference is Round off)
   const grossPaise = itemsPaise + chargesPaise;
@@ -231,7 +317,9 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const orderOffPaise = order
     ? lines.reduce((a, l) => {
         const o = orderLine(l.productId);
-        return o && o.quantity > 0 ? a + Math.round((o.orderDiscountShare * 100 * (Number(l.quantity) || 0)) / o.quantity) : a;
+        return o && o.quantity > 0
+          ? a + Math.round((o.orderDiscountShare * 100 * (Number(l.quantity) || 0)) / o.quantity)
+          : a;
       }, 0)
     : 0;
   useEffect(() => {
@@ -258,20 +346,32 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const [wentOn, setWentOn] = useState<Record<string, OrderItem | null>>({});
   const noteItems = (ids: string[]) => {
     setWentOn((all) => ({ ...all, ...Object.fromEntries(ids.map((id) => [id, orderLine(id)])) }));
-    setKnown((all) => ({ ...all, ...Object.fromEntries(ids.flatMap((id) => (packs.has(id) ? [[id, packs.get(id)!]] : []))) }));
+    setKnown((all) => ({
+      ...all,
+      ...Object.fromEntries(ids.flatMap((id) => (packs.has(id) ? [[id, packs.get(id)!]] : []))),
+    }));
   };
   const putLine = (line: CartLine) => {
     noteItems([line.productId]);
-    setLines((all) => (all.some((l) => l.productId === line.productId) ? all.map((l) => (l.productId === line.productId ? line : l)) : [...all, line]));
+    setLines((all) =>
+      all.some((l) => l.productId === line.productId)
+        ? all.map((l) => (l.productId === line.productId ? line : l))
+        : [...all, line],
+    );
   };
   // (the counted item stays in the cart: its cost and quantity can still change)
   const kept = (productId: string) => countCap?.productId === productId;
-  const removeLine = (productId: string) => setLines((all) => all.filter((l) => l.productId !== productId || kept(productId)));
+  const removeLine = (productId: string) =>
+    setLines((all) => all.filter((l) => l.productId !== productId || kept(productId)));
   // an any-brand item's brands go in the cart, each in its place (none: all of them come out)
   const putChoices = (lineId: string, chosen: CartLine[]) => {
     noteItems(chosen.map((l) => l.productId));
     setLines((all) => [
-      ...all.flatMap((l) => (openLineOf(l.productId)?.id === lineId ? chosen.filter((c) => c.productId === l.productId) : [l])),
+      ...all.flatMap((l) =>
+        openLineOf(l.productId)?.id === lineId
+          ? chosen.filter((c) => c.productId === l.productId)
+          : [l],
+      ),
       ...chosen.filter((c) => !all.some((l) => l.productId === c.productId)),
     ]);
   };
@@ -294,13 +394,22 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     else setCardOpen(productId);
   };
   // the products stages' picks in the filters, and whether an arrival is on Add other products
-  const [browse, setBrowse] = useState<Browse>({ categoryId: null, subCategoryId: null, brand: null });
-  const [orderBrowse, setOrderBrowse] = useState<OrderBrowse>({ category: null, sub: null, brand: null });
+  const [browse, setBrowse] = useState<Browse>({
+    categoryId: null,
+    subCategoryId: null,
+    brand: null,
+  });
+  const [orderBrowse, setOrderBrowse] = useState<OrderBrowse>({
+    category: null,
+    sub: null,
+    brand: null,
+  });
   const [othersOpen, setOthersOpen] = useState(false);
   // packs said to have been unloaded into a godown before its count began (pack size | godown), and the card that
   // opens asking it
   const [early, setEarly] = useState<Set<string>>(() => new Set());
-  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const markEarly = (productId: string, godownId: string) =>
+    setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
   const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
   const [askFor, setAskFor] = useState<string | null>(null);
 
@@ -372,7 +481,9 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   });
   const splitTotal = round2(places.reduce((sum, p) => sum + p.amount, 0));
   // the most that can be paid now: what cash and every bank account hold together (unknown to staff: the server checks)
-  const payCap = places.every((p) => p.held !== null) ? round2(places.reduce((sum, p) => sum + Math.max(0, p.held!), 0)) : null;
+  const payCap = places.every((p) => p.held !== null)
+    ? round2(places.reduce((sum, p) => sum + Math.max(0, p.held!), 0))
+    : null;
   const placesUsed = places.filter((p) => p.amount > 0);
   const bankIdsUsed = placesUsed.filter((p) => p.id !== "cash").map((p) => p.id);
   // the sources add up to what's paid, none past what it holds, and every account says how it paid
@@ -399,18 +510,26 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // an account paying by UPI, as in a payment: the supplier's UPI ID (the one saved on them, or typed for a new one)
   // fills the box; with none, it's asked in the card (it may be left empty), and a new one is kept on them with the
   // purchase. Once there's one, each card paying by UPI shows the supplier's QR, the ID above it with a pen
-  const savedUpis = (picked ? (picked.party?.upiIds ?? []) : newSupplier.upiIds.map((u) => u.upiId.trim())).map((u) => u.toLowerCase()).filter((u) => upiFormatOk(u));
+  const savedUpis = (
+    picked ? (picked.party?.upiIds ?? []) : newSupplier.upiIds.map((u) => u.upiId.trim())
+  )
+    .map((u) => u.toLowerCase())
+    .filter((u) => upiFormatOk(u));
   const [typedUpi, setTypedUpi] = useState("");
   const [upiLeft, setUpiLeft] = useState(false);
   const [upiEditing, setUpiEditing] = useState(false);
   const typedUpiShapeOk = upiFormatOk(typedUpi.trim());
   // one saved on them is taken as it is; a typed one must have a handle a UPI app gives out
-  const typedUpiOk = typedUpiShapeOk && (appOfUpi(typedUpi) !== null || savedUpis.includes(typedUpi.trim().toLowerCase()));
-  const asksUpi = kind === "cash" && !!supplier && bankIdsUsed.some((id) => bankModes[id] === "upi");
+  const typedUpiOk =
+    typedUpiShapeOk &&
+    (appOfUpi(typedUpi) !== null || savedUpis.includes(typedUpi.trim().toLowerCase()));
+  const asksUpi =
+    kind === "cash" && !!supplier && bankIdsUsed.some((id) => bankModes[id] === "upi");
   // it may be left empty, but one typed must be right (or cleared) before going on: never dropped without a word
   const upiTypedBad = asksUpi && typedUpi.trim() !== "" && !typedUpiOk;
   // kept: saved on them, or typed and Saved; the box then goes, and the ID shows above the QR with its pen
-  const upiKept = !upiEditing && typedUpiOk && (upiLeft || savedUpis.includes(typedUpi.trim().toLowerCase()));
+  const upiKept =
+    !upiEditing && typedUpiOk && (upiLeft || savedUpis.includes(typedUpi.trim().toLowerCase()));
   // another supplier, or their saved UPI IDs changed: the box starts with their saved one, or empty
   const savedUpiKey = `${pickedId ?? supplier?.kind ?? ""}|${savedUpis.join()}`;
   useEffect(() => {
@@ -426,9 +545,21 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
       ? []
       : placesUsed
           .filter((p) => p.mode === "upi")
-          .map((p) => ({ key: p.id, title: `${p.name} ${p.sub ?? ""}`.trim(), upiIds: [typedUpi.trim().toLowerCase()], payee: supplierName, amount: p.amount }));
+          .map((p) => ({
+            key: p.id,
+            title: `${p.name} ${p.sub ?? ""}`.trim(),
+            upiIds: [typedUpi.trim().toLowerCase()],
+            payee: supplierName,
+            amount: p.amount,
+          }));
   // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
-  const locked = firstLocked(lines.map((l) => ({ id: l.productId, name: nameOf(l.productId), spot: lockedPart(l.godowns, spotsOf(l.productId), (g) => isEarly(l.productId, g)) })));
+  const locked = firstLocked(
+    lines.map((l) => ({
+      id: l.productId,
+      name: nameOf(l.productId),
+      spot: lockedPart(l.godowns, spotsOf(l.productId), (g) => isEarly(l.productId, g)),
+    })),
+  );
   // when each card is filled in
   const linesOk =
     !locked &&
@@ -447,13 +578,18 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
       (supplier?.kind === "ledger" && !!supplier.ledger.party?.city) ||
       (supplier?.kind === "party" && !matched && partyOk(newSupplier, true)),
     // cash: something paid (or the advance set off), then all of it with a source; credit: a period or none
-    paid: kind === "credit" ? creditDays === "" || Number(creditDays) <= 365 : (paid > 0 || setOff > 0) && (payCap === null || paid <= payCap),
+    paid:
+      kind === "credit"
+        ? creditDays === "" || Number(creditDays) <= 365
+        : (paid > 0 || setOff > 0) && (payCap === null || paid <= payCap),
     source: kind === "credit" || paid === 0 || (splitOk && !upiTypedBad),
     bill: billNumberOk(billNumber) && billDay !== "" && !billBusy,
     details: true,
   };
   // a count's purchase starts on the cart: no products card. The source only when something's paid now
-  const STEPS = ALL_STEPS.filter((s) => !(s === "products" && countLine) && !(s === "source" && (kind !== "cash" || paid === 0)));
+  const STEPS = ALL_STEPS.filter(
+    (s) => !(s === "products" && countLine) && !(s === "source" && (kind !== "cash" || paid === 0)),
+  );
   const [at, setAt] = useState<PurchaseStep>(countLine ? "amount" : "products");
   // a count's purchase: the counted item put in once it's known, the whole excess left, all into the counted godown,
   // its card open for the cost; the bill dated the count's day
@@ -462,7 +598,9 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     if (!countCap || countFilled.current) return;
     countFilled.current = true;
     const q = String(countCap.quantity);
-    setLines([{ ...emptyLine(countCap.productId), quantity: q, godowns: { [countCap.godownId]: q } }]);
+    setLines([
+      { ...emptyLine(countCap.productId), quantity: q, godowns: { [countCap.godownId]: q } },
+    ]);
     setBillDay(countCap.date);
     setCardOpen(countCap.productId);
   }, [countCap]);
@@ -476,16 +614,19 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<PurchaseStep | "others">(countLine ? "amount" : "products", (card) => {
-    moveCard(() => {
-      setTried(false);
-      setEditingOrder(false);
-      // (Add other products is the products stage's second card)
-      if (card === "others" || card === "products") setOthersOpen(card === "others");
-      setAt(card === "others" ? "products" : card);
-    }, true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+  const remember = useCardHistory<PurchaseStep | "others">(
+    countLine ? "amount" : "products",
+    (card) => {
+      moveCard(() => {
+        setTried(false);
+        setEditingOrder(false);
+        // (Add other products is the products stage's second card)
+        if (card === "others" || card === "products") setOthersOpen(card === "others");
+        setAt(card === "others" ? "products" : card);
+      }, true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+  );
   function show(step: PurchaseStep) {
     moveCard(
       () => {
@@ -499,6 +640,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   // an arrival's products: on to Add other products (`others`), or back to the order's items, moving as any stage does
+  // the alert's one answer: back to Payment, to check it with the new balance
+  function checkPayment() {
+    setBalanceMoved(null);
+    show("paid");
+  }
   function showItems(others: boolean) {
     moveCard(() => {
       setTried(false);
@@ -541,7 +687,10 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // something missing: show it in red and put the cursor on its first field
   function guide() {
     setTried(true);
-    setTimeout(() => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(), 50);
+    setTimeout(
+      () => document.querySelector<HTMLElement>('main section [aria-invalid="true"]')?.focus(),
+      50,
+    );
   }
   // an item in the cart with packs in a godown being counted now: its card opens (on the cart's stage), which resets
   // it and says why. True when it did
@@ -563,19 +712,44 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
   // what the cart has that the order doesn't wait for any more. `dropped`: its item was taken off the order; `past`: more
   // than it still waits for (cut, or come on another purchase: `received`). `inactive`: switched off on the products
   // page. `members`: the cart's products on that item
-  type OrderChange = { kind: "inactive" | "dropped" | "past"; members: string[]; item: OrderItem | null; was: number; now: number; yours: number; received: number };
+  type OrderChange = {
+    kind: "inactive" | "dropped" | "past";
+    members: string[];
+    item: OrderItem | null;
+    was: number;
+    now: number;
+    yours: number;
+    received: number;
+  };
   const toCome = (l: OrderItem) => Math.max(0, l.quantity - l.received);
   function orderChange(): OrderChange | null {
     // (a counted item can't come out: the save says it)
     const off = lines.find((l) => !active.has(l.productId) && !kept(l.productId));
-    if (off) return { kind: "inactive", members: [off.productId], item: null, was: 0, now: 0, yours: Number(off.quantity) || 0, received: 0 };
+    if (off)
+      return {
+        kind: "inactive",
+        members: [off.productId],
+        item: null,
+        was: 0,
+        now: 0,
+        yours: Number(off.quantity) || 0,
+        received: 0,
+      };
     if (!order) return null;
     for (const l of lines) {
       const before = wentOn[l.productId];
       const item = orderLine(l.productId);
       if (!item) {
         if (!before) continue;
-        return { kind: "dropped", members: [l.productId], item: before, was: toCome(before), now: 0, yours: Number(l.quantity) || 0, received: 0 };
+        return {
+          kind: "dropped",
+          members: [l.productId],
+          item: before,
+          was: toCome(before),
+          now: 0,
+          yours: Number(l.quantity) || 0,
+          received: 0,
+        };
       }
       const on = lines.filter((c) => orderLine(c.productId)?.id === item.id);
       const yours = on.reduce((a, c) => a + (Number(c.quantity) || 0), 0);
@@ -735,7 +909,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
       ? lines.length === 0
         ? ts("missing.products")
         : locked
-          ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          ? ts("countingInCart", {
+              product: locked.name,
+              godown: locked.spot.name,
+              kind: locked.spot.office ? "office" : "godown",
+            })
           : ts("missing.lines")
       : s === "amount"
         ? ts("missing.amount")
@@ -757,16 +935,19 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
                   : upiTypedBad
                     ? t("missing.upi")
                     : t("missing.into")
-              : s === "bill"
-                ? !billNumberOk(billNumber)
-                  ? t("missing.billNumber")
-                  : billDay === ""
-                    ? t("missing.billDate")
-                    : t("missing.billUpload")
-                : "";
+                : s === "bill"
+                  ? !billNumberOk(billNumber)
+                    ? t("missing.billNumber")
+                    : billDay === ""
+                      ? t("missing.billDate")
+                      : t("missing.billUpload")
+                  : "";
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && !askClosed && lines.length > 0, onDiscard);
+  const { dialog: leaveDialog } = useLeaveGuard(
+    !saved && !askClosed && lines.length > 0,
+    onDiscard,
+  );
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
@@ -782,7 +963,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     // someone new with the same name in the same town as one already added: asked first
     // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
     const supplierNow =
-      supplier?.kind === "party" ? await sameName.confirm(newSupplier, null, { onUse: (ledger) => setSupplier({ kind: "ledger", ledger }) }) : newSupplier;
+      supplier?.kind === "party"
+        ? await sameName.confirm(newSupplier, null, {
+            onUse: (ledger) => setSupplier({ kind: "ledger", ledger }),
+          })
+        : newSupplier;
     if (!supplierNow) return;
     setNewSupplier(supplierNow);
     // an advance not yet said to be one (the amount changed after Next): asked here too
@@ -796,6 +981,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
         saveKey,
         dateTime: momentOf(billDay),
         supplierLedgerId: supplier?.kind === "ledger" ? supplier.ledger.id : null,
+        // their balance as shown: changed meanwhile, the purchase is refused and told
+        supplierBalanceSeen: picked?.party && picked.balance ? balanceSeen(picked.balance) : null,
         purchaseOrderId: order?.id ?? null,
         stockCountLineId: countLine,
         newSupplier: supplier?.kind === "party" ? partyInput(supplierNow) : null,
@@ -808,7 +995,11 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
           rateBeforeGst: figures[i]!.rate / 100,
           godowns: Object.entries(l.godowns)
             .filter(([, v]) => (Number(v) || 0) > 0)
-            .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(l.productId, godownId) })),
+            .map(([godownId, v]) => ({
+              godownId,
+              quantity: Number(v),
+              beforeCount: isEarly(l.productId, godownId),
+            })),
         })),
         freightCharges: paise(freight) / 100,
         packingCharges: paise(packing) / 100,
@@ -822,8 +1013,16 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
               advanceSetOff: setOff > 0,
               bankParts: placesUsed
                 .filter((p) => p.id !== "cash")
-                .map((p) => ({ bankDetailsId: p.id, amount: p.amount, mode: bankModes[p.id]!, referenceNumber: (bankRefs[p.id] ?? "").trim() || null })),
-              supplierUpiId: asksUpi && typedUpiOk && !savedUpis.includes(typedUpi.trim().toLowerCase()) ? typedUpi.trim().toLowerCase() : null,
+                .map((p) => ({
+                  bankDetailsId: p.id,
+                  amount: p.amount,
+                  mode: bankModes[p.id]!,
+                  referenceNumber: (bankRefs[p.id] ?? "").trim() || null,
+                })),
+              supplierUpiId:
+                asksUpi && typedUpiOk && !savedUpis.includes(typedUpi.trim().toLowerCase())
+                  ? typedUpi.trim().toLowerCase()
+                  : null,
             }
           : { creditPeriodDays: creditDays === "" ? null : Number(creditDays) }),
         vehicleNumber: vehicle || null,
@@ -832,9 +1031,18 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
       });
       // on to its success page; replace, so going back doesn't land on the filled form
       // a count's purchase: its success card leads back to that count's day
-      router.replace(`/transaction/purchase/${purchase.transactionId}${countCap ? `?countDay=${countCap.date}` : ""}`);
+      router.replace(
+        `/transaction/purchase/${purchase.transactionId}${countCap ? `?countDay=${countCap.date}` : ""}`,
+      );
     } catch (err) {
       setSaving(false);
+      // their balance changed meanwhile: the new one taken, and told
+      const now = balanceNowOf(err);
+      if (now !== null && picked) {
+        setBalanceMoved({ was: picked.balance ? balanceSeen(picked.balance) : 0, now });
+        setSupplier({ kind: "ledger", ledger: { ...picked, balance: asBalanceParts(now) } });
+        return;
+      }
       const e = err as { data?: { code?: string }; message?: string };
       const code = e?.data?.code;
       setSaveError(
@@ -843,7 +1051,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
           : code === "TOO_MANY_REQUESTS"
             ? ts("errors.busy")
             : // the server's own words where they say what to fix (more than cash holds, a godown being counted ...)
-              (code === "BAD_REQUEST" || code === "CONFLICT" || code === "PRECONDITION_FAILED") && e.message
+              (code === "BAD_REQUEST" || code === "CONFLICT" || code === "PRECONDITION_FAILED") &&
+                e.message
               ? e.message
               : code === "NOT_FOUND"
                 ? t("errors.gone")
@@ -948,7 +1157,17 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     supplierName,
     upiKept,
     qrItems,
-    upiId: { typed: typedUpi, setTyped: setTypedUpi, shapeOk: typedUpiShapeOk, ok: typedUpiOk, left: upiLeft, setLeft: setUpiLeft, editing: upiEditing, setEditing: setUpiEditing, tried },
+    upiId: {
+      typed: typedUpi,
+      setTyped: setTypedUpi,
+      shapeOk: typedUpiShapeOk,
+      ok: typedUpiOk,
+      left: upiLeft,
+      setLeft: setUpiLeft,
+      editing: upiEditing,
+      setEditing: setUpiEditing,
+      tried,
+    },
     creditDays,
     setCreditDays,
     billNumber,
@@ -979,6 +1198,8 @@ export function usePurchaseEntryState({ isAdmin, onDiscard }: { isAdmin: boolean
     goTo,
     next,
     saveError,
+    balanceMoved,
+    checkPayment,
     saving: saving || creating || waiting?.to === "save",
     // Cart or Next tapped: the products and the order being read again
     checking: waiting !== null && waiting.to !== "save",

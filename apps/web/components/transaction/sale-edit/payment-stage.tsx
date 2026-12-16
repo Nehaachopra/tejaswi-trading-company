@@ -34,7 +34,12 @@ export function PaymentStage() {
   const panBad = tried && e.panNeeded && !/^[A-Z]{5}\d{4}[A-Z]$/.test(e.pan);
   const saleCards = useEditCards();
   // money paid back goes out of the cards: how it was paid, what's left to pay
-  const cards: AccountCardsApi = refunding ? { ...saleCards, labels: { ...saleCards.labels, mode: t("edit.paidBy"), barLeft: tpf("leftToPay") } } : saleCards;
+  const cards: AccountCardsApi = refunding
+    ? {
+        ...saleCards,
+        labels: { ...saleCards.labels, mode: t("edit.paidBy"), barLeft: tpf("leftToPay") },
+      }
+    : saleCards;
 
   // what's left: Due left, and on credit an advance left when the bill went below what was paid
   const advanceLeft = credit ? e.editAdvanceLeft : e.refundAdvanceLeft;
@@ -50,7 +55,11 @@ export function PaymentStage() {
     <SharedStage
       idPrefix="sale-edit"
       // their PAN (TDS on, an amount in, none saved), as a cash sale's
-      top={e.tdsOnIt && received > 0 && e.panNeeded && <PanPart pan={e.pan} setPan={e.setPan} bad={panBad} />}
+      top={
+        e.tdsOnIt &&
+        received > 0 &&
+        e.panNeeded && <PanPart pan={e.pan} setPan={e.setPan} bad={panBad} />
+      }
       breakupLabel={t("breakup")}
       amount={received}
       placed={e.gridTotal}
@@ -104,7 +113,10 @@ export function PaymentStage() {
                       aria-label={t("edit.originalBreakdown")}
                       className={`${ICON_BUTTON} ml-1 size-8`}
                     >
-                      <ChevronDown className={cn("size-4 transition-transform", originalOpen && "rotate-180")} aria-hidden />
+                      <ChevronDown
+                        className={cn("size-4 transition-transform", originalOpen && "rotate-180")}
+                        aria-hidden
+                      />
                     </button>
                   )}
                 </>
@@ -114,7 +126,10 @@ export function PaymentStage() {
             {originalOpen && editPaid > 0 && <OriginalReceived />}
             {/* (credit takes nothing now) */}
             {!credit && (
-              <Figure label={refunding ? toPay : t("edit.received")} amount={refunding ? `+ ${rupees(received)}` : `− ${rupees(received)}`} />
+              <Figure
+                label={refunding ? toPay : t("edit.received")}
+                amount={refunding ? `+ ${rupees(received)}` : `− ${rupees(received)}`}
+              />
             )}
           </>
         ),
@@ -126,14 +141,18 @@ export function PaymentStage() {
               <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span id={tdsLabel}>{e.tc("sum.tds")}</span>
                 <Switch small on={e.tdsOnIt} onFlip={e.flipTds} labelledBy={tdsLabel} />
-                {e.tdsOnIt && <span className="tabular text-xs font-semibold">{SALE_TDS_RATE}%</span>}
+                {e.tdsOnIt && (
+                  <span className="tabular text-xs font-semibold">{SALE_TDS_RATE}%</span>
+                )}
               </span>
             }
             amount={e.tdsAmount > 0 ? `− ${rupees(e.tdsAmount)}` : rupees(0)}
           />
         ),
         left,
-        footer: e.tdsOnIt && received > 0 && <Note className="text-chestnut/70">{tr("tdsNote194Q")}</Note>,
+        footer: e.tdsOnIt && received > 0 && (
+          <Note className="text-chestnut/70">{tr("tdsNote194Q")}</Note>
+        ),
       }}
     />
   );
@@ -161,7 +180,10 @@ function useEditCards(): AccountCardsApi {
     qrItems: e.qrItems,
     qrIdLabel: t("upiId"),
     qrId: () => ({ hideId: false }),
-    upiPart: (place) => (e.upiIdsOf(place.id).length > 0 ? null : <FieldMessage className="mt-0 ml-auto w-[62%]">{e.t("noUpi")}</FieldMessage>),
+    upiPart: (place) =>
+      e.upiIdsOf(place.id).length > 0 ? null : (
+        <FieldMessage className="mt-0 ml-auto w-[62%]">{e.t("noUpi")}</FieldMessage>
+      ),
     refs: e.refs,
     setRefs: e.setRefs,
     refLeft: e.refLeft,

@@ -10,7 +10,13 @@ export function MoneyCard() {
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label={t("steps.money")}>
       {(["cash", "credit"] as const).map((k) => (
-        <button key={k} type="button" aria-pressed={kind === k} onClick={() => pickKind(k)} className={chip(kind === k)}>
+        <button
+          key={k}
+          type="button"
+          aria-pressed={kind === k}
+          onClick={() => pickKind(k)}
+          className={chip(kind === k)}
+        >
           {t(`kinds.${k}`)}
         </button>
       ))}

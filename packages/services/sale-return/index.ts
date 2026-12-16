@@ -29,7 +29,7 @@ import DueService from "../due";
 import PartyService from "../party";
 import { BANK_MODE_DB, type MoreBankPartModel } from "../payment/model";
 import { anyProduct } from "../product/any-product";
-import SaleService from "../sale";
+import SaleService, { lockAccount, onceMoreIfDeadlocked } from "../sale";
 import { figureSale } from "../sale/figures";
 import { createSaleInputModel } from "../sale/model";
 import SettingService from "../setting";
@@ -203,9 +203,11 @@ export default class SaleReturnService {
   }
 
   // the customer's ledger (a sale to a saved customer) with what they owe now (or hold as advance), in paise
-  private async customerOf(q: Tx, partyId: string | null) {
+  // (in a save, `seen`: their account locked first, and refused if its balance moved since the screen read it)
+  private async customerOf(q: Tx, partyId: string | null, seen?: number | null) {
     if (!partyId) return null;
-    const [ledger] = await q.select().from(ledgersTable).where(and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partyId)));
+    let [ledger] = await q.select().from(ledgersTable).where(and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partyId)));
+    if (ledger && seen !== undefined) ledger = await lockAccount(q, ledger.id, seen);
     const [party] = await q.select().from(partiesTable).where(eq(partiesTable.id, partyId));
     if (!ledger || !party) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found." });
     const balance = toPaise(ledger.balance);
@@ -321,7 +323,7 @@ export default class SaleReturnService {
     await this.transactions.assertOpen(tx, "gstr1", input.dateTime);
 
     const f = this.figure(loaded, input.lines);
-    let customer = await this.customerOf(tx, sale.partyId);
+    let customer = await this.customerOf(tx, sale.partyId, input.customerBalanceSeen ?? null);
     // a walk-in's refund on credit goes to a customer's account: the one picked, or added now
     if (!customer && !exchange && input.refundIn === "credit") {
       if (!input.customerLedgerId && !input.newCustomer) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the customer, or add one." });
@@ -522,7 +524,7 @@ export default class SaleReturnService {
   // the return pays for it); what's left of the return is refunded as asked. A walk-in's is paid back in cash
   async create(rawInput: CreateSaleReturnInputModel, actor: ActorModel): Promise<SavedSaleReturnModel> {
     const input = createSaleReturnInputModel.parse(rawInput);
-    return db.transaction(async (tx) => {
+    return onceMoreIfDeadlocked(() => db.transaction(async (tx) => {
       const replaced = input.lines.filter((l) => l.replaceFrom !== null);
       if (replaced.length === 0) {
         const r = await this.createIn(tx, input, actor, null);
@@ -545,14 +547,14 @@ export default class SaleReturnService {
       if (s.exchanged !== rep.total) throw new TRPCError({ code: "CONFLICT", message: "The replacement didn't add up. Try again." });
       await tx.update(saleReturnsTable).set({ exchangeSaleId: s.saleId }).where(eq(saleReturnsTable.transactionId, r.transactionId));
       return { transactionId: r.transactionId, assignedId: r.assignedId, total: r.total / 100, sale: s.saved };
-    });
+    }));
   }
 
   // an exchange saved: the return and its new sale together. A customer's return goes on their account first, so the
   // sale can set it off as an advance; a walk-in's sale is saved first, taking as much of the return as its bill does
   async exchange(rawInput: ExchangeInputModel, actor: ActorModel): Promise<SavedSaleReturnModel> {
     const input = exchangeInputModel.parse(rawInput);
-    return db.transaction(async (tx) => {
+    return onceMoreIfDeadlocked(() => db.transaction(async (tx) => {
       const loaded = await this.load(tx, input.saleReturn.saleTransactionId, false);
       // an item replaced goes out again on the new sale: as many, at the rate it first sold at, from the godowns given
       for (const l of input.saleReturn.lines) {
@@ -590,7 +592,7 @@ export default class SaleReturnService {
       if (s.exchanged !== Math.min(total, bill)) throw new TRPCError({ code: "CONFLICT", message: "The exchange didn't add up. Try again." });
       await tx.update(saleReturnsTable).set({ exchangeSaleId: s.saleId }).where(eq(saleReturnsTable.transactionId, r.transactionId));
       return { transactionId: r.transactionId, assignedId: r.assignedId, total: r.total / 100, sale: s.saved };
-    });
+    }));
   }
 
   // each item of a return replaced later: how many, and how many have gone out so far (on sales in place)

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  BUYER_MASTERS,
   createLedgerInputModel,
   ledgerIdInputModel,
   ledgerModel,
@@ -281,26 +282,19 @@ const lenderRouter = router({
 // any ledger and its statement, for the admin; ledgers of its own (a loan, other income, an expense head) added,
 // renamed and made inactive, and any ledger's opening balance set
 const ledgerRouter = router({
-  // the ledgers a receipt can come from or a payment go to; staff record receipts and payments too, but only the
-  // admin sees balances
+  // the ledgers a receipt can come from or a payment go to, with their balances (for staff too)
   pickable: protectedProcedure
     .meta({ openapi: { method: "GET", path: "/accounts/ledgers/pickable", tags: ["accounts"] } })
     .input(pickLedgersInputModel)
     .output(z.array(pickedLedgerModel))
-    .query(async ({ ctx, input }) => {
-      const ledgers = await accountsService.pickable(input);
-      return ctx.session.user.role === "admin" ? ledgers : ledgers.map((l) => ({ ...l, balance: null }));
-    }),
+    .query(({ input }) => accountsService.pickable(input)),
 
   // one ledger as the pick lists show it (a party's same name in the same town, picked by Use them)
   picked: protectedProcedure
     .meta({ openapi: { method: "GET", path: "/accounts/ledgers/{id}/picked", tags: ["accounts"] } })
     .input(z.object({ id: z.string().uuid() }))
     .output(pickedLedgerModel.nullable())
-    .query(async ({ ctx, input }) => {
-      const ledger = await accountsService.pickedById(input.id);
-      return ledger && ctx.session.user.role !== "admin" ? { ...ledger, balance: null } : ledger;
-    }),
+    .query(({ input }) => accountsService.pickedById(input.id)),
 
   // what one customer owes or has in advance, for the sale being made to them: the only balance staff see (none for
   // any other ledger)
@@ -310,7 +304,8 @@ const ledgerRouter = router({
     .output(pickedLedgerModel.shape.balance)
     .query(async ({ input }) => {
       const ledger = await accountsService.pickedById(input.id);
-      return ledger?.party?.types.includes("customer") ? ledger.balance : null;
+      // (anyone a sale can be made to: customers, suppliers, Others, agents and employees)
+      return ledger?.party && BUYER_MASTERS.includes(ledger.masterKey ?? "") ? ledger.balance : null;
     }),
 
   create: adminProcedure

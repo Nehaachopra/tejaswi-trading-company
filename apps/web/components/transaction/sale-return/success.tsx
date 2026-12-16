@@ -12,13 +12,20 @@ import { cn } from "~/lib/utils";
 import { useCreditNote } from "~/providers/sale-return";
 
 import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // a row of a box: its name on the left, the figure on the right, a line between rows
 function Rows({ rows }: { rows: { key: string; label: string; value: React.ReactNode }[] }) {
   return (
     <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
       {rows.map((r, i) => (
-        <p key={r.key} className={cn("flex items-baseline justify-between gap-4 py-3", i > 0 && "border-t border-chestnut/15")}>
+        <p
+          key={r.key}
+          className={cn(
+            "flex items-baseline justify-between gap-4 py-3",
+            i > 0 && "border-t border-chestnut/15",
+          )}
+        >
           <span className="text-sm font-semibold">{r.label}</span>
           <span className="min-w-0 truncate font-heading text-xl font-bold">{r.value}</span>
         </p>
@@ -31,6 +38,8 @@ function Rows({ rows }: { rows: { key: string; label: string; value: React.React
 // the credit note beside it, then the items and the total in one box (no payment details), and the way to a new
 // transaction
 export function ReturnSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("transactions.saleReturn.done");
   const { note, loading, loadFailed } = useCreditNote(id);
 
@@ -47,13 +56,18 @@ export function ReturnSuccess({ id }: { id: string }) {
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
       ) : (
-        <section role="status" className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8">
+        <section
+          role="status"
+          className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8"
+        >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
-            <h2 className="font-heading text-2xl font-bold">{note.exchangeSale ? t("exchangeTitle") : t("title")}</h2>
+            <h2 className="font-heading text-2xl font-bold">
+              {note.exchangeSale ? t("exchangeTitle") : t("title")}
+            </h2>
           </div>
 
           {/* its transaction ID (label left, the ID and its copy button right), the credit note beside it */}

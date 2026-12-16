@@ -79,7 +79,7 @@ export type LeftItem = { key: string; label: string; amount: number; plain?: boo
 
 // the rows over the amount's box with nothing to open (someone new's), and how each one reads
 export const leftAmount = (l: LeftItem) => (l.unknown ? "–" : l.minus ? `− ${rupees(l.amount)}` : rupees(l.amount));
-const TOTAL_LINE = "border-t border-chestnut/30 pt-1";
+export const TOTAL_LINE = "border-t border-chestnut/30 pt-1";
 export function LeftLine({ item, slot }: { item: LeftItem; slot?: ReactNode }) {
   return (
     <div className={item.total ? TOTAL_LINE : undefined}>

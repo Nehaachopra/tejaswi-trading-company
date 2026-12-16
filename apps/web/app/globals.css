@@ -457,7 +457,8 @@ input.font-heading {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
-/* each tooth 28px wide, hanging 10px */
+/* each tooth 28px wide, hanging 10px, in the card's own colour (ivory; `--ticket` for a card of another, as an order's
+   item on an ivory stage) */
 .ticket-paper::after,
 .ticket-bottom::after {
   content: "";
@@ -466,5 +467,52 @@ input.font-heading {
   right: 0;
   top: 100%;
   height: 10px;
-  background: conic-gradient(from -54.46deg at bottom, var(--color-ivory) 108.92deg, transparent 0) 0 0 / 28px 100% repeat-x;
+  background: conic-gradient(from -54.46deg at bottom, var(--ticket, var(--color-ivory)) 108.92deg, transparent 0) 0 0 / 28px 100% repeat-x;
+}
+
+/* a success card's check: the green circle pops in, then its ring and the tick draw themselves (still for reduced
+   motion). The ring's and the tick's lengths are lucide CircleCheck's (r 10; the tick about 8.5) */
+.success-check {
+  animation: success-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.success-check svg circle {
+  stroke-dasharray: 63;
+  stroke-dashoffset: 63;
+  animation: success-draw 0.45s 0.15s ease-out forwards;
+}
+.success-check svg path {
+  stroke-dasharray: 9;
+  stroke-dashoffset: 9;
+  animation: success-draw 0.3s 0.55s ease-out forwards;
+}
+@keyframes success-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes success-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .success-check,
+  .success-check svg circle,
+  .success-check svg path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* an order's item on the Order items stage: a ticket card on the ivory stage, filled (and its teeth) in a light chestnut */
+.order-item-ticket {
+  --ticket: color-mix(in srgb, var(--color-chestnut) 8%, var(--color-ivory));
+  background-color: var(--ticket);
+  /* its edge: a thin outline that follows the teeth too (a border would stop at the straight bottom) */
+  filter: drop-shadow(0 0 0.6px rgb(92 47 29 / 0.55)) drop-shadow(0 0 0.6px rgb(92 47 29 / 0.55));
 }

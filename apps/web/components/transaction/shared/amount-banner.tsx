@@ -15,14 +15,20 @@ import { cn } from "~/lib/utils";
 // the mic/arrow column at the right end, as Line's
 const slotClass = "grid size-10 shrink-0 place-items-center";
 
-// `noSlot`: no column at the right end, the box up to the edge (a sale's Source stage, whose bar and table go that far)
-export function FixedBanner({ label, amount, noSlot = false }: { label: string; amount: number; noSlot?: boolean }) {
+// `noSlot`: no column at the right end, the box up to the edge (a sale's Source stage, whose bar and table go that far);
+// `plain`: no chestnut box, the amount in chestnut on the card (the Source popup)
+export function FixedBanner({ label, amount, noSlot = false, plain = false }: { label: string; amount: number; noSlot?: boolean; plain?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">
         {label}
       </span>
-      <span className="tabular flex min-h-14 w-[55%] shrink-0 items-center justify-end rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
+      <span
+        className={cn(
+          "tabular flex min-h-14 w-[55%] shrink-0 items-center justify-end rounded-control px-4 pt-1 font-heading text-2xl font-bold leading-none",
+          plain ? "text-chestnut" : "bg-chestnut text-ivory",
+        )}
+      >
         {rupees(amount)}
       </span>
       {!noSlot && <span className={slotClass} aria-hidden />}

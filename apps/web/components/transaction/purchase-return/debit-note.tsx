@@ -197,7 +197,11 @@ export function DebitNoteView({
       </div>
 
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={t("title")} screenTitle={history ? tr("title") : undefined} jurisdiction={ti("jurisdiction", { place: c.jurisdiction })} />
+        <DocHead
+          title={t("title")}
+          screenTitle={history ? tr("title") : undefined}
+          jurisdiction={ti("jurisdiction", { place: c.jurisdiction })}
+        />
         {cancelled && (
           <div
             aria-hidden
@@ -211,8 +215,15 @@ export function DebitNoteView({
 
         <div className={cn("border border-chestnut/40", h && "flex flex-col print:block")}>
           {/* our details (printed only), and the note's */}
-          <div className={cn("grid", h ? "print:grid-cols-[1fr_1.5fr]" : "sm:grid-cols-[1fr_1.5fr]")}>
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40 sm:border-r", h && "hidden print:flex print:border-r")}>
+          <div
+            className={cn("grid", h ? "print:grid-cols-[1fr_1.5fr]" : "sm:grid-cols-[1fr_1.5fr]")}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40 sm:border-r",
+                h && "hidden print:flex print:border-r",
+              )}
+            >
               <p className={band}>{c.name}</p>
               <div className={cn(cell, "flex flex-col gap-0.5 break-words")}>
                 <span>{c.address}</span>
@@ -229,15 +240,22 @@ export function DebitNoteView({
                 <span>GSTIN : {c.gstin}</span>
               </div>
             </div>
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40", h && "hidden print:flex")}>
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40",
+                h && "hidden print:flex",
+              )}
+            >
               <div className="grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 sm:grid-cols-[auto_auto_auto_auto] sm:[&>*:nth-child(2n)]:border-r sm:[&>*:nth-child(4n)]:border-r-0">
-                <Detail nowrap
+                <Detail
+                  nowrap
                   label={t("number")}
                   value={<span className="font-bold">{d.assignedId}</span>}
                 />
                 <Detail nowrap label={ti("dated")} value={dated(`${d.noteDate}T12:00:00+05:30`)} />
                 <Detail nowrap label={t("bill")} value={d.purchase.supplierInvoiceNumber} />
-                <Detail nowrap
+                <Detail
+                  nowrap
                   label={t("billDate")}
                   value={dated(`${d.purchase.invoiceDate}T12:00:00+05:30`)}
                 />
@@ -273,15 +291,23 @@ export function DebitNoteView({
 
           {/* on the screen: just the number, date, how it was settled, the reason and remarks (when typed) */}
           {h && (
-          <ScreenDetails
-            rows={[
-              { key: "number", label: t("number"), value: <span className="font-bold">{d.assignedId}</span> },
-              { key: "dated", label: ti("dated"), value: dated(`${d.noteDate}T12:00:00+05:30`) },
-              { key: "settled", label: t("settled"), value: settled },
-              { key: "reason", label: tr("reason"), value: d.reasonKind === "other" ? d.reason : tr(`reasons.${d.reasonKind}`) },
-            ]}
-            remarks={{ label: ti("remarks"), text: d.remarks }}
-          />
+            <ScreenDetails
+              rows={[
+                {
+                  key: "number",
+                  label: t("number"),
+                  value: <span className="font-bold">{d.assignedId}</span>,
+                },
+                { key: "dated", label: ti("dated"), value: dated(`${d.noteDate}T12:00:00+05:30`) },
+                { key: "settled", label: t("settled"), value: settled },
+                {
+                  key: "reason",
+                  label: tr("reason"),
+                  value: d.reasonKind === "other" ? d.reason : tr(`reasons.${d.reasonKind}`),
+                },
+              ]}
+              remarks={{ label: ti("remarks"), text: d.remarks }}
+            />
           )}
           {/* who it's to, the supplier: on the screen, on top */}
           <div className={cn("border-b border-chestnut/40", h && "order-first print:order-none")}>
@@ -302,7 +328,13 @@ export function DebitNoteView({
           <div className="max-h-[294px] overflow-auto print:max-h-none print:overflow-visible">
             <table className="tabular w-full min-w-[40rem] border-collapse text-[0.8125rem] [&_td]:px-1.5 [&_th]:px-1.5">
               <thead>
-                <tr className={cn("text-left [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-ivory [&>th]:shadow-[inset_0_-1px_0_rgb(90_42_26/0.4)] print:[&>th]:static", h && "[&>th]:bg-chestnut [&>th]:text-ivory [&>th]:border-ivory/30 print:[&>th]:bg-ivory print:[&>th]:text-chestnut print:[&>th]:border-chestnut/40")}>
+                <tr
+                  className={cn(
+                    "text-left [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-ivory [&>th]:shadow-[inset_0_-1px_0_rgb(90_42_26/0.4)] print:[&>th]:static",
+                    h &&
+                      "[&>th]:bg-chestnut [&>th]:text-ivory [&>th]:border-ivory/30 print:[&>th]:bg-ivory print:[&>th]:text-chestnut print:[&>th]:border-chestnut/40",
+                  )}
+                >
                   <th className={cn(cell, "w-10 border-r font-semibold")}>{ti("sl")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>{ti("particulars")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>HSN</th>
@@ -330,7 +362,9 @@ export function DebitNoteView({
                     <td className={cn(cell, "border-r")}>{i + 1}</td>
                     <td className={cn(cell, "border-r")}>{titleCase(l.title)}</td>
                     <td className={cn(cell, "border-r")}>{l.hsn ?? ""}</td>
-                    <td className={cn(cell, "border-r")}>{ti(l.settled === "replace" ? "settledReplace" : "settledRefund")}</td>
+                    <td className={cn(cell, "border-r")}>
+                      {ti(l.settled === "replace" ? "settledReplace" : "settledRefund")}
+                    </td>
                     <td className={cn(cell, "border-r text-right")}>{l.quantity}</td>
                     <td className={cn(cell, "border-r text-right")}>{money(l.rate)}</td>
                     <td className={cn(cell, "border-r text-right")}>{money(l.taxable)}</td>
@@ -393,13 +427,20 @@ export function DebitNoteView({
             <span aria-hidden className="hidden sm:block" />
             <Breakup rows={breakup} label={t("amount")} amount={`₹${money(d.total)}`} />
           </div>
-          <div className={cn("grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]", h && "hidden print:grid")}>
+          <div
+            className={cn(
+              "grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]",
+              h && "hidden print:grid",
+            )}
+          >
             <span className={cn(cell, "font-semibold sm:border-r")}>{ti("inWords")}</span>
             <span className={cell}>{amountInWords(d.total)}</span>
           </div>
         </div>
 
-        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>{ti("computerGenerated")}</p>
+        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>
+          {ti("computerGenerated")}
+        </p>
         <div className={cn("mt-12 flex items-end justify-between gap-6", h && "hidden print:flex")}>
           <p>{ti("receiver")}</p>
           <p className="font-semibold">{ti("signatory")}</p>
@@ -413,7 +454,15 @@ export function DebitNoteView({
         <ReplacementsLog
           replacements={history.record.replacements}
           show={history.record.replacementsSent > 0}
-          share={history.record.replacementsSent > 0 ? Math.round(((history.record.replacementsSent - history.record.replacementsOwed) / history.record.replacementsSent) * 100) : null}
+          share={
+            history.record.replacementsSent > 0
+              ? Math.round(
+                  ((history.record.replacementsSent - history.record.replacementsOwed) /
+                    history.record.replacementsSent) *
+                    100,
+                )
+              : null
+          }
           action={
             canRecord && (
               <Link href={`/history/${id}/replacement`} className={pill}>

@@ -27,7 +27,9 @@ export function ProductDetailsCard() {
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const { t, lines, putPrice, setCardFor, savedLine } = useSaleEdit();
-  const [draft, setDraft] = useState<PriceLine>(() => lines.find((l) => l.productId === pack.productId)!);
+  const [draft, setDraft] = useState<PriceLine>(() =>
+    lines.find((l) => l.productId === pack.productId)!,
+  );
   const close = () => setCardFor(null);
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
   const gst = pack.gstPercent ?? 0;
@@ -37,7 +39,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const quantity = savedLine(pack.productId).quantity;
   const price = parseAmount(draft.price) ?? 0;
   const { rate, total } = lineFigures(price, quantity, gst);
-  const belowCost = pack.weightedAverageCost != null && rate < Math.round(pack.weightedAverageCost * 100);
+  const belowCost =
+    pack.weightedAverageCost != null && rate < Math.round(pack.weightedAverageCost * 100);
   const costGst = round2((pack.weightedAverageCost ?? 0) * (1 + gst / 100));
   // Save tapped with no price: marked red, said under Save; below cost: asked first
   const [tried, setTried] = useState(false);
@@ -86,7 +89,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           key: "quantity",
           label: t("quantity"),
           current: "",
-          input: <span className="tabular block pr-3.5 text-right text-base font-semibold">{quantity.toLocaleString("en-IN")}</span>,
+          input: (
+            <span className="tabular block pr-3.5 text-right text-base font-semibold">
+              {quantity.toLocaleString("en-IN")}
+            </span>
+          ),
         },
       ]}
       total={total}
@@ -104,7 +111,9 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
         body={
           <>
             <p>{t("sellBelowFact", { price: rupees(price), cost: rupees(costGst) })}</p>
-            <p className="mt-2 font-semibold text-chestnut">{t("sellBelowAsk", { loss: rupees(round2(costGst - price)) })}</p>
+            <p className="mt-2 font-semibold text-chestnut">
+              {t("sellBelowAsk", { loss: rupees(round2(costGst - price)) })}
+            </p>
           </>
         }
         confirmLabel={t("yes")}

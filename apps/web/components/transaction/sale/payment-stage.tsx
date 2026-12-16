@@ -12,13 +12,27 @@ import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { FixedBanner, TypedBanner } from "../shared/amount-banner";
-import { Figure, figure, Line, PaymentStage as SharedStage } from "../shared/payment-stage";
+import {
+  Figure,
+  figure,
+  Line,
+  PaymentStage as SharedStage,
+  TOTAL_LINE,
+} from "../shared/payment-stage";
 import { BillRows } from "./bill-rows";
 import { SALE_TDS_RATE, useSaleEntry } from "./state";
 
 // a row: its name on the left (level with the box's first line), its box on the right, as a receipt's
 const underValue = "ml-auto w-[60%]";
-function Row({ label, htmlFor, children }: { label: React.ReactNode; htmlFor?: string; children: React.ReactNode }) {
+function Row({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: React.ReactNode;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex min-w-0 items-start justify-between gap-3">
       <label htmlFor={htmlFor} className="flex min-h-11 min-w-0 items-center text-sm">
@@ -60,7 +74,14 @@ export function PaymentStage() {
         <>
           {/* their PAN (TDS on, an amount in, none saved): under its own heading above the Received heading (the
               stage's own name is hidden then) */}
-          {askPan && <PanPart pan={e.pan} setPan={e.setPan} bad={panBad} hint={tp("panCutsTds", { from: NO_PAN_TDS, to: SALE_TDS_RATE })} />}
+          {askPan && (
+            <PanPart
+              pan={e.pan}
+              setPan={e.setPan}
+              bad={panBad}
+              hint={tp("panCutsTds", { from: NO_PAN_TDS, to: SALE_TDS_RATE })}
+            />
+          )}
           {/* an exchange's walk-in: the bill and the return taken off it; what the return has over the bill is paid
               back in cash */}
           {!tdsCan && e.exchange && (
@@ -68,7 +89,9 @@ export function PaymentStage() {
               <Figure label={t("oldDue")} amount={rupees(0)} />
               <Figure label={t("exchange.bill")} amount={rupees(total)} />
               <Figure label={t("exchange.return")} amount={`− ${rupees(e.exchangeIn)}`} />
-              {e.exchangePayBack > 0 && <Figure strong label={t("exchange.payBack")} amount={rupees(e.exchangePayBack)} />}
+              {e.exchangePayBack > 0 && (
+                <Figure strong label={t("exchange.payBack")} amount={rupees(e.exchangePayBack)} />
+              )}
             </div>
           )}
         </>
@@ -94,14 +117,25 @@ export function PaymentStage() {
                       {tc("sum.tds")}
                     </span>
                     <Switch small on={tdsOnIt} onFlip={e.flipTds} labelledBy={tdsLabel} />
-                    {tdsOnIt && <span className="tabular text-xs font-semibold">{SALE_TDS_RATE}%</span>}
+                    {tdsOnIt && (
+                      <span className="tabular text-xs font-semibold">{SALE_TDS_RATE}%</span>
+                    )}
                   </span>
                 }
-                value={<span className={cn(figure, "font-bold")}>{e.tdsAmount > 0 ? `− ${rupees(e.tdsAmount)}` : rupees(0)}</span>}
+                value={
+                  <span className={cn(figure, "font-bold")}>
+                    {e.tdsAmount > 0 ? `− ${rupees(e.tdsAmount)}` : rupees(0)}
+                  </span>
+                }
               />
             </>
           )}
-          {(tdsCan || received > 0) && <FixedBanner label={t("toReceiveOnly")} amount={received} />}
+          {/* To receive, under a line as Total due's */}
+          {(tdsCan || received > 0) && (
+            <div className={TOTAL_LINE}>
+              <FixedBanner label={t("toReceiveOnly")} amount={received} />
+            </div>
+          )}
         </div>
       }
     />
@@ -113,7 +147,17 @@ const NO_PAN_TDS = 5;
 
 // the customer's PAN (TDS on, an amount in, none saved): under its own heading, above the Received heading (the stage's
 // own name is hidden then). The sale's and its edit's; `hint`: a line under the box (the new sale's: what a PAN cuts the TDS to)
-export function PanPart({ pan, setPan, bad, hint }: { pan: string; setPan: (v: string) => void; bad: boolean; hint?: string }) {
+export function PanPart({
+  pan,
+  setPan,
+  bad,
+  hint,
+}: {
+  pan: string;
+  setPan: (v: string) => void;
+  bad: boolean;
+  hint?: string;
+}) {
   const t = useTranslations("transactions.sale");
   return (
     <>
@@ -145,7 +189,10 @@ export function PanPart({ pan, setPan, bad, hint }: { pan: string; setPan: (v: s
               )
             }
             aria-invalid={bad || undefined}
-            className={cn("tabular min-h-11 w-full min-w-0 px-3 text-base uppercase placeholder:text-chestnut/60", fieldClass(bad))}
+            className={cn(
+              "tabular min-h-11 w-full min-w-0 px-3 text-base uppercase placeholder:text-chestnut/60",
+              fieldClass(bad),
+            )}
           />
         </Row>
         {bad ? (

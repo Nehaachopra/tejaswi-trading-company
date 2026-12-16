@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import Link from "~/components/ui/app-link";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { ChangeAlert } from "~/components/ui/change-alert";
 
 import { rupees, titleCase } from "~/lib/format";
 import { SaleDataProvider } from "~/providers/sale";
@@ -13,9 +14,19 @@ import { SaleOrderEditForm } from "../sale-order/form";
 import type { ExchangeHandoff } from "../sale-return/state";
 
 import { partyLabel } from "../../account/party/party-kinds";
-import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
+import {
+  EntryNote,
+  EntryPage,
+  NextButton,
+  StepCard,
+  type SummaryItem,
+  SummaryBar,
+  SummaryCard,
+  SummaryLines,
+} from "../shared/entry-frame";
 import { EditOrderButton } from "../shared/edit-order-button";
 import { OrderClosed } from "../shared/order-closed";
+import { BalanceMovedAlert } from "../shared/balance-moved";
 import { OrderMoves } from "../shared/order-moves";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { CartFoot, CartStage } from "./cart-stage";
@@ -49,7 +60,13 @@ export function SaleForm({
   const [round, setRound] = useState(0);
   return (
     <SaleDataProvider orderId={orderId} exchangePartyId={exchange?.customer?.partyId ?? null}>
-      <SaleEntry key={round} isAdmin={isAdmin} exchange={exchange} onExchangeBack={onExchangeBack} onDiscard={() => setRound((r) => r + 1)} />
+      <SaleEntry
+        key={round}
+        isAdmin={isAdmin}
+        exchange={exchange}
+        onExchangeBack={onExchangeBack}
+        onDiscard={() => setRound((r) => r + 1)}
+      />
     </SaleDataProvider>
   );
 }
@@ -90,6 +107,9 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     kind,
     advance,
     askingAdvance,
+    askingFree,
+    balanceMoved,
+    checkPayment,
     dueNow,
     gridPlaces,
     customer,
@@ -99,6 +119,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     newParty,
     buyerName,
     buyerNeeded,
+    saving,
     day,
     vehicle,
     remarks,
@@ -146,7 +167,14 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     );
 
   // its order was completed or cancelled meanwhile: nothing more can go on it
-  if (askClosed && order) return <OrderClosed title={t("changed.closed.title")} status={askClosed} orderHref={`/order/sale/${order.id}`} />;
+  if (askClosed && order)
+    return (
+      <OrderClosed
+        title={t("changed.closed.title")}
+        status={askClosed}
+        orderHref={`/order/sale/${order.id}`}
+      />
+    );
 
   // the order being edited from its dispatch: its edit form in this one's place, what's filled in here kept
   if (editingOrder && order)
@@ -155,7 +183,11 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         {leaveDialog}
         <SaleOrderEditForm
           id={order.id}
-          from={{ back: () => closeOrderEdit(false), saved: () => closeOrderEdit(true), guard: lines.length === 0 }}
+          from={{
+            back: () => closeOrderEdit(false),
+            saved: () => closeOrderEdit(true),
+            guard: lines.length === 0,
+          }}
         />
       </>
     );
@@ -165,11 +197,36 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
   const into = gridPlaces.filter((p) => p.amount > 0);
   const summary: SummaryItem<SaleStep>[] = [
     // (a count's sale has no products card: its items line opens the cart)
-    productsLine<SaleStep>(steps.includes("products") ? "products" : "amount", t("steps.products"), lines, packOf, figures.map((f) => f?.total ?? 0)),
-    { key: "amount", step: "amount", heading: t("steps.amount"), value: complete.amount && index > 0 ? rupees(total) : null },
+    productsLine<SaleStep>(
+      steps.includes("products") ? "products" : "amount",
+      t("steps.products"),
+      lines,
+      packOf,
+      figures.map((f) => f?.total ?? 0),
+    ),
+    {
+      key: "amount",
+      step: "amount",
+      heading: t("steps.amount"),
+      value: complete.amount && index > 0 ? rupees(total) : null,
+    },
     // an exchange: the return, counted as received
-    ...(exchange ? [{ key: "exchange", step: "amount" as const, heading: t("exchange.return"), value: `− ${rupees(exchange.total)}` }] : []),
-    { key: "money", step: "money", heading: t("steps.money"), value: kind ? t(`kinds.${kind}`) : null },
+    ...(exchange
+      ? [
+          {
+            key: "exchange",
+            step: "amount" as const,
+            heading: t("exchange.return"),
+            value: `− ${rupees(exchange.total)}`,
+          },
+        ]
+      : []),
+    {
+      key: "money",
+      step: "money",
+      heading: t("steps.money"),
+      value: kind ? t(`kinds.${kind}`) : null,
+    },
     {
       key: "customer",
       step: "customer",
@@ -187,13 +244,34 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     },
     // credit: what they'll owe; cash: how much is received, then where it came into, a line each
     ...(kind === "credit"
-      ? [textLine<SaleStep>("received", "received", t("steps.due"), current === "received" || current === "details" ? rupees(dueNow) : null)]
+      ? [
+          textLine<SaleStep>(
+            "received",
+            "received",
+            t("steps.due"),
+            current === "received" || current === "details" ? rupees(dueNow) : null,
+          ),
+        ]
       : [
-          textLine<SaleStep>("received", "received", t("steps.received"), complete.received && index >= steps.indexOf("received") ? rupees(received) : null),
-          ...(steps.includes("source") ? [placesLine<SaleStep>("source", t("steps.source"), into, tc("cash"))] : []),
+          textLine<SaleStep>(
+            "received",
+            "received",
+            t("steps.received"),
+            complete.received && index >= steps.indexOf("received") ? rupees(received) : null,
+          ),
+          ...(steps.includes("source")
+            ? [placesLine<SaleStep>("source", t("steps.source"), into, tc("cash"))]
+            : []),
         ]),
     // the date only (the vehicle and remarks stay on the Details stage)
-    dateLine<SaleStep>("date", "details", tc("sum.date"), day, locale, current === "details" || !!remarks.trim() || !!vehicle),
+    dateLine<SaleStep>(
+      "date",
+      "details",
+      tc("sum.date"),
+      day,
+      locale,
+      current === "details" || !!remarks.trim() || !!vehicle,
+    ),
   ];
   const linesView = (
     <SummaryLines<SaleStep>
@@ -241,7 +319,12 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       // (a dispatch's from the start: its order and Edit order are in it)
       showBar={lines.length > 0 || !!order}
       bar={
-        <SummaryBar label={t("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar
+          label={t("summary")}
+          total={total}
+          open={summaryOpen}
+          onToggle={() => setSummaryOpen((o) => !o)}
+        >
           {linesView}
         </SummaryBar>
       }
@@ -256,13 +339,41 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
       {/* an item whose stock or price changed, or that was made inactive, meanwhile */}
       <ChangeAsk />
       <OrderMoves moves={moves} closeMoves={closeMoves} packOf={packOf} />
+      {/* a ₹0 bill: asked at Cart's Next whether it all goes free */}
+      {/* Save refused: the customer's balance changed meanwhile. Their old due and advance as shown and as now, then
+          back to Payment to check it */}
+      {balanceMoved && (
+        <BalanceMovedAlert
+          moved={balanceMoved}
+          name={
+            customer?.kind === "ledger"
+              ? titleCase(customer.ledger.party?.name ?? customer.ledger.name)
+              : ""
+          }
+          onCheck={checkPayment}
+        />
+      )}
+      {askingFree && (
+        <ChangeAlert
+          heading={t("sellFreeTitle")}
+          question={t("freeBillAsk")}
+          yes={{ label: t("yes"), onClick: () => askingFree(true) }}
+          no={{ label: t("no"), onClick: () => askingFree(false) }}
+        />
+      )}
       {/* an advance in the amount: asked before going on, with the customer's full name */}
       <ConfirmDialog
         open={askingAdvance !== null}
         tone="plain"
         title={tr("advanceAsk.title")}
         sideBySide
-        body={t("advanceAsk", { amount: rupees(advance), name: customer?.kind !== "ledger" ? "" : titleCase(customer.ledger.party?.name ?? customer.ledger.name) })}
+        body={t("advanceAsk", {
+          amount: rupees(advance),
+          name:
+            customer?.kind !== "ledger"
+              ? ""
+              : titleCase(customer.ledger.party?.name ?? customer.ledger.name),
+        })}
         confirmLabel={tr("advanceAsk.yes")}
         cancelLabel={tr("advanceAsk.no")}
         busy={false}
@@ -273,20 +384,48 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         key={onOthers ? "others" : current}
         id={current}
         // a dispatch's products: Order items, then Other products; a credit sale's card after the customer is its Due
-        name={t(onOthers ? "otherProducts" : current === "products" && order ? "orderItems" : current === "received" && kind === "credit" ? "steps.due" : `steps.${current}`)}
+        name={t(
+          onOthers
+            ? "otherProducts"
+            : current === "products" && order
+              ? "orderItems"
+              : current === "received" && kind === "credit"
+                ? "steps.due"
+                : `steps.${current}`,
+        )}
         // (Received names its own parts while it asks a PAN: PAN, then Received)
         hideName={current === "received" && tdsCan && received > 0 && panNeeded}
         // (an exchange's first card goes back to its return)
-        onBack={onOthers ? () => showItems(false) : index > 0 ? () => show(steps[index - 1]!) : (onExchangeBack ?? null)}
+        onBack={
+          onOthers
+            ? () => showItems(false)
+            : index > 0
+              ? () => show(steps[index - 1]!)
+              : (onExchangeBack ?? null)
+        }
+        // (not while the sale is saving)
+        backDisabled={saving}
         // someone new being typed in: Change goes back to the search (as a receipt's); not for an order's buyer, who
         // stays the order's
         // (the customer stage has its own Change, beside Edit)
         onChange={null}
         // (the products and the cart say it themselves, under their Cart button and Next)
-        missing={tried && !complete[current] && current !== "products" && current !== "amount" ? missingOf(current) : null}
+        missing={
+          tried && !complete[current] && current !== "products" && current !== "amount"
+            ? missingOf(current)
+            : null
+        }
         // Cash or credit waits for a pick and moves on by itself; the Products card's Items | Total row moves on; Details
         // saves
-        end={current === "details" ? <SaveBlock /> : current === "amount" ? <CartFoot /> : current === "money" || current === "products" ? null : <NextButton onClick={() => void next()} />}
+        end={
+          current === "details" ? (
+            <SaveBlock />
+          ) : current === "amount" ? (
+            <CartFoot />
+          ) : current === "money" || current === "products" ? null : (
+            <NextButton onClick={() => void next()} />
+          )
+        }
       >
         {current === "products" ? (
           <ProductsStage />

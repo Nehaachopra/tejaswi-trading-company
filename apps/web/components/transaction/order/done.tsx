@@ -23,6 +23,7 @@ import {
   useSaveOrderPhone,
 } from "./doc-data";
 import { orderWhatsAppLink } from "./document";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // a row of the box under the number: the label on the left, the value on the right
 const row = "flex items-baseline justify-between gap-4 py-3";
@@ -33,6 +34,8 @@ const row = "flex items-baseline justify-between gap-4 py-3";
 // asked their WhatsApp number first (a 10-digit mobile), right above the button; it's kept on the supplier, so the next
 // share goes straight to WhatsApp
 export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("orders");
   const tn = useTranslations("shell.nav");
   const read = useOrderDoc(kind, id);
@@ -64,7 +67,7 @@ export function OrderDone({ kind, id }: { kind: OrderKind; id: string }) {
         >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{t("done.title")}</h2>

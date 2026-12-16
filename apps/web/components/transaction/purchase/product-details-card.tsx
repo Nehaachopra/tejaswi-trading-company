@@ -42,9 +42,12 @@ export function ProductDetailsCard() {
               put: (line) =>
                 change((c) => ({
                   ...c,
-                  lines: c.lines.some((l) => l.productId === id) ? c.lines.map((l) => (l.productId === id ? line : l)) : [...c.lines, line],
+                  lines: c.lines.some((l) => l.productId === id)
+                    ? c.lines.map((l) => (l.productId === id ? line : l))
+                    : [...c.lines, line],
                 })),
-              remove: () => change((c) => ({ ...c, lines: c.lines.filter((l) => l.productId !== id) })),
+              remove: () =>
+                change((c) => ({ ...c, lines: c.lines.filter((l) => l.productId !== id) })),
               back: () => change((c) => ({ ...c, brandFor: null })),
             }}
           />
@@ -60,11 +63,31 @@ export function ProductDetailsCard() {
 
 // `brand`: a brand of an any-brand item, added to that item's popup and not the cart: what was added of it there, and the
 // way back
-type BrandPick = { saved: CartLine | undefined; put: (line: CartLine) => void; remove: () => void; back: () => void };
+type BrandPick = {
+  saved: CartLine | undefined;
+  put: (line: CartLine) => void;
+  remove: () => void;
+  back: () => void;
+};
 
 function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; brand?: BrandPick }) {
-  const { ts, lines, putLine, removeLine, setCardFor, orderLine, orderLeft, orderCost, spotsOf, isNew, countCap, isEarly, markEarly, askFor, setAskFor } =
-    usePurchaseEntry();
+  const {
+    ts,
+    lines,
+    putLine,
+    removeLine,
+    setCardFor,
+    orderLine,
+    orderLeft,
+    orderCost,
+    spotsOf,
+    isNew,
+    countCap,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
+  } = usePurchaseEntry();
   // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
   const t = useTranslations("orders");
@@ -81,7 +104,19 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
     () =>
       saved ??
       (left > 0
-        ? { ...settleLine({ ...emptyLine(pack.productId), priceGst: orderCost(pack.productId), from: "priceGst" }, unitsIn(pack), pack.gstPercent), quantity: "", godowns: {} }
+        ? {
+            ...settleLine(
+              {
+                ...emptyLine(pack.productId),
+                priceGst: orderCost(pack.productId),
+                from: "priceGst",
+              },
+              unitsIn(pack),
+              pack.gstPercent,
+            ),
+            quantity: "",
+            godowns: {},
+          }
         : { ...emptyLine(pack.productId), quantity: "", godowns: {} }),
   );
   // typed past what the order still waits for: cut to it, and it says so (until changed again)
@@ -92,7 +127,11 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
 
   // one of the costs typed: the others follow
-  const setFigure = (field: PriceField, v: string) => setDraft((d) => ({ ...d, ...settleLine({ ...d, [field]: v, from: field }, unitsIn(pack), pack.gstPercent) }));
+  const setFigure = (field: PriceField, v: string) =>
+    setDraft((d) => ({
+      ...d,
+      ...settleLine({ ...d, [field]: v, from: field }, unitsIn(pack), pack.gstPercent),
+    }));
   const quantity = Number(draft.quantity) || 0;
   const placed = placedOf(draft);
   const { total } = lineFigures(draft, unitsIn(pack), pack.gstPercent);
@@ -102,18 +141,37 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
   const ok = costOk && quantity >= 1 && !past && placed === quantity;
   // Add tapped with something missing: what's missing is marked red, and said under Add
   const [tried, setTried] = useState(false);
-  const bad = { cost: !costOk, quantity: quantity < 1 || past, godowns: quantity >= 1 && placed !== quantity };
-  const error = !tried ? null : bad.cost ? tp("hintCost") : past ? tp("orderCap", { n: left.toLocaleString("en-IN") }) : bad.quantity ? ts("hintQuantity") : bad.godowns ? tp("hintGodowns") : null;
+  const bad = {
+    cost: !costOk,
+    quantity: quantity < 1 || past,
+    godowns: quantity >= 1 && placed !== quantity,
+  };
+  const error = !tried
+    ? null
+    : bad.cost
+      ? tp("hintCost")
+      : past
+        ? tp("orderCap", { n: left.toLocaleString("en-IN") })
+        : bad.quantity
+          ? ts("hintQuantity")
+          : bad.godowns
+            ? tp("hintGodowns")
+            : null;
 
   // packs placed in a godown being counted now, not yet said to have been unloaded before its count began: asked over
   // the card on Add (at once when Next or Save opened it for this); No clears that godown's share, saying why under the
   // godowns
   const spots = spotsOf(pack.productId);
-  const lockedHere = counted ? null : lockedPart(draft.godowns, spots, (g) => isEarly(pack.productId, g));
+  const lockedHere = counted
+    ? null
+    : lockedPart(draft.godowns, spots, (g) => isEarly(pack.productId, g));
   const [asking, setAsking] = useState(askFor === pack.productId);
   const [cleared, setCleared] = useState<{ godownId: string; text: string } | null>(null);
   // (gone once that godown's count ends)
-  const clearedNote = cleared && spots.some((g) => g.godownId === cleared.godownId && g.counting) ? cleared.text : null;
+  const clearedNote =
+    cleared && spots.some((g) => g.godownId === cleared.godownId && g.counting)
+      ? cleared.text
+      : null;
   useEffect(() => {
     if (askFor === pack.productId) setAskFor(null);
   }, [askFor, pack.productId, setAskFor]);
@@ -128,7 +186,12 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
       return;
     }
     // only the godowns with something going into them
-    (brand?.put ?? putLine)({ ...draft, godowns: Object.fromEntries(Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0)) });
+    (brand?.put ?? putLine)({
+      ...draft,
+      godowns: Object.fromEntries(
+        Object.entries(draft.godowns).filter(([, v]) => (Number(v) || 0) > 0),
+      ),
+    });
     close();
   }
 
@@ -141,7 +204,11 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
         onChange={(v, cut) => {
           if (cut && !counted) cutQty.nudge();
           // (a count's: all of it into the counted godown)
-          setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} }));
+          setDraft((d) =>
+            d.quantity === v
+              ? d
+              : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} },
+          );
         }}
         name={name}
         invalid={tried && bad.quantity}
@@ -159,7 +226,9 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
       group={group}
       pack={pack}
       onClose={close}
-      onRemove={saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined}
+      onRemove={
+        saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined
+      }
       removeLabel={ts(brand ? "remove" : "removeFromCart")}
       // what this pack size cost on its last purchases (a new product: none yet)
       above={<CostChart productId={isNew(pack.productId) ? null : pack.productId} />}
@@ -169,29 +238,56 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
         {
           key: "price",
           label: t("costGst"),
-          current: onOrder ? (orderCost(pack.productId) ? rupees(Number(orderCost(pack.productId))) : "–") : "",
+          current: onOrder
+            ? orderCost(pack.productId)
+              ? rupees(Number(orderCost(pack.productId)))
+              : "–"
+            : "",
           // the cursor starts here whenever the card opens
-          input: <MoneyBox autoFocus invalid={tried && bad.cost} value={draft.priceGst} maxDigits={7} onChange={(v) => setFigure("priceGst", v)} label={t("costGst")} />,
+          input: (
+            <MoneyBox
+              autoFocus
+              invalid={tried && bad.cost}
+              value={draft.priceGst}
+              maxDigits={7}
+              onChange={(v) => setFigure("priceGst", v)}
+              label={t("costGst")}
+            />
+          ),
         },
         // from an order: Ordered, how many it still waits for (as its tile shows) beside the box. Otherwise Quantity,
         // with what's in stock now
         onOrder
-          ? { key: "ordered", label: ts("ordered"), current: left.toLocaleString("en-IN"), input: quantityBox }
-          : { key: "quantity", label: t("quantity"), current: inStock.toLocaleString("en-IN"), input: quantityBox },
+          ? {
+              key: "ordered",
+              label: ts("ordered"),
+              current: left.toLocaleString("en-IN"),
+              input: quantityBox,
+            }
+          : {
+              key: "quantity",
+              label: t("quantity"),
+              current: inStock.toLocaleString("en-IN"),
+              input: quantityBox,
+            },
       ]}
       // the godowns the packs go into; a count's: the counted godown, not asked
-      godowns={counted ? undefined : {
-        spots,
-        quantity,
-        parts: draft.godowns,
-        onPart: (godownId, v) => {
-          setCleared(null);
-          setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } }));
-        },
-        way: "in",
-        invalid: tried && bad.godowns,
-        note: clearedNote,
-      }}
+      godowns={
+        counted
+          ? undefined
+          : {
+              spots,
+              quantity,
+              parts: draft.godowns,
+              onPart: (godownId, v) => {
+                setCleared(null);
+                setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } }));
+              },
+              way: "in",
+              invalid: tried && bad.godowns,
+              note: clearedNote,
+            }
+      }
       total={total}
       error={error}
       actionLabel={saved ? ts("saveLine") : ts(brand ? "add" : "addToCart")}
@@ -216,7 +312,13 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
           }}
           onNo={() => {
             setDraft((d) => ({ ...d, godowns: { ...d.godowns, [lockedHere.godownId]: "" } }));
-            setCleared({ godownId: lockedHere.godownId, text: ts("countingCleared", { godown: lockedHere.name, kind: lockedHere.office ? "office" : "godown" }) });
+            setCleared({
+              godownId: lockedHere.godownId,
+              text: ts("countingCleared", {
+                godown: lockedHere.name,
+                kind: lockedHere.office ? "office" : "godown",
+              }),
+            });
             setAsking(false);
           }}
         />

@@ -19,8 +19,22 @@ import { NOTE_NUMBER_MAX, type Reason, REASON_MAX, REASONS, useReturnEntry } fro
 // replaced now, each a row: label left, box right; the day and Save follow, last (the supplier's credit note has its own
 // card before this one)
 export function DetailsCard() {
-  const { t, tc, reasonKind, setReasonKind, reason, setReason, remarks, setRemarks, replaceNow, replacementBill, setReplacementBill, tried } = useReturnEntry();
-  const reasonBad = tried && (reasonKind === null || (reasonKind === "other" && reason.trim() === ""));
+  const {
+    t,
+    tc,
+    reasonKind,
+    setReasonKind,
+    reason,
+    setReason,
+    remarks,
+    setRemarks,
+    replaceNow,
+    replacementBill,
+    setReplacementBill,
+    tried,
+  } = useReturnEntry();
+  const reasonBad =
+    tried && (reasonKind === null || (reasonKind === "other" && reason.trim() === ""));
   return (
     <div className="flex flex-col gap-4">
       <div className={cn(fieldRow, "sm:w-[calc(50%-0.75rem)]")}>
@@ -51,8 +65,18 @@ export function DetailsCard() {
       </div>
       <label className={cn(fieldRow, "sm:w-[calc(50%-0.75rem)]")}>
         <span>{tc("q.remarks")}</span>
-        <MicField onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}>
-          <input value={remarks} maxLength={REMARKS_MAX} placeholder={tc("hints.remarks")} onChange={(e) => setRemarks(e.target.value)} className={cn(input(false), "pr-11")} />
+        <MicField
+          onText={(said) =>
+            setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
+          }
+        >
+          <input
+            value={remarks}
+            maxLength={REMARKS_MAX}
+            placeholder={tc("hints.remarks")}
+            onChange={(e) => setRemarks(e.target.value)}
+            className={cn(input(false), "pr-11")}
+          />
         </MicField>
       </label>
       {/* items replaced now: the bill number of the supplier's invoice they came on */}

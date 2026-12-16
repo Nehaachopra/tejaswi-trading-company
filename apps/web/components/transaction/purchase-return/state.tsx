@@ -21,6 +21,7 @@ import { momentOf } from "../shared/form-basics";
 import type { GodownSpot } from "../shared/product-details-card";
 import type { GridPlace } from "../shared/split-grid";
 import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
+import { balanceNowOf } from "../shared/balance-moved";
 
 // the stages, in order, as a sale return's: the cart (how many of each go back, each replaced or refunded), then with any
 // refunded: the refund in cash or on credit, the supplier (only editable), what they pay back (or what's left owed);
@@ -158,7 +159,8 @@ export function useReturnEntryState({
   const [early, setEarly] = useState<Set<string>>(() => new Set());
   const markEarly = (productId: string, godownId: string, way: "out" | "in") =>
     setEarly((was) => new Set(was).add(earlyKey(productId, godownId, way)));
-  const isEarly = (productId: string, godownId: string, way: "out" | "in") => early.has(earlyKey(productId, godownId, way));
+  const isEarly = (productId: string, godownId: string, way: "out" | "in") =>
+    early.has(earlyKey(productId, godownId, way));
   const [askFor, setAskFor] = useState<string | null>(null);
   // the supplier, as the Supplier card shows them (Edit changes their details)
   const [supplierLedger, setSupplierLedger] = useState<Pickable | null>(ledger);
@@ -224,7 +226,13 @@ export function useReturnEntryState({
   const refundWay: "cash" | "credit" | null = hasRefund ? refundIn : null;
   const cashRefund = refundWay === "cash";
   const payBack = cashRefund ? refund : 0;
-  const supplier = purchase.supplier;
+  // (what we owe them and what they hold replaced when Save finds their balance changed meanwhile)
+  const [accountNow, setAccountNow] = useState<{ owed: number; held: number } | null>(null);
+  const supplier = accountNow ? { ...purchase.supplier, ...accountNow } : purchase.supplier;
+  // Save refused because their balance changed (another purchase or payment of theirs saved first): it before and now,
+  // told in an alert before going back to Payment
+  const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
+
   // what stays on their account: the whole return less what they pay back now
   const onAccount = round2(total - payBack);
   const owedAfter = Math.max(0, round2(supplier.owed - onAccount));
@@ -266,7 +274,9 @@ export function useReturnEntryState({
       name: nameOf(id),
       spot:
         lockedPart(l.godowns, spotsOf(id), (g) => isEarly(id, g, "out")) ??
-        (l.settle === "replace" && l.when === "now" ? lockedPart(l.into, spotsOf(id), (g) => isEarly(id, g, "in")) : null),
+        (l.settle === "replace" && l.when === "now"
+          ? lockedPart(l.into, spotsOf(id), (g) => isEarly(id, g, "in"))
+          : null),
     })),
   );
   // when each stage is filled in
@@ -348,7 +358,7 @@ export function useReturnEntryState({
   function next() {
     if (!complete[current]) {
       // (the cart's stage stopped by an item in a godown being counted: its card opens instead)
-      if ((current === "cart") && openLocked()) return;
+      if (current === "cart" && openLocked()) return;
       return guide();
     }
     show(STEPS[index + 1]!);
@@ -365,7 +375,11 @@ export function useReturnEntryState({
       ? chosen === 0
         ? t("missing.items")
         : locked
-          ? ts("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          ? ts("countingInCart", {
+              product: locked.name,
+              godown: locked.spot.name,
+              kind: locked.spot.office ? "office" : "godown",
+            })
           : t("missing.godowns")
       : s === "money"
         ? t("missing.refundIn")
@@ -410,6 +424,8 @@ export function useReturnEntryState({
       const r = await saveReturn({
         saveKey,
         purchaseTransactionId: purchase.transactionId,
+        // their balance as shown (debit +, as the server compares it): changed meanwhile, the return is refused and told
+        supplierBalanceSeen: round2(supplier.held - supplier.owed),
         dateTime: momentOf(day),
         lines: Object.entries(lines)
           .filter(([, l]) => (Number(l.quantity) || 0) > 0)
@@ -418,7 +434,10 @@ export function useReturnEntryState({
             quantity: Number(l.quantity),
             godowns: partsOf(l.godowns, (g) => isEarly(productId, g, "out")),
             replace: l.settle === "replace" ? l.when : null,
-            replaceInto: l.settle === "replace" && l.when === "now" ? partsOf(l.into, (g) => isEarly(productId, g, "in")) : null,
+            replaceInto:
+              l.settle === "replace" && l.when === "now"
+                ? partsOf(l.into, (g) => isEarly(productId, g, "in"))
+                : null,
           })),
         reasonKind: reasonKind!,
         reason: reasonKind === "other" ? reason.trim() : null,
@@ -442,8 +461,20 @@ export function useReturnEntryState({
       router.replace(`/transaction/purchase-return/${r.transactionId}`);
     } catch (err) {
       setSaving(false);
+      // their balance changed meanwhile: the new one taken, and told
+      const now = balanceNowOf(err);
+      if (now !== null) {
+        setBalanceMoved({ was: round2(supplier.held - supplier.owed), now });
+        setAccountNow({ owed: Math.max(0, -now), held: Math.max(0, now) });
+        return;
+      }
       setSaveError(saveErrorOf(err));
     }
+  }
+  // the alert's one answer: back to Payment, to check it with the new balance
+  function checkPayment() {
+    setBalanceMoved(null);
+    show("payment");
   }
 
   return {
@@ -527,6 +558,8 @@ export function useReturnEntryState({
     save,
     saving: saving || savingNow,
     saveError,
+    balanceMoved,
+    checkPayment,
   };
 }
 

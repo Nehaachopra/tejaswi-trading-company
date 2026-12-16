@@ -33,7 +33,11 @@ export function PaymentStage() {
         oldDue={e.oldDue}
         paid={e.paid > 0 ? { label: e.te("alreadyPaid"), amount: e.paid } : null}
         due={e.owedAfter}
-        after={e.advanceAfter > 0 && <Figure label={e.ts("advanceLeft")} amount={rupees(e.advanceAfter)} />}
+        after={
+          e.advanceAfter > 0 && (
+            <Figure label={e.ts("advanceLeft")} amount={rupees(e.advanceAfter)} />
+          )
+        }
         days={e.creditDays}
         setDays={e.setCreditDays}
         tried={e.tried}
@@ -81,7 +85,9 @@ export function PaymentStage() {
           ? [{ key: "advance", label: e.tpf("advanceLeft"), amount: advanceLeft }]
           : [{ key: "due", label: e.tpf("leftDue"), amount: 0 }];
   // on the left: Due left always, ₹0 too (with an advance left, under it)
-  const leftSide = left.some((l) => l.key === "due") ? left : [...left, { key: "due", label: e.tpf("leftDue"), amount: 0 }];
+  const leftSide = left.some((l) => l.key === "due")
+    ? left
+    : [...left, { key: "due", label: e.tpf("leftDue"), amount: 0 }];
 
   return (
     <SharedStage
@@ -134,7 +140,15 @@ export function PaymentStage() {
         setOff: { on: e.setOffOn, flip: e.setSetOffOn, amount: e.setOff, label: e.ts("setOff") },
         due: e.dueNow,
         dueLabel: e.tpf("due"),
-        pay: { label: e.tpf("payGroup"), toggleLabel: e.tpf("towardsGroup"), amount: e.payNow, whole: e.payNow, towardsOld: e.towardsOld, towardsBill: e.towardsBill, paidLabel: e.tpf("paidShare") },
+        pay: {
+          label: e.tpf("payGroup"),
+          toggleLabel: e.tpf("towardsGroup"),
+          amount: e.payNow,
+          whole: e.payNow,
+          towardsOld: e.towardsOld,
+          towardsBill: e.towardsBill,
+          paidLabel: e.tpf("paidShare"),
+        },
         left,
       }}
     />
@@ -162,7 +176,12 @@ function usePaidCards(): AccountCardsApi {
     qrId: () => ({ hideId: e.upiId.editing, onEdit: () => e.upiId.setEditing(true) }),
     upiPart: (place) =>
       place.id === e.places.find((x) => x.amount > 0 && x.mode === "upi")?.id ? (
-        <UpiIdField row show={e.asksUpi && !e.upiKept} label={e.tpf("supplierUpi")} state={e.upiId} />
+        <UpiIdField
+          row
+          show={e.asksUpi && !e.upiKept}
+          label={e.tpf("supplierUpi")}
+          state={e.upiId}
+        />
       ) : null,
     refs: e.refs,
     setRefs: e.setRefs,

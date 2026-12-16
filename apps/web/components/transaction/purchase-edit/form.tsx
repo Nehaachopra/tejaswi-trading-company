@@ -4,18 +4,33 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { dayInWords } from "~/components/ui/date-input";
-import { rupees } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { usePurchaseForEdit, useSavePurchaseEdit } from "~/providers/purchase-edit";
 import { useReturnSources } from "~/providers/sale-return";
 
-import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
+import {
+  EntryNote,
+  EntryPage,
+  NextButton,
+  StepCard,
+  type SummaryItem,
+  SummaryBar,
+  SummaryCard,
+  SummaryLines,
+} from "../shared/entry-frame";
 import { productsLine, textLine } from "../shared/summary";
 import { BillCard } from "./bill-card";
 import { CartStage } from "./cart-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyStage } from "./money-stage";
 import { PaymentStage } from "./payment-stage";
-import { type EditStep, PurchaseEditProvider, usePurchaseEdit, usePurchaseEditState } from "./state";
+import {
+  type EditStep,
+  PurchaseEditProvider,
+  usePurchaseEdit,
+  usePurchaseEditState,
+} from "./state";
+import { BalanceMovedAlert } from "../shared/balance-moved";
 
 // /history/[id]/edit for a purchase, from Edit purchase on its page (the admin's), as an edited sale: 1 Cart: each
 // item's cost (quantities, discounts and charges as saved); 2 Cash or credit and the payment, only when money moves (the
@@ -54,7 +69,17 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
         {ts("loadFailed")}
       </EntryNote>
     );
-  return <EditEntry purchase={read.purchase} products={sources.products} money={sources.money} saveEdit={saveEdit} saving={saving} saved={saved} onDiscard={onDiscard} />;
+  return (
+    <EditEntry
+      purchase={read.purchase}
+      products={sources.products}
+      money={sources.money}
+      saveEdit={saveEdit}
+      saving={saving}
+      saved={saved}
+      onDiscard={onDiscard}
+    />
+  );
 }
 
 // the state, made once, for every stage
@@ -69,28 +94,82 @@ function EditEntry(props: Parameters<typeof usePurchaseEditState>[0]) {
 
 // the page: the stage on its own with Back and Next, and the summary
 function EditView() {
-  const { t, te, ts, tc, locale, purchase, lines, packOf, figures, total, kind, credit, moving, takingBack, owedAfter, billNumber, billDay, vehicle, remarks, current, index, steps, reachable, summaryOpen, setSummaryOpen, show, next, tried, complete, missingOf, leaveDialog } =
-    usePurchaseEdit();
+  const {
+    t,
+    te,
+    ts,
+    tc,
+    locale,
+    purchase,
+    lines,
+    packOf,
+    figures,
+    total,
+    kind,
+    credit,
+    moving,
+    takingBack,
+    owedAfter,
+    billNumber,
+    billDay,
+    vehicle,
+    remarks,
+    current,
+    index,
+    steps,
+    reachable,
+    summaryOpen,
+    setSummaryOpen,
+    show,
+    next,
+    tried,
+    complete,
+    missingOf,
+    leaveDialog,
+    balanceMoved,
+    checkPayment,
+  } = usePurchaseEdit();
   const title = te("title");
 
   // the summary, as a purchase's: the items, the total, cash or credit and what moves (or what we'll owe), the bill,
   // then the vehicle and remarks
   const summary: SummaryItem<EditStep>[] = [
-    productsLine<EditStep>("cart", ts("steps.products"), lines.map((l) => ({ productId: l.productId, quantity: String(purchase.lines.find((s) => s.productId === l.productId)?.quantity ?? 0) })), packOf, figures.map((f) => f.total)),
+    productsLine<EditStep>(
+      "cart",
+      ts("steps.products"),
+      lines.map((l) => ({
+        productId: l.productId,
+        quantity: String(purchase.lines.find((s) => s.productId === l.productId)?.quantity ?? 0),
+      })),
+      packOf,
+      figures.map((f) => f.total),
+    ),
     { key: "amount", step: "cart", heading: ts("steps.amount"), value: rupees(total) },
     ...(steps.includes("money")
       ? [
-          textLine<EditStep>("money", "money", ts("steps.money"), kind ? ts(`kinds.${kind}`) : null),
+          textLine<EditStep>(
+            "money",
+            "money",
+            ts("steps.money"),
+            kind ? ts(`kinds.${kind}`) : null,
+          ),
           textLine<EditStep>(
             "payment",
             "payment",
             credit ? ts("leftDue") : takingBack ? te("toReceive") : te("toPay"),
-            kind === null || index < steps.indexOf("payment") ? null : rupees(credit ? owedAfter : moving),
+            kind === null || index < steps.indexOf("payment")
+              ? null
+              : rupees(credit ? owedAfter : moving),
           ),
         ]
       : []),
     textLine<EditStep>("bill", "bill", t("billNumber"), billNumber || null),
-    { key: "billDate", step: "bill", heading: t("billDate"), value: billDay ? dayInWords(billDay, locale) : null },
+    {
+      key: "billDate",
+      step: "bill",
+      heading: t("billDate"),
+      value: billDay ? dayInWords(billDay, locale) : null,
+    },
     textLine<EditStep>("vehicle", "details", ts("vehicle"), vehicle || null),
     textLine<EditStep>("remarks", "details", tc("q.remarks"), remarks.trim() || null),
   ];
@@ -113,7 +192,12 @@ function EditView() {
       summaryLabel={ts("summary")}
       showBar
       bar={
-        <SummaryBar label={ts("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar
+          label={ts("summary")}
+          total={total}
+          open={summaryOpen}
+          onToggle={() => setSummaryOpen((o) => !o)}
+        >
           {linesView}
         </SummaryBar>
       }
@@ -124,6 +208,15 @@ function EditView() {
       }
     >
       {leaveDialog}
+      {/* Save refused: the supplier's balance changed meanwhile */}
+      {balanceMoved && (
+        <BalanceMovedAlert
+          supplier
+          moved={balanceMoved}
+          name={titleCase(purchase.supplier.name)}
+          onCheck={checkPayment}
+        />
+      )}
       <StepCard
         key={current}
         id={current}
@@ -142,7 +235,13 @@ function EditView() {
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Cash or credit moves on by itself; Details saves
-        end={current === "details" ? <SaveBlock /> : current === "money" ? null : <NextButton onClick={next} />}
+        end={
+          current === "details" ? (
+            <SaveBlock />
+          ) : current === "money" ? null : (
+            <NextButton onClick={next} />
+          )
+        }
       >
         {current === "cart" ? (
           <CartStage />

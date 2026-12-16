@@ -58,7 +58,11 @@ export function OrderBrandPopup({
   // where it goes: the item's sub-category as saved, or while it's only a name (or inactive) to be made with the save
   const category = categories.find((c) => c.name.toLowerCase() === item.category.toLowerCase());
   const sub = category?.subCategories.find((s) => s.id === item.subCategoryId);
-  const size = { packSize: item.packSize, packSizeCode: item.packSizeCode, packCount: item.packCount };
+  const size = {
+    packSize: item.packSize,
+    packSizeCode: item.packSizeCode,
+    packCount: item.packCount,
+  };
   const place = {
     categoryId: category?.id ?? newNameId(item.category.toLowerCase()),
     categoryName: item.category,
@@ -72,7 +76,11 @@ export function OrderBrandPopup({
   const here = sameProduct(products, product);
   const off = here ? null : sameProduct(all.products ?? [], product);
   const asksGst = brand.trim() !== "" && !here && !off;
-  const bad = { brand: brand.trim() === "", gst: asksGst && gst === "", hsn: asksGst && !hsnOk(hsn) };
+  const bad = {
+    brand: brand.trim() === "",
+    gst: asksGst && gst === "",
+    hsn: asksGst && !hsnOk(hsn),
+  };
 
   function add() {
     setTried(true);
@@ -82,7 +90,8 @@ export function OrderBrandPopup({
     if (off) return setAskActive(true);
     // a category sold in one unit (kg, ltr ...) takes only that unit
     const units = unitsOf(everyProduct, place.categoryId);
-    if (units.length === 1 && units[0] !== item.packSizeCode) return setError(to("orderBrand.unit"));
+    if (units.length === 1 && units[0] !== item.packSizeCode)
+      return setError(to("orderBrand.unit"));
     onAdded(addNew({ ...product, gstPercent: Number(gst) }));
   }
 
@@ -94,7 +103,13 @@ export function OrderBrandPopup({
 
   return (
     <>
-      <Sheet popup open title={title ?? to("orderBrand.title")} closeLabel={t("close")} onClose={onClose}>
+      <Sheet
+        popup
+        open
+        title={title ?? to("orderBrand.title")}
+        closeLabel={t("close")}
+        onClose={onClose}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -157,7 +172,9 @@ export function OrderBrandPopup({
           {/* Add, always tappable; what's wrong under it */}
           <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
             <SubmitButton busy={all.loading}>{t("form.add")}</SubmitButton>
-            {tried && (bad.brand || bad.gst || bad.hsn) && <FieldMessage className="mt-0">{t("form.errors.fill")}</FieldMessage>}
+            {tried && (bad.brand || bad.gst || bad.hsn) && (
+              <FieldMessage className="mt-0">{t("form.errors.fill")}</FieldMessage>
+            )}
             {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
           </footer>
         </form>

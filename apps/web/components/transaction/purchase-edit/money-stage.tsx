@@ -9,7 +9,13 @@ export function MoneyStage() {
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label={ts("steps.money")}>
       {(["cash", "credit"] as const).map((k) => (
-        <button key={k} type="button" aria-pressed={kind === k} onClick={() => pickKind(k)} className={chip(kind === k)}>
+        <button
+          key={k}
+          type="button"
+          aria-pressed={kind === k}
+          onClick={() => pickKind(k)}
+          className={chip(kind === k)}
+        >
           {ts(`kinds.${k}`)}
         </button>
       ))}

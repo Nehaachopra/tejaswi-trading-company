@@ -7,7 +7,16 @@ import { rupees, titleCase } from "~/lib/format";
 import { SaleDataProvider, useSaleData } from "~/providers/sale";
 import { useSaleForEdit, useSaveSaleEdit } from "~/providers/sale-edit";
 
-import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
+import {
+  EntryNote,
+  EntryPage,
+  NextButton,
+  StepCard,
+  type SummaryItem,
+  SummaryBar,
+  SummaryCard,
+  SummaryLines,
+} from "../shared/entry-frame";
 import { dateLine, productsLine, textLine } from "../shared/summary";
 import { CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
@@ -15,6 +24,7 @@ import { DetailsStage } from "./details-stage";
 import { DueStage } from "./due-stage";
 import { MoneyStage } from "./money-stage";
 import { PaymentStage } from "./payment-stage";
+import { BalanceMovedAlert } from "../shared/balance-moved";
 import { type EditStep, SaleEditProvider, useSaleEdit, useSaleEditState } from "./state";
 
 // /history/[id]/edit, from Edit sale on the sale's page (the admin's): the sale's own stages with only what can change:
@@ -83,14 +93,52 @@ function EditEntry(props: Parameters<typeof useSaleEditState>[0]) {
 
 // the page: the stage on its own with Back and Next, and the summary
 function EditView() {
-  const { t, tc, sale, lines, packOf, figures, total, editLeft, creditDue, kind, credit, customer, newParty, day, current, index, steps, reachable, summaryOpen, setSummaryOpen, show, next, back, tried, complete, missingOf, leaveDialog } =
-    useSaleEdit();
+  const {
+    t,
+    tc,
+    sale,
+    lines,
+    packOf,
+    figures,
+    total,
+    editLeft,
+    creditDue,
+    kind,
+    credit,
+    customer,
+    newParty,
+    day,
+    current,
+    index,
+    steps,
+    reachable,
+    summaryOpen,
+    setSummaryOpen,
+    show,
+    next,
+    back,
+    tried,
+    complete,
+    missingOf,
+    leaveDialog,
+    balanceMoved,
+    checkPayment,
+  } = useSaleEdit();
   const locale = useLocale();
   const title = t("edit.title");
 
   // the summary, as a sale's: the items, the total, cash or credit, who bought it, what stays owed, the date
   const summary: SummaryItem<EditStep>[] = [
-    productsLine<EditStep>("cart", t("steps.products"), lines.map((l) => ({ productId: l.productId, quantity: String(sale.lines.find((s) => s.productId === l.productId)?.quantity ?? 0) })), packOf, figures.map((f) => f.total)),
+    productsLine<EditStep>(
+      "cart",
+      t("steps.products"),
+      lines.map((l) => ({
+        productId: l.productId,
+        quantity: String(sale.lines.find((s) => s.productId === l.productId)?.quantity ?? 0),
+      })),
+      packOf,
+      figures.map((f) => f.total),
+    ),
     { key: "amount", step: "cart", heading: t("steps.amount"), value: rupees(total) },
     textLine<EditStep>("money", "money", t("steps.money"), t(`kinds.${kind}`)),
     // the sale's customer or walk-in; a walk-in put on credit: the customer picked or added now
@@ -108,7 +156,12 @@ function EditView() {
           : (sale.customer?.name ?? sale.buyer?.name ?? ""),
       ) || null,
     ),
-    textLine<EditStep>("left", "payment", t("leftDue"), current === "payment" || current === "details" ? rupees(credit ? creditDue : editLeft) : null),
+    textLine<EditStep>(
+      "left",
+      "payment",
+      t("leftDue"),
+      current === "payment" || current === "details" ? rupees(credit ? creditDue : editLeft) : null,
+    ),
     dateLine<EditStep>("date", "details", tc("sum.date"), day, locale, true),
   ];
   const linesView = (
@@ -130,7 +183,12 @@ function EditView() {
       summaryLabel={t("summary")}
       showBar
       bar={
-        <SummaryBar label={t("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar
+          label={t("summary")}
+          total={total}
+          open={summaryOpen}
+          onToggle={() => setSummaryOpen((o) => !o)}
+        >
           {linesView}
         </SummaryBar>
       }
@@ -141,16 +199,38 @@ function EditView() {
       }
     >
       {leaveDialog}
+      {/* Save refused: the customer's balance changed meanwhile */}
+      {balanceMoved && sale.customer && (
+        <BalanceMovedAlert
+          moved={balanceMoved}
+          name={titleCase(sale.customer.name)}
+          onCheck={checkPayment}
+        />
+      )}
       <StepCard
         key={current}
         id={current}
         // credit: the stage after the customer is its Due
-        name={t(current === "cart" ? "steps.amount" : current === "payment" ? (credit ? "steps.due" : "steps.received") : `steps.${current}`)}
+        name={t(
+          current === "cart"
+            ? "steps.amount"
+            : current === "payment"
+              ? credit
+                ? "steps.due"
+                : "steps.received"
+              : `steps.${current}`,
+        )}
         onBack={index > 0 ? back : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Cash or credit moves on by itself; Details saves
-        end={current === "details" ? <DetailsStage /> : current === "money" ? null : <NextButton onClick={next} />}
+        end={
+          current === "details" ? (
+            <DetailsStage />
+          ) : current === "money" ? null : (
+            <NextButton onClick={next} />
+          )
+        }
       >
         {current === "cart" ? (
           <CartStage />
@@ -159,7 +239,11 @@ function EditView() {
         ) : current === "customer" ? (
           <CustomerStage />
         ) : current === "payment" ? (
-          credit ? <DueStage /> : <PaymentStage />
+          credit ? (
+            <DueStage />
+          ) : (
+            <PaymentStage />
+          )
         ) : null}
       </StepCard>
     </EntryPage>

@@ -58,6 +58,9 @@ export const createPurchaseInputModel = z
     dateTime: z.coerce.date(),
     // the supplier, by their ledger, or added now
     supplierLedgerId: idModel.nullable().default(null),
+    // the supplier's balance as the screen showed it (₹, debit +, credit −; post-dated entries included). Changed
+    // meanwhile (another purchase or payment of theirs saved first): refused, so it's checked again before saving
+    supplierBalanceSeen: z.number().nullable().default(null),
     newSupplier: newSupplierInputModel.nullable().default(null),
     // the address the bill is from (its state and GSTIN decide the GST): one of theirs, their default unless picked
     billFromAddressId: idModel.nullable().default(null),
@@ -107,7 +110,8 @@ export const createPurchaseInputModel = z
       .transform((v) => (v === "" ? null : v))
       .nullable()
       .default(null),
-    remarks: z.string().trim().max(1000).nullable().default(null),
+    // (kept on its transaction too, which holds 100)
+    remarks: z.string().trim().max(100).nullable().default(null),
     // the bill's photo or PDF, when it's attached now
     invoiceUrl: imageUrlModel.nullable().default(null),
   })

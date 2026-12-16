@@ -4,11 +4,21 @@ import { useLocale } from "next-intl";
 import { useTranslations } from "next-intl";
 
 import { dayInWords } from "~/components/ui/date-input";
-import { rupees } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { useSaleForReturn } from "~/providers/sale-return";
 
 import { ProductImage } from "../../product/products/product-tile";
-import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
+import { BalanceMovedAlert } from "../shared/balance-moved";
+import {
+  EntryNote,
+  EntryPage,
+  NextButton,
+  StepCard,
+  type SummaryItem,
+  SummaryBar,
+  SummaryCard,
+  SummaryLines,
+} from "../shared/entry-frame";
 import { CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
@@ -40,7 +50,11 @@ export function ReturnForm({ id }: { id: string }) {
       </EntryNote>
     );
   if (sale.returnBlockedBy)
-    return <EntryNote title={t("title")}>{t(`blocked.${sale.returnBlockedBy}`, { day: sale.lastDay })}</EntryNote>;
+    return (
+      <EntryNote title={t("title")}>
+        {t(`blocked.${sale.returnBlockedBy}`, { day: sale.lastDay })}
+      </EntryNote>
+    );
   return <ReturnEntry sale={sale} ledger={ledger} />;
 }
 
@@ -55,8 +69,48 @@ function ReturnEntry({ sale, ledger }: { sale: SaleForReturn; ledger: Pickable |
 
 // the page: what shows while its products load or can't, then the card on its own with the summary
 function ReturnEntryView() {
-  const { t, sale, loading, loadFailed, retry, customerLedger, figures, total, chosen, refundIn, pickedChoice, newParty, cashRefund, owedAfter, nameOf, packOf, places, complete, index, current, steps, reachable, summaryOpen, setSummaryOpen, show, next, tried, missingOf, leaveDialog, day, reasonKind, reason, remarks, lineOf, hasReplaceNow, hasRefund, replaced, askRefundIn } =
-    useReturnEntry();
+  const {
+    t,
+    sale,
+    loading,
+    loadFailed,
+    retry,
+    customerLedger,
+    figures,
+    total,
+    chosen,
+    refundIn,
+    pickedChoice,
+    newParty,
+    cashRefund,
+    owedAfter,
+    nameOf,
+    packOf,
+    places,
+    complete,
+    index,
+    current,
+    steps,
+    reachable,
+    summaryOpen,
+    setSummaryOpen,
+    show,
+    next,
+    tried,
+    missingOf,
+    leaveDialog,
+    balanceMoved,
+    checkPayment,
+    day,
+    reasonKind,
+    reason,
+    remarks,
+    lineOf,
+    hasReplaceNow,
+    hasRefund,
+    replaced,
+    askRefundIn,
+  } = useReturnEntry();
   const ts = useTranslations("transactions.sale");
   const tt = useTranslations("accounts.types");
   const locale = useLocale();
@@ -91,14 +145,38 @@ function ReturnEntryView() {
           name: nameOf(i.productId),
           middle: `×${i.quantity.toLocaleString("en-IN")}`,
           amount: settle ? t(`settle.${settle}`) : "",
-          image: found ? <ProductImage group={found.group} imageUrl={found.pack.imageUrl} className="size-8 rounded-md text-xs" /> : undefined,
+          image: found ? (
+            <ProductImage
+              group={found.group}
+              imageUrl={found.pack.imageUrl}
+              className="size-8 rounded-md text-xs"
+            />
+          ) : undefined,
         };
       }),
     },
     // the replaced items' new sale
-    ...(hasReplaceNow ? [{ key: "replaced", step: "cart" as const, heading: t("replaced"), value: rupees(replaced) }] : []),
+    ...(hasReplaceNow
+      ? [
+          {
+            key: "replaced",
+            step: "cart" as const,
+            heading: t("replaced"),
+            value: rupees(replaced),
+          },
+        ]
+      : []),
     // a customer's refund: cash or credit
-    ...(hasRefund && askRefundIn ? [{ key: "money", step: "money" as const, heading: ts("steps.money"), value: refundIn ? ts(`kinds.${refundIn}`) : null }] : []),
+    ...(hasRefund && askRefundIn
+      ? [
+          {
+            key: "money",
+            step: "money" as const,
+            heading: ts("steps.money"),
+            value: refundIn ? ts(`kinds.${refundIn}`) : null,
+          },
+        ]
+      : []),
     // who the refund is for: the sale's customer, or a walk-in's on credit picked or added now
     ...(steps.includes("customer")
       ? [
@@ -124,15 +202,44 @@ function ReturnEntryView() {
                 key: "payment",
                 step: "payment" as const,
                 heading: t("steps.refund"),
-                value: places.filter((p) => p.amount > 0).map((p) => ({ name: `${p.name} ${p.sub ?? ""}`.trim(), amount: rupees(p.amount) })),
+                value: places
+                  .filter((p) => p.amount > 0)
+                  .map((p) => ({
+                    name: `${p.name} ${p.sub ?? ""}`.trim(),
+                    amount: rupees(p.amount),
+                  })),
               }
-            : { key: "payment", step: "payment" as const, heading: ts("leftDue"), value: refundIn === "credit" && index >= steps.indexOf("payment") ? rupees(owedAfter) : null },
+            : {
+                key: "payment",
+                step: "payment" as const,
+                heading: ts("leftDue"),
+                value:
+                  refundIn === "credit" && index >= steps.indexOf("payment")
+                    ? rupees(owedAfter)
+                    : null,
+              },
         ]
       : []),
     // the details, each under its own heading: the day (once on Details), why it came back, and any remarks
-    { key: "date", step: "details", heading: t("date"), value: current === "details" || reasonKind ? dayInWords(day, locale) : null },
-    { key: "reason", step: "details", heading: t("reason"), value: reasonKind ? (reasonKind === "other" && reason.trim() ? reason.trim() : t(`reasons.${reasonKind}`)) : null },
-    ...(remarks.trim() ? [{ key: "remarks", step: "details" as const, heading: t("remarks"), value: remarks.trim() }] : []),
+    {
+      key: "date",
+      step: "details",
+      heading: t("date"),
+      value: current === "details" || reasonKind ? dayInWords(day, locale) : null,
+    },
+    {
+      key: "reason",
+      step: "details",
+      heading: t("reason"),
+      value: reasonKind
+        ? reasonKind === "other" && reason.trim()
+          ? reason.trim()
+          : t(`reasons.${reasonKind}`)
+        : null,
+    },
+    ...(remarks.trim()
+      ? [{ key: "remarks", step: "details" as const, heading: t("remarks"), value: remarks.trim() }]
+      : []),
   ];
   const linesView = (
     <SummaryLines<ReturnStep>
@@ -153,7 +260,12 @@ function ReturnEntryView() {
       summaryLabel={t("summary")}
       showBar={chosen > 0}
       bar={
-        <SummaryBar label={t("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar
+          label={t("summary")}
+          total={total}
+          open={summaryOpen}
+          onToggle={() => setSummaryOpen((o) => !o)}
+        >
           {linesView}
         </SummaryBar>
       }
@@ -164,15 +276,37 @@ function ReturnEntryView() {
       }
     >
       {leaveDialog}
+      {/* Save refused: the customer's balance changed meanwhile */}
+      {balanceMoved && sale?.customer && (
+        <BalanceMovedAlert
+          moved={balanceMoved}
+          name={titleCase(sale.customer.name)}
+          onCheck={checkPayment}
+        />
+      )}
       <StepCard
         key={current}
         id={current}
-        name={current === "money" ? ts("steps.money") : current === "customer" ? ts("steps.customer") : current === "payment" ? ts(cashRefund ? "steps.received" : "steps.due") : t(`steps.${current}`)}
+        name={
+          current === "money"
+            ? ts("steps.money")
+            : current === "customer"
+              ? ts("steps.customer")
+              : current === "payment"
+                ? ts(cashRefund ? "steps.received" : "steps.due")
+                : t(`steps.${current}`)
+        }
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Cash or credit waits for a pick and move on by themselves; Details saves
-        end={current === "details" ? <SaveBlock /> : current === "money" ? null : <NextButton onClick={next} />}
+        end={
+          current === "details" ? (
+            <SaveBlock />
+          ) : current === "money" ? null : (
+            <NextButton onClick={next} />
+          )
+        }
       >
         {current === "cart" ? (
           <CartStage />

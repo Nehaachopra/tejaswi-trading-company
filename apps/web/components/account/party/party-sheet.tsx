@@ -48,6 +48,9 @@ export function errorKey(err: unknown) {
 
 // editing a party right where it was picked, not in a drawer: inside a form of its own that isn't one, so saving it never
 // saves the form around it. Paid so far stays as saved. `onSaved` gets the party as it now is
+// a party's changes kept by a form till its own save: the form as typed (to open Edit again with) and what's sent
+export type HeldPartyEdit = { draft: PartyDraft; input: { id: string } & ReturnType<typeof draftInput> };
+
 export function PartyEdit({
   partyId,
   onSaved,
@@ -56,9 +59,15 @@ export function PartyEdit({
   rows = false,
   photo = !rows,
   newPartyLook = false,
+  held = null,
+  onHold,
 }: {
   partyId: string;
   onSaved: (party: PartyModel) => void;
+  // changes kept by the form and saved only with it (a sale's customer): what was kept before, to start from, and
+  // where Save hands them (nothing is saved here)
+  held?: PartyDraft | null;
+  onHold?: (kept: HeldPartyEdit) => void;
   onCancel: () => void;
   asksTypes?: boolean;
   // label left, box or dropdown right, as a payment's new supplier
@@ -79,7 +88,7 @@ export function PartyEdit({
 
   // starts from the saved details once, so a live refresh doesn't overwrite what's being typed
   useEffect(() => {
-    if (read.party && !draft) setDraft(draftFrom(read.party));
+    if (read.party && !draft) setDraft(held ?? draftFrom(read.party));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it first loads
   }, [read.party]);
 
@@ -92,6 +101,8 @@ export function PartyEdit({
     const sure = await sameName.confirm(draft, partyId);
     if (!sure) return;
     setDraft(sure);
+    // kept by the form: handed over as typed, saved with it
+    if (onHold) return onHold({ draft: sure, input: { id: partyId, ...draftInput(sure) } });
     try {
       const saved = await update.mutateAsync({ id: partyId, ...draftInput(sure) });
       toast.success(t("toast.saved", { name: partyLabel(saved) }));

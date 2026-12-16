@@ -21,6 +21,7 @@ import {
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
 import type { ActorModel, PostingLine } from "../accounts/model";
+import { lockAccount, onceMoreIfDeadlocked } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
@@ -212,8 +213,10 @@ export default class PurchaseEditService {
   // saves an edit
   async edit(rawInput: EditPurchaseInputModel, actor: ActorModel): Promise<SavedPurchaseModel> {
     const input = editPurchaseInputModel.parse(rawInput);
-    return db.transaction(async (tx) => {
+    return onceMoreIfDeadlocked(() => db.transaction(async (tx) => {
       const { t, purchase, parts: oldParts, supplier, due, settlements } = await this.load(tx, input.transactionId, true);
+      // the supplier's account locked first, and refused if its balance moved since the screen read it
+      await lockAccount(tx, supplier.id, input.supplierBalanceSeen);
       const blocked = await this.blockedBy(tx, t);
       if (blocked === "cancelled") throw new TRPCError({ code: "CONFLICT", message: "This purchase is cancelled." });
       if (blocked === "gstFiled") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That month's GSTR-3B is filed. Use a purchase return instead." });
@@ -426,6 +429,6 @@ export default class PurchaseEditService {
       if (changes.length > 0) await tx.insert(transactionEditLogsTable).values({ transactionId: t.id, editedById: actor.id, editedByName: actor.name.slice(0, 30), changes });
 
       return { transactionId: t.id, assignedId: t.assignedId, total: total / 100 };
-    });
+    }));
   }
 }

@@ -27,7 +27,9 @@ export function PaymentStage() {
         // (the whole return: replaced items' part stays on their account too)
         paid={{ label: e.t("returnTotal"), amount: e.total }}
         due={e.owedAfter}
-        after={e.advanceAfter > 0 && <Figure label={ts("advanceLeft")} amount={rupees(e.advanceAfter)} />}
+        after={
+          e.advanceAfter > 0 && <Figure label={ts("advanceLeft")} amount={rupees(e.advanceAfter)} />
+        }
         tried={e.tried}
       />
     );

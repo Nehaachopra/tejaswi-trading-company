@@ -4,9 +4,10 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { packLabel, rupees } from "~/lib/format";
-import { asField } from "~/lib/price";
+import { asField, parseAmount } from "~/lib/price";
 import { cn } from "~/lib/utils";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
+import { ChangeAlert } from "~/components/ui/change-alert";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
 import { MoneyBox } from "../shared/figures-table";
@@ -15,7 +16,7 @@ import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
 import { ProductDetailsCard as CardFrame } from "../shared/product-details-card";
 import { AnyBrandCard } from "./any-brand-card";
-import { type CartLine, type Choosing, lineFigures, placedOf, priceOf, useSaleEntry } from "./state";
+import { type CartLine, type Choosing, lineFigures, placedOf, useSaleEntry } from "./state";
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -89,8 +90,27 @@ function CardBody({
   brand?: BrandPick;
   fromCart?: boolean;
 }) {
-  const { t, lines, putLine, removeLine, setCardFor, freeOf, orderPrice, order, godownsOf, countCap, isEarly, markEarly, askFor, setAskFor, emptyFor, setEmptyFor, anyPart, ownPart, freeForAny } =
-    useSaleEntry();
+  const {
+    t,
+    lines,
+    putLine,
+    removeLine,
+    setCardFor,
+    freeOf,
+    orderPrice,
+    order,
+    godownsOf,
+    countCap,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
+    emptyFor,
+    setEmptyFor,
+    anyPart,
+    ownPart,
+    freeForAny,
+  } = useSaleEntry();
   // a count's sale: this is the counted item, never more than the shortage left, all from the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
   // a dispatch on a sale order: this pack's line on the order (how many were ordered, how many have gone out), while
@@ -122,10 +142,15 @@ function CardBody({
   });
   const [draft, setDraft] = useState<CartLine>(
     () =>
-      (saved && (emptyFor === pack.productId ? { ...saved, quantity: "", godowns: {}, any: undefined } : withinHeld(saved))) ?? {
+      (saved &&
+        (emptyFor === pack.productId
+          ? { ...saved, quantity: "", godowns: {}, any: undefined }
+          : withinHeld(saved))) ?? {
         productId: pack.productId,
         newPrice:
-          inCart?.newPrice || orderPrice(pack) || (pack.priceAfterGst != null ? asField(pack.priceAfterGst) : ""),
+          inCart?.newPrice ||
+          orderPrice(pack) ||
+          (pack.priceAfterGst != null ? asField(pack.priceAfterGst) : ""),
         quantity: orderedLeft > 0 ? String(Math.max(0, Math.min(orderedLeft + forAny, free))) : "",
         godowns: {},
       },
@@ -136,7 +161,9 @@ function CardBody({
   const list = pack.priceAfterGst ?? 0;
 
   // the figures: the price it sells at, its rate before GST, the quantity and what's placed in godowns
-  const price = priceOf(draft, pack);
+  // (only what's typed in New: an emptied box is no price, never the saved one)
+  const typed = parseAmount(draft.newPrice);
+  const price = typed ?? 0;
   const quantity = Number(draft.quantity) || 0;
   // what's free to sell, never more than the godowns not being counted hold (or said to have left one before its
   // count began) (a count's: its shortage left)
@@ -152,19 +179,29 @@ function CardBody({
   // says why under Quantity till a new quantity is typed or that godown's count ends (after No to the question below)
   const [resetFor, setResetFor] = useState<{ godownId: string; text: string } | null>(null);
   const resetNote =
-    resetFor && godownsOf(pack.productId).some((g) => g.godownId === resetFor.godownId && g.counting) ? resetFor.text : null;
+    resetFor &&
+    godownsOf(pack.productId).some((g) => g.godownId === resetFor.godownId && g.counting)
+      ? resetFor.text
+      : null;
   const placed = placedOf(draft);
   const { rate, total } = lineFigures(price, quantity, gst);
   // a new price below what a pack costs us can't be saved
   const belowCost =
     pack.weightedAverageCost != null && rate < Math.round(pack.weightedAverageCost * 100);
-  const ok = price > 0 && quantity >= 1 && quantity <= available && placed === quantity;
+  // (₹0 typed is a price: asked at Add whether it goes free)
+  const ok = typed !== null && quantity >= 1 && quantity <= available && placed === quantity;
   // below cost: Add asks first whether to sell it that low (a pack's cost with GST, to set against the price)
   const [askBelow, setAskBelow] = useState(false);
+  // ₹0: Add asks first whether to give it free (instead of the loss question)
+  const [askFree, setAskFree] = useState(false);
   const costGst = round2((pack.weightedAverageCost ?? 0) * (1 + gst / 100));
   // Add tapped with something missing: what's missing is marked red, and said under Add
   const [tried, setTried] = useState(false);
-  const bad = { price: price <= 0, quantity: quantity < 1 || quantity > available, godowns: quantity >= 1 && placed !== quantity };
+  const bad = {
+    price: typed === null,
+    quantity: quantity < 1 || quantity > available,
+    godowns: quantity >= 1 && placed !== quantity,
+  };
   const error = !tried
     ? null
     : bad.price
@@ -173,9 +210,9 @@ function CardBody({
         ? t("hintQuantity")
         : quantity > available
           ? t("onlyAvailable", { n: available.toLocaleString("en-IN") })
-        : bad.godowns
-          ? t("hintGodowns")
-          : null;
+          : bad.godowns
+            ? t("hintGodowns")
+            : null;
 
   // packs placed in a godown being counted now, not yet said to have left before its count began: asked over the card
   // (at once when Next or Save opened it for this)
@@ -195,6 +232,11 @@ function CardBody({
     }
     if (!ok) {
       setTried(true);
+      return;
+    }
+    // free: asked first
+    if (price === 0 && !sellBelow) {
+      setAskFree(true);
       return;
     }
     // below cost: asked first
@@ -229,7 +271,11 @@ function CardBody({
       // a new quantity clears the godowns, to be placed again (a count's: all of it from the counted godown)
       onChange={(v) => {
         setResetFor(null);
-        setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} }));
+        setDraft((d) =>
+          d.quantity === v
+            ? d
+            : { ...d, quantity: v, godowns: counted ? { [counted.godownId]: v } : {} },
+        );
       }}
     />
   );
@@ -238,7 +284,9 @@ function CardBody({
       group={group}
       pack={pack}
       onClose={close}
-      onRemove={saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined}
+      onRemove={
+        saved && !counted ? () => (brand ? brand.remove() : removeLine(pack.productId)) : undefined
+      }
       removeLabel={t(brand ? "remove" : "removeFromCart")}
       headings={{ basis: t("basis"), current: t("current"), new: t("new") }}
       rows={[
@@ -271,9 +319,20 @@ function CardBody({
                 key: "ordered",
                 label:
                   ordered.delivered > 0 ? (
-                    <button type="button" onClick={() => setLeftOpen((o) => !o)} aria-expanded={leftOpen} className="flex items-center gap-1 text-left">
+                    <button
+                      type="button"
+                      onClick={() => setLeftOpen((o) => !o)}
+                      aria-expanded={leftOpen}
+                      className="flex items-center gap-1 text-left"
+                    >
                       {t("leftToPlace")}
-                      <ChevronDown className={cn("size-4 shrink-0 transition-transform", leftOpen && "rotate-180")} aria-hidden />
+                      <ChevronDown
+                        className={cn(
+                          "size-4 shrink-0 transition-transform",
+                          leftOpen && "rotate-180",
+                        )}
+                        aria-hidden
+                      />
                     </button>
                   ) : (
                     t("ordered")
@@ -282,7 +341,14 @@ function CardBody({
                 input: quantityBox,
               },
               ...(ordered.delivered > 0 && leftOpen
-                ? [{ key: "all", label: t("ordered"), current: ordered.quantity.toLocaleString("en-IN"), input: <span /> }]
+                ? [
+                    {
+                      key: "all",
+                      label: t("ordered"),
+                      current: ordered.quantity.toLocaleString("en-IN"),
+                      input: <span />,
+                    },
+                  ]
                 : []),
             ]
           : // what's free to sell, and how many
@@ -296,15 +362,20 @@ function CardBody({
             ]),
       ]}
       // the godowns the packs leave from (none gives more than it holds); a count's: the counted godown, not asked
-      godowns={counted ? undefined : {
-        spots,
-        quantity,
-        parts: draft.godowns,
-        onPart: (godownId, v) => setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } })),
-        way: "out",
-        capAtHeld: true,
-        invalid: tried && bad.godowns,
-      }}
+      godowns={
+        counted
+          ? undefined
+          : {
+              spots,
+              quantity,
+              parts: draft.godowns,
+              onPart: (godownId, v) =>
+                setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } })),
+              way: "out",
+              capAtHeld: true,
+              invalid: tried && bad.godowns,
+            }
+      }
       total={total}
       error={error}
       actionLabel={saved ? t("saveLine") : t(brand ? "add" : "addToCart")}
@@ -329,7 +400,13 @@ function CardBody({
           }}
           onNo={() => {
             setDraft((d) => ({ ...d, quantity: "", godowns: {} }));
-            setResetFor({ godownId: lockedHere.godownId, text: t("countingReset", { godown: lockedHere.name, kind: lockedHere.office ? "office" : "godown" }) });
+            setResetFor({
+              godownId: lockedHere.godownId,
+              text: t("countingReset", {
+                godown: lockedHere.name,
+                kind: lockedHere.office ? "office" : "godown",
+              }),
+            });
             setAsking(false);
           }}
         />
@@ -344,7 +421,9 @@ function CardBody({
         body={
           <>
             <p>{t("sellBelowFact", { price: rupees(price), cost: rupees(costGst) })}</p>
-            <p className="mt-2 font-semibold text-chestnut">{t("sellBelowAsk", { loss: rupees(round2(costGst - price)) })}</p>
+            <p className="mt-2 font-semibold text-chestnut">
+              {t("sellBelowAsk", { loss: rupees(round2(costGst - price)) })}
+            </p>
           </>
         }
         confirmLabel={t("yes")}
@@ -356,6 +435,21 @@ function CardBody({
         }}
         onCancel={() => setAskBelow(false)}
       />
+      {/* Add to cart at ₹0: the alert asking whether to sell it free (its heading, the question, No | Yes) */}
+      {askFree && (
+        <ChangeAlert
+          heading={t("sellFreeTitle")}
+          question={t("sellFreeAsk")}
+          yes={{
+            label: t("yes"),
+            onClick: () => {
+              setAskFree(false);
+              done(true);
+            },
+          }}
+          no={{ label: t("no"), onClick: () => setAskFree(false) }}
+        />
+      )}
     </CardFrame>
   );
 }

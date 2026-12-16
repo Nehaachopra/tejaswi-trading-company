@@ -24,6 +24,7 @@ import {
 
 import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
 import { FlowParts } from "../shared/fold-group";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /transaction/receipt/[id], /transaction/payment/[id] and /transaction/deposit/[id], where a saved receipt, payment or
 // deposit lands (and a voucher returns to): that it worked, its number and voucher (a deposit has none), and the way to
@@ -38,6 +39,8 @@ export function ReceiptSuccess({
   // salary paid to many in one save: the other payments' ids
   also?: string[];
 }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const base = useTranslations("transactions.receipt.success");
   // a payment's, deposit's or withdrawal's own words where it has them, the receipt's otherwise
   const ownPayment = useTranslations("transactions.payment.success");
@@ -325,7 +328,7 @@ export function ReceiptSuccess({
         >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{t("title")}</h2>

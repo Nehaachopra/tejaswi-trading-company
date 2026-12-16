@@ -29,7 +29,9 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const { ts, lines, putLine, setCardFor, savedLine, sizeOf } = usePurchaseEdit();
   const t = useTranslations("orders");
   const tp = useTranslations("transactions.purchase");
-  const [draft, setDraft] = useState<CostLine>(() => lines.find((l) => l.productId === pack.productId)!);
+  const [draft, setDraft] = useState<CostLine>(() =>
+    lines.find((l) => l.productId === pack.productId)!,
+  );
   const close = () => setCardFor(null);
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
   const saved = savedLine(pack.productId);
@@ -39,7 +41,13 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const setFigure = (field: PriceField, v: string) =>
     setDraft((d) => {
       const s = settleLine({ ...d, [field]: v, from: field, quantity: "1" }, size, saved.gstRate);
-      return { productId: s.productId, unitGst: s.unitGst, price: s.price, priceGst: s.priceGst, from: s.from };
+      return {
+        productId: s.productId,
+        unitGst: s.unitGst,
+        price: s.price,
+        priceGst: s.priceGst,
+        from: s.from,
+      };
     });
   // the figures: the pack's rate before GST, and the line's total at the quantity bought (its discount as saved)
   const rate = Math.round((Number(draft.price) || 0) * 100);
@@ -71,7 +79,14 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           current: rupees(savedGst),
           // the cursor starts here whenever the card opens
           input: (
-            <MoneyBox autoFocus invalid={tried && rate <= 0} value={draft.priceGst} maxDigits={7} onChange={(v) => setFigure("priceGst", v)} label={`${t("costGst")}: ${name}`} />
+            <MoneyBox
+              autoFocus
+              invalid={tried && rate <= 0}
+              value={draft.priceGst}
+              maxDigits={7}
+              onChange={(v) => setFigure("priceGst", v)}
+              label={`${t("costGst")}: ${name}`}
+            />
           ),
         },
         // how many were bought: stays
@@ -79,7 +94,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           key: "quantity",
           label: t("quantity"),
           current: "",
-          input: <span className="tabular block pr-3.5 text-right text-base font-semibold">{saved.quantity.toLocaleString("en-IN")}</span>,
+          input: (
+            <span className="tabular block pr-3.5 text-right text-base font-semibold">
+              {saved.quantity.toLocaleString("en-IN")}
+            </span>
+          ),
         },
       ]}
       total={total}

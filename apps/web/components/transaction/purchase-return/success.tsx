@@ -12,13 +12,20 @@ import { cn } from "~/lib/utils";
 import { useDebitNote } from "~/providers/purchase-return";
 
 import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // a row of a box: its name on the left, the figure on the right, a line between rows
 function Rows({ rows }: { rows: { key: string; label: string; value: React.ReactNode }[] }) {
   return (
     <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
       {rows.map((r, i) => (
-        <p key={r.key} className={cn("flex items-baseline justify-between gap-4 py-3", i > 0 && "border-t border-chestnut/15")}>
+        <p
+          key={r.key}
+          className={cn(
+            "flex items-baseline justify-between gap-4 py-3",
+            i > 0 && "border-t border-chestnut/15",
+          )}
+        >
           <span className="text-sm font-semibold">{r.label}</span>
           <span className="min-w-0 truncate font-heading text-xl font-bold">{r.value}</span>
         </p>
@@ -31,6 +38,8 @@ function Rows({ rows }: { rows: { key: string; label: string; value: React.React
 // transaction ID with its copy button and the debit note beside it, then the items and the total in one box, and the
 // way to a new transaction
 export function PurchaseReturnSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("transactions.purchaseReturn.done");
   const { note, loading, loadFailed } = useDebitNote(id);
 
@@ -47,10 +56,13 @@ export function PurchaseReturnSuccess({ id }: { id: string }) {
           <CircleAlert className="size-4" aria-hidden /> {t("loadError")}
         </p>
       ) : (
-        <section role="status" className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8">
+        <section
+          role="status"
+          className="on-ivory flex flex-col items-center gap-6 rounded-control bg-ivory p-6 text-center text-chestnut sm:p-8"
+        >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{t("title")}</h2>
@@ -66,12 +78,14 @@ export function PurchaseReturnSuccess({ id }: { id: string }) {
               </span>
             </p>
             {/* (all swapped: no money, no debit note) */}
-            {note.total > 0 && <Link
-              href={`/transaction/purchase-return/${id}/debit-note`}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-4 text-sm font-semibold sm:w-auto"
-            >
-              <FileText className="size-4" aria-hidden /> {t("debitNote")}
-            </Link>}
+            {note.total > 0 && (
+              <Link
+                href={`/transaction/purchase-return/${id}/debit-note`}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-4 text-sm font-semibold sm:w-auto"
+              >
+                <FileText className="size-4" aria-hidden /> {t("debitNote")}
+              </Link>
+            )}
           </div>
 
           {/* how many items went back, and the total */}

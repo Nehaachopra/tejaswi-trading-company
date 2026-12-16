@@ -25,6 +25,7 @@ import { noteBeforeCount } from "../stock/before-count";
 
 import AccountsService from "../accounts";
 import type { ActorModel, PostingLine } from "../accounts/model";
+import { lockAccount, onceMoreIfDeadlocked } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
@@ -187,9 +188,11 @@ export default class PurchaseReturnService {
   }
 
   // the supplier's ledger with what we owe them now and what they hold of ours as advance, in paise
-  private async supplierOf(q: Tx, partyId: string | null) {
+  // (in a save, `seen`: their account locked first, and refused if its balance moved since the screen read it)
+  private async supplierOf(q: Tx, partyId: string | null, seen?: number | null) {
     if (!partyId) throw new TRPCError({ code: "NOT_FOUND", message: "Supplier not found." });
-    const [ledger] = await q.select().from(ledgersTable).where(and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partyId)));
+    let [ledger] = await q.select().from(ledgersTable).where(and(eq(ledgersTable.referenceTable, "parties"), eq(ledgersTable.referenceId, partyId)));
+    if (ledger && seen !== undefined) ledger = await lockAccount(q, ledger.id, seen);
     const [party] = await q.select().from(partiesTable).where(eq(partiesTable.id, partyId));
     if (!ledger || !party) throw new TRPCError({ code: "NOT_FOUND", message: "Supplier not found." });
     const balance = toPaise(ledger.balance);
@@ -286,7 +289,7 @@ export default class PurchaseReturnService {
   // back). Replaced now: the replacement purchase comes in with it
   async create(rawInput: CreatePurchaseReturnInputModel, actor: ActorModel): Promise<SavedPurchaseReturnModel> {
     const input = createPurchaseReturnInputModel.parse(rawInput);
-    return db.transaction(async (tx) => {
+    return onceMoreIfDeadlocked(() => db.transaction(async (tx) => {
       const r = await this.createIn(tx, input, actor);
       const now = input.lines.filter((l) => l.replace === "now");
       if (now.length > 0) {
@@ -302,7 +305,7 @@ export default class PurchaseReturnService {
         }, actor);
       }
       return { transactionId: r.transactionId, assignedId: r.assignedId, total: r.total / 100 };
-    });
+    }));
   }
 
   private async createIn(tx: Tx, input: CreatePurchaseReturnInputModel, actor: ActorModel) {
@@ -324,7 +327,7 @@ export default class PurchaseReturnService {
     const f = this.figure(loaded, input.lines);
     const refunded = input.lines.filter((l) => l.replace === null);
     const refundPart = refunded.length > 0 ? this.figure(loaded, refunded).total : 0;
-    const supplier = await this.supplierOf(tx, purchase.partyId);
+    const supplier = await this.supplierOf(tx, purchase.partyId, input.supplierBalanceSeen ?? null);
     const intra = purchase.supplyType !== "inter";
     const cgst = intra ? Math.floor(f.gst / 2) : 0;
     const sgst = intra ? f.gst - cgst : 0;

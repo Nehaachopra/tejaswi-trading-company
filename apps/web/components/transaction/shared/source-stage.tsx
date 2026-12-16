@@ -246,7 +246,7 @@ function SourcePopup({
         {/* what the other sources leave (the same whatever is typed here), then Received (or Paid) / Remaining with
             the amount typed counted in; both stay in view while the fields scroll */}
         <div className="flex shrink-0 flex-col gap-1 px-5 pt-3">
-          <FixedBanner noSlot label={api.amountLabel} amount={most} />
+          <FixedBanner noSlot plain label={api.amountLabel} amount={most} />
           <PackBar way={barWay(api)} total={api.amount} added={Math.round((api.amount - most + amount) * 100) / 100} totalLabel={api.amountLabel} />
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 [&_input]:text-right">

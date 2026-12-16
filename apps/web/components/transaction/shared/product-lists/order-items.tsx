@@ -6,7 +6,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { FilterPick, ListBar } from "~/components/ui/list-bar";
 import { titleCase } from "~/lib/format";
 
-import { TILE_GRID } from "../cart-button";
 import { matches, sizeText, StageBox, wordsOf } from "./parts";
 
 // the brand filter's choice for the items with none
@@ -121,7 +120,8 @@ export function OrderItems({
           {shown.length === 0 ? (
             <p className="py-6 text-center text-sm opacity-70">{t("notOnOrder")}</p>
           ) : (
-            <ul className={TILE_GRID}>
+            // (godown tiles' rows: one to a line on a phone, three across from sm)
+            <ul className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[...shown.filter((w) => w.canAdd), ...shown.filter((w) => !w.canAdd)].map(
                 (w) => w.card,
               )}

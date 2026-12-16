@@ -58,7 +58,11 @@ function CartAsk() {
             came
               ? { label: t("changed.receivedQuantity"), now: packs(received) }
               : { label: ts("changed.order.ordered"), was: packs(was), now: packs(now) },
-            { label: ts(came ? "changed.over" : "changed.difference"), now: packs(yours - now), total: true },
+            {
+              label: ts(came ? "changed.over" : "changed.difference"),
+              now: packs(yours - now),
+              total: true,
+            },
           ]}
         />
       )}

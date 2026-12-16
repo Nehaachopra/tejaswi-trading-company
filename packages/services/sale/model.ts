@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { stateCodeModel } from "../party/model";
-import { createPartyInputModel } from "../party/model";
+import { createPartyInputModel, PHONE_PATTERN, updatePartyInputModel } from "../party/model";
 import { moreBankPartModel } from "../payment/model";
 import { companyModel } from "../setting/model";
 
@@ -37,7 +37,8 @@ export type SaleLineInputModel = z.infer<typeof saleLineInputModel>;
 
 // an address typed on the sale (where it goes, or a cash buyer's): the line and landmark optional; the town, district,
 // state and PIN not
-export const saleAddressInputModel = z.object({
+export const saleAddressInputModel = z
+  .object({
   addressLine1: z.string().trim().max(200).default(""),
   landmark: z.string().trim().max(150).default(""),
   city: z.string().trim().min(1).max(100).regex(/^[a-zA-Z0-9 .-]*$/, "A town has only letters, spaces, - and ."),
@@ -54,7 +55,9 @@ export const saleAddressInputModel = z.object({
     .transform((v) => (v === "" ? null : v))
     .nullable()
     .default(null),
-});
+  })
+  // a GSTIN begins with its state's code: it must be the address's state, as a party's
+  .refine((a) => !a.gstin || a.gstin.slice(0, 2) === a.stateCode, { path: ["gstin"], message: "The GSTIN belongs to another state." });
 
 export type SaleAddressInputModel = z.infer<typeof saleAddressInputModel>;
 
@@ -109,14 +112,21 @@ export const createSaleInputModel = z
       .regex(/^[A-Z]{5}\d{4}[A-Z]$/, "A PAN is 5 letters, 4 digits and a letter.")
       .nullable()
       .default(null),
-    // cash: who bought it, both optional
+    // cash: who bought it, all optional below ₹50,000 (kept on the sale only, never saved as a party): name, phone (a
+    // mobile, or a landline with its STD code, as a party's) and email
     buyer: z
       .object({
         name: z.string().trim().max(150).regex(/^[a-zA-Z ]*$/, "A name has only letters and spaces.").default(""),
         phone: z
           .string()
           .trim()
-          .regex(/^$|^[6-9]\d{9}$/, "A 10-digit mobile number.")
+          .refine((v) => v === "" || PHONE_PATTERN.test(v), "A 10-digit mobile, or a landline with its STD code.")
+          .default(""),
+        email: z
+          .string()
+          .trim()
+          .max(254)
+          .refine((v) => v === "" || z.string().email().safeParse(v).success, "That isn't a valid email.")
           .default(""),
       })
       .nullable()
@@ -124,6 +134,11 @@ export const createSaleInputModel = z
     // credit: the customer, by their ledger, or added now
     customerLedgerId: idModel.nullable().default(null),
     newCustomer: createPartyInputModel.nullable().default(null),
+    // the picked customer's details as changed in the sale's Edit: saved with the sale, never before
+    customerEdit: updatePartyInputModel.nullable().default(null),
+    // the picked customer's balance as the screen showed it (₹, owed +, advance −; post-dated entries included). Changed
+    // meanwhile (another sale or receipt of theirs saved first): refused, so it's checked again before saving
+    customerBalanceSeen: z.number().nullable().default(null),
     billToAddressId: idModel.nullable().default(null),
     creditPeriodDays: z.number().int().min(0).max(365).nullable().default(null),
     // where it goes: a credit sale to the customer's default address unless picked or typed; a cash sale's typed
@@ -139,7 +154,8 @@ export const createSaleInputModel = z
       .transform((v) => (v === "" ? null : v))
       .nullable()
       .default(null),
-    remarks: z.string().trim().max(1000).nullable().default(null),
+    // (kept on its transaction too, which holds 100)
+    remarks: z.string().trim().max(100).nullable().default(null),
   })
   .refine((s) => new Set(s.lines.map((l) => l.productId)).size === s.lines.length, { message: "Each pack size once.", path: ["lines"] })
   .refine((s) => new Set(s.bankParts.map((b) => b.bankDetailsId)).size === s.bankParts.length, { message: "An account is in twice.", path: ["bankParts"] })
@@ -203,7 +219,7 @@ export const saleInvoiceModel = z.object({
   paidAtSale: z.number(),
   dueOn: z.string().nullable(),
   company: companyModel,
-  buyer: z.object({ name: z.string(), shortName: z.string().nullable(), phone: z.string().nullable(), gstin: z.string().nullable() }),
+  buyer: z.object({ name: z.string(), shortName: z.string().nullable(), phone: z.string().nullable(), email: z.string().nullable(), gstin: z.string().nullable() }),
   billTo: invoiceAddressModel.nullable(),
   shipTo: invoiceAddressModel,
   // where it's supplied: within our state (CGST + SGST) or outside it (IGST)

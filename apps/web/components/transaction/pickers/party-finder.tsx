@@ -83,6 +83,14 @@ export function usePhoneMatches(phone: string, receiptKind: ReceiptKind) {
   return ready ? (found.ledgers ?? []).filter((l) => l.party?.phone === phone) : [];
 }
 
+// a sale's: any party it can be made to (customers, suppliers, Others, agents, employees) with that phone, once all
+// 10 digits are in
+export function useBuyerPhoneMatches(phone: string) {
+  const ready = phone.length === 10;
+  const found = usePickableLedgers({ purpose: "receipt", receiptKind: "customer", payee: "buyer", search: phone }, ready);
+  return ready ? (found.ledgers ?? []).filter((l) => l.party?.phone === phone) : [];
+}
+
 // any party already added with a phone (once all 10 digits are in), whatever they are to us: an order's party (a
 // customer may sell to us, a supplier buy from us). (The search of every individual's ledger is a loan's, which takes
 // them all; only parties with this phone are kept)

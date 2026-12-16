@@ -307,8 +307,9 @@ export function LedgerSearch({
   purpose: "receipt" | "payment";
   receiptKind: ReceiptKind | null;
   paymentKind?: PaymentKind | null;
-  // who an expense was paid to, never a customer or supplier: for rent the landlords
-  payee?: "other" | "employee" | null;
+  // who an expense was paid to, never a customer or supplier: for rent the landlords ("buyer": a sale's customer, any
+  // party but a landlord or lender)
+  payee?: "other" | "employee" | "buyer" | null;
   value: LedgerChoice;
   onChange: (choice: LedgerChoice) => void;
   canAdd: boolean;

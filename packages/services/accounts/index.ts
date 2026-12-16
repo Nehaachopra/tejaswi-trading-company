@@ -45,6 +45,8 @@ import {
   OWN_SCREEN_LEDGERS,
   fitsPaymentKind,
   fitsReceiptKind,
+  BUYER_MASTERS,
+  SELLER_MASTERS,
   type PaymentKind,
   type PickedLedgerModel,
   type ReceiptKind,
@@ -758,15 +760,20 @@ export default class AccountsService {
         input.payee === "employee" ||
         (input.paymentKind === "loanGiven" && l.masterKey === "employees") ||
         (l.masterKey !== "employees" && l.key !== "drawings")) &&
-      (input.receiptKind === null || fitsReceiptKind(input.receiptKind, l)) &&
+      // a sale's buyer: any party in BUYER_MASTERS, whatever the receipt kind says
+      (input.payee === "buyer"
+        ? BUYER_MASTERS.includes(l.masterKey ?? "")
+        : (input.receiptKind === null || fitsReceiptKind(input.receiptKind, l)) &&
       // an expense's payee (professional, advocate, labour, a broker…) is anyone in Others or Agents, whatever the
       // payment's kind
       (input.payee === "employee"
         ? l.masterKey === "employees"
         : input.payee === "other"
         ? l.masterKey === "parties" || l.masterKey === "agents"
-        : input.paymentKind === null || fitsPaymentKind(input.paymentKind, l));
-    const kindWhere = input.payee === "employee"
+        : input.paymentKind === null || fitsPaymentKind(input.paymentKind, l)));
+    const kindWhere = input.payee === "buyer"
+      ? inArray(ledgerMastersTable.name, BUYER_MASTERS.map((k) => MASTERS[k as MasterKey].name))
+      : input.payee === "employee"
       ? eq(ledgerMastersTable.name, MASTERS.employees.name)
       : input.payee === "other"
       ? inArray(ledgerMastersTable.name, [MASTERS.parties.name, MASTERS.agents.name])
@@ -850,9 +857,9 @@ export default class AccountsService {
       notInArray(ledgersTable.name, OWN_SCREEN_LEDGERS.map((k) => LEDGERS[k as LedgerKey].name)),
     );
     switch (kind) {
-      // someone buying from us: a customer, a both, or an employee (who buys as an employee)
+      // someone buying from us: anyone a sale can be made to (BUYER_MASTERS)
       case "customer":
-        return inMaster("debtors", "debtorCreditors", "employees");
+        return inMaster(...(BUYER_MASTERS as MasterKey[]));
       // a loan, from any individual: customers, suppliers, employees and other parties
       case "loanTaken":
       case "loanReturned":
@@ -870,8 +877,9 @@ export default class AccountsService {
   private paymentKindWhere(kind: PaymentKind): SQL | undefined {
     const inMaster = (...keys: MasterKey[]) => inArray(ledgerMastersTable.name, keys.map((k) => MASTERS[k].name));
     switch (kind) {
+      // someone we buy from: any party but an employee, a landlord or a lender (SELLER_MASTERS)
       case "supplier":
-        return inMaster("creditors", "debtorCreditors");
+        return inMaster(...(SELLER_MASTERS as MasterKey[]));
       // a loan, to any individual: customers, suppliers, employees and other parties
       case "loanRepaid":
       case "interestPaid":

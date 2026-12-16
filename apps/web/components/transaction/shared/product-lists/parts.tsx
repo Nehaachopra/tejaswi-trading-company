@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ClipboardList, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -44,8 +44,17 @@ export function StageBox({
   );
 }
 
-// on from an order's items to Other products
-function AddOthersButton({ onClick, className }: { onClick: () => void; className: string }) {
+// the button beside the cart that moves between an order's items and other products: + Add other products, or back to
+// Order items
+function AddOthersButton({
+  onClick,
+  className,
+  back = false,
+}: {
+  onClick: () => void;
+  className: string;
+  back?: boolean;
+}) {
   const t = useTranslations("transactions.sale");
   return (
     <button
@@ -56,7 +65,12 @@ function AddOthersButton({ onClick, className }: { onClick: () => void; classNam
         className,
       )}
     >
-      <Plus className="size-4.5 shrink-0" aria-hidden /> {t("addOthers")}
+      {back ? (
+        <ClipboardList className="size-4.5 shrink-0" aria-hidden />
+      ) : (
+        <Plus className="size-4.5 shrink-0" aria-hidden />
+      )}{" "}
+      {t(back ? "orderItems" : "addOthers")}
     </button>
   );
 }
@@ -71,6 +85,7 @@ export function StageFoot({
   busy = false,
   missing,
   onAddOthers = null,
+  onOrderItems = null,
 }: {
   count: number;
   itemsTotal: number;
@@ -78,14 +93,18 @@ export function StageFoot({
   busy?: boolean;
   missing: string | null;
   onAddOthers?: (() => void) | null;
+  // other products on an order: back to its items, in the same place
+  onOrderItems?: (() => void) | null;
 }) {
+  const side = onAddOthers ?? onOrderItems;
+  const back = !onAddOthers && !!onOrderItems;
   return (
     <>
-      {onAddOthers && <AddOthersButton onClick={onAddOthers} className="flex w-full sm:hidden" />}
+      {side && <AddOthersButton onClick={side} back={back} className="flex w-full sm:hidden" />}
       <div className="max-lg:sticky max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:-mx-1 max-lg:bg-ivory max-lg:px-1 max-lg:pb-6">
         <div className="flex gap-2">
-          {onAddOthers && (
-            <AddOthersButton onClick={onAddOthers} className="mt-2 hidden shrink-0 sm:flex" />
+          {side && (
+            <AddOthersButton onClick={side} back={back} className="mt-2 hidden shrink-0 sm:flex" />
           )}
           <div className="min-w-0 flex-1">
             <ToCartButton count={count} itemsTotal={itemsTotal} onNext={onNext} busy={busy} />

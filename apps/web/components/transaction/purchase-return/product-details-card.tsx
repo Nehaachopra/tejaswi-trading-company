@@ -13,7 +13,14 @@ import { QuantityBox } from "../shared/pack-parts";
 import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
 import { ProductDetailsCard as CardFrame, GodownRows } from "../shared/product-details-card";
-import { emptyLine, placedOf, type ReturnLine, type Settle, useReturnEntry, type When } from "./state";
+import {
+  emptyLine,
+  placedOf,
+  type ReturnLine,
+  type Settle,
+  useReturnEntry,
+  type When,
+} from "./state";
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -31,7 +38,20 @@ export function ProductDetailsCard() {
 }
 
 function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
-  const { t, lines, lineOf, putLine, setCardFor, purchaseLine, godownsOf, spotsOf, isEarly, markEarly, askFor, setAskFor } = useReturnEntry();
+  const {
+    t,
+    lines,
+    lineOf,
+    putLine,
+    setCardFor,
+    purchaseLine,
+    godownsOf,
+    spotsOf,
+    isEarly,
+    markEarly,
+    askFor,
+    setAskFor,
+  } = useReturnEntry();
   const ts = useTranslations("transactions.sale");
   const line = purchaseLine(pack.productId);
   const [draft, setDraft] = useState<ReturnLine>(() => lineOf(pack.productId));
@@ -81,17 +101,26 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   const inSpots = spotsOf(pack.productId);
   const lockedOut = lockedPart(draft.godowns, outSpots, (g) => isEarly(pack.productId, g, "out"));
   const lockedIn =
-    draft.settle === "replace" && draft.when === "now" ? lockedPart(draft.into, inSpots, (g) => isEarly(pack.productId, g, "in")) : null;
+    draft.settle === "replace" && draft.when === "now"
+      ? lockedPart(draft.into, inSpots, (g) => isEarly(pack.productId, g, "in"))
+      : null;
   const [asking, setAsking] = useState<"out" | "in" | null>(() =>
     askFor === pack.productId ? (lockedOut ? "out" : lockedIn ? "in" : null) : null,
   );
   useEffect(() => {
     if (askFor === pack.productId) setAskFor(null);
   }, [askFor, pack.productId, setAskFor]);
-  const [cleared, setCleared] = useState<{ way: "out" | "in"; godownId: string; text: string } | null>(null);
+  const [cleared, setCleared] = useState<{
+    way: "out" | "in";
+    godownId: string;
+    text: string;
+  } | null>(null);
   // (each gone once that godown's count ends)
   const noteFor = (way: "out" | "in") =>
-    cleared?.way === way && (way === "out" ? outSpots : inSpots).some((g) => g.godownId === cleared.godownId && g.counting) ? cleared.text : null;
+    cleared?.way === way &&
+    (way === "out" ? outSpots : inSpots).some((g) => g.godownId === cleared.godownId && g.counting)
+      ? cleared.text
+      : null;
   const asked = asking === "out" ? lockedOut : asking === "in" ? lockedIn : null;
 
   // Next: on to Replace or Refund once the quantity and its godowns are in
@@ -105,14 +134,21 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   function done() {
     if (lockedOut || lockedIn) return setAsking(lockedOut ? "out" : "in");
     if (bad.settle || bad.when || bad.into) return setTried(true);
-    const kept = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).filter(([, v]) => (Number(v) || 0) > 0));
-    putLine(pack.productId, { ...draft, godowns: kept(draft.godowns), into: draft.settle === "replace" && draft.when === "now" ? kept(draft.into) : {} });
+    const kept = (m: Record<string, string>) =>
+      Object.fromEntries(Object.entries(m).filter(([, v]) => (Number(v) || 0) > 0));
+    putLine(pack.productId, {
+      ...draft,
+      godowns: kept(draft.godowns),
+      into: draft.settle === "replace" && draft.when === "now" ? kept(draft.into) : {},
+    });
     close();
   }
   // Refund: when the new packs come, and their godowns, start empty again
   const pick = (s: Settle) => {
     setTried(false);
-    setDraft((d) => (s === "refund" ? { ...d, settle: s, when: null, into: {} } : { ...d, settle: s }));
+    setDraft((d) =>
+      s === "refund" ? { ...d, settle: s, when: null, into: {} } : { ...d, settle: s },
+    );
   };
   // Later: the new packs' godowns are asked when they come
   const pickWhen = (w: When) => {
@@ -126,12 +162,19 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       pack={pack}
       onClose={close}
       // (once some of it is on the return: the bin takes it off)
-      onRemove={lines[pack.productId] ? () => (putLine(pack.productId, emptyLine()), close()) : undefined}
+      onRemove={
+        lines[pack.productId] ? () => (putLine(pack.productId, emptyLine()), close()) : undefined
+      }
       removeLabel={t("removeFromReturn")}
       headings={{ basis: ts("basis"), current: ts("current"), new: ts("new") }}
       rows={[
         // the rate it was bought at, with GST: shown under New only, never changed
-        { key: "price", label: ts("priceGst"), current: "", input: <span className="tabular text-right font-bold">{rupees(price)}</span> },
+        {
+          key: "price",
+          label: ts("priceGst"),
+          current: "",
+          input: <span className="tabular text-right font-bold">{rupees(price)}</span>,
+        },
         // how many were bought and can still go back, and how many go back
         {
           key: "quantity",
@@ -148,7 +191,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
               label={`${t("returning")}: ${name}`}
               invalid={tried && bad.quantity}
               // a new quantity: where it's sent from, and the replacement's godowns, picked again
-              onChange={(v) => setDraft((d) => (d.quantity === v ? d : { ...d, quantity: v, godowns: {}, into: {} }))}
+              onChange={(v) =>
+                setDraft((d) =>
+                  d.quantity === v ? d : { ...d, quantity: v, godowns: {}, into: {} },
+                )
+              }
             />
           ),
         },
@@ -189,7 +236,11 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
                     aria-pressed={draft.settle === s}
                     aria-invalid={tried && bad.settle}
                     onClick={() => pick(s)}
-                    className={cn(chip(draft.settle === s), "inline-flex items-center justify-center gap-2", tried && bad.settle && "border-danger")}
+                    className={cn(
+                      chip(draft.settle === s),
+                      "inline-flex items-center justify-center gap-2",
+                      tried && bad.settle && "border-danger",
+                    )}
                   >
                     <Icon className="size-[18px]" aria-hidden />
                     {t(`settle.${s}`)}
@@ -240,7 +291,13 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
       total={total}
       error={error}
       actionLabel={step === "first" && !undo ? t("next") : ts("saveLine")}
-      onDone={step === "first" ? (undo ? () => (putLine(pack.productId, emptyLine()), close()) : next) : done}
+      onDone={
+        step === "first"
+          ? undo
+            ? () => (putLine(pack.productId, emptyLine()), close())
+            : next
+          : done
+      }
       // (not while the question is open over it: Escape answers that)
       escapeOff={asking !== null}
     >
@@ -262,7 +319,14 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           onNo={() => {
             const key = asking === "out" ? "godowns" : "into";
             setDraft((d) => ({ ...d, [key]: { ...d[key], [asked.godownId]: "" } }));
-            setCleared({ way: asking, godownId: asked.godownId, text: ts("countingCleared", { godown: asked.name, kind: asked.office ? "office" : "godown" }) });
+            setCleared({
+              way: asking,
+              godownId: asked.godownId,
+              text: ts("countingCleared", {
+                godown: asked.name,
+                kind: asked.office ? "office" : "godown",
+              }),
+            });
             setAsking(null);
           }}
         />

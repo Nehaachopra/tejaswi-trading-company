@@ -39,7 +39,7 @@ import { settleLedger } from "../transaction/settle";
 import { type EditSaleInputModel, editSaleInputModel, type SaleForEditModel } from "./edit-model";
 import { tdsOn } from "../receipt/model";
 import { figureSale } from "./figures";
-import SaleService from "./index";
+import SaleService, { lockAccount, onceMoreIfDeadlocked } from "./index";
 import { SALE_TDS_RATE, type SaleAddressInputModel, type SaleIdInputModel, type SavedSaleModel } from "./model";
 
 // the day and the month a moment falls in, in India
@@ -258,7 +258,7 @@ export default class SaleEditService {
   // saves an edit
   async edit(rawInput: EditSaleInputModel, actor: ActorModel): Promise<SavedSaleModel> {
     const input = editSaleInputModel.parse(rawInput);
-    return db.transaction(async (tx) => {
+    return onceMoreIfDeadlocked(() => db.transaction(async (tx) => {
       const { t, sale, parts: oldParts, due, settlements } = await this.load(tx, input.transactionId, true);
       const blocked = await this.blockedBy(tx, t);
       if (blocked === "cancelled") throw new TRPCError({ code: "CONFLICT", message: "This sale is cancelled." });
@@ -293,7 +293,8 @@ export default class SaleEditService {
       // the customer: the sale's own, or (a walk-in put on credit) one picked or added now
       let customer: { ledgerId: string; party: typeof partiesTable.$inferSelect } | null = null;
       if (sale.partyId) {
-        const ledger = await this.accounts.ledgerOf(tx, "parties", sale.partyId);
+        // their account locked first, and refused if its balance moved since the screen read it
+        const ledger = await lockAccount(tx, (await this.accounts.ledgerOf(tx, "parties", sale.partyId)).id, input.customerBalanceSeen);
         const [party] = await tx.select().from(partiesTable).where(eq(partiesTable.id, sale.partyId));
         customer = { ledgerId: ledger.id, party: party! };
       } else if (input.kind === "credit") {
@@ -608,6 +609,6 @@ export default class SaleEditService {
       if (changes.length > 0) await tx.insert(transactionEditLogsTable).values({ transactionId: t.id, editedById: actor.id, editedByName: actor.name.slice(0, 30), changes });
 
       return { transactionId: t.id, assignedId: t.assignedId, total: total / 100 };
-    });
+    }));
   }
 }

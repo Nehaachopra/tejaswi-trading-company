@@ -9,7 +9,16 @@ import { rupees, titleCase } from "~/lib/format";
 import { PurchaseDataProvider } from "~/providers/purchase";
 
 import { partyLabel } from "../../account/party/party-kinds";
-import { EntryNote, EntryPage, NextButton, StepCard, type SummaryItem, SummaryBar, SummaryCard, SummaryLines } from "../shared/entry-frame";
+import {
+  EntryNote,
+  EntryPage,
+  NextButton,
+  StepCard,
+  type SummaryItem,
+  SummaryBar,
+  SummaryCard,
+  SummaryLines,
+} from "../shared/entry-frame";
 import { SaleOrderEditForm } from "../sale-order/form";
 import { EditOrderButton } from "../shared/edit-order-button";
 import { OrderClosed } from "../shared/order-closed";
@@ -23,15 +32,27 @@ import { DueStage } from "./due-stage";
 import { PaymentStage } from "./payment-stage";
 import { ProductsStage } from "./products-stage";
 import { SourceStage } from "./source-stage";
-import { type PurchaseStep, PurchaseEntryProvider, usePurchaseEntry, usePurchaseEntryState } from "./state";
+import {
+  type PurchaseStep,
+  PurchaseEntryProvider,
+  usePurchaseEntry,
+  usePurchaseEntryState,
+} from "./state";
 import { CustomerStage } from "./customer-stage";
+import { BalanceMovedAlert } from "../shared/balance-moved";
 
 // /transaction/purchase (from the transaction hub): a purchase, laid out like the sale: one card at a time on the left
 // with Back and Next, and a summary on the right (a bar above the card on a phone) that goes back to any card. 1
 // Products; 2 Amount: the charges and a cash discount; 3 Cash or credit; 4 Supplier; 5 Payment (cash), then
 // Source: where it was paid from; or Due (credit); 6 Bill: its number, date and photo; 7 Details: vehicle, remarks and Save. A save goes to the purchase's success page.
 // Discarding to open a menu starts the form again. `orderId` (Record arrival): an arrival on that purchase order
-export function PurchaseForm({ isAdmin, orderId = null }: { isAdmin: boolean; orderId?: string | null }) {
+export function PurchaseForm({
+  isAdmin,
+  orderId = null,
+}: {
+  isAdmin: boolean;
+  orderId?: string | null;
+}) {
   const [round, setRound] = useState(0);
   return (
     <PurchaseDataProvider orderId={orderId}>
@@ -82,6 +103,8 @@ function PurchaseEntryView() {
     setSummaryOpen,
     missingOf,
     leaveDialog,
+    balanceMoved,
+    checkPayment,
     sameNameDialog,
     show,
     goTo,
@@ -113,7 +136,14 @@ function PurchaseEntryView() {
     );
 
   // its order was completed or cancelled meanwhile: nothing more can come on it
-  if (askClosed && order) return <OrderClosed title={t("failed")} status={askClosed} orderHref={`/order/purchase/${order.id}`} />;
+  if (askClosed && order)
+    return (
+      <OrderClosed
+        title={t("failed")}
+        status={askClosed}
+        orderHref={`/order/purchase/${order.id}`}
+      />
+    );
 
   // the order being edited from its arrival: its edit form in this one's place, what's filled in here kept
   if (editingOrder && order)
@@ -123,7 +153,11 @@ function PurchaseEntryView() {
         <SaleOrderEditForm
           id={order.id}
           kind="purchase"
-          from={{ back: () => closeOrderEdit(false), saved: () => closeOrderEdit(true), guard: lines.length === 0 }}
+          from={{
+            back: () => closeOrderEdit(false),
+            saved: () => closeOrderEdit(true),
+            guard: lines.length === 0,
+          }}
         />
       </>
     );
@@ -132,9 +166,25 @@ function PurchaseEntryView() {
   // credit period), the bill, then the vehicle and remarks
   const summary: SummaryItem<PurchaseStep>[] = [
     // (a count's purchase has no products card: its items line opens the cart)
-    productsLine<PurchaseStep>(steps.includes("products") ? "products" : "amount", ts("steps.products"), lines, packOf, figures.map((f) => f?.total ?? 0)),
-    { key: "amount", step: "amount", heading: ts("steps.amount"), value: complete.amount && index > 0 ? rupees(total) : null },
-    { key: "money", step: "money", heading: ts("steps.money"), value: kind ? ts(`kinds.${kind}`) : null },
+    productsLine<PurchaseStep>(
+      steps.includes("products") ? "products" : "amount",
+      ts("steps.products"),
+      lines,
+      packOf,
+      figures.map((f) => f?.total ?? 0),
+    ),
+    {
+      key: "amount",
+      step: "amount",
+      heading: ts("steps.amount"),
+      value: complete.amount && index > 0 ? rupees(total) : null,
+    },
+    {
+      key: "money",
+      step: "money",
+      heading: ts("steps.money"),
+      value: kind ? ts(`kinds.${kind}`) : null,
+    },
     {
       key: "supplier",
       step: "supplier",
@@ -150,14 +200,35 @@ function PurchaseEntryView() {
     },
     // credit: the credit period; cash: how much is paid, then where from, a line each
     ...(kind === "credit"
-      ? [textLine<PurchaseStep>("paid", "paid", t("steps.due"), creditDays ? `${creditDays} ${t("days")}` : null)]
+      ? [
+          textLine<PurchaseStep>(
+            "paid",
+            "paid",
+            t("steps.due"),
+            creditDays ? `${creditDays} ${t("days")}` : null,
+          ),
+        ]
       : [
-          textLine<PurchaseStep>("paid", "paid", t("steps.paid"), complete.paid && index >= steps.indexOf("paid") ? rupees(paid) : null),
-          ...(steps.includes("source") ? [placesLine<PurchaseStep>("source", ts("steps.source"), places, tc("cash"))] : []),
+          textLine<PurchaseStep>(
+            "paid",
+            "paid",
+            t("steps.paid"),
+            complete.paid && index >= steps.indexOf("paid") ? rupees(paid) : null,
+          ),
+          ...(steps.includes("source")
+            ? [placesLine<PurchaseStep>("source", ts("steps.source"), places, tc("cash"))]
+            : []),
         ]),
     // the bill: its number and its date, each on its own line (no vehicle or remarks)
     textLine<PurchaseStep>("billNumber", "bill", t("billNumber"), billNumber || null),
-    dateLine<PurchaseStep>("billDate", "bill", t("billDate"), billDay, locale, !!billNumber || !!billDay),
+    dateLine<PurchaseStep>(
+      "billDate",
+      "bill",
+      t("billDate"),
+      billDay,
+      locale,
+      !!billNumber || !!billDay,
+    ),
   ];
   const linesView = (
     <SummaryLines<PurchaseStep>
@@ -205,7 +276,12 @@ function PurchaseEntryView() {
       // (an arrival's from the start: its order and Edit order are in it)
       showBar={lines.length > 0 || !!order}
       bar={
-        <SummaryBar label={ts("summary")} total={total} open={summaryOpen} onToggle={() => setSummaryOpen((o) => !o)}>
+        <SummaryBar
+          label={ts("summary")}
+          total={total}
+          open={summaryOpen}
+          onToggle={() => setSummaryOpen((o) => !o)}
+        >
           {linesView}
         </SummaryBar>
       }
@@ -218,6 +294,15 @@ function PurchaseEntryView() {
       {leaveDialog}
       {sameNameDialog}
       <ChangeAsk />
+      {/* Save refused: the supplier's balance changed meanwhile */}
+      {balanceMoved && supplier?.kind === "ledger" && (
+        <BalanceMovedAlert
+          supplier
+          moved={balanceMoved}
+          name={titleCase(supplier.ledger.party?.name ?? supplier.ledger.name)}
+          onCheck={checkPayment}
+        />
+      )}
       {/* an advance in what's paid: asked before going on */}
       <ConfirmDialog
         open={askingAdvance !== null}
@@ -234,15 +319,31 @@ function PurchaseEntryView() {
         key={onOthers ? "others" : current}
         id={current}
         // an arrival's products: Order items, then Other products; a credit purchase's card after the supplier is its Due
-        name={current === "products" && order ? ts(onOthers ? "otherProducts" : "orderItems") : current === "paid" && kind === "credit" ? t("steps.due") : current === "supplier" || current === "paid" || current === "bill" ? t(`steps.${current}`) : ts(`steps.${current}`)}
-        onBack={onOthers ? () => showItems(false) : index > 0 ? () => show(steps[index - 1]!) : null}
+        name={
+          current === "products" && order
+            ? ts(onOthers ? "otherProducts" : "orderItems")
+            : current === "paid" && kind === "credit"
+              ? t("steps.due")
+              : current === "supplier" || current === "paid" || current === "bill"
+                ? t(`steps.${current}`)
+                : ts(`steps.${current}`)
+        }
+        onBack={
+          onOthers ? () => showItems(false) : index > 0 ? () => show(steps[index - 1]!) : null
+        }
         // someone new being typed in: Change goes back to the search
         // (the supplier stage has its own Change, beside Edit)
         onChange={null}
         // (Products says it itself, under its Cart button)
         missing={tried && !complete[current] && current !== "products" ? missingOf(current) : null}
         // Cash or credit waits for a pick and moves on by itself; Products ends in its own Cart button; Details saves
-        end={current === "details" ? <SaveBlock /> : current === "money" || current === "products" ? null : <NextButton onClick={() => void next()} busy={checking} />}
+        end={
+          current === "details" ? (
+            <SaveBlock />
+          ) : current === "money" || current === "products" ? null : (
+            <NextButton onClick={() => void next()} busy={checking} />
+          )
+        }
       >
         {current === "products" ? (
           <ProductsStage />
@@ -253,7 +354,11 @@ function PurchaseEntryView() {
         ) : current === "supplier" ? (
           <CustomerStage />
         ) : current === "paid" ? (
-          kind === "credit" ? <DueStage /> : <PaymentStage />
+          kind === "credit" ? (
+            <DueStage />
+          ) : (
+            <PaymentStage />
+          )
         ) : current === "source" ? (
           <SourceStage />
         ) : current === "bill" ? (

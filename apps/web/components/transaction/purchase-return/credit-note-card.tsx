@@ -9,13 +9,27 @@ import { fieldRow, input } from "../shared/form-basics";
 import { NOTE_NUMBER_MAX, useReturnEntry } from "./state";
 
 // a credit note number as GST allows a bill number: capitals, digits, / and -
-export const noteNumberOnly = (v: string) => v.toUpperCase().replace(/[^A-Z0-9/-]/g, "").slice(0, NOTE_NUMBER_MAX);
+export const noteNumberOnly = (v: string) =>
+  v
+    .toUpperCase()
+    .replace(/[^A-Z0-9/-]/g, "")
+    .slice(0, NOTE_NUMBER_MAX);
 
 // the Credit note card, as a purchase's Bill card: the supplier's credit note when they gave one: its photo or PDF on
 // top (optional), then its number and date (never before the purchase, never after today) side by side, each a row:
 // label left, box right. All optional
 export function CreditNoteCard() {
-  const { t, purchase, noteNumber, setNoteNumber, noteDate, setNoteDate, noteUrl, setNoteUrl, setNoteBusy } = useReturnEntry();
+  const {
+    t,
+    purchase,
+    noteNumber,
+    setNoteNumber,
+    noteDate,
+    setNoteDate,
+    noteUrl,
+    setNoteUrl,
+    setNoteBusy,
+  } = useReturnEntry();
   const min = indiaDay(new Date(purchase.dateTime));
   const today = indiaDay(new Date());
   return (

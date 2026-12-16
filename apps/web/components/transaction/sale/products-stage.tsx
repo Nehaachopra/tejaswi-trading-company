@@ -17,14 +17,12 @@ export function ProductsStage() {
   const badge = (p: Pack) => {
     const price = parseAmount(orderPrice(p)) ?? p.priceAfterGst;
     return (
-      <span className="font-heading text-xl font-bold">
-        {price != null ? rupees(price) : "–"}
-      </span>
+      <span className="font-heading text-xl font-bold">{price != null ? rupees(price) : "–"}</span>
     );
   };
   return (
     <>
-      {order && !othersOpen ? <OrderStage badge={badge} /> : <BrowseStage badge={badge} />}
+      {order && !othersOpen ? <OrderStage /> : <BrowseStage badge={badge} />}
       <ProductDetailsCard />
     </>
   );

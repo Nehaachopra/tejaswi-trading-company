@@ -40,7 +40,11 @@ export function DetailsCard() {
       </label>
       <label className={fieldRow}>
         <span>{tc("q.remarks")}</span>
-        <MicField onText={(said) => setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))}>
+        <MicField
+          onText={(said) =>
+            setRemarks((v) => (v.trim() ? `${v.trim()} ${said}` : said).slice(0, REMARKS_MAX))
+          }
+        >
           <input
             value={remarks}
             maxLength={REMARKS_MAX}

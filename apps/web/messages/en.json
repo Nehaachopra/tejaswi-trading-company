@@ -1088,6 +1088,7 @@
           "employee": "Employee"
         },
         "name": "Full name",
+        "nameOptional": "Full name (optional)",
         "phone": "Phone (optional)",
         "email": "Email (optional)",
         "pan": "PAN (optional)",
@@ -2618,6 +2619,9 @@
       "sellBelowTitle": "Sell at a loss?",
       "sellBelowFact": "Price {price} is less than cost {cost}.",
       "sellBelowAsk": "Do you want to sell at a loss of {loss} a pack?",
+      "sellFreeTitle": "Sell for free?",
+      "sellFreeAsk": "Do you want to give it free?",
+      "freeBillAsk": "Do you want to give all of it free?",
       "yes": "Yes",
       "no": "No",
       "hintQuantity": "Type the quantity.",
@@ -2641,7 +2645,7 @@
       "leftToPlace": "Left to dispatch",
       "packsWord": "{n, plural, one {pack} other {packs}}",
       "costGst": "Cost + GST",
-      "hintPrice": "Type the price.",
+      "hintPrice": "Please enter the price.",
       "allPlaced": "All dispatched",
       "items": "Items",
       "transport": "Freight charges",
@@ -2703,6 +2707,7 @@
         "total": "Total",
         "payment": "Payment",
         "newTransaction": "New transaction",
+        "share": "Share to customer",
         "loading": "Loading…",
         "loadError": "Couldn't load the sale. Check your connection and try again.",
         "backToCount": "Back to stock count"
@@ -3169,6 +3174,13 @@
         "billAttached": "Credit note attached",
         "billRemove": "Remove credit note"
       }
+    },
+    "balanceMoved": {
+      "title": "Balance changed",
+      "ask": "{name}'s balance changed just now. Please check the payment again.",
+      "check": "Check payment",
+      "due": "Old due",
+      "advance": "Old advance"
     }
   },
   "dues": {

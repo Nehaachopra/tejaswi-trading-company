@@ -10,10 +10,13 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useSavedPurchase } from "~/providers/purchase";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /history/[id]/edit/done for a purchase, as an edited sale's: Edit successful, its transaction ID with its copy
 // button, then the items and new total in one box, and back to the purchase in History
 export function PurchaseEditSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("transactions.purchase.done");
   const te = useTranslations("transactions.purchase.edit");
   const read = useSavedPurchase(id);
@@ -37,7 +40,7 @@ export function PurchaseEditSuccess({ id }: { id: string }) {
         >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{te("done")}</h2>
@@ -59,7 +62,11 @@ export function PurchaseEditSuccess({ id }: { id: string }) {
           {/* the items and the total, a row each in one box */}
           <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
             {[
-              { key: "items", label: t("items"), value: read.purchase.lines.length.toLocaleString("en-IN") },
+              {
+                key: "items",
+                label: t("items"),
+                value: read.purchase.lines.length.toLocaleString("en-IN"),
+              },
               { key: "total", label: t("total"), value: rupees(read.purchase.total) },
             ].map((r, i) => (
               <p

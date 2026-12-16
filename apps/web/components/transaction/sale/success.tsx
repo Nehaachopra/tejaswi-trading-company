@@ -10,18 +10,34 @@ import { PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import { useSavedSale } from "~/providers/sale";
+import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
+import { useSaleInvoice, useSaleShareKey, useSavedSale } from "~/providers/sale";
 
 import { NEW_TRANSACTION_HREF } from "../../shell/nav-items";
+import { saleWhatsAppHref } from "./share-link";
+import { useSuccessSound } from "~/components/ui/success-sound";
 
 // /transaction/sale/[id], where a saved sale lands: as the purchase's success card, that it worked, its transaction ID
 // with its copy button and the invoice beside it (under it on a phone), then the items and total in one box (no payment
 // details), and the way to a new transaction (a stock count's sale: back to that count's day)
 export function SaleSuccess({ id }: { id: string }) {
+  // a save went through: the success sound as the card opens
+  useSuccessSound();
   const t = useTranslations("transactions.sale.done");
+  const ti = useTranslations("transactions.sale.invoice");
   const read = useSavedSale(id);
+  // Share to customer: the invoice's own WhatsApp message and link, once its key is in, when the buyer's phone is kept
+  const doc = useSaleInvoice(id);
+  const link = useSaleShareKey(id);
+  const shareHref =
+    doc.invoice?.buyer.phone && doc.invoice.status === "active" && link.key
+      ? saleWhatsAppHref(doc.invoice, link.key, (v) => ti("whatsAppMessage", v))
+      : null;
   // ?countDay= (a sale for a stock count's shortage): the count's day, "YYYY-MM-DD"
-  const countDay = useSearchParams().get("countDay")?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? null;
+  const countDay =
+    useSearchParams()
+      .get("countDay")
+      ?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? null;
 
   return (
     <main className={`${PAGE} pb-28`}>
@@ -42,7 +58,7 @@ export function SaleSuccess({ id }: { id: string }) {
         >
           {/* it worked */}
           <div className="flex flex-col items-center gap-3">
-            <span className="grid size-20 place-items-center rounded-full bg-success/15">
+            <span className="success-check grid size-20 place-items-center rounded-full bg-success/15">
               <CircleCheck className="size-12 text-success" strokeWidth={2.25} aria-hidden />
             </span>
             <h2 className="font-heading text-2xl font-bold">{t("title")}</h2>
@@ -87,21 +103,34 @@ export function SaleSuccess({ id }: { id: string }) {
             ))}
           </div>
 
-          {/* on to the next one; a count's sale back to that count's day */}
-          <Link
-            href={countDay ? `/stock/count/${countDay}` : NEW_TRANSACTION_HREF}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 sm:w-auto"
-          >
-            {countDay ? (
-              <>
-                <ArrowLeft className="size-5" aria-hidden /> {t("backToCount")}
-              </>
-            ) : (
-              <>
-                <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
-              </>
+          {/* on to the next one (a count's sale back to that count's day), and Share to customer beside it (under it on a
+              phone) */}
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-center">
+            <Link
+              href={countDay ? `/stock/count/${countDay}` : NEW_TRANSACTION_HREF}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90 sm:w-auto"
+            >
+              {countDay ? (
+                <>
+                  <ArrowLeft className="size-5" aria-hidden /> {t("backToCount")}
+                </>
+              ) : (
+                <>
+                  <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
+                </>
+              )}
+            </Link>
+            {shareHref && (
+              <a
+                href={shareHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-5 text-sm font-semibold sm:w-auto"
+              >
+                <WhatsAppIcon className="size-4 shrink-0" /> {t("share")}
+              </a>
             )}
-          </Link>
+          </div>
         </section>
       )}
     </main>

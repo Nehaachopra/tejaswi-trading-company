@@ -14,7 +14,19 @@ import { usePurchaseEntry } from "./state";
 // order waits for, or all of it, never more. Add product, the last card in + Product's popup, adds one
 // that isn't there yet, from the bill (made when the purchase is saved)
 export function AnyBrandCard() {
-  const { t, ts, heldNow, choosing, setChoosing, order, products, buyable, openLineOf, packOf, putChoices } = usePurchaseEntry();
+  const {
+    t,
+    ts,
+    heldNow,
+    choosing,
+    setChoosing,
+    order,
+    products,
+    buyable,
+    openLineOf,
+    packOf,
+    putChoices,
+  } = usePurchaseEntry();
   const tp = useTranslations("products.items");
   const [adding, setAdding] = useState(false);
   const line = order?.lines.find((l) => l.id === choosing?.lineId);
@@ -30,19 +42,33 @@ export function AnyBrandCard() {
         way="received"
         // the brands that fit, the one pack size of each
         brands={products.flatMap((g) =>
-          g.packs.filter((p) => buyable(p) && openLineOf(p.productId)?.id === line.id).map((p) => ({ ...g, packs: [p] })),
+          g.packs
+            .filter((p) => buyable(p) && openLineOf(p.productId)?.id === line.id)
+            .map((p) => ({ ...g, packs: [p] })),
         )}
         chosen={choosing.lines.flatMap((l) => {
           const found = packOf(l.productId);
           if (!found) return [];
-          return [{ productId: l.productId, ...found, quantity: Number(l.quantity) || 0, price: parseAmount(l.priceGst) ?? 0 }];
+          return [
+            {
+              productId: l.productId,
+              ...found,
+              quantity: Number(l.quantity) || 0,
+              price: parseAmount(l.priceGst) ?? 0,
+            },
+          ];
         })}
         saved={choosing.saved}
         canAdd={() => true}
         badge={(p) => <PackCount n={heldNow(p.productId)} label={ts("quantity")} />}
         covered={adding || choosing.brandFor !== null}
         onOpenBrand={(productId) => setChoosing({ ...choosing, brandFor: productId })}
-        onTakeOut={(productId) => setChoosing({ ...choosing, lines: choosing.lines.filter((l) => l.productId !== productId) })}
+        onTakeOut={(productId) =>
+          setChoosing({
+            ...choosing,
+            lines: choosing.lines.filter((l) => l.productId !== productId),
+          })
+        }
         onRemove={() => {
           putChoices(line.id, []);
           close();

@@ -8,8 +8,21 @@ import { usePurchaseEntry } from "./state";
 // a cash purchase's source stage, on the shared one: To pay as settled in Payment, and where it's paid from, never more than a place
 // holds. By UPI: the supplier's UPI ID (asked while they have none; it may be left empty), then their QR code
 export function SourceStage() {
-  const { t, tpf, tried, paid, splitTotal, places, bankRefs, putSource, clearSource, qrItems, upiId, upiKept, supplierName } =
-    usePurchaseEntry();
+  const {
+    t,
+    tpf,
+    tried,
+    paid,
+    splitTotal,
+    places,
+    bankRefs,
+    putSource,
+    clearSource,
+    qrItems,
+    upiId,
+    upiKept,
+    supplierName,
+  } = usePurchaseEntry();
   return (
     <SharedStage
       api={{
@@ -27,7 +40,12 @@ export function SourceStage() {
         noUpi: () => null,
         upiPart: (id, amount, popupTried) => (
           <>
-            <UpiIdField row show={!upiKept} label={tpf("supplierUpi")} state={{ ...upiId, tried: popupTried }} />
+            <UpiIdField
+              row
+              show={!upiKept}
+              label={tpf("supplierUpi")}
+              state={{ ...upiId, tried: popupTried }}
+            />
             {upiId.ok && (
               <UpiQr
                 key={id}

@@ -238,10 +238,11 @@ export function addressProblems(a: AddressDraft) {
 
 // what's missing or wrong: the party's own fields (its phone always: a mobile, or a landline with its STD code), then each
 // address's (blank addresses don't count). `strict` (a party added from a receipt) also needs its first address in full
-export function draftProblems(d: PartyDraft, strict = false, phoneOptional = false) {
+// (`nameOptional`: no name needed, a cash sale's buyer below ₹50,000)
+export function draftProblems(d: PartyDraft, strict = false, phoneOptional = false, nameOptional = false) {
   return {
     party: {
-      name: d.name.trim() === "",
+      name: !nameOptional && d.name.trim() === "",
       phone: !(PHONE_PATTERN.test(d.phone) || (phoneOptional && d.phone === "")),
       shortName:
         d.shortNameTaken || (d.shortName.trim() !== "" && !SHORT_NAME.test(d.shortName.trim())),
@@ -983,8 +984,11 @@ export function PartyFields({
   asksAddresses = true,
   nameWrong = false,
   phoneWrong = null,
+  nameOptional = false,
   part,
 }: {
+  // the name isn't needed (a cash sale's buyer below ₹50,000): no required mark, and the addresses show from the start
+  nameOptional?: boolean;
   // one part on its own, as a step (Entities' edit popup): the personal details,
   // or the addresses alone
   part?: "personal" | "addresses";
@@ -1045,13 +1049,13 @@ export function PartyFields({
   phoneWrong?: string | null;
 }) {
   const t = useTranslations("accounts.party.form");
-  const bad = draftProblems(draft, strict, phoneOptional).party;
+  const bad = draftProblems(draft, strict, phoneOptional, nameOptional).party;
   const show = (field: keyof typeof bad) => tried && bad[field];
   const nameRed = show("name") || nameWrong;
   // the addresses show once the full name is in (typing paused, Enter, left the name field, or spoken) and the phone is
   // valid, and stay
   const [nameDone, setNameDone] = useState(() => draft.name.trim() !== "");
-  const [addressesOpen, setAddressesOpen] = useState(() => nameDone && !bad.phone);
+  const [addressesOpen, setAddressesOpen] = useState(() => nameOptional || (nameDone && !bad.phone));
   useEffect(() => {
     if (nameDone && !bad.phone) setAddressesOpen(true);
   }, [nameDone, bad.phone]);
@@ -1106,7 +1110,7 @@ export function PartyFields({
 
   // what's still holding the next step back, by name, once the address is in (the labels without their "(optional)")
   const stillNeeded = (() => {
-    const problems = draftProblems(draft, strict, phoneOptional);
+    const problems = draftProblems(draft, strict, phoneOptional, nameOptional);
     // only once the address's own must-haves are in: while it's being filled, nothing is wrong yet
     const addressIn = draft.addresses.some(
       (a) =>
@@ -1191,7 +1195,7 @@ export function PartyFields({
       <span className="flex min-h-11 items-center break-words text-base font-semibold">{draft.name}</span>
     </Field>
   ) : (
-    <Field icon={User} label={t("name")} required error={show("name") && t("required")}>
+    <Field icon={User} label={t(nameOptional ? "nameOptional" : "name")} required={!nameOptional} error={show("name") && t("required")}>
       <MicField onText={sayName} beside={micBeside}>
         <NameBox
           autoFocus={!phoneFirst}

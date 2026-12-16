@@ -13,7 +13,20 @@ import { usePurchaseEdit } from "./state";
 // or Take photo / Upload), then its number (capital letters, digits, / and - only) and its date (within the purchase's
 // own month, never after today) side by side, each a row: label left, box right
 export function BillCard() {
-  const { t, tc, billNumber, setBillNumber, billDay, setBillDay, billUrl, setBillUrl, setBillBusy, dayMin, dayMax, tried } = usePurchaseEdit();
+  const {
+    t,
+    tc,
+    billNumber,
+    setBillNumber,
+    billDay,
+    setBillDay,
+    billUrl,
+    setBillUrl,
+    setBillBusy,
+    dayMin,
+    dayMax,
+    tried,
+  } = usePurchaseEdit();
   const numberBad = tried && !billNumberOk(billNumber);
   const dayBad = tried && billDay === "";
   return (

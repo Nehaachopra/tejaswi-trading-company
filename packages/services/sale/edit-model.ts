@@ -16,6 +16,8 @@ export const editSaleInputModel = z
   .object({
     transactionId: idModel,
     saveKey: z.string().uuid().nullable().default(null),
+    // the customer's balance as the screen showed it (₹, owed +, advance −): changed meanwhile, the edit is refused
+    customerBalanceSeen: z.number().nullable().default(null),
     dateTime: z.coerce.date(),
     lines: z.array(saleLineInputModel).min(1, "Add an item.").max(100),
     discount: rupeesModel.default(0),
@@ -66,7 +68,8 @@ export const editSaleInputModel = z
       .transform((v) => (v === "" ? null : v))
       .nullable()
       .default(null),
-    remarks: z.string().trim().max(1000).nullable().default(null),
+    // (kept on its transaction too, which holds 100)
+    remarks: z.string().trim().max(100).nullable().default(null),
   })
   .refine((s) => new Set(s.lines.map((l) => l.productId)).size === s.lines.length, { message: "Each pack size once.", path: ["lines"] })
   .refine((s) => new Set(s.bankParts.map((b) => b.bankDetailsId)).size === s.bankParts.length, { message: "An account is in twice.", path: ["bankParts"] })

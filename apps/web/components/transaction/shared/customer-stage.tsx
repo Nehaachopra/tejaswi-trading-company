@@ -42,7 +42,8 @@ export function PartySearchView({
   // details (a cash purchase)
   search?: Omit<Search, "addParty"> | null;
   // the picked one's details, changed right here
-  editor?: { open: boolean; ledger: Ledger; setLedger: (l: Ledger) => void; close: () => void } | null;
+  // (`hold`: its changes kept by the form, saved only with it)
+  editor?: { open: boolean; ledger: Ledger; setLedger: (l: Ledger) => void; close: () => void; hold?: ComponentProps<typeof PartyEditor>["hold"] } | null;
   // the picked one has no address: what to say
   noAddress?: string | null;
   // someone new: "New party" with Change above their details (back to the search)
@@ -86,7 +87,7 @@ export function PartySearchView({
       {search && <LedgerSearch {...(search as Search)} addParty />}
 
       {/* the picked one's details, changed right here */}
-      {editor?.open && <PartyEditor rows ledger={editor.ledger} setLedger={editor.setLedger} close={editor.close} />}
+      {editor?.open && <PartyEditor rows ledger={editor.ledger} setLedger={editor.setLedger} close={editor.close} hold={editor.hold} />}
       {/* one with no address */}
       {noAddress && !editor?.open && (
         <FieldMessage tone="warning" className="mt-0">

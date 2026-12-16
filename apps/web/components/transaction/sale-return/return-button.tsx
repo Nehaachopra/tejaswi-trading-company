@@ -15,11 +15,20 @@ import { indiaDay } from "../../account/balance";
 const ASK_AFTER_DAYS = 7;
 
 // whole days from one YYYY-MM-DD to another
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 // a sale's Return button (the admin's, in History, beside Edit): only while something of it can still come back. A tap
 // opens the return form; a sale more than 7 days old first asks, saying how long ago it was sold
-export function ReturnButton({ id, saleDay, className }: { id: string; saleDay: string; className: string }) {
+export function ReturnButton({
+  id,
+  saleDay,
+  className,
+}: {
+  id: string;
+  saleDay: string;
+  className: string;
+}) {
   const t = useTranslations("transactions.saleReturn");
   // (the button stays disabled, its spinner in the icon's place, until the return form is on screen)
   const router = useNavigate();
@@ -37,7 +46,8 @@ export function ReturnButton({ id, saleDay, className }: { id: string; saleDay: 
         aria-busy={router.navigating}
         className={className}
       >
-        {router.navigating ? <Spinner /> : <Undo2 className="size-4" aria-hidden />} {t("returnSale")}
+        {router.navigating ? <Spinner /> : <Undo2 className="size-4" aria-hidden />}{" "}
+        {t("returnSale")}
       </button>
       {/* the shared yes / no popup: No and Yes side by side */}
       <ConfirmDialog

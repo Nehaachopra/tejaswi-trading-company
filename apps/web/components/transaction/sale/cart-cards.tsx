@@ -42,8 +42,7 @@ export function SaleCartCards() {
           key={c.group.key}
           group={c.group}
           packs={c.packs.sort(
-            (a, b) =>
-              a.pack.packSize * a.pack.packCount - b.pack.packSize * b.pack.packCount,
+            (a, b) => a.pack.packSize * a.pack.packCount - b.pack.packSize * b.pack.packCount,
           )}
         />
       ))}

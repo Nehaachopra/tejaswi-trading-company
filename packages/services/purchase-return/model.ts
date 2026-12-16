@@ -58,13 +58,17 @@ export const createPurchaseReturnInputModel = z
   .object({
     // made when the form opened: a second save with it (a retry, a double tap) gets the first one's result
     saveKey: z.string().uuid().nullable().default(null),
+    // the supplier's balance as the screen showed it (₹, debit +, credit −; post-dated entries included). Changed
+    // meanwhile (another purchase or payment of theirs saved first): refused, so it's checked again before saving
+    supplierBalanceSeen: z.number().nullable().default(null),
     purchaseTransactionId: idModel,
     dateTime: z.coerce.date(),
     lines: z.array(purchaseReturnLineInputModel).min(1, "Add an item.").max(100),
     reasonKind: purchaseReturnReasonModel,
     // typed only for Other
     reason: z.string().trim().max(500).nullable().default(null),
-    remarks: z.string().trim().max(500).nullable().default(null),
+    // (kept on its transaction, which holds 100)
+    remarks: z.string().trim().max(100).nullable().default(null),
     // the supplier's credit note, when they give one: its number (as a bill number) and day
     supplierCreditNoteNumber: z
       .string()
@@ -112,7 +116,8 @@ export const receiveReplacementInputModel = z
       .transform((v) => (v === "" ? null : v))
       .nullable()
       .default(null),
-    remarks: z.string().trim().max(1000).nullable().default(null),
+    // (kept on its transaction, which holds 100)
+    remarks: z.string().trim().max(100).nullable().default(null),
     lines: z
       .array(z.object({ productId: idModel, quantity: z.number().int().min(1).max(99_999), into: z.array(godownPartModel).min(1, "Pick a godown.").max(20) }))
       .min(1)

@@ -17,6 +17,7 @@ import { indiaDay } from "../../account/balance";
 
 import {
   addressProblems,
+  blank as blankAddress,
   type AddressDraft,
   draftInput as partyInput,
   draftOk as partyOk,
@@ -24,12 +25,14 @@ import {
   emptyDraft as emptyParty,
   type PartyDraft,
 } from "../../account/party/party-fields";
+import { type HeldPartyEdit } from "../../account/party/party-sheet";
+import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-moved";
 import { type StateCode } from "../../account/party/party-kinds";
 import { useSameNameConfirm } from "../../account/party/same-name";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
 import type { LedgerChoice } from "../pickers/ledger-picker";
-import { usePhoneMatches } from "../pickers/party-finder";
+import { useBuyerPhoneMatches } from "../pickers/party-finder";
 import { refOkFor } from "../shared/bank-mode";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
@@ -43,13 +46,30 @@ import { changesOf, leftOn, orderedOn, pastOrder, type SaleChange } from "./chan
 // what every sale sends: the day, remarks, vehicle, items, charges, discount and cash or credit
 type SaleBase = Pick<
   RouterInputs["transactions"]["sale"]["create"],
-  "dateTime" | "remarks" | "vehicleNumber" | "lines" | "discount" | "transportCharges" | "packingCharges" | "loadingCharges" | "kind"
+  | "dateTime"
+  | "remarks"
+  | "vehicleNumber"
+  | "lines"
+  | "discount"
+  | "transportCharges"
+  | "packingCharges"
+  | "loadingCharges"
+  | "kind"
 > & { saveKey: string };
 
 // the cards, in order: the cart, the amount (charges and a cash discount), cash or credit, who bought it, what was
 // received and where it came into (cash only), then the day, vehicle, remarks and Save
-export type SaleStep = "products" | "amount" | "money" | "customer" | "received" | "source" | "details";
-const ALL_STEPS: SaleStep[] = ["products", "amount", "money", "customer", "received", "source", "details"];
+export type SaleStep =
+  "products" | "amount" | "money" | "customer" | "received" | "source" | "details";
+const ALL_STEPS: SaleStep[] = [
+  "products",
+  "amount",
+  "money",
+  "customer",
+  "received",
+  "source",
+  "details",
+];
 
 // the TDS a buyer takes from what it pays us, by law (section 194Q), as the server uses it
 export const SALE_TDS_RATE = 0.1;
@@ -101,11 +121,23 @@ const addParts = (a: Record<string, string>, b: Record<string, string>, sign: 1 
   );
 
 // a godown holding a pack size: its name, how many it has, and whether it's being counted (locked)
-export type GodownHold = { godownId: string; name: string; held: number; counting: boolean; countingBy?: string | null; office?: boolean };
+export type GodownHold = {
+  godownId: string;
+  name: string;
+  held: number;
+  counting: boolean;
+  countingBy?: string | null;
+  office?: boolean;
+};
 
 // an order's item of any brand being shared out among its brands: the brands chosen so far, the brand whose
 // card is open, and whether it was in the cart already. Nothing of it is in the cart until Add to cart
-export type Choosing = { lineId: string; lines: CartLine[]; brandFor: string | null; saved: boolean };
+export type Choosing = {
+  lineId: string;
+  lines: CartLine[];
+  brandFor: string | null;
+  saved: boolean;
+};
 
 // a line's figures in paise, as the server works them out: the rate before GST from the price with GST, its value, the
 // GST on it and its total
@@ -181,7 +213,13 @@ export function useSaleEntryState({
   const [seen, setSeen] = useState<Seen | null>(null);
   useEffect(() => {
     if (!seen && !loading && settled && liveProducts && liveStock)
-      setSeen({ products: liveProducts, stock: liveStock, order: liveOrder, off: new Set(), dropped: new Set() });
+      setSeen({
+        products: liveProducts,
+        stock: liveStock,
+        order: liveOrder,
+        off: new Set(),
+        dropped: new Set(),
+      });
   }, [seen, loading, settled, liveProducts, liveStock, liveOrder]);
   const products = seen?.products ?? liveProducts;
   const stock = seen?.stock ?? liveStock;
@@ -198,7 +236,8 @@ export function useSaleEntryState({
       fixedRate: r.rate,
     })),
   );
-  const fixed = (productId: string) => lines.some((l) => l.productId === productId && l.fixedRate != null);
+  const fixed = (productId: string) =>
+    lines.some((l) => l.productId === productId && l.fixedRate != null);
   // the counted item stays in the cart (its price and quantity can still change)
   const kept = (productId: string) => fixed(productId) || countCap?.productId === productId;
   const [discount, setDiscount] = useState("");
@@ -215,12 +254,19 @@ export function useSaleEntryState({
   // the customer, searched and picked (cash or credit), or someone new: on credit a new customer (their details typed
   // on the card), for cash the buyer below; a picked one's details changed here
   const [customer, setCustomer] = useState<LedgerChoice>(null);
+  // the picked customer's details changed in Edit: kept here, saved only with the sale (dropped when someone else is
+  // picked)
+  const [customerEdit, setCustomerEdit] = useState<HeldPartyEdit | null>(null);
+  const editedId = customer?.kind === "ledger" ? (customer.ledger.referenceId ?? null) : null;
+  if (customerEdit && customerEdit.input.id !== editedId) setCustomerEdit(null);
   const [newParty, setNewParty] = useState<PartyDraft>(() => emptyParty());
   const [editingCustomer, setEditingCustomer] = useState(false);
   // cash: the buyer's name and phone, and their address (our place of business, until changed): one for billing and
   // shipping, and a second when it ships somewhere else
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
+  // (and their email, optional; kept on the sale only, as the rest)
+  const [buyerEmail, setBuyerEmail] = useState("");
   const [addresses, setAddresses] = useState<AddressDraft[]>(() => [emptyAddress(true)]);
   // cash, to a saved customer: what they handed over (typed only when they owe from before), whether they deducted
   // TDS, and their PAN when TDS is on and none is saved
@@ -269,6 +315,9 @@ export function useSaleEntryState({
   // made when the form opens: a second save with it (a retry after the connection dropped) gets the first one's result
   const [saveKey] = useState(() => crypto.randomUUID());
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Save refused because the customer's balance changed meanwhile (another sale or receipt of theirs saved first): it
+  // before and now (₹, owed +, advance −), told in an alert before going back to Payment
+  const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
   // a cash sale under 50,000 taxable value (not on an order): no search, the buyer's address is asked straight away
@@ -280,7 +329,8 @@ export function useSaleEntryState({
   useEffect(() => {
     if (!exchange || exchangeFilled.current || (exchange.customer && !exchangeLedger)) return;
     exchangeFilled.current = true;
-    if (exchange.customer && exchangeLedger) setCustomer({ kind: "ledger", ledger: exchangeLedger });
+    if (exchange.customer && exchangeLedger)
+      setCustomer({ kind: "ledger", ledger: exchangeLedger });
     else {
       setKind("cash");
       setCustomer({ kind: "party" });
@@ -293,16 +343,26 @@ export function useSaleEntryState({
   const backQty = (productId: string) =>
     exchange?.saleReturn.lines.find((l) => l.productId === productId)?.quantity ?? 0;
   const backPart = (productId: string, godownId: string) =>
-    exchange?.saleReturn.lines.find((l) => l.productId === productId)?.godowns.find((g) => g.godownId === godownId)?.quantity ?? 0;
+    exchange?.saleReturn.lines
+      .find((l) => l.productId === productId)
+      ?.godowns.find((g) => g.godownId === godownId)?.quantity ?? 0;
 
   // the products stage's picks (a sale not on an order): kept here, so they stay while the cart is open
-  const [browse, setBrowse] = useState<{ categoryId: string | null; subCategoryId: string | null; brand: string | null }>({
+  const [browse, setBrowse] = useState<{
+    categoryId: string | null;
+    subCategoryId: string | null;
+    brand: string | null;
+  }>({
     categoryId: null,
     subCategoryId: null,
     brand: null,
   });
   // a dispatch on an order: its items' filters, and whether it's on Add other products
-  const [orderBrowse, setOrderBrowse] = useState<{ category: string | null; sub: string | null; brand: string | null }>({
+  const [orderBrowse, setOrderBrowse] = useState<{
+    category: string | null;
+    sub: string | null;
+    brand: string | null;
+  }>({
     category: null,
     sub: null,
     brand: null,
@@ -350,7 +410,14 @@ export function useSaleEntryState({
         ...now.map((h) => ({ ...h, held: h.held + backPart(productId, h.godownId) })),
         ...back
           .filter((b) => !now.some((h) => h.godownId === b.godownId))
-          .map((b) => ({ godownId: b.godownId, name: named.get(b.godownId)?.godownName ?? "", held: b.quantity, counting: named.get(b.godownId)?.beingCounted ?? false, countingBy: named.get(b.godownId)?.countingBy ?? null, office: named.get(b.godownId)?.type === "office" })),
+          .map((b) => ({
+            godownId: b.godownId,
+            name: named.get(b.godownId)?.godownName ?? "",
+            held: b.quantity,
+            counting: named.get(b.godownId)?.beingCounted ?? false,
+            countingBy: named.get(b.godownId)?.countingBy ?? null,
+            office: named.get(b.godownId)?.type === "office",
+          })),
       ];
     }
     return now;
@@ -401,7 +468,8 @@ export function useSaleEntryState({
   const anyLineOf = (productId: string) =>
     order?.lines.find((l) => l.quantity > l.delivered && sameSize(l, productId)) ?? null;
   // the any-brand item a product would go on: none for one the order still waits for by name (it has its own card)
-  const openLineOf = (productId: string) => (namedLeft(productId) > 0 ? null : anyLineOf(productId));
+  const openLineOf = (productId: string) =>
+    namedLeft(productId) > 0 ? null : anyLineOf(productId);
   // a cart line's two parts: what goes for an any-brand item, and what doesn't (null: none of it). One the order waits
   // for by name can have both
   const anyPart = (l: CartLine): CartLine | null =>
@@ -416,7 +484,9 @@ export function useSaleEntryState({
     if (openLineOf(l.productId)) return null;
     if (namedLeft(l.productId) === 0 || !l.any) return l;
     const quantity = addTo(l.quantity, l.any.quantity, -1);
-    return quantity === "0" ? null : { ...l, quantity, godowns: addParts(l.godowns, l.any.godowns, -1), any: undefined };
+    return quantity === "0"
+      ? null
+      : { ...l, quantity, godowns: addParts(l.godowns, l.any.godowns, -1), any: undefined };
   };
   // the parts back as one line, at the price of `last`, the one just changed
   const joined = (own: CartLine | null, any: CartLine | null, last: CartLine): CartLine | null => {
@@ -450,7 +520,11 @@ export function useSaleEntryState({
   // for it and what an exchange brings back; and never past what's free of its sub-category and pack size, every brand
   // together (what orders naming no brand hold is left out of that, but this order's own), less what the cart's other
   // brands take of it
-  const freeBeside = (p: Pack, of: typeof order, cart: Pick<CartLine, "productId" | "quantity">[]) => {
+  const freeBeside = (
+    p: Pack,
+    of: typeof order,
+    cart: Pick<CartLine, "productId" | "quantity">[],
+  ) => {
     const heldFor = (id: string) => of?.lines.find((x) => x.productId === id)?.held ?? 0;
     const own = packOf(p.productId);
     const alike = (id: string) => {
@@ -464,19 +538,28 @@ export function useSaleEntryState({
         x.pack.packCount === own.pack.packCount
       );
     };
-    const back = (exchange?.saleReturn.lines ?? []).filter((l) => alike(l.productId)).reduce((a, l) => a + l.quantity, 0);
+    const back = (exchange?.saleReturn.lines ?? [])
+      .filter((l) => alike(l.productId))
+      .reduce((a, l) => a + l.quantity, 0);
     const others = cart
       .filter((l) => l.productId !== p.productId && alike(l.productId))
       .reduce((a, l) => a + Math.max(0, (Number(l.quantity) || 0) - heldFor(l.productId)), 0);
     const mine = heldFor(p.productId);
-    const size = p.sizeFree + mine + (of?.lines.find((l) => sameSize(l, p.productId))?.held ?? 0) + back - others;
+    const size =
+      p.sizeFree +
+      mine +
+      (of?.lines.find((l) => sameSize(l, p.productId))?.held ?? 0) +
+      back -
+      others;
     return Math.max(0, Math.min(p.unreservedQuantity + mine + backQty(p.productId), size));
   };
   // the cart as it would be: while an any-brand item's popup is open, with the brands chosen there for it
   const cartNow = () =>
     choosing
       ? [
-          ...lines.flatMap((l) => (anyLineOf(l.productId)?.id === choosing.lineId ? (ownPart(l) ?? []) : [l])),
+          ...lines.flatMap((l) =>
+            anyLineOf(l.productId)?.id === choosing.lineId ? (ownPart(l) ?? []) : [l],
+          ),
           ...choosing.lines,
         ]
       : lines;
@@ -564,7 +647,9 @@ export function useSaleEntryState({
   // here till it is. Added or changed on its card, it's the price shown there
   const [priceKnown, setPriceKnown] = useState<Record<string, number | null>>({});
   const forgetPrice = (ids: string[]) =>
-    setPriceKnown((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id))));
+    setPriceKnown((all) =>
+      Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id))),
+    );
   // (one the order dropped, taken out or put in again: not that any more)
   const forgetDropped = (id: string) =>
     setSeen((was) => was && { ...was, dropped: new Set([...was.dropped].filter((x) => x !== id)) });
@@ -585,7 +670,10 @@ export function useSaleEntryState({
         line.quantity === was.quantity
           ? Number(was.any?.quantity) || 0
           : Math.max(0, (Number(line.quantity) || 0) - waits);
-      const any = was.any && rest > 0 ? { quantity: String(rest), godowns: takeFrom(line.godowns, rest) } : undefined;
+      const any =
+        was.any && rest > 0
+          ? { quantity: String(rest), godowns: takeFrom(line.godowns, rest) }
+          : undefined;
       const next = { ...line, any };
       return all.map((l) => (l === was ? next : l));
     });
@@ -600,14 +688,18 @@ export function useSaleEntryState({
   // an any-brand item's popup: opened from its card, or from one of its brands in the cart with all of them chosen
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   const openChoices = (lineId: string, brandFor: string | null = null) => {
-    const chosen = lines.flatMap((l) => (anyLineOf(l.productId)?.id === lineId ? (anyPart(l) ?? []) : []));
+    const chosen = lines.flatMap((l) =>
+      anyLineOf(l.productId)?.id === lineId ? (anyPart(l) ?? []) : [],
+    );
     setChoosing({ lineId, lines: chosen, brandFor, saved: chosen.length > 0 });
   };
   // its brands go in the cart (in place of those there before; none: all of them come out)
   const putChoices = (lineId: string, chosen: CartLine[]) => {
     forgetPrice(chosen.map((c) => c.productId));
     setLines((all) => {
-      const rest = all.flatMap((l) => (anyLineOf(l.productId)?.id === lineId ? (ownPart(l) ?? []) : [l]));
+      const rest = all.flatMap((l) =>
+        anyLineOf(l.productId)?.id === lineId ? (ownPart(l) ?? []) : [l],
+      );
       for (const c of chosen) {
         const at = rest.findIndex((l) => l.productId === c.productId);
         const line = namedLeft(c.productId) > 0 ? joined(rest[at] ?? null, c, c)! : c;
@@ -625,7 +717,8 @@ export function useSaleEntryState({
   };
   // packs said to have left a godown before its count began (pack size | godown), and the card that opens asking it
   const [early, setEarly] = useState<Set<string>>(() => new Set());
-  const markEarly = (productId: string, godownId: string) => setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
+  const markEarly = (productId: string, godownId: string) =>
+    setEarly((was) => new Set(was).add(earlyKey(productId, godownId)));
   const isEarly = (productId: string, godownId: string) => early.has(earlyKey(productId, godownId));
   const [askFor, setAskFor] = useState<string | null>(null);
   // the item whose card opens with its quantity and godowns empty, to be given again (the cart keeps them till it's saved)
@@ -636,14 +729,24 @@ export function useSaleEntryState({
   // advance with us, as on a receipt; they may have deducted TDS from it. Staff see no balances but this
   // customer's, asked for once they're picked
   const pickedLedger = customer?.kind === "ledger" ? customer.ledger : null;
-  const { balance: balanceForStaff } = useCustomerBalance(!isAdmin && pickedLedger?.party ? pickedLedger.id : null);
-  const picked = pickedLedger && { ...pickedLedger, balance: pickedLedger.balance ?? balanceForStaff ?? null };
+  const { balance: balanceForStaff } = useCustomerBalance(
+    !isAdmin && pickedLedger?.party ? pickedLedger.id : null,
+  );
+  const picked = pickedLedger && {
+    ...pickedLedger,
+    balance: pickedLedger.balance ?? balanceForStaff ?? null,
+  };
   const pickedId = picked?.id ?? null;
   const tdsCan = kind === "cash" && !!picked?.party;
   const tdsIs = tdsCan && tdsOnIt;
   // an exchange's return goes on the customer's account first (off what they owe, or as advance)
   const returnCredit = exchange?.customer ? exchange.total : 0;
-  const accountNow = picked?.balance ? round2((picked.balance.today.side === "debit" ? 1 : -1) * picked.balance.today.amount - returnCredit) : 0;
+  const accountNow = picked?.balance
+    ? round2(
+        (picked.balance.today.side === "debit" ? 1 : -1) * picked.balance.today.amount -
+          returnCredit,
+      )
+    : 0;
   const owedBefore = Math.max(0, accountNow);
   // what a saved customer owes from before, for cash and credit alike
   const oldDue = !picked?.party ? 0 : owedBefore;
@@ -681,6 +784,17 @@ export function useSaleEntryState({
   // an advance in it: asked once before going on ("Did you receive ₹X as advance?"); asked again if the advance changes
   const [advanceOk, setAdvanceOk] = useState<number | null>(null);
   const [askingAdvance, setAskingAdvance] = useState<((go: boolean) => void) | null>(null);
+  // a ₹0 bill from the discount (free items were asked about at Add): asked at Cart's Next whether to sell it free
+  const [askingFree, setAskingFree] = useState<((go: boolean) => void) | null>(null);
+  function confirmFree() {
+    if (total !== 0 || offPaise === 0) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingFree(() => (go: boolean) => {
+        setAskingFree(null);
+        answer(go);
+      }),
+    );
+  }
   function confirmAdvance() {
     if (kind !== "cash" || advance <= 0 || advanceOk === advance) return Promise.resolve(true);
     return new Promise<boolean>((answer) =>
@@ -757,13 +871,19 @@ export function useSaleEntryState({
       amount: p.amount,
     }));
 
-  // credit: a new customer's phone that someone already has shows them instead
-  const matches = usePhoneMatches(newParty.phone, "customer");
+  // someone new whose phone one of ours already has (whatever they are to us: a supplier, an employee…) shows them
+  // instead, with Use: a new customer's on credit, a cash buyer's (not an order's buyer: the order's phone)
+  const matches = useBuyerPhoneMatches(kind === "cash" ? buyerPhone : newParty.phone);
   const matched =
-    kind === "credit" && customer?.kind === "party" && matches.length > 0 ? matches[0]! : null;
-  // cash: the buyer's name and phone (a 10-digit mobile) are asked only from ₹50,000 taxable value, and needed then;
-  // every address typed in full
-  const phoneOk = buyerPhone === "" || /^[6-9]\d{9}$/.test(buyerPhone);
+    customer?.kind === "party" &&
+    (kind === "credit" || (kind === "cash" && !order)) &&
+    matches.length > 0
+      ? matches[0]!
+      : null;
+  // cash: the buyer's name and phone (a 10-digit mobile) are always asked, optional below ₹50,000 taxable value and
+  // needed from it (a phone typed must be whole either way); every address typed in full
+  // (a mobile, or a landline with its STD code, as the customer form takes it)
+  const phoneOk = buyerPhone === "" || /^([6-9]\d{9}|0\d{10,11})$/.test(buyerPhone);
   // a second address is where it ships: the same place as the first is not another address
   const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const sameAddress =
@@ -773,11 +893,23 @@ export function useSaleEntryState({
     ) &&
     addresses[0]!.stateCode === addresses[1]!.stateCode;
   const addressesOk =
-    !sameAddress && addresses.every((a) => !Object.values(addressProblems(a)).some(Boolean));
-  const buyerOk = !buyerNeeded || (phoneOk && buyerName.trim() !== "" && buyerPhone !== "");
+    // (the first always; another added but left empty doesn't count)
+    !sameAddress &&
+    addresses.every(
+      (a, i) => (i > 0 && blankAddress(a)) || !Object.values(addressProblems(a)).some(Boolean),
+    );
+  const emailOk = buyerEmail.trim() === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail.trim());
+  const buyerOk =
+    phoneOk && emailOk && (!buyerNeeded || (buyerName.trim() !== "" && buyerPhone !== ""));
 
   // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
-  const locked = firstLocked(lines.map((l) => ({ id: l.productId, name: nameOf(l.productId), spot: lockedPart(l.godowns, godownsOf(l.productId), (g) => isEarly(l.productId, g)) })));
+  const locked = firstLocked(
+    lines.map((l) => ({
+      id: l.productId,
+      name: nameOf(l.productId),
+      spot: lockedPart(l.godowns, godownsOf(l.productId), (g) => isEarly(l.productId, g)),
+    })),
+  );
   // when each card is filled in
   const linesOk =
     !locked &&
@@ -791,26 +923,34 @@ export function useSaleEntryState({
   const complete: Record<SaleStep, boolean> = {
     products: linesOk,
     // (a count's sale skips the products card: its items are checked here)
-    amount: total > 0 && linesOk,
+    // (₹0 too: asked about at Next)
+    amount: total >= 0 && linesOk,
     money: kind !== null,
     // cash: how much is received (nothing, when the advance set off covers it);
     // credit: its due stage, the credit period never more than 365 days
     received:
       kind === "credit"
         ? creditDays === "" || Number(creditDays) <= 365
-        : (exchangeWalkIn && received === 0) || receivedOk,
+        : ((exchangeWalkIn || total === 0) && received === 0) || receivedOk,
     // where it came in, the whole of it
     source: kind === "credit" || received === 0 || intoOk,
     customer:
       customer?.kind === "ledger" ||
       (customer?.kind === "party" &&
-        (kind === "credit" ? !matched && partyOk(newParty, true) : buyerOk && addressesOk)),
+        (kind === "credit"
+          ? !matched && partyOk(newParty, true)
+          : !matched && buyerOk && addressesOk)),
     details: day !== "",
   };
   // a credit sale takes no money now: its stage after the customer is its Due (the bill, the old due, the due and the
   // credit period), always; an exchange's walk-in is a cash sale: no Cash or credit
   // a count's sale starts on the cart: no products card; Source only when money comes in (cash)
-  const STEPS = ALL_STEPS.filter((s) => !(s === "money" && exchangeWalkIn) && !(s === "products" && countLine) && !(s === "source" && (kind !== "cash" || received === 0)));
+  const STEPS = ALL_STEPS.filter(
+    (s) =>
+      !(s === "money" && exchangeWalkIn) &&
+      !(s === "products" && countLine) &&
+      !(s === "source" && (kind !== "cash" || received === 0)),
+  );
   const [at, setAt] = useState<SaleStep>(countLine ? "amount" : "products");
   // a count's sale: the counted item put in once it's known, the whole shortage left, all from the counted godown, and
   // the sale dated the count's day
@@ -819,7 +959,14 @@ export function useSaleEntryState({
     if (!countCap || countFilled.current) return;
     countFilled.current = true;
     const q = String(countCap.quantity);
-    setLines([{ productId: countCap.productId, newPrice: "", quantity: q, godowns: { [countCap.godownId]: q } }]);
+    setLines([
+      {
+        productId: countCap.productId,
+        newPrice: "",
+        quantity: q,
+        godowns: { [countCap.godownId]: q },
+      },
+    ]);
     // dated the count's day until changed
     setDay(countCap.date);
   }, [countCap]);
@@ -832,16 +979,19 @@ export function useSaleEntryState({
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // the phone's Back goes to the card before
-  const remember = useCardHistory<SaleStep | "others">(countLine ? "amount" : "products", (card) => {
-    moveCard(() => {
-      setTried(false);
-      setEditingOrder(false);
-      // (Add other products is the products stage's second card)
-      if (card === "others" || card === "products") setOthersOpen(card === "others");
-      setAt(card === "others" ? "products" : card);
-    }, true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+  const remember = useCardHistory<SaleStep | "others">(
+    countLine ? "amount" : "products",
+    (card) => {
+      moveCard(() => {
+        setTried(false);
+        setEditingOrder(false);
+        // (Add other products is the products stage's second card)
+        if (card === "others" || card === "products") setOthersOpen(card === "others");
+        setAt(card === "others" ? "products" : card);
+      }, true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+  );
   function show(step: SaleStep) {
     moveCard(
       () => {
@@ -892,12 +1042,17 @@ export function useSaleEntryState({
   }
 
   // what changed for the cart's items since the form last read them
-  const packsNow = new Map((liveProducts ?? []).flatMap((g) => g.packs.map((p) => [p.productId, p] as const)));
-  const seenPrice = (id: string) => (id in priceKnown ? priceKnown[id]! : (packOf(id)?.pack.priceAfterGst ?? null));
+  const packsNow = new Map(
+    (liveProducts ?? []).flatMap((g) => g.packs.map((p) => [p.productId, p] as const)),
+  );
+  const seenPrice = (id: string) =>
+    id in priceKnown ? priceKnown[id]! : (packOf(id)?.pack.priceAfterGst ?? null);
   // what a godown holds of one now, with what an exchange brings back there
   const heldNow = (id: string, godownId: string) =>
-    (godownNow.get(godownId)?.products.flatMap((g) => g.packs).find((p) => p.productId === id)?.quantity ?? 0) +
-    backPart(id, godownId);
+    (godownNow
+      .get(godownId)
+      ?.products.flatMap((g) => g.packs)
+      .find((p) => p.productId === id)?.quantity ?? 0) + backPart(id, godownId);
   // more than the order waits for, said No to reducing: how many the cart sent and the order waited for then. Not asked
   // again till either changes
   const [pastOk, setPastOk] = useState<Record<string, string>>({});
@@ -920,9 +1075,15 @@ export function useSaleEntryState({
       order && liveOrder
         ? [
             ...lines
-              .filter((l) => (seen?.dropped.has(l.productId) || onOrder(l.productId)) && !onOrder(l.productId, liveOrder))
+              .filter(
+                (l) =>
+                  (seen?.dropped.has(l.productId) || onOrder(l.productId)) &&
+                  !onOrder(l.productId, liveOrder),
+              )
               .map((l) => {
-                const had = order.lines.filter((x) => x.productId === l.productId || sameSize(x, l.productId));
+                const had = order.lines.filter(
+                  (x) => x.productId === l.productId || sameSize(x, l.productId),
+                );
                 return {
                   productId: l.productId,
                   kind: "dropped" as const,
@@ -951,16 +1112,23 @@ export function useSaleEntryState({
     // which can't change, first), so only the one that doesn't fit any more is asked about
     const freeNow = new Map<string, number>();
     const before: Pick<CartLine, "productId" | "quantity">[] = [];
-    for (const l of [...lines].sort((a, b) => Number(b.fixedRate != null) - Number(a.fixedRate != null))) {
+    for (const l of [...lines].sort(
+      (a, b) => Number(b.fixedRate != null) - Number(a.fixedRate != null),
+    )) {
       const p = packsNow.get(l.productId);
       if (!p) continue;
       const free = freeBeside(p, liveOrder, before);
       freeNow.set(l.productId, free);
-      before.push({ productId: l.productId, quantity: String(Math.min(Number(l.quantity) || 0, free)) });
+      before.push({
+        productId: l.productId,
+        quantity: String(Math.min(Number(l.quantity) || 0, free)),
+      });
     }
     return changesOf({
       // (a counted item made inactive can't come out: said under the button instead)
-      lines: lines.filter((l) => of(l.productId) && (packsNow.has(l.productId) || !kept(l.productId))),
+      lines: lines.filter(
+        (l) => of(l.productId) && (packsNow.has(l.productId) || !kept(l.productId)),
+      ),
       now: packsNow,
       free: (p) => freeNow.get(p.productId) ?? 0,
       held: heldNow,
@@ -978,7 +1146,9 @@ export function useSaleEntryState({
   // what the customer wants more of on a dispatch's order, told as it's read again: an item added, or one ordered in a
   // larger quantity (in the cart or not). What leaves the order isn't told: only what's in the cart is asked about
   const orderMoves = () =>
-    order && liveOrder ? orderMovesOf(order, liveOrder, (l) => Math.max(0, l.quantity - l.delivered)) : [];
+    order && liveOrder
+      ? orderMovesOf(order, liveOrder, (l) => Math.max(0, l.quantity - l.delivered))
+      : [];
   // those not told yet, and the popup that tells them at Cart or the cart's Next
   const [moves, setMoves] = useState<OrderMove<OrderLine>[]>([]);
   const [tellMoves, setTellMoves] = useState(false);
@@ -1013,7 +1183,10 @@ export function useSaleEntryState({
   function readNow() {
     if (!liveProducts || !liveStock) return;
     const moved = orderMoves();
-    setMoves((all) => [...all.filter((m) => !moved.some((x) => x.item.id === m.item.id)), ...moved]);
+    setMoves((all) => [
+      ...all.filter((m) => !moved.some((x) => x.item.id === m.item.id)),
+      ...moved,
+    ]);
     const off = lines.map((l) => l.productId).filter((id) => !packsNow.has(id));
     const merged = [...liveProducts];
     for (const id of off) {
@@ -1027,14 +1200,21 @@ export function useSaleEntryState({
     // a changed price that isn't the item's own: still to be asked
     const unasked = (l: CartLine) => {
       const was = seenPrice(l.productId);
-      return was !== priceNow(l.productId) && (parseAmount(l.newPrice) ?? was) !== priceNow(l.productId);
+      return (
+        was !== priceNow(l.productId) && (parseAmount(l.newPrice) ?? was) !== priceNow(l.productId)
+      );
     };
-    setPriceKnown(Object.fromEntries(lines.filter(unasked).map((l) => [l.productId, seenPrice(l.productId)])));
+    setPriceKnown(
+      Object.fromEntries(lines.filter(unasked).map((l) => [l.productId, seenPrice(l.productId)])),
+    );
     // (one at its saved price: that price is now typed on it)
     setLines((all) =>
       all.map((l) => {
         const was = seenPrice(l.productId);
-        return l.fixedRate == null && parseAmount(l.newPrice) === null && was !== null && was !== priceNow(l.productId)
+        return l.fixedRate == null &&
+          parseAmount(l.newPrice) === null &&
+          was !== null &&
+          was !== priceNow(l.productId)
           ? { ...l, newPrice: String(was) }
           : l;
       }),
@@ -1044,7 +1224,13 @@ export function useSaleEntryState({
     const dropped = lines
       .map((l) => l.productId)
       .filter((id) => (seen?.dropped.has(id) || onOrder(id)) && !onOrder(id, orderNow));
-    setSeen({ products: merged, stock: liveStock, order: orderNow, off: new Set(off), dropped: new Set(dropped) });
+    setSeen({
+      products: merged,
+      stock: liveStock,
+      order: orderNow,
+      off: new Set(off),
+      dropped: new Set(dropped),
+    });
   }
 
   // each change asked, one after another; then (`after`) on to the stage, or the save. `stay`: the cart has to be looked
@@ -1057,7 +1243,11 @@ export function useSaleEntryState({
     go: Go;
     stay: boolean;
   } | null>(null);
-  const [after, setAfter] = useState<{ n: number; go: Go; stay: boolean }>({ n: 0, go: "amount", stay: false });
+  const [after, setAfter] = useState<{ n: number; go: Go; stay: boolean }>({
+    n: 0,
+    go: "amount",
+    stay: false,
+  });
   function askChanges(list: SaleChange[], go: Go, stay: boolean) {
     const [change, ...rest] = list;
     if (change) setAsking({ change, product: packOf(change.productId), rest, go, stay });
@@ -1084,24 +1274,31 @@ export function useSaleEntryState({
     if (answer === "update") {
       const { productId, now } = change;
       setLines((all) =>
-        all.map((l) => (l.productId === productId ? { ...l, newPrice: asField(now), belowCostOk: false } : l)),
+        all.map((l) =>
+          l.productId === productId ? { ...l, newPrice: asField(now), belowCostOk: false } : l,
+        ),
       );
       const pack = packsNow.get(productId);
       const cost = pack?.weightedAverageCost ?? null;
-      if (cost !== null && lineFigures(now, 1, pack?.gstPercent ?? 0).rate < Math.round(cost * 100)) {
+      if (
+        cost !== null &&
+        lineFigures(now, 1, pack?.gstPercent ?? 0).rate < Math.round(cost * 100)
+      ) {
         setAsking(null);
         return openItem(productId);
       }
     }
     // No to what's past the order, or off it: it goes all the same, so its stock and price are asked about next
     if (answer === "continue" && (change.kind === "order" || change.kind === "dropped")) {
-      if (change.kind === "order") setPastOk((all) => ({ ...all, [pastKey(change)]: pastSeen(change) }));
+      if (change.kind === "order")
+        setPastOk((all) => ({ ...all, [pastKey(change)]: pastSeen(change) }));
       const ids = change.members ?? [change.productId];
       const more = itemChanges((id) => ids.includes(id));
       return askChanges([...more.map((c) => ({ ...c, sent: change.sent })), ...rest], go, stay);
     }
     // (Update at Save: the total is another now, so the cart first, and what was received is asked again)
-    if (answer === "continue" || answer === "update") return askChanges(rest, go, stay || (answer === "update" && go === "save"));
+    if (answer === "continue" || answer === "update")
+      return askChanges(rest, go, stay || (answer === "update" && go === "save"));
     if (answer === "excess") {
       if (takeExcess(change)) {
         askChanges(rest, go, true);
@@ -1129,12 +1326,23 @@ export function useSaleEntryState({
     if (!line) return false;
     const parts = Object.entries(line.godowns).map(([id, v]) => [id, Number(v) || 0] as const);
     const quantity = kind === "godown" ? (Number(line.quantity) || 0) - (yours - now) : now;
-    let left = parts.map(([id, n]) => [id, kind === "godown" ? (id === godownId ? now : n) : Math.min(n, heldNow(productId, id))] as const);
+    let left = parts.map(
+      ([id, n]) =>
+        [
+          id,
+          kind === "godown" ? (id === godownId ? now : n) : Math.min(n, heldNow(productId, id)),
+        ] as const,
+    );
     left = left.filter(([, n]) => n > 0);
     if (left.length === 1 && left[0]![1] > quantity) left = [[left[0]![0], quantity]];
     if (quantity <= 0) removeLine(productId);
     else if (left.reduce((a, [, n]) => a + n, 0) !== quantity) return false;
-    else placeLine({ ...line, quantity: String(quantity), godowns: Object.fromEntries(left.map(([id, n]) => [id, String(n)])) });
+    else
+      placeLine({
+        ...line,
+        quantity: String(quantity),
+        godowns: Object.fromEntries(left.map(([id, n]) => [id, String(n)])),
+      });
     return true;
   }
   // Yes to changing an item: the stock as it is now is read first (waiting for it, if it's being asked for), then its card
@@ -1155,7 +1363,9 @@ export function useSaleEntryState({
       all.flatMap((l) => {
         if (!ids.includes(l.productId)) return [l];
         const own = Math.min(Number(l.quantity) || 0, namedLeft(l.productId));
-        return own > 0 ? [{ ...l, quantity: String(own), godowns: takeFrom(l.godowns, own), any: undefined }] : [];
+        return own > 0
+          ? [{ ...l, quantity: String(own), godowns: takeFrom(l.godowns, own), any: undefined }]
+          : [];
       }),
     );
   // the order was completed or cancelled while this was filled in: nothing more can go on it. True when it was (said)
@@ -1233,6 +1443,8 @@ export function useSaleEntryState({
   // on from the products or the cart: an item in a godown being counted first, then what changed meanwhile
   async function leaveItems(step: SaleStep) {
     if (lines.length === 0) return guide();
+    // the cart's Next on a ₹0 bill: they say it all goes free before going on
+    if (current === "amount" && !(await confirmFree())) return;
     await readThen(step);
   }
   function leaveItemsNow(step: SaleStep) {
@@ -1271,6 +1483,7 @@ export function useSaleEntryState({
         setSearchSaved(false);
         setBuyerName("");
         setBuyerPhone("");
+        setBuyerEmail("");
         setAddresses([placeAddress()]);
         setCustomer(orderCustomer(next));
       }
@@ -1281,8 +1494,7 @@ export function useSaleEntryState({
   // theirs). A name kept on the order: someone new with the name, phone and address from the order filled in, for cash
   // as the buyer, on credit as a new customer (the admin's to add); the name stays the order's, the rest can be
   // changed, and one of ours with that phone can be used instead (the same person)
-  const orderLocked =
-    (!!order?.customer.partyId && !!orderLedger) || !!exchange?.customer;
+  const orderLocked = (!!order?.customer.partyId && !!orderLedger) || !!exchange?.customer;
   const orderBuyer = !!order && !order.customer.partyId;
   function orderCustomer(next: "cash" | "credit"): LedgerChoice {
     if (!order) return null;
@@ -1330,7 +1542,11 @@ export function useSaleEntryState({
       ? lines.length === 0
         ? t("missing.products")
         : locked
-          ? t("countingInCart", { product: locked.name, godown: locked.spot.name, kind: locked.spot.office ? "office" : "godown" })
+          ? t("countingInCart", {
+              product: locked.name,
+              godown: locked.spot.name,
+              kind: locked.spot.office ? "office" : "godown",
+            })
           : t("missing.lines")
       : s === "amount"
         ? t("missing.amount")
@@ -1340,25 +1556,28 @@ export function useSaleEntryState({
             ? kind === "credit"
               ? tp("missing.creditDays")
               : received === 0
-              ? t("missing.received")
-              : t("missing.pan")
+                ? t("missing.received")
+                : t("missing.pan")
             : s === "source"
               ? // what's still to be placed, or (all placed) how an account got its part
                 gridTotal < received
                 ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
                 : t("missing.into")
-            : s === "details"
-              ? t("missing.date")
-              : kind === "credit" || customer?.kind !== "party"
-                ? t("missing.customer")
-                : !buyerOk
-                  ? t("missing.buyer")
-                  : sameAddress
-                    ? t("sameAddress")
-                    : t("missing.address");
+              : s === "details"
+                ? t("missing.date")
+                : kind === "credit" || customer?.kind !== "party"
+                  ? t("missing.customer")
+                  : !buyerOk
+                    ? t("missing.buyer")
+                    : sameAddress
+                      ? t("sameAddress")
+                      : t("missing.address");
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
-  const { dialog: leaveDialog } = useLeaveGuard(!saved && !exchangeSaved && !(askClosed && orderClosed) && lines.length > 0, onDiscard);
+  const { dialog: leaveDialog } = useLeaveGuard(
+    !saved && !exchangeSaved && !(askClosed && orderClosed) && lines.length > 0,
+    onDiscard,
+  );
 
   // a cash buyer's typed address as the sale keeps it
   const typedAddress = (a: AddressDraft) => ({
@@ -1416,7 +1635,9 @@ export function useSaleEntryState({
     // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
     const partyNow =
       kind === "credit" && customer?.kind === "party"
-        ? await sameName.confirm(newParty, null, { onUse: (ledger) => setCustomer({ kind: "ledger", ledger }) })
+        ? await sameName.confirm(newParty, null, {
+            onUse: (ledger) => setCustomer({ kind: "ledger", ledger }),
+          })
         : newParty;
     if (!partyNow) return;
     setNewParty(partyNow);
@@ -1431,11 +1652,20 @@ export function useSaleEntryState({
       belowCostOk: l.belowCostOk ?? false,
       godowns: Object.entries(l.godowns)
         .filter(([, v]) => (Number(v) || 0) > 0)
-        .map(([godownId, v]) => ({ godownId, quantity: Number(v), beforeCount: isEarly(l.productId, godownId) })),
+        .map(([godownId, v]) => ({
+          godownId,
+          quantity: Number(v),
+          beforeCount: isEarly(l.productId, godownId),
+        })),
     }));
-    // a cash buyer's addresses: billed at the first, and sent to the second when there is one
-    const billAt = addresses[0]!;
-    const shipAt = addresses[1] ?? billAt;
+    // a cash buyer's addresses (as the customer form takes them): billed at the default one, and sent to the first
+    // other one marked for shipping, else the same place
+    const typedOnes = addresses.filter((a) => a.city.trim() !== "");
+    const billAt = typedOnes.find((a) => a.isDefault) ?? typedOnes[0] ?? addresses[0]!;
+    const shipAt =
+      typedOnes.find((a) => a !== billAt && a.addressType === "shipping") ??
+      typedOnes.find((a) => a !== billAt) ??
+      billAt;
     // what every sale sends
     const base: SaleBase = {
       saveKey,
@@ -1457,37 +1687,46 @@ export function useSaleEntryState({
     }));
     // the sale as the server takes it
     const saleInput = {
-        ...base,
-        saleOrderId: order?.id ?? null,
-        stockCountLineId: countLine,
-        ...(kind === "cash"
-          ? {
-              cashAmount: gridPlaces[0]!.amount,
-              // a customer picked: billed and sent to their own address; the TDS they deducted, and their PAN when
-              // it wasn't saved
-              customerLedgerId: customer?.kind === "ledger" ? customer.ledger.id : null,
-              tdsDeducted: tdsIs,
-              settleAmount: tdsIs && wanted > 0 ? wanted : null,
-              advanceSetOff: setOff > 0,
-              customerPan: panNeeded ? pan : null,
-              bankParts,
-              // someone new: their addresses, and from ₹50,000 their name and phone, kept on the sale
-              ...(customer?.kind === "party"
-                ? {
-                    buyer:
-                      buyerNeeded || orderBuyer
-                        ? { name: buyerName.trim(), phone: buyerPhone }
-                        : null,
-                    shipTo: { address: typedAddress(shipAt) },
-                    billToAddress: typedAddress(billAt),
-                  }
-                : {}),
-            }
-          : {
-              customerLedgerId: customer?.kind === "ledger" ? customer.ledger.id : null,
-              newCustomer: customer?.kind === "party" ? partyInput(partyNow) : null,
-              creditPeriodDays: creditDays === "" ? null : Number(creditDays),
-            }),
+      ...base,
+      saleOrderId: order?.id ?? null,
+      stockCountLineId: countLine,
+      // the customer's balance as shown (an exchange's return changes it in the same save: not sent)
+      customerBalanceSeen:
+        !exchange && picked?.party && picked.balance ? balanceSeen(picked.balance) : null,
+      // the picked customer's details as changed in Edit, saved with the sale
+      customerEdit: customerEdit?.input ?? null,
+      ...(kind === "cash"
+        ? {
+            cashAmount: gridPlaces[0]!.amount,
+            // a customer picked: billed and sent to their own address; the TDS they deducted, and their PAN when
+            // it wasn't saved
+            customerLedgerId: customer?.kind === "ledger" ? customer.ledger.id : null,
+            tdsDeducted: tdsIs,
+            settleAmount: tdsIs && wanted > 0 ? wanted : null,
+            advanceSetOff: setOff > 0,
+            customerPan: panNeeded ? pan : null,
+            bankParts,
+            // someone new: their addresses, and their name and phone (typed, or needed from ₹50,000), kept on the sale
+            ...(customer?.kind === "party"
+              ? {
+                  buyer:
+                    buyerNeeded ||
+                    orderBuyer ||
+                    buyerName.trim() !== "" ||
+                    buyerPhone !== "" ||
+                    buyerEmail.trim() !== ""
+                      ? { name: buyerName.trim(), phone: buyerPhone, email: buyerEmail.trim() }
+                      : null,
+                  shipTo: { address: typedAddress(shipAt) },
+                  billToAddress: typedAddress(billAt),
+                }
+              : {}),
+          }
+        : {
+            customerLedgerId: customer?.kind === "ledger" ? customer.ledger.id : null,
+            newCustomer: customer?.kind === "party" ? partyInput(partyNow) : null,
+            creditPeriodDays: creditDays === "" ? null : Number(creditDays),
+          }),
     };
     try {
       // an exchange: the return and this sale together (what the return has over the bill paid back in cash), on to
@@ -1495,7 +1734,14 @@ export function useSaleEntryState({
       if (exchange) {
         const r = await saveExchange({
           saveKey,
-          saleReturn: { ...exchange.saleReturn, cashAmount: exchangePayBack, bankParts: [] },
+          // (the customer's balance as shown goes with the return, which is saved first)
+          saleReturn: {
+            ...exchange.saleReturn,
+            customerBalanceSeen:
+              picked?.party && picked.balance ? balanceSeen(picked.balance) : null,
+            cashAmount: exchangePayBack,
+            bankParts: [],
+          },
           sale: { ...saleInput, saveKey: null },
         });
         router.replace(`/transaction/sale-return/${r.transactionId}`);
@@ -1504,11 +1750,25 @@ export function useSaleEntryState({
       const sale = await saveSale(saleInput);
       // on to its success page; replace, so going back doesn't land on the filled form
       // a count's sale: its success card leads back to that count's day
-      router.replace(`/transaction/sale/${sale.transactionId}${countCap ? `?countDay=${countCap.date}` : ""}`);
+      router.replace(
+        `/transaction/sale/${sale.transactionId}${countCap ? `?countDay=${countCap.date}` : ""}`,
+      );
     } catch (err) {
       setSaving(false);
+      // their balance changed meanwhile: the new one taken, and told
+      const now = balanceNowOf(err);
+      if (now !== null && pickedLedger) {
+        setBalanceMoved({ was: picked?.balance ? balanceSeen(picked.balance) : 0, now });
+        setCustomer({ kind: "ledger", ledger: { ...pickedLedger, balance: asBalanceParts(now) } });
+        return;
+      }
       setSaveError(saveErrorOf(err));
     }
+  }
+  // the alert's one answer: back to Payment, to check it with the new balance
+  function checkPayment() {
+    setBalanceMoved(null);
+    show("received");
   }
 
   return {
@@ -1606,12 +1866,16 @@ export function useSaleEntryState({
     newParty,
     setNewParty,
     editingCustomer,
+    customerEdit,
+    setCustomerEdit,
     setEditingCustomer,
     matched,
     buyerName,
     setBuyerName,
     buyerPhone,
     setBuyerPhone,
+    buyerEmail,
+    setBuyerEmail,
     phoneOk,
     addresses,
     setAddresses,
@@ -1625,6 +1889,7 @@ export function useSaleEntryState({
     setOff,
     advance,
     askingAdvance,
+    askingFree,
     tdsCan,
     tdsOnIt: tdsIs,
     flipTds,
@@ -1664,6 +1929,8 @@ export function useSaleEntryState({
     answerChange,
     next,
     saveError,
+    balanceMoved,
+    checkPayment,
     saving: saving || creating || exchanging || waiting?.go === "save",
     // Cart or Next tapped, the stock being read
     checking: waiting !== null && waiting.go !== "save",

@@ -13,7 +13,23 @@ import { usePurchaseEntry } from "./state";
 // from its own items. The admin's last card adds a new product
 // (made when the purchase is saved)
 export function BrowseStage() {
-  const { t, ts, heldNow, isAdmin, products, lines, buyable, order, orderLine, setCardFor, addNew, bringBack, openItem, browse, setBrowse } = usePurchaseEntry();
+  const {
+    t,
+    ts,
+    heldNow,
+    isAdmin,
+    products,
+    lines,
+    buyable,
+    order,
+    orderLine,
+    setCardFor,
+    addNew,
+    bringBack,
+    openItem,
+    browse,
+    setBrowse,
+  } = usePurchaseEntry();
   const [adding, setAdding] = useState(false);
   // the one just added: its card opens once the form has it
   const [made, setMade] = useState<string | null>(null);

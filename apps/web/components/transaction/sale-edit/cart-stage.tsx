@@ -12,7 +12,8 @@ const text = (n: number) => (n > 0 ? String(n) : "");
 // an edit's cart stage, on the shared one: the sale's cart cards (no bin: every item stays) whose tap opens the product
 // details card to change the price; the discount and charges as plain figures, as saved
 export function CartStage() {
-  const { t, sale, lines, figures, packOf, savedLine, itemsTotal, roundOff, total, setCardFor } = useSaleEdit();
+  const { t, sale, lines, figures, packOf, savedLine, itemsTotal, roundOff, total, setCardFor } =
+    useSaleEdit();
   // a row for each item: its rate before GST, quantity and total
   const rows = lines.map((l, i) => ({
     productId: l.productId,
@@ -35,7 +36,9 @@ export function CartStage() {
           // refunded, or its replacement still to go: as it was, saying why
           lockedReason={(id) => {
             const why = sale.lockedLines.find((l) => l.productId === id)?.why;
-            return why ? t(why === "refunded" ? "edit.lockedRefunded" : "edit.lockedPending") : null;
+            return why
+              ? t(why === "refunded" ? "edit.lockedRefunded" : "edit.lockedPending")
+              : null;
           }}
           showTotal={false}
           twoPerRow

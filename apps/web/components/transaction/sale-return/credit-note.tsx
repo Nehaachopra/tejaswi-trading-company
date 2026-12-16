@@ -28,7 +28,15 @@ const pill =
 // `history`: opened from a sale's Returns in History: back goes to the sale (a return is never cancelled); the sale it
 // made for replaced items under it
 // `shareKey`: the customer's copy from a shared link, opened without a login: only the download
-export function CreditNoteView({ id, history, shareKey }: { id: string; history?: { record: HistoryTransaction; isAdmin: boolean }; shareKey?: string }) {
+export function CreditNoteView({
+  id,
+  history,
+  shareKey,
+}: {
+  id: string;
+  history?: { record: HistoryTransaction; isAdmin: boolean };
+  shareKey?: string;
+}) {
   const t = useTranslations("transactions.saleReturn.note");
   const tsend = useTranslations("transactions.saleReturn.send");
   const ti = useTranslations("transactions.sale.invoice");
@@ -61,14 +69,17 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
   const settled = [
     ...(d.exchangeSale ? [t("exchanged", { number: d.exchangeSale.assignedId })] : []),
     ...(d.settled.refunded > 0 ? [t("paidBack", { amount: money(d.settled.refunded) })] : []),
-    ...(d.settled.onAccount > 0 && !d.exchangeSale ? [t("onAccount", { amount: money(d.settled.onAccount) })] : []),
+    ...(d.settled.onAccount > 0 && !d.exchangeSale
+      ? [t("onAccount", { amount: money(d.settled.onAccount) })]
+      : []),
   ].join(", ");
   // half of a line's GST to each of CGST and SGST (the odd paisa to SGST)
   const halves = (gst: number) => {
     const h = Math.floor((gst * 100) / 2 + 1e-6) / 100;
     return [h, Math.round((gst - h) * 100) / 100] as const;
   };
-  const sum = (pick: (l: CreditNote["lines"][number]) => number) => Math.round(d.lines.reduce((a, l) => a + pick(l), 0) * 100) / 100;
+  const sum = (pick: (l: CreditNote["lines"][number]) => number) =>
+    Math.round(d.lines.reduce((a, l) => a + pick(l), 0) * 100) / 100;
   const quantity = d.lines.reduce((a, l) => a + l.quantity, 0);
   const tableTotal = Math.round((sum((l) => l.taxable) + sum((l) => l.gst)) * 100) / 100;
   // under the table: the cash discount taken back, then the round off; Total first when either changes it
@@ -76,8 +87,18 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
     d.discount > 0 || d.roundOff !== 0
       ? [
           { key: "total", label: ti("total"), value: `₹${money(tableTotal)}` },
-          ...(d.discount > 0 ? [{ key: "discount", label: tr("discountBack"), value: `− ₹${money(d.discount)}` }] : []),
-          ...(d.roundOff !== 0 ? [{ key: "roundOff", label: tr("roundOff"), value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}` }] : []),
+          ...(d.discount > 0
+            ? [{ key: "discount", label: tr("discountBack"), value: `− ₹${money(d.discount)}` }]
+            : []),
+          ...(d.roundOff !== 0
+            ? [
+                {
+                  key: "roundOff",
+                  label: tr("roundOff"),
+                  value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}`,
+                },
+              ]
+            : []),
         ]
       : [];
 
@@ -85,7 +106,12 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
   // that opens it without a login
   const whatsApp = (key: string) => {
     const url = `${window.location.origin}/voucher/credit-note/${id}?k=${encodeURIComponent(key)}`;
-    const text = t("whatsAppMessage", { number: d.assignedId, amount: money(d.total), company: c.name, url });
+    const text = t("whatsAppMessage", {
+      number: d.assignedId,
+      amount: money(d.total),
+      company: c.name,
+      url,
+    });
     const to = d.buyer.phone ? `91${d.buyer.phone.replace(/\D/g, "").slice(-10)}` : "";
     return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
   };
@@ -94,7 +120,12 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
   const canSend = !!history?.isAdmin && !cancelled && history.record.replacementsOwed > 0;
   // how much of what was replaced has gone out (replaced now: all of it, with the return)
   const sent = history?.record.replacementsSent ?? 0;
-  const share = sent > 0 ? Math.round(((sent - (history?.record.replacementsOwed ?? 0)) / sent) * 100) : history && history.record.replacements.length > 0 ? 100 : null;
+  const share =
+    sent > 0
+      ? Math.round(((sent - (history?.record.replacementsOwed ?? 0)) / sent) * 100)
+      : history && history.record.replacements.length > 0
+        ? 100
+        : null;
 
   return (
     <main className="mx-auto max-w-4xl px-4 pb-28 pt-6 sm:px-6">
@@ -106,28 +137,48 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
         {shared ? (
           <span className="hidden sm:block" />
         ) : (
-          <Link href={history ? `/history/${d.sale.transactionId}` : `/transaction/sale-return/${id}`} className="flex min-h-11 items-center gap-1.5 text-sm font-medium">
+          <Link
+            href={history ? `/history/${d.sale.transactionId}` : `/transaction/sale-return/${id}`}
+            className="flex min-h-11 items-center gap-1.5 text-sm font-medium"
+          >
             <ArrowLeft className="size-4" aria-hidden /> {history ? d.sale.assignedId : t("back")}
           </Link>
         )}
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center">
           {/* WhatsApp only when the customer's phone is kept, and never once cancelled */}
           {canShare && (
-            <button type="button" disabled={!link.key} onClick={() => window.open(whatsApp(link.key!), "_blank", "noopener")} aria-label={ti("whatsApp")} className={pill}>
+            <button
+              type="button"
+              disabled={!link.key}
+              onClick={() => window.open(whatsApp(link.key!), "_blank", "noopener")}
+              aria-label={ti("whatsApp")}
+              className={pill}
+            >
               <span className="whitespace-nowrap">{ti("shareOn")}</span>
               <WhatsAppIcon className="size-4 shrink-0" />
             </button>
           )}
-          <button type="button" onClick={() => window.print()} className={cn(pill, !canShare && "col-span-2")}>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className={cn(pill, !canShare && "col-span-2")}
+          >
             <Download className="size-4" aria-hidden /> {t("download")}
           </button>
         </div>
       </div>
 
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
-        <DocHead title={t("title")} screenTitle={history ? tr("title") : undefined} jurisdiction={ti("jurisdiction", { place: c.jurisdiction })} />
+        <DocHead
+          title={t("title")}
+          screenTitle={history ? tr("title") : undefined}
+          jurisdiction={ti("jurisdiction", { place: c.jurisdiction })}
+        />
         {cancelled && (
-          <div aria-hidden className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+          >
             <span className="-rotate-[24deg] rounded-control border-4 border-danger px-5 pb-1 pt-3 font-heading text-6xl font-bold tracking-[0.06em] text-danger opacity-35 sm:text-8xl">
               {th("stamp")}
             </span>
@@ -136,8 +187,15 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
 
         <div className={cn("border border-chestnut/40", h && "flex flex-col print:block")}>
           {/* our details (printed only), and the note's */}
-          <div className={cn("grid", h ? "print:grid-cols-[1fr_1.5fr]" : "sm:grid-cols-[1fr_1.5fr]")}>
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40 sm:border-r", h && "hidden print:flex print:border-r")}>
+          <div
+            className={cn("grid", h ? "print:grid-cols-[1fr_1.5fr]" : "sm:grid-cols-[1fr_1.5fr]")}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40 sm:border-r",
+                h && "hidden print:flex print:border-r",
+              )}
+            >
               <p className={band}>{c.name}</p>
               <div className={cn(cell, "flex flex-col gap-0.5 break-words")}>
                 <span>{c.address}</span>
@@ -145,7 +203,8 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
                   <Phone className="size-3.5 shrink-0" aria-hidden /> {c.phone}
                 </span>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Mail className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{c.email}</span>
+                  <Mail className="size-3.5 shrink-0" aria-hidden />{" "}
+                  <span className="min-w-0 break-all">{c.email}</span>
                 </span>
                 <span>
                   {ti("state")}: {c.state} {ti("code")}: {c.stateCode}
@@ -153,19 +212,34 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
                 <span>GSTIN : {c.gstin}</span>
               </div>
             </div>
-            <div className={cn("flex min-w-0 flex-col border-b border-chestnut/40", h && "hidden print:flex")}>
+            <div
+              className={cn(
+                "flex min-w-0 flex-col border-b border-chestnut/40",
+                h && "hidden print:flex",
+              )}
+            >
               <div className="grid grid-cols-[auto_1fr] content-start [&>*:nth-child(2n)]:border-r-0 sm:grid-cols-[auto_auto_auto_auto] sm:[&>*:nth-child(2n)]:border-r sm:[&>*:nth-child(4n)]:border-r-0">
-                <Detail nowrap label={t("number")} value={<span className="font-bold">{d.assignedId}</span>} />
+                <Detail
+                  nowrap
+                  label={t("number")}
+                  value={<span className="font-bold">{d.assignedId}</span>}
+                />
                 <Detail nowrap label={ti("dated")} value={dated(`${d.noteDate}T12:00:00+05:30`)} />
                 <Detail nowrap label={t("invoice")} value={d.sale.assignedId} />
-                <Detail nowrap label={t("invoiceDate")} value={dated(`${d.sale.invoiceDate}T12:00:00+05:30`)} />
+                <Detail
+                  nowrap
+                  label={t("invoiceDate")}
+                  value={dated(`${d.sale.invoiceDate}T12:00:00+05:30`)}
+                />
                 {/* how it was settled (paid back, adjusted in their account, or exchanged against a new sale; each part it
                     has), alone on its row */}
                 <span className={cn(cell, "border-b border-r font-medium")}>{t("settled")}</span>
                 <span className={cn(cell, "border-b sm:col-span-3 sm:border-r-0!")}>{settled}</span>
                 {/* the reason, last and alone on its row */}
                 <span className={cn(cell, "border-b border-r font-medium")}>{tr("reason")}</span>
-                <span className={cn(cell, "border-b sm:col-span-3 sm:border-r-0!")}>{d.reasonKind === "other" ? d.reason : tr(`reasons.${d.reasonKind}`)}</span>
+                <span className={cn(cell, "border-b sm:col-span-3 sm:border-r-0!")}>
+                  {d.reasonKind === "other" ? d.reason : tr(`reasons.${d.reasonKind}`)}
+                </span>
               </div>
               <Remarks label={ti("remarks")} text={d.remarks} />
             </div>
@@ -173,15 +247,23 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
 
           {/* on the screen: just the number, date, how it was settled, the reason and remarks (when typed) */}
           {h && (
-          <ScreenDetails
-            rows={[
-              { key: "number", label: t("number"), value: <span className="font-bold">{d.assignedId}</span> },
-              { key: "dated", label: ti("dated"), value: dated(`${d.noteDate}T12:00:00+05:30`) },
-              { key: "settled", label: t("settled"), value: settled },
-              { key: "reason", label: tr("reason"), value: d.reasonKind === "other" ? d.reason : tr(`reasons.${d.reasonKind}`) },
-            ]}
-            remarks={{ label: ti("remarks"), text: d.remarks }}
-          />
+            <ScreenDetails
+              rows={[
+                {
+                  key: "number",
+                  label: t("number"),
+                  value: <span className="font-bold">{d.assignedId}</span>,
+                },
+                { key: "dated", label: ti("dated"), value: dated(`${d.noteDate}T12:00:00+05:30`) },
+                { key: "settled", label: t("settled"), value: settled },
+                {
+                  key: "reason",
+                  label: tr("reason"),
+                  value: d.reasonKind === "other" ? d.reason : tr(`reasons.${d.reasonKind}`),
+                },
+              ]}
+              remarks={{ label: ti("remarks"), text: d.remarks }}
+            />
           )}
           {/* who it's to: on the screen, on top */}
           <div className={cn("border-b border-chestnut/40", h && "order-first print:order-none")}>
@@ -202,7 +284,13 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
           <div className="max-h-[294px] overflow-auto print:max-h-none print:overflow-visible">
             <table className="tabular w-full min-w-[40rem] border-collapse text-[0.8125rem] [&_td]:px-1.5 [&_th]:px-1.5">
               <thead>
-                <tr className={cn("text-left [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-ivory [&>th]:shadow-[inset_0_-1px_0_rgb(90_42_26/0.4)] print:[&>th]:static", h && "[&>th]:bg-chestnut [&>th]:text-ivory [&>th]:border-ivory/30 print:[&>th]:bg-ivory print:[&>th]:text-chestnut print:[&>th]:border-chestnut/40")}>
+                <tr
+                  className={cn(
+                    "text-left [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-ivory [&>th]:shadow-[inset_0_-1px_0_rgb(90_42_26/0.4)] print:[&>th]:static",
+                    h &&
+                      "[&>th]:bg-chestnut [&>th]:text-ivory [&>th]:border-ivory/30 print:[&>th]:bg-ivory print:[&>th]:text-chestnut print:[&>th]:border-chestnut/40",
+                  )}
+                >
                   <th className={cn(cell, "w-10 border-r font-semibold")}>{ti("sl")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>{ti("particulars")}</th>
                   <th className={cn(cell, "border-r font-semibold")}>HSN</th>
@@ -210,7 +298,9 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
                   <th className={cn(cell, "border-r text-right font-semibold")}>{ti("qty")}</th>
                   <th className={cn(cell, "border-r text-right font-semibold")}>{ti("price")}</th>
                   <th className={cn(cell, "border-r text-right font-semibold")}>{ti("taxable")}</th>
-                  <th className={cn(cell, "border-r text-right font-semibold")}>{ti("gstPercent")}</th>
+                  <th className={cn(cell, "border-r text-right font-semibold")}>
+                    {ti("gstPercent")}
+                  </th>
                   {intra ? (
                     <>
                       <th className={cn(cell, "border-r text-right font-semibold")}>CGST</th>
@@ -228,20 +318,28 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
                     <td className={cn(cell, "border-r")}>{i + 1}</td>
                     <td className={cn(cell, "border-r")}>{titleCase(l.title)}</td>
                     <td className={cn(cell, "border-r")}>{l.hsn ?? ""}</td>
-                    <td className={cn(cell, "border-r")}>{ti(l.settled === "replace" ? "settledReplace" : "settledRefund")}</td>
+                    <td className={cn(cell, "border-r")}>
+                      {ti(l.settled === "replace" ? "settledReplace" : "settledRefund")}
+                    </td>
                     <td className={cn(cell, "border-r text-right")}>{l.quantity}</td>
                     <td className={cn(cell, "border-r text-right")}>{money(l.rate)}</td>
                     <td className={cn(cell, "border-r text-right")}>{money(l.taxable)}</td>
                     <td className={cn(cell, "border-r text-right")}>{l.gstRate}%</td>
                     {intra ? (
                       <>
-                        <td className={cn(cell, "border-r text-right")}>{money(halves(l.gst)[0])}</td>
-                        <td className={cn(cell, "border-r text-right")}>{money(halves(l.gst)[1])}</td>
+                        <td className={cn(cell, "border-r text-right")}>
+                          {money(halves(l.gst)[0])}
+                        </td>
+                        <td className={cn(cell, "border-r text-right")}>
+                          {money(halves(l.gst)[1])}
+                        </td>
                       </>
                     ) : (
                       <td className={cn(cell, "border-r text-right")}>{money(l.gst)}</td>
                     )}
-                    <td className={cn(cell, "text-right")}>{money(Math.round((l.taxable + l.gst) * 100) / 100)}</td>
+                    <td className={cn(cell, "text-right")}>
+                      {money(Math.round((l.taxable + l.gst) * 100) / 100)}
+                    </td>
                   </tr>
                 ))}
                 {/* room below the lines */}
@@ -258,12 +356,18 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
                   <td className={cn(cell, "border-r")} />
                   <td className={cn(cell, "border-r text-right")}>{quantity}</td>
                   <td className={cn(cell, "border-r")} />
-                  <td className={cn(cell, "border-r text-right")}>{money(sum((l) => l.taxable))}</td>
+                  <td className={cn(cell, "border-r text-right")}>
+                    {money(sum((l) => l.taxable))}
+                  </td>
                   <td className={cn(cell, "border-r")} />
                   {intra ? (
                     <>
-                      <td className={cn(cell, "border-r text-right")}>{money(sum((l) => halves(l.gst)[0]))}</td>
-                      <td className={cn(cell, "border-r text-right")}>{money(sum((l) => halves(l.gst)[1]))}</td>
+                      <td className={cn(cell, "border-r text-right")}>
+                        {money(sum((l) => halves(l.gst)[0]))}
+                      </td>
+                      <td className={cn(cell, "border-r text-right")}>
+                        {money(sum((l) => halves(l.gst)[1]))}
+                      </td>
                     </>
                   ) : (
                     <td className={cn(cell, "border-r text-right")}>{money(sum((l) => l.gst))}</td>
@@ -279,13 +383,20 @@ export function CreditNoteView({ id, history, shareKey }: { id: string; history?
             <span aria-hidden className="hidden sm:block" />
             <Breakup rows={breakup} label={t("amount")} amount={`₹${money(d.total)}`} />
           </div>
-          <div className={cn("grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]", h && "hidden print:grid")}>
+          <div
+            className={cn(
+              "grid border-t border-chestnut/40 sm:grid-cols-[12rem_1fr]",
+              h && "hidden print:grid",
+            )}
+          >
             <span className={cn(cell, "font-semibold sm:border-r")}>{ti("inWords")}</span>
             <span className={cell}>{amountInWords(d.total)}</span>
           </div>
         </div>
 
-        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>{ti("computerGenerated")}</p>
+        <p className={cn("pt-2 font-semibold", h && "hidden print:block")}>
+          {ti("computerGenerated")}
+        </p>
         <div className={cn("mt-12 flex items-end justify-between gap-6", h && "hidden print:flex")}>
           <p>{ti("receiver")}</p>
           <p className="font-semibold">{ti("signatory")}</p>
