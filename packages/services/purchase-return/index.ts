@@ -163,7 +163,7 @@ export default class PurchaseReturnService {
 
   // the bill as if only `left` of each item had been bought, in paise, worked out as a purchase's is: each item at the
   // rate it was bought at with its GST, the charges as they were (their GST taken out at the highest rate among the
-  // items still on it), the cash discount as it was (never more than the bill), rounded to the rupee
+  // items still on it), the cash discount as it was (never more than the bill), to the paise
   private bill(loaded: Loaded, left: (i: PurchaseItem) => number) {
     const items = [...loaded.items.values()].map((i) => {
       const value = rateOf(i) * left(i);
@@ -175,7 +175,7 @@ export default class PurchaseReturnService {
     const gst = items.reduce((a, x) => a + x.gst, 0) + loaded.charges - chargeTaxable;
     const gross = value + chargeTaxable + gst;
     const off = Math.min(loaded.discount, gross);
-    const total = Math.round((gross - off) / 100) * 100;
+    const total = gross - off;
     return { taxable: value + chargeTaxable, gst, off, total };
   }
 
@@ -267,7 +267,7 @@ export default class PurchaseReturnService {
     const gst = before.gst - after.gst;
     const discount = before.off - after.off;
     const total = before.total - after.total;
-    return { items, taxable, gst, discount, total, roundOff: total - (taxable + gst - discount), dueLeft: loaded.due?.left ?? 0 };
+    return { items, taxable, gst, discount, total, dueLeft: loaded.due?.left ?? 0 };
   }
 
   // what the supplier pays back into cash and bank accounts (money coming in: no cap)
@@ -334,11 +334,11 @@ export default class PurchaseReturnService {
     const igst = intra ? 0 : f.gst;
 
     // the purchase turned round: the supplier owes us the total (off what we owe them), Purchase return up by the
-    // value (and the round off), the GST we'd claimed taken back, the cash discount they gave us given back. Then
+    // value, the GST we'd claimed taken back, the cash discount they gave us given back. Then
     // what they pay back now into cash and bank, off their account again
     const lines: PostingLine[] = [
       { ledgerId: supplier.ledgerId, side: "debit", amount: f.total / 100 },
-      { ledgerId: await this.accounts.ledgerId(tx, "purchaseReturn"), side: "credit", amount: (f.taxable + f.roundOff) / 100 },
+      { ledgerId: await this.accounts.ledgerId(tx, "purchaseReturn"), side: "credit", amount: f.taxable / 100 },
     ];
     if (cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputCgst"), side: "credit", amount: cgst / 100 });
     if (sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputSgst"), side: "credit", amount: sgst / 100 });
@@ -674,7 +674,6 @@ export default class PurchaseReturnService {
       sgst: (intra ? gstAll - cgst : 0) / 100,
       igst: (intra ? 0 : gstAll) / 100,
       discount: Number(r.discountAmount),
-      roundOff: (total - (toPaise(r.subtotal) + gstAll - toPaise(r.discountAmount))) / 100,
       total: total / 100,
       settled: { onAccount: onAccount / 100, refunded: refunded / 100 },
       createdByName: t.createdByName ?? "",

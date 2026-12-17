@@ -234,7 +234,6 @@ export const debitNoteModel = z.object({
   sgst: z.number(),
   igst: z.number(),
   discount: z.number(),
-  roundOff: z.number(),
   total: z.number(),
   // off what we owed them (or left as advance with them), or paid back to us now
   settled: z.object({ onAccount: z.number(), refunded: z.number() }),

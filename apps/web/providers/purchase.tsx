@@ -86,11 +86,20 @@ export function useSavedPurchase(transactionId: string) {
   return { purchase: q.data, loading: q.isPending, loadFailed: q.isError };
 }
 
-// the supplier's bill attached after saving
+// the supplier's bill attached after saving, changed or taken off (with its number, from History's popup); `attach`
+// answers null once saved, or why it didn't
 export function useAttachBill() {
   const utils = trpc.useUtils();
   const m = trpc.transactions.purchase.attachBill.useMutation({
     onSuccess: (purchase) => utils.transactions.purchase.get.setData({ transactionId: purchase.transactionId }, purchase),
   });
-  return { attach: (transactionId: string, invoiceUrl: string | null) => m.mutate({ transactionId, invoiceUrl }), failed: m.isError };
+  return {
+    attach: (transactionId: string, invoiceUrl: string | null, supplierInvoiceNumber?: string) =>
+      m.mutateAsync({ transactionId, invoiceUrl, supplierInvoiceNumber }).then(
+        () => null,
+        (e: unknown) => (e instanceof Error ? e.message : ""),
+      ),
+    saving: m.isPending,
+    failed: m.isError,
+  };
 }

@@ -86,6 +86,7 @@ export function PaymentEntryView({ title }: { title?: string }) {
   const {
     t,
     tc,
+    tr,
     tp,
     tk,
     sameName,
@@ -360,7 +361,7 @@ export function PaymentEntryView({ title }: { title?: string }) {
                   aria-invalid={(dueOn !== "" && dueOn < day) || undefined}
                   calendar
                   calendarBeside
-                  clearLabel={t("clearDueOn")}
+                  clearLabel={tr("form.clearDueOn")}
                   className={cn(input(dueOn !== "" && dueOn < day), "text-sm font-medium")}
                 />
               </label>

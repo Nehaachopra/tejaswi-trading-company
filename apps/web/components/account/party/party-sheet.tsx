@@ -105,6 +105,9 @@ export function PartyEdit({
     if (!sure) return;
     setDraft(sure);
     // kept by the form: handed over as typed, saved with it
+    // (nothing changed: it just closes)
+    const same = (d: PartyDraft) => JSON.stringify(draftInput(d)) === JSON.stringify(draftInput(sure));
+    if (onHold && !held && read.party && same(draftFrom(read.party))) return onCancel();
     if (onHold) return onHold({ draft: sure, input: { id: partyId, ...draftInput(sure) } });
     try {
       const saved = await update.mutateAsync({ id: partyId, ...draftInput(sure) });

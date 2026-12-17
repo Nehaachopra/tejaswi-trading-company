@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, eq, inArray } from "@repo/database";
+import { and, asc, db, eq, inArray, sql } from "@repo/database";
 import {
   bankDetailsTable,
   categoriesTable,
@@ -61,7 +61,7 @@ const heldPaise = (b: { amount: number; side: "debit" | "credit" } | undefined) 
 // they hold, the rest owed) or on credit (all of it owed). Each item goes into one or more godowns; its GST % is the
 // product's, CGST + SGST when the bill is from within our state and IGST from outside it. Charges on the bill are taxed
 // at the goods' rate and go into the packs' cost; a cash discount comes off what's paid (income, the GST stays on the
-// full value); a rounded bill total books the difference to Round off. New products can be added with it (admin), and
+// full value); the total stays to the paise. New products can be added with it (admin), and
 // a new supplier. An arrival on a purchase order completes the order once everything ordered has come. The month locks
 // once its GSTR-3B is filed. Stock, each pack's weighted average cost, ledgers, the due and the purchase are saved
 // together or not at all
@@ -207,16 +207,14 @@ export default class PurchaseService {
     const gross = itemsValue + charges + priced.reduce((a, p) => a + p.gst, 0);
     const off = toPaise(input.discount);
     if (off > gross) throw new TRPCError({ code: "BAD_REQUEST", message: "The discount can't be more than the bill." });
-    // the total, rounded to the rupee: the difference is the round off, which goes into Purchase (the GST stays exact)
-    const figured = gross - off;
-    const total = Math.round(figured / 100) * 100;
-    const roundOff = total - figured;
+    // the total, to the paise
+    const total = gross - off;
 
-    // what it posts: Purchase up by the items' and charges' value and the round off, the GST we can claim up, the cash
+    // what it posts: Purchase up by the items' and charges' value, the GST we can claim up, the cash
     // discount as income; the supplier owed the total. Cash: what's paid now off the supplier, out of cash and banks
     // (a ₹0 bill, all of it free: no ₹0 lines)
     const lines: PostingLine[] = [
-      { ledgerId: await this.accounts.ledgerId(tx, "purchase"), side: "debit" as const, amount: (itemsValue + chargeTaxable + roundOff) / 100 },
+      { ledgerId: await this.accounts.ledgerId(tx, "purchase"), side: "debit" as const, amount: (itemsValue + chargeTaxable) / 100 },
       { ledgerId: supplier.ledgerId, side: "credit" as const, amount: total / 100 },
     ].filter((l) => l.amount !== 0);
     if (cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "inputCgst"), side: "debit", amount: cgst / 100 });
@@ -289,6 +287,7 @@ export default class PurchaseService {
         supplierInvoiceNumber: input.supplierInvoiceNumber,
         invoiceDate: indiaDay(input.dateTime),
         invoiceUrl: input.invoiceUrl,
+        billAttachedAt: input.invoiceUrl ? sql`now()` : null,
       })
       .returning({ id: purchasesTable.id });
 
@@ -404,11 +403,24 @@ export default class PurchaseService {
     }
   }
 
-  // the supplier's bill attached (or changed) after the purchase was saved
+  // the supplier's bill attached (or changed, or taken off) after the purchase was saved, and when; with its number
+  // (History's popup), which waits while the month's GSTR-3B is filed. Neither goes in the Edits log
   async attachBill(rawInput: AttachBillInputModel) {
     const input = attachBillInputModel.parse(rawInput);
-    const [row] = await db.update(purchasesTable).set({ invoiceUrl: input.invoiceUrl }).where(eq(purchasesTable.transactionId, input.transactionId)).returning({ id: purchasesTable.id });
-    if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Purchase not found." });
+    await db.transaction(async (tx) => {
+      const [was] = await tx
+        .select({ number: purchasesTable.supplierInvoiceNumber, dateTime: transactionsTable.dateTime })
+        .from(purchasesTable)
+        .innerJoin(transactionsTable, eq(transactionsTable.id, purchasesTable.transactionId))
+        .where(eq(purchasesTable.transactionId, input.transactionId));
+      if (!was) throw new TRPCError({ code: "NOT_FOUND", message: "Purchase not found." });
+      const number = input.supplierInvoiceNumber ?? was.number;
+      if (number !== was.number) await this.transactions.assertOpen(tx, "gstr3b", was.dateTime);
+      await tx
+        .update(purchasesTable)
+        .set({ invoiceUrl: input.invoiceUrl, billAttachedAt: input.invoiceUrl ? sql`now()` : null, supplierInvoiceNumber: number })
+        .where(eq(purchasesTable.transactionId, input.transactionId));
+    });
     return this.get({ transactionId: input.transactionId });
   }
 
@@ -463,7 +475,6 @@ export default class PurchaseService {
     const cgst = intra ? Math.floor(gstAll / 2) : 0;
     // the charges' GST is the purchase's GST less the items'
     const chargeGst = gstAll - lines.reduce((a, l) => a + toPaise(l.gst), 0);
-    const figured = toPaise(Number(p.subtotal)) + chargesAll + lines.reduce((a, l) => a + toPaise(l.gst), 0) - toPaise(Number(p.discountAmount));
     const paidNow = await this.paidWith(t.id, p.partyId);
     return {
       transactionId: t.id,
@@ -473,6 +484,7 @@ export default class PurchaseService {
       invoiceDate: p.invoiceDate,
       supplierInvoiceNumber: p.supplierInvoiceNumber,
       invoiceUrl: p.invoiceUrl || null,
+      billAttachedAt: p.invoiceUrl && p.billAttachedAt ? p.billAttachedAt.toISOString() : null,
       supplier: { partyId: p.partyId, name: p.partyNameSnapshot, shortName: row.shortName ?? null, phone: p.partyPhoneSnapshot, gstin: p.billFromGstinSnapshot },
       billFrom: {
         line1: p.billFromAddressLine1Snapshot,
@@ -494,7 +506,6 @@ export default class PurchaseService {
       sgst: (intra ? gstAll - cgst : 0) / 100,
       igst: (intra ? 0 : gstAll) / 100,
       discount: Number(p.discountAmount),
-      roundOff: (toPaise(Number(t.amount)) - figured) / 100,
       total: Number(t.amount),
       paid: paidNow,
       createdByName: t.createdByName ?? "",

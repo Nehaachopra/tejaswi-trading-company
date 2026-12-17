@@ -105,13 +105,6 @@ export const createSaleInputModel = z
     settleAmount: rupeesModel.nullable().default(null),
     // cash, to a saved customer with an advance with us: it's set off against this bill (as much as the bill takes)
     advanceSetOff: z.boolean().default(false),
-    customerPan: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^[A-Z]{5}\d{4}[A-Z]$/, "A PAN is 5 letters, 4 digits and a letter.")
-      .nullable()
-      .default(null),
     // cash: who bought it, all optional below ₹50,000 (kept on the sale only, never saved as a party): name, phone (a
     // mobile, or a landline with its STD code, as a party's) and email
     buyer: z
@@ -170,7 +163,7 @@ export const createSaleInputModel = z
     path: ["buyer"],
   })
   .refine((s) => s.kind === "cash" || (s.customerLedgerId === null) !== (s.newCustomer === null), { message: "Pick the customer, or add one.", path: ["customerLedgerId"] })
-  .refine((s) => (!s.tdsDeducted && !s.advanceSetOff && s.customerPan === null) || (s.kind === "cash" && s.customerLedgerId !== null), {
+  .refine((s) => (!s.tdsDeducted && !s.advanceSetOff) || (s.kind === "cash" && s.customerLedgerId !== null), {
     message: "TDS and an advance set off apply to a saved customer's cash sale only.",
     path: ["tdsDeducted"],
   })
@@ -251,7 +244,6 @@ export const saleInvoiceModel = z.object({
   sgst: z.number(),
   igst: z.number(),
   discount: z.number(),
-  roundOff: z.number(),
   total: z.number(),
   createdByName: z.string(),
 });

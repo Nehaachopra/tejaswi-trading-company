@@ -135,7 +135,9 @@ export function PriceCard({
       onClose();
     } catch (err) {
       setAskLoss(false);
-      toast.error(t(`errors.${categoryError(err)}`));
+      // (a price refused: its own words; nothing else about a category can come back here)
+      const key = categoryError(err);
+      toast.error(t(`errors.${key === "invalidName" ? "priceInvalid" : key === "hasProducts" ? "failed" : key}`));
     }
   }
 

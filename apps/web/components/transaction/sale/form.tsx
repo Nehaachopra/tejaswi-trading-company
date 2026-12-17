@@ -113,9 +113,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     dueNow,
     gridPlaces,
     customer,
-    tdsCan,
     received,
-    panNeeded,
     newParty,
     buyerName,
     buyerNeeded,
@@ -391,8 +389,6 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
               ? "steps.due"
               : `steps.${current}`,
         )}
-        // (Received names its own parts while it asks a PAN: PAN, then Received)
-        hideName={current === "received" && tdsCan && received > 0 && panNeeded}
         // (an exchange's first card goes back to its return)
         onBack={
           onOthers

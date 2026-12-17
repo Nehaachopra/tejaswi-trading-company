@@ -1,7 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, db, desc, eq, inArray } from "@repo/database";
 import {
-  bankDetailsTable,
   dueSettlementsTable,
   duesTable,
   godownsTable,
@@ -9,6 +8,8 @@ import {
   ledgersTable,
   partiesTable,
   productGodownsTable,
+  productPricesTable,
+  productsTable,
   returnDeliveriesTable,
   saleOrderProductsTable,
   saleOrdersTable,
@@ -27,20 +28,24 @@ import type { ActorModel, PostingLine } from "../accounts/model";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
-import { BANK_MODE_DB } from "../payment/model";
 import ProductService from "../product";
+import { deletedGroupsIn } from "../product/deleted-groups";
 import SettingService from "../setting";
 import { saleOrderAllGone, syncSaleOrderDispatched } from "../sale-order/moved";
 import { OpenHolds } from "../sale-order/holds";
 import StockEngine, { type Tx } from "../stock/engine";
+import { sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
-import { saleReturnLocks } from "../transaction/return-locks";
+import { assertEditSeen, editSeen, lastEditOf } from "../transaction/edit-seen";
+import { moveBankLines } from "../transaction/bank-lines";
+import { type BillPlace, editPartyOnBill } from "../transaction/party-edit";
+import { lockedLinesOf, saleReturnLocks } from "../transaction/return-locks";
 import { settleLedger } from "../transaction/settle";
 import { type EditSaleInputModel, editSaleInputModel, type SaleForEditModel } from "./edit-model";
 import { tdsOn } from "../receipt/model";
 import { figureSale } from "./figures";
 import SaleService, { lockAccount, onceMoreIfDeadlocked } from "./index";
-import { SALE_TDS_RATE, type SaleAddressInputModel, type SaleIdInputModel, type SavedSaleModel } from "./model";
+import { NAMED_BUYER_FROM, SALE_TDS_RATE, type SaleAddressInputModel, type SaleIdInputModel, type SavedSaleModel } from "./model";
 
 // the day and the month a moment falls in, in India
 const indiaDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(at);
@@ -51,9 +56,7 @@ const daysOn = (day: string, n: number) => new Date(new Date(`${day}T12:00:00+05
 // the ledgers a sale posts that aren't money: Sale, the GST owed and the cash discount (the customer's is added per sale)
 const BILL_LEDGERS = ["sale", "outputCgst", "outputSgst", "outputIgst", "discountGiven"] as const;
 
-// an address as a sale keeps it
-type Place = Awaited<ReturnType<SaleService["addressOf"]>>;
-const typed = (a: SaleAddressInputModel): Place => ({
+const typed = (a: SaleAddressInputModel): BillPlace => ({
   id: null,
   line1: a.addressLine1,
   line2: a.landmark || null,
@@ -64,6 +67,9 @@ const typed = (a: SaleAddressInputModel): Place => ({
   postalCode: a.postalCode,
   gstin: a.gstin ?? null,
 });
+
+// an address in one line, as the edit log keeps it (every part that can change)
+const placeText = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ");
 
 // lines on the same ledger netted into one (a debit and a credit on cash become what's left of them)
 function netLines(lines: { ledgerId: string; paise: number }[]): PostingLine[] {
@@ -99,7 +105,7 @@ export default class SaleEditService {
     const [sale] = await q.select().from(salesTable).where(eq(salesTable.transactionId, t.id));
     if (!sale) throw new TRPCError({ code: "NOT_FOUND", message: "Sale not found." });
     const parts = await q
-      .select({ id: saleProductsTable.id, productId: saleProductsTable.productId, quantity: saleProductsTable.quantity, gross: saleProductsTable.grossProductPrice, discount: saleProductsTable.discountAmount, godownId: productGodownsTable.godownId })
+      .select({ id: saleProductsTable.id, productId: saleProductsTable.productId, quantity: saleProductsTable.quantity, gross: saleProductsTable.grossProductPrice, discount: saleProductsTable.discountAmount, gstRate: saleProductsTable.gstRate, name: saleProductsTable.productNameSnapshot, godownId: productGodownsTable.godownId })
       .from(saleProductsTable)
       .leftJoin(productGodownsTable, eq(productGodownsTable.id, saleProductsTable.productGodownId))
       .where(eq(saleProductsTable.saleId, sale.id));
@@ -152,107 +158,158 @@ export default class SaleEditService {
     return null;
   }
 
-  // the sale as the edit form opens it
-  async forEdit(input: SaleIdInputModel): Promise<SaleForEditModel> {
-    return db.transaction(async (tx) => {
-      const { t, sale, parts, due, settlements } = await this.load(tx, input.transactionId, false);
-      const customer = sale.partyId ? await this.accounts.ledgerOf(tx, "parties", sale.partyId) : null;
-      // each item once, its godown parts under it, at the price it sold at
-      const byProduct = new Map<string, SaleForEditModel["lines"][number]>();
-      for (const p of parts) {
-        const line = byProduct.get(p.productId) ?? { productId: p.productId, quantity: 0, rateBeforeGst: 0, godowns: [] };
-        line.quantity += p.quantity;
-        line.rateBeforeGst = Math.round(((toPaise(p.gross) - toPaise(p.discount)) / p.quantity)) / 100;
-        if (p.godownId) line.godowns.push({ godownId: p.godownId, quantity: p.quantity });
-        byProduct.set(p.productId, line);
-      }
-      const money = await this.moneyNets(tx, t.id, customer?.id ?? null);
-      const tdsId = await this.accounts.ledgerId(tx, "tdsReceivable");
-      const banks = await tx.select().from(transactionBankDetailsTable).where(eq(transactionBankDetailsTable.transactionId, t.id));
-      const bankSum = banks.reduce((a, b) => a + toPaise(b.amount), 0);
-      const tds = money.filter((m) => m.ledgerId === tdsId).reduce((a, m) => a + m.paise, 0);
-      const moneyIn = money.filter((m) => m.ledgerId !== tdsId).reduce((a, m) => a + m.paise, 0);
-      // a customer's: what's settled on this bill; a walk-in's: what came in
-      const paid = due ? settlements.reduce((a, s) => a + toPaise(s.amount), 0) : moneyIn;
-      // a customer's: what the sale settled on its own past the money and TDS it took (an advance set off), and each
-      // later receipt's part (the oldest first)
-      const ownSettled = settlements.filter((s) => s.transactionId === t.id).reduce((a, s) => a + toPaise(s.amount), 0);
-      const setOff = due ? Math.max(0, ownSettled - moneyIn - tds) : 0;
-      // credit: the period it was saved with
-      const [credit] = await tx
-        .select({ days: salePurchaseCreditDetailsTable.creditPeriodInDays })
-        .from(salePurchaseCreditDetailsTable)
-        .where(eq(salePurchaseCreditDetailsTable.transactionId, t.id));
-      const receipts = settlements
-        .filter((s) => s.transactionId !== t.id)
-        .reverse()
-        .map((s) => ({ assignedId: s.assignedId, amount: Number(s.amount) }));
-      const place = (id: string | null, snap: { line1: string | null; line2: string | null; city: string | null; district: string | null; state: string | null; stateCode: string | null; postalCode: string | null; gstin?: string | null }) =>
-        id
-          ? { addressId: id }
-          : {
-              address: {
-                addressLine1: snap.line1 ?? "",
-                landmark: snap.line2 ?? "",
-                city: snap.city ?? "",
-                district: snap.district ?? "",
-                state: snap.state ?? "",
-                stateCode: snap.stateCode as SaleAddressInputModel["stateCode"],
-                postalCode: snap.postalCode ?? "",
-                gstin: snap.gstin ?? null,
-              },
-            };
+  // each item of an edit: the GST % it was sold at and its name then, whatever the product reads now (its GST changed,
+  // made inactive or deleted since). Its list price (what its discount is shown against) as saved, or today's once its
+  // price changes. One more of an item needs it still on sale; an item added is a new sale's
+  private async itemsIn(tx: Tx, lines: EditSaleInputModel["lines"], oldParts: Awaited<ReturnType<SaleEditService["load"]>>["parts"]) {
+    const added = lines.filter((l) => !oldParts.some((p) => p.productId === l.productId));
+    const addedItems = added.length > 0 ? await this.sales.productsIn(tx, { lines: added }) : [];
+    const rows = await tx
+      .select({ p: productsTable, listRate: productPricesTable.priceBeforeGst })
+      .from(productsTable)
+      .leftJoin(productPricesTable, eq(productPricesTable.productId, productsTable.id))
+      .where(inArray(productsTable.id, lines.map((l) => l.productId)));
+    return lines.map((l) => {
+      const mine = oldParts.filter((p) => p.productId === l.productId);
+      const old = mine[0];
+      if (!old) return addedItems[added.indexOf(l)]!;
+      const now = rows.find((r) => r.p.id === l.productId);
+      if (l.quantity > mine.reduce((a, p) => a + p.quantity, 0) && !now?.p.isActive) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "An item is inactive." });
+      const samePrice = toPaise(l.rateBeforeGst) === Math.round((toPaise(old.gross) - toPaise(old.discount)) / old.quantity);
+      // below what a pack costs us only when the user said yes to it
+      if (!samePrice && !l.belowCostOk && now?.p.weightedAverageCost != null && toPaise(l.rateBeforeGst) < toPaise(Number(now.p.weightedAverageCost)))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "An item's price is below what it costs." });
       return {
-        transactionId: t.id,
-        assignedId: t.assignedId,
-        dateTime: t.dateTime,
-        kind: sale.transactedIn as "cash" | "credit",
-        creditPeriodDays: sale.transactedIn === "credit" ? (credit?.days ?? null) : null,
-        customer: customer && sale.partyId ? { ledgerId: customer.id, partyId: sale.partyId, name: customer.name } : null,
-        buyer: sale.partyId ? null : { name: sale.partyNameSnapshot, phone: sale.partyPhoneSnapshot ?? "" },
-        saleOrderId: sale.orderId,
-        lines: [...byProduct.values()],
-        discount: Number(sale.discountAmount),
-        transportCharges: Number(sale.shippingAmount),
-        packingCharges: Number(sale.packagingAmount),
-        loadingCharges: Number(sale.handlingAmount),
-        billTo:
-          sale.billToAddressId || sale.billToCitySnapshot
-            ? place(sale.billToAddressId, {
-                line1: sale.billToAddressLine1Snapshot,
-                line2: sale.billToAddressLine2Snapshot,
-                city: sale.billToCitySnapshot,
-                district: sale.billToDistrictSnapshot,
-                state: sale.billToStateSnapshot,
-                stateCode: sale.billToStateCodeSnapshot,
-                postalCode: sale.billToPostalCodeSnapshot,
-                gstin: sale.billToGstinSnapshot,
-              })
-            : null,
-        shipTo: place(sale.shipToAddressId, {
-          line1: sale.shipToAddressLine1Snapshot,
-          line2: sale.shipToAddressLine2Snapshot,
-          city: sale.shipToCitySnapshot,
-          district: sale.shipToDistrictSnapshot,
-          state: sale.shipToStateSnapshot,
-          stateCode: sale.shipToStateCodeSnapshot,
-          postalCode: sale.shipToPostalCodeSnapshot,
-        }),
-        vehicleNumber: sale.vehicleNumber,
-        remarks: sale.remarks,
-        total: Number(t.amount),
-        paid: paid / 100,
-        received: {
-          cash: Math.max(0, moneyIn - bankSum) / 100,
-          tds: tds / 100,
-          banks: banks.map((b) => ({ bankName: b.bankNameSnapshot, last4: b.bankAccountLast4Snapshot, mode: b.mode, amount: Number(b.amount) })),
-          setOff: setOff / 100,
-          receipts,
-        },
-        editBlockedBy: await this.blockedBy(tx, t),
-        ...(await saleReturnLocks(tx, sale.id).then((l) => ({ lockedLines: [...l.locked].map(([productId, why]) => ({ productId, why })), firstReturnDate: l.firstReturn }))),
+        gstRate: old.gstRate,
+        listRate: samePrice || now?.listRate == null ? Math.round(toPaise(old.gross) / old.quantity) : toPaise(Number(now.listRate)),
+        unpriced: false,
+        size: now ? sizeKey(now.p) : "",
+        name: old.name,
       };
     });
+  }
+
+  // the sale as the edit form opens it
+  async forEdit(input: SaleIdInputModel): Promise<SaleForEditModel> {
+    return db.transaction((tx) => this.read(tx, input.transactionId));
+  }
+
+  private async read(tx: Tx, transactionId: string): Promise<SaleForEditModel> {
+    const { t, sale, parts, due, settlements } = await this.load(tx, transactionId, false);
+    const customer = sale.partyId ? await this.accounts.ledgerOf(tx, "parties", sale.partyId) : null;
+    // each item once, its godown parts under it, at the price it sold at
+    const byProduct = new Map<string, SaleForEditModel["lines"][number]>();
+    for (const p of parts) {
+      const line = byProduct.get(p.productId) ?? { productId: p.productId, quantity: 0, rateBeforeGst: 0, gstRate: p.gstRate, godowns: [] };
+      line.quantity += p.quantity;
+      line.rateBeforeGst = Math.round(((toPaise(p.gross) - toPaise(p.discount)) / p.quantity)) / 100;
+      if (p.godownId) line.godowns.push({ godownId: p.godownId, quantity: p.quantity });
+      byProduct.set(p.productId, line);
+    }
+    const money = await this.moneyNets(tx, t.id, customer?.id ?? null);
+    const tdsId = await this.accounts.ledgerId(tx, "tdsReceivable");
+    const banks = await tx.select().from(transactionBankDetailsTable).where(eq(transactionBankDetailsTable.transactionId, t.id));
+    const bankSum = banks.reduce((a, b) => a + toPaise(b.amount), 0);
+    const tds = money.filter((m) => m.ledgerId === tdsId).reduce((a, m) => a + m.paise, 0);
+    const moneyIn = money.filter((m) => m.ledgerId !== tdsId).reduce((a, m) => a + m.paise, 0);
+    // a customer's: what's settled on this bill; a walk-in's: what came in
+    const paid = due ? settlements.reduce((a, s) => a + toPaise(s.amount), 0) : moneyIn;
+    // a customer's: what the sale settled on its own past the money and TDS it took (an advance set off), and each
+    // later receipt's part (the oldest first)
+    const ownSettled = settlements.filter((s) => s.transactionId === t.id).reduce((a, s) => a + toPaise(s.amount), 0);
+    const setOff = due ? Math.max(0, ownSettled - moneyIn - tds) : 0;
+    // credit: the period it was saved with
+    const [credit] = await tx
+      .select({ days: salePurchaseCreditDetailsTable.creditPeriodInDays })
+      .from(salePurchaseCreditDetailsTable)
+      .where(eq(salePurchaseCreditDetailsTable.transactionId, t.id));
+    const receipts = settlements
+      .filter((s) => s.transactionId !== t.id)
+      .reverse()
+      .map((s) => ({ assignedId: s.assignedId, amount: Number(s.amount) }));
+    const place = (id: string | null, snap: { line1: string | null; line2: string | null; city: string | null; district: string | null; state: string | null; stateCode: string | null; postalCode: string | null; gstin?: string | null }) =>
+      id
+        ? { addressId: id }
+        : {
+            address: {
+              addressLine1: snap.line1 ?? "",
+              landmark: snap.line2 ?? "",
+              city: snap.city ?? "",
+              district: snap.district ?? "",
+              state: snap.state ?? "",
+              stateCode: snap.stateCode as SaleAddressInputModel["stateCode"],
+              postalCode: snap.postalCode ?? "",
+              gstin: snap.gstin ?? null,
+            },
+          };
+    const locks = await saleReturnLocks(tx, sale.id);
+    const lastEdit = await lastEditOf(tx, t.id);
+    // what the form can change, and what its returns lock
+    const bill = {
+      transactionId: t.id,
+      assignedId: t.assignedId,
+      dateTime: t.dateTime,
+      kind: sale.transactedIn as "cash" | "credit",
+      creditPeriodDays: sale.transactedIn === "credit" ? (credit?.days ?? null) : null,
+      customer: customer && sale.partyId ? { ledgerId: customer.id, partyId: sale.partyId, name: customer.name } : null,
+      buyer: sale.partyId ? null : { name: sale.partyNameSnapshot, phone: sale.partyPhoneSnapshot ?? "", email: sale.partyEmailSnapshot ?? "" },
+      saleOrderId: sale.orderId,
+      lines: [...byProduct.values()],
+      discount: Number(sale.discountAmount),
+      transportCharges: Number(sale.shippingAmount),
+      packingCharges: Number(sale.packagingAmount),
+      loadingCharges: Number(sale.handlingAmount),
+      billTo:
+        sale.billToAddressId || sale.billToCitySnapshot
+          ? place(sale.billToAddressId, {
+              line1: sale.billToAddressLine1Snapshot,
+              line2: sale.billToAddressLine2Snapshot,
+              city: sale.billToCitySnapshot,
+              district: sale.billToDistrictSnapshot,
+              state: sale.billToStateSnapshot,
+              stateCode: sale.billToStateCodeSnapshot,
+              postalCode: sale.billToPostalCodeSnapshot,
+              gstin: sale.billToGstinSnapshot,
+            })
+          : null,
+      shipTo: place(sale.shipToAddressId, {
+        line1: sale.shipToAddressLine1Snapshot,
+        line2: sale.shipToAddressLine2Snapshot,
+        city: sale.shipToCitySnapshot,
+        district: sale.shipToDistrictSnapshot,
+        state: sale.shipToStateSnapshot,
+        stateCode: sale.shipToStateCodeSnapshot,
+        postalCode: sale.shipToPostalCodeSnapshot,
+      }),
+      vehicleNumber: sale.vehicleNumber,
+      remarks: sale.remarks,
+      total: Number(t.amount),
+      lockedLines: lockedLinesOf(locks),
+      firstReturnDate: locks.firstReturn,
+    };
+    const byProductId = (a: { productId: string }, b: { productId: string }) => a.productId.localeCompare(b.productId);
+    const seen = editSeen({
+      ...bill,
+      // (its customer's name is theirs, not the sale's; the items in one order)
+      customer: bill.customer?.partyId ?? null,
+      lines: [...bill.lines].sort(byProductId).map((l) => ({ ...l, godowns: [...l.godowns].sort((a, b) => a.godownId.localeCompare(b.godownId)) })),
+      
+    });
+    return {
+      ...bill,
+      seen,
+      lastEdit,
+      deletedProducts: await deletedGroupsIn(tx, [...byProduct.keys()]),
+      paid: paid / 100,
+      received: {
+        cash: Math.max(0, moneyIn - bankSum) / 100,
+        tds: tds / 100,
+        banks: banks.map((b) => ({ bankName: b.bankNameSnapshot, last4: b.bankAccountLast4Snapshot, mode: b.mode, amount: Number(b.amount) })),
+        setOff: setOff / 100,
+        receipts,
+      },
+      editBlockedBy: await this.blockedBy(tx, t),
+    };
   }
 
   // saves an edit
@@ -265,6 +322,9 @@ export default class SaleEditService {
       if (blocked === "gstFiled") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That month's GSTR-1 is filed. Use a sale return instead." });
       if (blocked === "replacement") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A return's replacement can't be edited." });
       if (blocked === "returned") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Every item on this sale came back; it can't be edited." });
+      // edited by someone else since the form opened it: refused, and the form asks
+      if (input.seen !== null) assertEditSeen(input.seen, (await this.read(tx, t.id)).seen);
+      if (input.kind !== sale.transactedIn) throw new TRPCError({ code: "BAD_REQUEST", message: "Cash or credit can't change in an edit." });
       if (indiaMonth(input.dateTime) !== indiaMonth(t.dateTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "The date stays in the sale's own month." });
       // returns still in place: the day stays on or before the first one's
       const locks = await saleReturnLocks(tx, sale.id);
@@ -287,7 +347,7 @@ export default class SaleEditService {
       }
 
       const company = await this.settings.get("company", tx);
-      const products = await this.sales.productsIn(tx, input);
+      const products = await this.itemsIn(tx, input.lines, oldParts);
       // once something has come back on it, the charges and cash discount stay (the packs returned were priced with them)
       const amountsMoved =
         toPaise(input.discount) !== toPaise(Number(sale.discountAmount)) ||
@@ -295,38 +355,65 @@ export default class SaleEditService {
         toPaise(input.packingCharges) !== toPaise(Number(sale.packagingAmount)) ||
         toPaise(input.loadingCharges) !== toPaise(Number(sale.handlingAmount));
       if (amountsMoved && locks.firstReturn) throw new TRPCError({ code: "BAD_REQUEST", message: "Something has come back on this sale, so its charges and discount stay as they were." });
-      const { parts, priced, chargeTaxable, gstAll, off, total, roundOff } = figureSale(input, products);
+      const { parts, priced, chargeTaxable, gstAll, off, total } = figureSale(input, products);
 
-      // the customer: the sale's own, or (a walk-in put on credit) one picked or added now
+      // the customer: the sale's own (a walk-in: none)
       let customer: { ledgerId: string; party: typeof partiesTable.$inferSelect } | null = null;
+      // their details changed in this edit, saved with it
+      let changed: Awaited<ReturnType<typeof editPartyOnBill>> | null = null;
       if (sale.partyId) {
         // their account locked first, and refused if its balance moved since the screen read it
         const ledger = await lockAccount(tx, (await this.accounts.ledgerOf(tx, "parties", sale.partyId)).id, input.customerBalanceSeen);
+        if (input.customerEdit) {
+          if (input.customerEdit.id !== sale.partyId) throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this customer's." });
+          changed = await editPartyOnBill(tx, this.parties, input.customerEdit, actor);
+        }
         const [party] = await tx.select().from(partiesTable).where(eq(partiesTable.id, sale.partyId));
         customer = { ledgerId: ledger.id, party: party! };
-      } else if (input.kind === "credit") {
-        if (!input.customerLedgerId && !input.newCustomer) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the customer, or add one." });
-        const c = await this.sales.customerIn(tx, input);
-        customer = { ledgerId: c.ledgerId, party: c.party };
+      } else {
+        // a walk-in, as on a new sale: named from ₹50,000 taxable value, and an order's dispatch keeps the order's name
+        const name = input.buyer ? input.buyer.name : sale.partyNameSnapshot;
+        const phone = input.buyer ? input.buyer.phone : sale.partyPhoneSnapshot;
+        if (priced.subtotal + chargeTaxable >= NAMED_BUYER_FROM * 100 && (!name || !phone)) throw new TRPCError({ code: "BAD_REQUEST", message: "From ₹50,000, please enter the buyer's name and phone." });
+        if (sale.orderId && sale.partyNameSnapshot && name.trim().toLowerCase() !== sale.partyNameSnapshot.trim().toLowerCase()) throw new TRPCError({ code: "BAD_REQUEST", message: "This order is for another customer." });
       }
 
-      // where it's billed and goes, as on a new sale
-      const billTo = customer
-        ? input.billToAddressId
-          ? await this.sales.addressOf(tx, customer.party.id, input.billToAddressId)
-          : await this.sales.defaultAddressOf(tx, customer.party.id)
-        : input.billToAddress
-          ? typed(input.billToAddress)
-          : null;
-      let shipTo: Place;
-      if (input.shipTo === null) {
-        const home = customer ? await this.sales.defaultAddressOf(tx, customer.party.id) : null;
-        if (!home) throw new TRPCError({ code: "BAD_REQUEST", message: "Type where it goes." });
-        shipTo = home;
-      } else if ("addressId" in input.shipTo) {
-        if (!customer) throw new TRPCError({ code: "BAD_REQUEST", message: "Type where it goes." });
-        shipTo = await this.sales.addressOf(tx, customer.party.id, input.shipTo.addressId);
-      } else shipTo = typed(input.shipTo.address);
+      // where it's billed and goes: as the sale has it (details of theirs changed elsewhere since don't move an old
+      // bill), unless changed in this edit: a customer's address, or a walk-in's as typed
+      const savedBill: BillPlace | null = sale.billToCitySnapshot
+        ? {
+            id: sale.billToAddressId,
+            line1: sale.billToAddressLine1Snapshot ?? "",
+            line2: sale.billToAddressLine2Snapshot,
+            city: sale.billToCitySnapshot,
+            district: sale.billToDistrictSnapshot ?? "",
+            state: sale.billToStateSnapshot ?? "",
+            stateCode: sale.billToStateCodeSnapshot as BillPlace["stateCode"],
+            postalCode: sale.billToPostalCodeSnapshot ?? "",
+            gstin: sale.billToGstinSnapshot,
+          }
+        : null;
+      const savedShip: BillPlace = {
+        id: sale.shipToAddressId,
+        line1: sale.shipToAddressLine1Snapshot,
+        line2: sale.shipToAddressLine2Snapshot,
+        city: sale.shipToCitySnapshot,
+        district: sale.shipToDistrictSnapshot,
+        state: sale.shipToStateSnapshot,
+        stateCode: sale.shipToStateCodeSnapshot as BillPlace["stateCode"],
+        postalCode: sale.shipToPostalCodeSnapshot,
+        gstin: null,
+      };
+      let billTo: BillPlace | null = savedBill;
+      let shipTo: BillPlace = savedShip;
+      if (changed) {
+        billTo = changed.place(sale.billToAddressId, savedBill);
+        shipTo = changed.place(sale.shipToAddressId, savedShip);
+      } else if (!customer && input.buyer) {
+        if (!input.shipTo) throw new TRPCError({ code: "BAD_REQUEST", message: "Type where it goes." });
+        billTo = input.billToAddress ? typed(input.billToAddress) : null;
+        shipTo = typed(input.shipTo.address);
+      }
       const intra = shipTo.stateCode === company.stateCode;
       const cgst = intra ? Math.floor(gstAll / 2) : 0;
       const sgst = intra ? gstAll - cgst : 0;
@@ -338,41 +425,41 @@ export default class SaleEditService {
       const paid = due ? settlements.reduce((a, s) => a + toPaise(s.amount), 0) : moneyAll;
       const balance = total - paid;
       const moved = toPaise(input.cashAmount) + input.bankParts.reduce((a, b) => a + toPaise(b.amount), 0);
-      // cash: a bill up takes money now (a walk-in all of it, a customer some of it at most); a bill down pays back what
-      // was paid over (a walk-in all of it, a customer any part: the rest stays as their advance); credit: nothing moves
+      // cash: a walk-in has no account, so all that's left is received, or all that's paid over paid back. A customer's is
+      // an edited purchase's the other way round: their account besides this bill, plus the edited bill, less what was
+      // paid. Still owed (Total due), some money comes in now or an advance of theirs is set off; any amount may come in
+      // (older dues first, past all of it an advance). Credit, or the bill as it was: nothing moves
       let received = 0;
       let refunded = 0;
       // a customer's, as a cash sale's: the TDS they deducted on what came in, and an advance of theirs set off
       let tds = 0;
       let setOff = 0;
       if (input.kind === "cash") {
-        if (balance > 0) {
-          if (!customer && moved !== balance) throw new TRPCError({ code: "BAD_REQUEST", message: "Cash and bank must add up to what's left to receive." });
-          if (customer) {
-            // their account besides this bill: what they owe from before, or an advance with us
-            const [l] = await tx.select({ balance: ledgersTable.balance, side: ledgersTable.balanceType }).from(ledgersTable).where(eq(ledgersTable.id, customer.ledgerId));
-            const account = l ? (l.side === "debit" ? 1 : -1) * toPaise(Number(l.balance)) : 0;
-            const besides = account - (due ? toPaise(due.amount) - paid : 0);
-            setOff = input.advanceSetOff ? Math.min(Math.max(0, -besides), balance) : 0;
-            const most = balance - setOff + Math.max(0, besides);
-            tds = input.tdsDeducted ? toPaise(tdsOn(moved / 100, SALE_TDS_RATE)) : 0;
-            // a paisa off the bill or all they owe from rounding is taken as exactly that
-            if (input.tdsDeducted) for (const target of [balance - setOff, most]) if (Math.abs(moved + tds - target) <= 1) tds = target - moved;
-            // (a bill left as it was, still cash: nothing need come in now; what's left stays owed)
-            const sameBill = total === toPaise(Number(t.amount)) && sale.transactedIn === input.kind;
-            if (moved + tds > most || (moved <= 0 && setOff === 0 && !sameBill)) throw new TRPCError({ code: "BAD_REQUEST", message: "Receive some of what they owe, and no more." });
-            if (tds > 0) {
-              if (!customer.party.pan && !input.customerPan) throw new TRPCError({ code: "BAD_REQUEST", message: "Give the customer's PAN." });
-              if (!customer.party.pan) await tx.update(partiesTable).set({ pan: input.customerPan }).where(eq(partiesTable.id, customer.party.id));
-            }
+        if (!customer) {
+          if (balance > 0 && moved !== balance) throw new TRPCError({ code: "BAD_REQUEST", message: "Cash and bank must add up to what's left to receive." });
+          if (balance < 0 && moved !== -balance) throw new TRPCError({ code: "BAD_REQUEST", message: "Refund what was paid over, in full." });
+          if (balance === 0 && moved !== 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing is left to receive." });
+          if (balance > 0) received = moved;
+          else refunded = moved;
+        } else if (total === toPaise(Number(t.amount))) {
+          if (moved !== 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing moves when the total stays." });
+        } else {
+          // their account besides this bill: what they owe from before, or an advance with us
+          const [l] = await tx.select({ balance: ledgersTable.balance, side: ledgersTable.balanceType }).from(ledgersTable).where(eq(ledgersTable.id, customer.ledgerId));
+          const account = l ? (l.side === "debit" ? 1 : -1) * toPaise(Number(l.balance)) : 0;
+          const besides = account - (due ? toPaise(due.amount) - paid : 0);
+          const left = besides + balance;
+          setOff = input.advanceSetOff ? Math.min(Math.max(0, -besides), Math.max(0, balance)) : 0;
+          if (left > 0 && moved <= 0 && setOff === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Receive some money now, or set off the advance." });
+          // (a paisa off what was to be settled, as typed, or else off all that's due, from rounding is taken as exactly that)
+          if (input.tdsDeducted && moved > 0) {
+            tds = toPaise(tdsOn(moved / 100, SALE_TDS_RATE));
+            const target = input.settleAmount !== null ? toPaise(input.settleAmount) : left;
+            if (Math.abs(moved + tds - target) <= 1) tds = target - moved;
           }
           received = moved;
-        } else if (balance < 0) {
-          if (!customer && moved !== -balance) throw new TRPCError({ code: "BAD_REQUEST", message: "Refund what was paid over, in full." });
-          if (customer && (moved <= 0 || moved > -balance)) throw new TRPCError({ code: "BAD_REQUEST", message: "Pay back some of what was paid over, and no more." });
-          refunded = moved;
-        } else if (moved !== 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing is left to receive." });
-      } else if (!customer) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the customer, or add one." });
+        }
+      }
 
       // the ledgers again: the old effect reversed (on its own day), the new one posted on the sale's day
       await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
@@ -389,7 +476,7 @@ export default class SaleEditService {
       if (customer) raw.push({ ledgerId: customer.ledgerId, paise: total - (moneyAll + received + tds - refunded) });
       else if (moneyAll + received - refunded !== total) throw new TRPCError({ code: "BAD_REQUEST", message: "Cash and bank must add up to the total." });
       if (off > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "discountGiven"), paise: off });
-      raw.push({ ledgerId: await this.accounts.ledgerId(tx, "sale"), paise: -(priced.subtotal + chargeTaxable + roundOff) });
+      raw.push({ ledgerId: await this.accounts.ledgerId(tx, "sale"), paise: -(priced.subtotal + chargeTaxable) });
       if (cgst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "outputCgst"), paise: -cgst });
       if (sgst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), paise: -sgst });
       if (igst > 0) raw.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), paise: -igst });
@@ -483,13 +570,18 @@ export default class SaleEditService {
 
       // the sale as it now reads
       const party = customer?.party ?? null;
+      // who it's for, as the sale has it, unless changed in this edit
+      const buyer = party ? null : input.buyer;
+      const partyName = changed ? changed.detail("name", sale.partyNameSnapshot) : (buyer?.name ?? sale.partyNameSnapshot);
+      const partyPhone = changed ? changed.detail("phone", sale.partyPhoneSnapshot) : buyer ? buyer.phone || null : sale.partyPhoneSnapshot;
+      const partyEmail = changed ? changed.detail("email", sale.partyEmailSnapshot) : buyer ? buyer.email || null : sale.partyEmailSnapshot;
       await tx
         .update(salesTable)
         .set({
           partyId: party?.id ?? null,
-          partyNameSnapshot: (party?.name ?? input.buyer?.name ?? sale.partyNameSnapshot).slice(0, 150),
-          partyPhoneSnapshot: party?.phone ?? (input.buyer ? input.buyer.phone || null : sale.partyPhoneSnapshot),
-          partyEmailSnapshot: party?.email ?? null,
+          partyNameSnapshot: partyName.slice(0, 150),
+          partyPhoneSnapshot: partyPhone,
+          partyEmailSnapshot: partyEmail,
           billToAddressId: billTo?.id ?? null,
           billToGstinSnapshot: billTo?.gstin ?? null,
           billToAddressLine1Snapshot: billTo?.line1.slice(0, 200) ?? null,
@@ -521,32 +613,10 @@ export default class SaleEditService {
         .where(eq(salesTable.id, sale.id));
       await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(total), remarks: input.remarks }).where(eq(transactionsTable.id, t.id));
 
-      // each bank account's part of what came in now
-      const bankIn = received > 0 ? moneyLedgers.filter((m) => m.part) : [];
-      if (bankIn.length > 0) {
-        const accs = await tx
-          .select({ id: bankDetailsTable.id, bankName: bankDetailsTable.bankName, accountNumber: bankDetailsTable.accountNumber, ifsc: bankDetailsTable.ifscCode })
-          .from(bankDetailsTable)
-          .where(inArray(bankDetailsTable.id, bankIn.map((b) => b.part!.bankDetailsId)));
-        const savedAt = Date.now();
-        for (const [i, b] of bankIn.entries()) {
-          const acc = accs.find((a) => a.id === b.part!.bankDetailsId)!;
-          await tx.insert(transactionBankDetailsTable).values({
-            createdAt: new Date(savedAt + i),
-            transactionId: t.id,
-            bankDetailsId: b.part!.bankDetailsId,
-            amount: fromPaise(b.paise),
-            mode: BANK_MODE_DB[b.part!.mode],
-            referenceNumber: b.part!.referenceNumber,
-            bankNameSnapshot: acc.bankName.slice(0, 100),
-            bankAccountLast4Snapshot: acc.accountNumber.slice(-4),
-            bankIfscSnapshot: acc.ifsc?.slice(0, 11) ?? null,
-          });
-        }
-      }
+      // each bank account's part of what came in now, or went back: on the bill's own line for that account
+      const bankMoved = await moveBankLines(tx, t.id, input.bankParts, refunded > 0);
 
-      // the due follows the new total: what was settled past it is let go (the newest first: it's their advance, or
-      // what was refunded); a walk-in put on credit gets one, what they paid settling it
+      // the due follows the new total: what was settled past it is let go (the newest first: it's their advance)
       // credit: due after its period (none: no set day); cash: no day
       const dueOn = input.kind === "credit" && input.creditPeriodDays !== null ? daysOn(indiaDay(input.dateTime), input.creditPeriodDays) : null;
       if (customer) {
@@ -602,7 +672,6 @@ export default class SaleEditService {
       const byId = <T extends { productId: string }>(a: T[]) => [...a].sort((x, y) => x.productId.localeCompare(y.productId));
       const changes = [
         { field: "date", old: indiaDay(t.dateTime), new: indiaDay(input.dateTime) },
-        { field: "kind", old: sale.transactedIn, new: input.kind },
         { field: "creditPeriodDays", old: creditBefore?.days ?? null, new: input.kind === "credit" ? input.creditPeriodDays : null },
         { field: "total", old: Number(t.amount), new: total / 100 },
         {
@@ -612,13 +681,26 @@ export default class SaleEditService {
         },
         { field: "discount", old: Number(sale.discountAmount), new: off / 100 },
         { field: "charges", old: [sale.shippingAmount, sale.packagingAmount, sale.handlingAmount].map(Number), new: [input.transportCharges, input.packingCharges, input.loadingCharges] },
-        { field: "shipTo", old: [sale.shipToAddressLine1Snapshot, sale.shipToCitySnapshot, sale.shipToPostalCodeSnapshot].join(", "), new: [shipTo.line1, shipTo.city, shipTo.postalCode].join(", ") },
+        {
+          field: "billTo",
+          old: placeText(sale.billToAddressLine1Snapshot, sale.billToAddressLine2Snapshot, sale.billToCitySnapshot, sale.billToDistrictSnapshot, sale.billToStateSnapshot, sale.billToPostalCodeSnapshot),
+          new: billTo ? placeText(billTo.line1, billTo.line2, billTo.city, billTo.district, billTo.state, billTo.postalCode) : "",
+        },
+        { field: "gstin", old: sale.billToGstinSnapshot, new: billTo?.gstin ?? null },
+        {
+          field: "shipTo",
+          old: placeText(sale.shipToAddressLine1Snapshot, sale.shipToAddressLine2Snapshot, sale.shipToCitySnapshot, sale.shipToDistrictSnapshot, sale.shipToStateSnapshot, sale.shipToPostalCodeSnapshot),
+          new: placeText(shipTo.line1, shipTo.line2, shipTo.city, shipTo.district, shipTo.state, shipTo.postalCode),
+        },
         { field: "vehicleNumber", old: sale.vehicleNumber, new: input.vehicleNumber },
         { field: "remarks", old: sale.remarks, new: input.remarks },
-        { field: "customer", old: sale.partyNameSnapshot, new: party?.name ?? input.buyer?.name ?? sale.partyNameSnapshot },
+        { field: "customer", old: sale.partyNameSnapshot, new: partyName },
+        { field: "phone", old: sale.partyPhoneSnapshot, new: partyPhone },
+        { field: "email", old: sale.partyEmailSnapshot, new: partyEmail },
         ...(received > 0 ? [{ field: "received", old: null, new: received / 100 }] : []),
         ...(tds > 0 ? [{ field: "tds", old: null, new: tds / 100 }] : []),
         ...(refunded > 0 ? [{ field: "refunded", old: null, new: refunded / 100 }] : []),
+        ...(bankMoved.length > 0 ? [{ field: "banks", old: null, new: bankMoved }] : []),
       ].filter((c) => JSON.stringify(c.old) !== JSON.stringify(c.new));
       // nothing changed: no edit is recorded
       if (changes.length > 0) await tx.insert(transactionEditLogsTable).values({ transactionId: t.id, editedById: actor.id, editedByName: actor.name.slice(0, 30), changes });

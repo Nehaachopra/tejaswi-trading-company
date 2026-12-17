@@ -45,7 +45,7 @@ export type PurchaseLineInputModel = z.infer<typeof purchaseLineInputModel>;
 // a purchase: the supplier (picked, or added now) and the bill it's from (its number and day; the day dates the
 // purchase); the items, each into its godowns; new products added with it; the charges on the bill (with GST in
 // them, at the highest rate among the goods) and a cash discount off what's to be paid (GST stays on the full value);
-// the total rounded to the rupee (the difference to Round off); then cash (any part paid now from cash and/or
+// the total to the paise; then cash (any part paid now from cash and/or
 // bank accounts, never more than they hold, the rest staying owed; an advance already with the supplier can be set
 // off) or credit (all of it owed, with an optional credit period). An arrival on a purchase order names the order.
 // Then the vehicle, remarks and the bill's photo or PDF
@@ -148,9 +148,20 @@ export const purchaseIdInputModel = z.object({ transactionId: idModel });
 
 export type PurchaseIdInputModel = z.infer<typeof purchaseIdInputModel>;
 
-// the bill's photo or PDF attached (or changed) after the purchase was saved
-// the supplier's bill attached after saving, changed, or taken off (null)
-export const attachBillInputModel = z.object({ transactionId: idModel, invoiceUrl: imageUrlModel.nullable() });
+// the supplier's bill (photo or PDF) attached after saving, changed, or taken off (null); with History's popup, its
+// number too (as a purchase's, but never empty)
+export const attachBillInputModel = z.object({
+  transactionId: idModel,
+  invoiceUrl: imageUrlModel.nullable(),
+  supplierInvoiceNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(1)
+    .max(16)
+    .regex(/^[A-Z0-9/-]*$/, "A bill number has only letters, digits, / and -.")
+    .optional(),
+});
 
 export type AttachBillInputModel = z.infer<typeof attachBillInputModel>;
 
@@ -175,7 +186,7 @@ const purchaseAddressModel = z.object({
 });
 
 // a purchase as it was recorded: its number, the supplier and their bill, each item (a pack size once, whichever
-// godowns it went into), the charges, the GST by tax, the cash discount, the round off, what it came to, and how much
+// godowns it went into), the charges, the GST by tax, the cash discount, what it came to, and how much
 // of it was paid then
 export const purchaseModel = z.object({
   transactionId: idModel,
@@ -186,6 +197,8 @@ export const purchaseModel = z.object({
   invoiceDate: z.string(),
   supplierInvoiceNumber: z.string().nullable(),
   invoiceUrl: z.string().nullable(),
+  // when the bill was attached or last replaced (ISO); unknown for a bill attached before this was kept
+  billAttachedAt: z.string().nullable(),
   supplier: z.object({ partyId: idModel.nullable(), name: z.string(), shortName: z.string().nullable(), phone: z.string().nullable(), gstin: z.string().nullable() }),
   billFrom: purchaseAddressModel,
   // where it's supplied from: within our state (CGST + SGST) or outside it (IGST)
@@ -215,8 +228,6 @@ export const purchaseModel = z.object({
   sgst: z.number(),
   igst: z.number(),
   discount: z.number(),
-  // what the bill's total is above (or, negative, below) what the figures come to
-  roundOff: z.number(),
   total: z.number(),
   // what was paid with it, from cash and from bank accounts
   paid: z.number(),

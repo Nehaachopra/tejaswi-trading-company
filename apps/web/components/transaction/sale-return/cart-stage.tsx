@@ -15,7 +15,7 @@ const keep = () => {};
 // a return's cart stage, on the shared one: every item of the sale that can still come back as the sale's cart cards
 // (no bin), its price and how many, the old quantity struck off once some are coming back with what's left beside it;
 // a tap opens the product details card to say how many come back. On the right what comes back: Items, Amount, the cash
-// discount it gives back (when the smaller bill can't carry all of it), the round off, and the return's total
+// discount it gives back (when the smaller bill can't carry all of it), and the return's total
 export function CartStage() {
   const { t, sale, packOf, saleLine, lineOf, figures, total, chosen, setCardFor } =
     useReturnEntry();
@@ -82,7 +82,6 @@ export function CartStage() {
       discount={figures.discount > 0 ? String(figures.discount / 100) : ""}
       setDiscount={keep}
       discountMax={0}
-      roundOff={figures.roundOff / 100}
       total={total}
       totalLabel={t("returnTotal")}
       locked

@@ -746,6 +746,7 @@
       "transfer": "Interbank transfer",
       "salary": "Salary",
       "other": "Others",
+      "stock_adjustment": "Stock count",
       "opening_balance": "Opening balance"
     },
     "ledger": {
@@ -2400,7 +2401,6 @@
       "leftToPlace": "Left to place",
       "freight": "Freight charges",
       "otherCharges": "Other charges",
-      "roundOff": "Round off",
       "billTotal": "Total",
       "noAddress": "This supplier has no address. Tap Edit to add one.",
       "advance": "Advance with them",
@@ -2435,7 +2435,8 @@
         "upi": "Please correct the supplier's UPI ID, or clear it.",
         "billNumber": "Please enter the bill number.",
         "billDate": "Please select the bill date.",
-        "billUpload": "Please wait for the bill to upload."
+        "billUpload": "Please wait for the bill to upload.",
+        "date": "Please select the date."
       },
       "errors": {
         "gone": "A product or supplier changed meanwhile. Please check and try again.",
@@ -2462,7 +2463,18 @@
         "amount": "Amount",
         "bill": "Bill",
         "paidPart": "₹{paid} paid, ₹{left} due",
-        "loadError": "Couldn't load the purchase."
+        "loadError": "Couldn't load the purchase.",
+        "addBill": "Add bill",
+        "viewBill": "View bill",
+        "close": "Close",
+        "billPlaceholder": "Tap to pick the bill (photo or PDF)",
+        "billSaveFailed": "Couldn't save the bill. Please try again.",
+        "requestBill": "Request bill",
+        "requestBillMessage": "Hello {supplier}, please send the bill for the goods we received on {date} for ₹{amount}.",
+        "saveBill": "Save",
+        "deleteBill": "Delete",
+        "replaceBill": "Replace",
+        "addUpdatedBill": "Add updated bill"
       },
       "edit": {
         "lockedRefunded": "Refunded on a return, so it stays as it was.",
@@ -2472,13 +2484,10 @@
         "save": "Save changes",
         "done": "Edit successful",
         "viewPurchase": "View purchase",
-        "alreadyPaid": "Already paid",
-        "toPay": "To pay",
-        "toReceive": "To receive",
-        "leftToReceive": "Left to receive",
         "missingCost": "Please enter a cost for every item.",
-        "billLeft": "Bill left",
-        "missingReceive": "Please enter the amount to receive."
+        "originalBill": "Original bill",
+        "updatedBill": "Updated bill",
+        "paidOriginally": "Paid originally"
       },
       "typeFromOrder": "Purchase from <link>{number}</link>",
       "failed": "Purchase failed",
@@ -2488,7 +2497,8 @@
         "received": "An item has already been received",
         "receivedQuantity": "Received quantity"
       },
-      "newPack": "New"
+      "newPack": "New",
+      "wantToPay": "Want to pay"
     },
     "sale": {
       "title": "Sale",
@@ -2688,7 +2698,6 @@
         "amount": "Please enter a total above ₹0.",
         "kind": "Please select cash or credit.",
         "received": "Please enter the amount received.",
-        "pan": "Please enter the customer's PAN.",
         "into": "Please place the whole amount and select how each account received it.",
         "customer": "Please select the customer, or add a new one.",
         "buyer": "From ₹50,000, please enter the buyer's name and phone.",
@@ -2786,8 +2795,7 @@
         "remaining": "Remaining",
         "leftToRefund": "Left to refund",
         "paidBy": "Paid by",
-        "originalReceived": "Original sale received",
-        "originalBreakdown": "Where the original sale's money came in",
+        "originalReceived": "Received originally",
         "done": "Edit successful",
         "viewSale": "View sale"
       },
@@ -2811,7 +2819,8 @@
       },
       "countingInCart": "{product}: {kind, select, office {office} other {godown}} {godown} is being counted. Open it to place its packs again.",
       "countingCleared": "{kind, select, office {Office} other {Godown}} {godown} is being counted, so its packs were taken off. Place them elsewhere.",
-      "beingCountedBy": "Being counted by {person}"
+      "beingCountedBy": "Being counted by {person}",
+      "totalAdvance": "Total advance"
     },
     "drawing": {
       "reference": "Cheque, UPI or voucher no.",
@@ -2897,7 +2906,6 @@
       "lineTotal": "Total",
       "items": "Items",
       "discountBack": "Cash discount taken back",
-      "roundOff": "Round off",
       "total": "Total",
       "due": "Due",
       "advance": "Advance",
@@ -3130,7 +3138,6 @@
         "onAccount": "Adjusted in account ₹{amount}",
         "creditNote": "Supplier's credit note",
         "discountBack": "Cash discount given back",
-        "roundOff": "Round off",
         "record": "Record replacement",
         "whatsAppMessage": "Debit note {number} for ₹{amount} from {company}: {url}",
         "creditNoteFile": "Credit note"
@@ -3179,6 +3186,12 @@
         "billAttached": "Credit note attached",
         "billRemove": "Remove credit note"
       }
+    },
+    "editMoved": {
+      "saleTitle": "Sale changed",
+      "purchaseTitle": "Purchase changed",
+      "saleCheck": "This sale was changed while you were editing it. Please check it and save again.",
+      "purchaseCheck": "This purchase was changed while you were editing it. Please check it and save again."
     },
     "balanceMoved": {
       "title": "Balance changed",
@@ -4030,7 +4043,6 @@
       "nothing": "Nothing sold",
       "fields": {
         "date": "Date",
-        "billNumber": "Bill number",
         "kind": "Cash or credit",
         "cash": "Cash",
         "credit": "Credit",
@@ -4045,16 +4057,20 @@
         "packing": "Packing",
         "loading": "Loading",
         "other": "Other charges",
+        "phone": "Phone",
+        "email": "Email",
+        "billTo": "Billed to",
+        "gstin": "GSTIN",
         "shipTo": "Delivered to",
         "vehicle": "Vehicle",
         "remarks": "Remarks",
-        "bill": "Supplier's bill",
-        "attached": "Attached",
         "customer": "Customer",
         "received": "Received",
         "tds": "TDS",
         "refunded": "Refunded",
         "paid": "Paid",
+        "supplier": "Supplier",
+        "billFrom": "Billed from",
         "takenBack": "Taken back",
         "total": "Total"
       }

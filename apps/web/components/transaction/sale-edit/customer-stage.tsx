@@ -1,97 +1,66 @@
 "use client";
 
-import { PartyFields } from "../../account/party/party-fields";
-import { PartySearchView } from "../shared/customer-stage";
-import { useSaleEdit, walkInParty } from "./state";
+import { useState } from "react";
 
-// an edit's customer stage, only for a walk-in sale put on credit, as a credit sale's: a search over the customers, the
-// picked one with Edit and Change; + New party asks a new customer's details right here, the sale's name, phone and
-// addresses filled in
+import { PartyFields } from "../../account/party/party-fields";
+import { PartyFace } from "../pickers/party-finder";
+import { FixedPartyStage } from "../shared/fixed-party-stage";
+import { PickedCard } from "../shared/picked-card";
+import { useSaleEdit } from "./state";
+
+// an edit's customer stage, always there, as an edited purchase's supplier: who the sale is for with Edit for their
+// details, no Change
 export function CustomerStage() {
-  const {
-    t,
-    tc,
-    sale,
-    complete,
-    customer,
-    setCustomer,
-    newParty,
-    setNewParty,
-    editingCustomer,
-    setEditingCustomer,
-    matched,
-    tried,
-    setTried,
-  } = useSaleEdit();
-  const picked = customer?.kind === "ledger" ? customer.ledger : null;
+  const { sale, customerEdit, setCustomerEdit } = useSaleEdit();
+  if (sale.customer)
+    return (
+      <FixedPartyStage
+        side="customer"
+        partyId={sale.customer.partyId}
+        name={sale.customer.name}
+        held={customerEdit}
+        onHold={setCustomerEdit}
+      />
+    );
+  return <WalkIn />;
+}
+
+// a walk-in in cash: who they are, and Edit opens their details under it (a cash sale's buyer form), kept on this sale
+// only and saved with it. With something still needed (their name and phone from ₹50,000) it's open already
+function WalkIn() {
+  const { buyer, setBuyer, buyerNeeded, buyerFixed, complete, tried, setTried } = useSaleEdit();
+  const [editing, setEditing] = useState(() => !complete.customer);
+  const billing = buyer.addresses.find((a) => a.isDefault) ?? buyer.addresses[0];
   return (
-    <PartySearchView
-      search={{
-        purpose: "receipt",
-        receiptKind: "customer",
-        value: customer,
-        onChange: (c) => {
-          setCustomer(c);
-          setEditingCustomer(false);
-          if (c?.kind === "party") setNewParty(walkInParty(sale));
-        },
-        canAdd: true,
-        onEdit: picked?.party ? () => setEditingCustomer((on) => !on) : undefined,
-        placeholder: tc("hints.from"),
-      }}
-      editor={
-        picked?.party
-          ? {
-              open: editingCustomer,
-              ledger: picked,
-              setLedger: (ledger) => setCustomer({ kind: "ledger", ledger }),
-              close: () => setEditingCustomer(false),
-            }
-          : null
-      }
-      // one with no address: the goods need somewhere to go
-      noAddress={picked?.party && !picked.party.city ? t("noAddress") : null}
-      form={
-        customer?.kind === "party" && (
-          <PartyFields
-            draft={newParty}
-            onChange={(patch) => setNewParty((d) => ({ ...d, ...patch }))}
-            tried={tried}
-            strict
-            asksRemarks={false}
-            onAddressesOpen={() => setTried(false)}
-            onlyPhone={!!matched}
-            rows
-            phoneFirst
-          />
-        )
-      }
-      newPartyCard={customer?.kind === "party"}
-      onNewChange={() => setCustomer(null)}
-      // someone new, back on the stage with their details complete: shown as picked
-      newDone={
-        customer?.kind === "party"
-          ? {
-              complete: complete.customer,
-              face: {
-                name: newParty.name,
-                shortName: newParty.shortName || null,
-                types: ["customer"],
-                phone: newParty.phone || null,
-                city: newParty.addresses[0]?.city || null,
-              },
-            }
-          : null
-      }
-      match={
-        customer?.kind === "party" && matched
-          ? {
-              ledger: matched,
-              onUse: () => setCustomer({ kind: "ledger", ledger: matched }),
-              onChangePhone: () => setNewParty((d) => ({ ...d, phone: "" })),
-            }
-          : null
-      }
-    />
+    <div className="flex flex-col gap-4">
+      {/* (Edit again folds the form, once nothing in it is missing) */}
+      <PickedCard onEdit={() => setEditing((on) => !on || !complete.customer)}>
+        <PartyFace
+          name={buyer.name || "–"}
+          shortName={null}
+          types={["customer"]}
+          phone={buyer.phone || null}
+          city={billing?.city || null}
+        />
+      </PickedCard>
+      {editing && (
+        <PartyFields
+          draft={buyer}
+          onChange={(patch) => setBuyer((d) => ({ ...d, ...patch }))}
+          tried={tried}
+          strict
+          asksRemarks={false}
+          asksShortName={false}
+          asksPan={false}
+          phoneOptional={!buyerNeeded}
+          nameOptional={!buyerNeeded}
+          fixedName={buyerFixed.name}
+          fixedPhone={buyerFixed.phone}
+          onAddressesOpen={() => setTried(false)}
+          rows
+          phoneFirst
+        />
+      )}
+    </div>
   );
 }

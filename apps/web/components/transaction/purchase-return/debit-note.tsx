@@ -33,7 +33,7 @@ const pill =
 // details beside the note's (its number and day, the supplier's bill it's against and its day, our purchase number, how
 // it was settled, the supplier's credit note when they gave one, the reason), the remarks under them; who it's to (the
 // supplier); the items back (how each was settled, quantity, a pack's rate, taxable value, GST % and the GST by
-// tax, total); then the breakup (the cash discount given back, the round off) closing in the amount debited, in words
+// tax, total); then the breakup (the cash discount given back) closing in the amount debited, in words
 // too. A cancelled one carries a CANCELLED stamp. Sent on WhatsApp when the supplier's phone is kept
 // `history`: opened from a purchase's Returns in History: back goes to the purchase (a return is never cancelled);
 // Record replacement (its form) while replaced packs are still to come (the admin's), and the purchases they came on
@@ -98,22 +98,13 @@ export function DebitNoteView({
     Math.round(d.lines.reduce((a, l) => a + pick(l), 0) * 100) / 100;
   const quantity = d.lines.reduce((a, l) => a + l.quantity, 0);
   const tableTotal = Math.round((sum((l) => l.taxable) + sum((l) => l.gst)) * 100) / 100;
-  // under the table: the cash discount given back, then the round off; Total first when either changes it
+  // under the table: the cash discount given back; Total first when there is one
   const breakup =
-    d.discount > 0 || d.roundOff !== 0
+    d.discount > 0
       ? [
           { key: "total", label: ti("total"), value: `₹${money(tableTotal)}` },
           ...(d.discount > 0
             ? [{ key: "discount", label: t("discountBack"), value: `− ₹${money(d.discount)}` }]
-            : []),
-          ...(d.roundOff !== 0
-            ? [
-                {
-                  key: "roundOff",
-                  label: t("roundOff"),
-                  value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}`,
-                },
-              ]
             : []),
         ]
       : [];

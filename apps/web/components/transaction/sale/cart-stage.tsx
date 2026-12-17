@@ -24,7 +24,6 @@ export function CartStage() {
     loadingCharges,
     setLoadingCharges,
     grossTotal,
-    roundOff,
   } = useSaleEntry();
   return (
     <SharedStage
@@ -46,7 +45,6 @@ export function CartStage() {
           set: setLoadingCharges,
         },
       ]}
-      roundOff={roundOff}
     >
       <ProductDetailsCard />
     </SharedStage>

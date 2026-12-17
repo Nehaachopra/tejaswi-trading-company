@@ -35,6 +35,7 @@ import type { LedgerChoice } from "../pickers/ledger-picker";
 import { useBuyerPhoneMatches } from "../pickers/party-finder";
 import { refOkFor } from "../shared/bank-mode";
 import { moveCard, useCardHistory } from "../shared/card-steps";
+import { buyerPlaces } from "../shared/buyer-places";
 import { momentOf } from "../shared/form-basics";
 import type { QrItem } from "../shared/qr-spot";
 import type { GridPlace } from "../shared/split-grid";
@@ -73,7 +74,6 @@ const ALL_STEPS: SaleStep[] = [
 
 // the TDS a buyer takes from what it pays us, by law (section 194Q), as the server uses it
 export const SALE_TDS_RATE = 0.1;
-const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // a cash sale's taxable value from which the buyer's name and phone are needed (GST rule 46), as the server checks it
@@ -274,7 +274,6 @@ export function useSaleEntryState({
   // TDS, and their PAN when TDS is on and none is saved
   const [receivedText, setReceivedText] = useState("");
   const [tdsOnIt, setTdsOnIt] = useState(false);
-  const [pan, setPan] = useState("");
   // cash, to a customer with an advance with us: whether it's set off against this bill (on unless switched off, as a
   // purchase's)
   // a first address in our place of business's town, district, state and PIN (empty until that's in hand)
@@ -610,17 +609,16 @@ export function useSaleEntryState({
   const itemsTotal = itemsPaise / 100;
   const paise = (v: string) => Math.round((parseAmount(v) ?? 0) * 100);
   const chargesPaise = paise(transport) + paise(packing) + paise(loadingCharges);
-  // the bill before the cash discount, the discount (never more than the bill), then what's to be received rounded to
-  // the rupee (the difference is Round off), as the server does
+  // the bill before the cash discount, the discount (never more than the bill), then what's to be received, to the
+  // paise, as the server does
   const grossPaise = itemsPaise + chargesPaise;
   const offPaise = Math.min(paise(discount), grossPaise);
   const figuredPaise = grossPaise - offPaise;
-  const totalPaise = Math.round(figuredPaise / 100) * 100;
-  const roundOff = (totalPaise - figuredPaise) / 100;
-  const total = totalPaise / 100;
+  const total = figuredPaise / 100;
 
-  // a dispatch on a sale order: the order's discount for what goes now (each item's share, by the part of it that
-  // goes) fills the Discount box, again whenever the cart changes, until a discount is typed: then it's left as typed
+  // the Discount box fills itself, again whenever the cart or a charge changes, until a discount is typed (then it's
+  // left as typed): a dispatch on a sale order's discount for what goes now (each item's share, by the part of it that
+  // goes), and the paise of what's left, so the total comes to whole rupees
   const [discountTyped, setDiscountTyped] = useState(false);
   const typeDiscount = (v: string) => {
     setDiscountTyped(true);
@@ -634,9 +632,11 @@ export function useSaleEntryState({
           : a;
       }, 0)
     : 0;
+  const orderOff = Math.min(orderOffPaise, grossPaise);
+  const autoOffPaise = orderOff + ((grossPaise - orderOff) % 100);
   useEffect(() => {
-    if (order && !discountTyped) setDiscount(orderOffPaise > 0 ? String(orderOffPaise / 100) : "");
-  }, [order, orderOffPaise, discountTyped]);
+    if (!discountTyped) setDiscount(autoOffPaise > 0 ? String(autoOffPaise / 100) : "");
+  }, [autoOffPaise, discountTyped]);
   // the taxable value: the items' value before GST, and the charges with their GST taken out at the highest GST rate
   // among the items (packing, transport and loading are part of the supply), as the server does
   const chargeRate = Math.max(0, ...lines.map((l) => packOf(l.productId)?.pack.gstPercent ?? 0));
@@ -777,10 +777,8 @@ export function useSaleEntryState({
   const received = tdsIs ? round2(wanted * (1 - SALE_TDS_RATE / 100)) : wanted;
   const tdsAmount = round2(wanted - received);
   const advance = tdsCan && picked?.balance && wanted > dueNow ? round2(wanted - dueNow) : 0;
-  const panNeeded = tdsIs && !picked?.party?.hasPan;
-  const panOk = !panNeeded || PAN.test(pan);
   // something came in, or the advance set off pays for it (all of it, or the rest stays owed)
-  const receivedOk = (received > 0 || setOff > 0) && panOk;
+  const receivedOk = received > 0 || setOff > 0;
   const typeReceived = setReceivedText;
   const flipTds = setTdsOnIt;
   // an advance in it: asked once before going on ("Did you receive ₹X as advance?"); asked again if the advance changes
@@ -825,7 +823,6 @@ export function useSaleEntryState({
   useEffect(() => {
     setReceivedText("");
     setTdsOnIt(false);
-    setPan("");
   }, [pickedId, kind]);
 
   // cash: a card each for cash and every bank account, what came into it typed
@@ -1577,9 +1574,7 @@ export function useSaleEntryState({
           : s === "received"
             ? kind === "credit"
               ? tp("missing.creditDays")
-              : received === 0
-                ? t("missing.received")
-                : t("missing.pan")
+              : t("missing.received")
             : s === "source"
               ? // what's still to be placed, or (all placed) how an account got its part
                 gridTotal < received
@@ -1600,18 +1595,6 @@ export function useSaleEntryState({
     !saved && !exchangeSaved && !(askClosed && orderClosed) && lines.length > 0,
     onDiscard,
   );
-
-  // a cash buyer's typed address as the sale keeps it
-  const typedAddress = (a: AddressDraft) => ({
-    addressLine1: a.addressLine1.trim(),
-    landmark: a.landmark.trim(),
-    city: a.city.trim(),
-    district: a.district.trim(),
-    state: a.state.trim(),
-    stateCode: a.stateCode!,
-    postalCode: a.postalCode,
-    gstin: a.gstin.trim() || null,
-  });
 
   // Save tapped and still working: the button says so and can't be tapped again
   const [saving, setSaving] = useState(false);
@@ -1680,14 +1663,6 @@ export function useSaleEntryState({
           beforeCount: isEarly(l.productId, godownId),
         })),
     }));
-    // a cash buyer's addresses (as the customer form takes them): billed at the default one, and sent to the first
-    // other one marked for shipping, else the same place
-    const typedOnes = addresses.filter((a) => a.city.trim() !== "");
-    const billAt = typedOnes.find((a) => a.isDefault) ?? typedOnes[0] ?? addresses[0]!;
-    const shipAt =
-      typedOnes.find((a) => a !== billAt && a.addressType === "shipping") ??
-      typedOnes.find((a) => a !== billAt) ??
-      billAt;
     // what every sale sends
     const base: SaleBase = {
       saveKey,
@@ -1726,7 +1701,6 @@ export function useSaleEntryState({
             tdsDeducted: tdsIs,
             settleAmount: tdsIs && wanted > 0 ? wanted : null,
             advanceSetOff: setOff > 0,
-            customerPan: panNeeded ? pan : null,
             bankParts,
             // someone new: their addresses, and their name and phone (typed, or needed from ₹50,000), kept on the sale
             ...(customer?.kind === "party"
@@ -1739,8 +1713,7 @@ export function useSaleEntryState({
                     buyerEmail.trim() !== ""
                       ? { name: buyerName.trim(), phone: buyerPhone, email: buyerEmail.trim() }
                       : null,
-                  shipTo: { address: typedAddress(shipAt) },
-                  billToAddress: typedAddress(billAt),
+                  ...buyerPlaces(addresses),
                 }
               : {}),
           }
@@ -1865,7 +1838,6 @@ export function useSaleEntryState({
     loadingCharges,
     setLoadingCharges,
     grossTotal: grossPaise / 100,
-    roundOff,
     total,
     taxable,
     buyerNeeded,
@@ -1918,9 +1890,6 @@ export function useSaleEntryState({
     tdsOnIt: tdsIs,
     flipTds,
     tdsAmount,
-    panNeeded,
-    pan,
-    setPan,
     day,
     setDay,
     vehicle,

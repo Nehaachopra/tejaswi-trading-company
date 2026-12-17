@@ -29,6 +29,10 @@ export type ReturnLocks = {
   allReturned: boolean;
 };
 
+// the locked items as an edit form takes them, always in one order
+export const lockedLinesOf = (locks: ReturnLocks) =>
+  [...locks.locked].map(([productId, why]) => ({ productId, why })).sort((a, b) => a.productId.localeCompare(b.productId));
+
 // one return's lines, added up per product: how many were refunded, how many replaced later, and how many of those have
 // gone out (or come in)
 function lockedOf(

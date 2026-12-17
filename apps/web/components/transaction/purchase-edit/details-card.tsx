@@ -1,6 +1,8 @@
 "use client";
 
+import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
+import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -43,11 +45,33 @@ export function DetailsCard() {
   );
 }
 
-// Save changes with the new total on it, and why a save failed
+// the day as a row, as a sale's (within the purchase's own month, never after today; it's the bill's date too), level
+// with the left column above; then Save changes with the new total on it, and why a save failed
 export function SaveBlock() {
-  const { te, ts, total, saving, save, saveError } = usePurchaseEdit();
+  const { te, ts, tc, billDay, setBillDay, dayMin, dayMax, tried, total, saving, save, saveError } =
+    usePurchaseEdit();
   return (
     <>
+      {/* (not a label: a tap between two days would close the calendar) */}
+      <div className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
+        <span>
+          {tc("q.date")}
+          <RequiredMark />
+        </span>
+        <DateInput
+          calendar
+          calendarBeside
+          calendarInFlow
+          value={billDay}
+          min={dayMin}
+          max={dayMax}
+          // a day outside what can be picked is left as it was
+          onChange={(d) => setBillDay(d !== "" && (d > dayMax || d < dayMin) ? billDay : d)}
+          calendarLabel={tc("q.date")}
+          aria-invalid={(tried && billDay === "") || undefined}
+          className={input(billDay === "")}
+        />
+      </div>
       <button
         type="button"
         data-recheck

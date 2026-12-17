@@ -8,10 +8,11 @@ import { CopyButton } from "~/components/ui/copy-button";
 import { PageHead } from "~/components/ui/page-head";
 import { PieLegend } from "~/components/ui/pie-legend";
 import { TimelineRow } from "~/components/ui/timeline";
+import { useBankName } from "~/lib/bank-names";
 import { rupees, titleCase } from "~/lib/format";
 import type { HistoryTransaction } from "~/providers/history";
 
-import { ChangeRows, type Row } from "./edit-log";
+import { ChangeList, type ChangeRow, type ItemChanges, namesOf, withGst } from "./change-list";
 
 // a sale's or purchase's head in History, under the back link: the insights (its packs returned and the rest, as a pie)
 // on the left, its buttons on the right
@@ -77,12 +78,26 @@ function IdLink({ id, assignedId }: { id: string; assignedId: string }) {
 
 type Change = HistoryTransaction["edits"][number]["changes"][number];
 type LoggedItem = { productId: string; quantity: number; rate?: number };
+type LoggedBank = {
+  bankDetailsId: string;
+  name: string;
+  last4: string;
+  amount: number;
+  referenceNumber: string | null;
+};
 
-// what a sale's or purchase's edit changed, as rows: each change its name, the old one struck off and the new beside
-// it, in the form's order. Its items: each one's rate and quantity where they changed (an old log kept no rate before:
-// its rate isn't compared). Money moved with the edit (received, paid, refunded): the amount alone
-function useTradeRows(kind: "sale" | "purchase", nameOf: (productId: string) => string) {
+// what a sale's or purchase's edit changed, as an order's reads: each product's quantity and price with GST (an item added
+// goes from 0, one removed to 0), then the rest in the form's order. The total is left out: the changes say it. Money
+// moved with the edit (received, paid, refunded): the amount alone
+function useTradeChanges(
+  kind: "sale" | "purchase",
+  items: HistoryTransaction["editItems"],
+  gstOf: (productId: string) => number | null,
+) {
   const t = useTranslations("history.timeline.fields");
+  const tl = useTranslations("history.editLog");
+  const to = useTranslations("orders.editLog");
+  const bankName = useBankName();
   const locale = useLocale();
   const day = (v: unknown) =>
     typeof v === "string"
@@ -99,40 +114,55 @@ function useTradeRows(kind: "sale" | "purchase", nameOf: (productId: string) => 
     kind === "sale"
       ? (["transport", "packing", "loading"] as const)
       : (["freight", "packing", "loading", "other"] as const);
-  return (changes: Change[], key: string): Row[] => {
+  return (changes: Change[]): { items: ItemChanges[]; others: ChangeRow[] } => {
     const c = (field: string) => changes.find((x) => x.field === field);
-    const rows: Row[] = [];
+    const rows: ChangeRow[] = [];
     const add = (field: string, label: string, show: (v: unknown) => string) => {
       const x = c(field);
-      if (x) rows.push({ key: `${key}-${field}`, label, old: show(x.old), now: show(x.new) });
+      if (x) rows.push({ key: field, label, old: show(x.old), now: show(x.new) });
     };
     add("date", t("date"), day);
-    add("billNumber", t("billNumber"), plain);
     add("customer", t("customer"), (v) => (typeof v === "string" && v ? titleCase(v) : "—"));
+    add("supplier", t("supplier"), (v) => (typeof v === "string" && v ? titleCase(v) : "—"));
+    add("phone", t("phone"), plain);
+    add("email", t("email"), plain);
     add("kind", t("kind"), (v) => (v === "cash" || v === "credit" ? t(v) : "—"));
     add("creditPeriodDays", t("creditPeriod"), (v) =>
       typeof v === "number" ? t("days", { n: v }) : t("noPeriod"),
     );
-    // each item's rate and quantity
-    const items = c("items");
-    if (items && Array.isArray(items.old) && Array.isArray(items.new)) {
-      const was = items.old as LoggedItem[];
-      for (const now of items.new as LoggedItem[]) {
-        const before = was.find((w) => w.productId === now.productId);
-        const name = nameOf(now.productId);
-        if (before?.rate !== undefined && before.rate !== now.rate)
-          rows.push({
-            key: `${key}-rate-${now.productId}`,
-            label: t("rate", { name }),
-            old: rupees(before.rate),
-            now: rupees(now.rate ?? 0),
+    // each product changed: what it was and is (an old log kept no rate before: its rate isn't compared). Its GST %: the
+    // bill's own, or (off the bill since) the product's
+    const changed: ItemChanges[] = [];
+    const logged = c("items");
+    if (logged && Array.isArray(logged.old) && Array.isArray(logged.new)) {
+      const was = logged.old as LoggedItem[];
+      const is = logged.new as LoggedItem[];
+      for (const id of new Set([...was, ...is].map((i) => i.productId))) {
+        const before = was.find((i) => i.productId === id);
+        const now = is.find((i) => i.productId === id);
+        const item = items.find((i) => i.productId === id);
+        const gst = gstOf(id) ?? item?.gstRate ?? null;
+        const price = (rate: number) => rupees(gst === null ? rate : withGst(rate, gst));
+        const own: ChangeRow[] = [];
+        if (before?.quantity !== now?.quantity)
+          own.push({
+            key: "quantity",
+            label: to("quantity"),
+            old: (before?.quantity ?? 0).toLocaleString("en-IN"),
+            now: (now?.quantity ?? 0).toLocaleString("en-IN"),
           });
-        if (before && before.quantity !== now.quantity)
-          rows.push({
-            key: `${key}-qty-${now.productId}`,
-            label: t("quantity", { name }),
-            old: String(before.quantity),
-            now: String(now.quantity),
+        if (before?.rate !== undefined && now?.rate !== undefined && before.rate !== now.rate)
+          own.push({
+            key: "rate",
+            label: to(gst === null ? "rate" : kind === "sale" ? "priceGst" : "purchasePriceGst"),
+            old: price(before.rate),
+            now: price(now.rate),
+          });
+        if (own.length > 0)
+          changed.push({
+            key: id,
+            ...(item ? namesOf(item) : { top: null, name: "—" }),
+            rows: own,
           });
       }
     }
@@ -145,24 +175,38 @@ function useTradeRows(kind: "sale" | "purchase", nameOf: (productId: string) => 
         const b = Number((ch.new as unknown[])[i] ?? 0);
         if (a !== b)
           rows.push({
-            key: `${key}-charge-${name}`,
+            key: `charge-${name}`,
             label: t(name),
             old: rupees(a),
             now: rupees(b),
           });
       });
-    add("total", t("total"), money);
+    add("billTo", t("billTo"), plain);
+    add("billFrom", t("billFrom"), plain);
+    add("gstin", t("gstin"), plain);
     add("shipTo", t("shipTo"), plain);
     add("vehicleNumber", t("vehicle"), plain);
-    add("bill", t("bill"), (v) => (typeof v === "string" && v ? t("attached") : "—"));
     add("remarks", t("remarks"), plain);
     // money that moved with the edit
     for (const field of ["received", "tds", "refunded", "paid", "takenBack"] as const) {
       const x = c(field);
       if (x && typeof x.new === "number")
-        rows.push({ key: `${key}-${field}`, label: t(field), old: "", now: rupees(x.new) });
+        rows.push({ key: field, label: t(field), now: rupees(x.new) });
     }
-    return rows;
+    // what of it went through each bank account, with that transfer's reference number
+    const banks = c("banks");
+    if (banks && Array.isArray(banks.new))
+      for (const b of banks.new as LoggedBank[]) {
+        const account = `${bankName(b.name)} •••• ${b.last4}`;
+        rows.push({ key: b.bankDetailsId, label: account, now: rupees(b.amount) });
+        if (b.referenceNumber)
+          rows.push({
+            key: `${b.bankDetailsId}-ref`,
+            label: tl("bankReference", { account }),
+            now: b.referenceNumber,
+          });
+      }
+    return { items: changed, others: rows };
   };
 }
 
@@ -172,22 +216,22 @@ function useTradeRows(kind: "sale" | "purchase", nameOf: (productId: string) => 
 export function RecordHistory({
   kind,
   record,
-  nameOf,
+  gstOf,
 }: {
   kind: "sale" | "purchase";
   record: HistoryTransaction;
-  // an item's name, as its document shows it
-  nameOf: (productId: string) => string;
+  // an item's GST % on the bill (none: it isn't on it any more)
+  gstOf: (productId: string) => number | null;
 }) {
   const t = useTranslations("history.timeline");
   const th = useTranslations("history");
   const locale = useLocale();
-  const rowsOf = useTradeRows(kind, nameOf);
+  const changesOf = useTradeChanges(kind, record.editItems, gstOf);
   const events = [
     // each edit with what it changed; one that changed nothing shown is left out
     ...record.edits.flatMap((e, i) => {
-      const rows = rowsOf(e.changes, `edit-${i}`);
-      return rows.length === 0
+      const changes = changesOf(e.changes);
+      return changes.items.length + changes.others.length === 0
         ? []
         : [
             {
@@ -195,11 +239,7 @@ export function RecordHistory({
               at: new Date(e.at),
               title: th("edited"),
               by: e.byName,
-              details: (
-                <div className="mt-1.5 border-t border-chestnut/15 pt-2">
-                  <ChangeRows rows={rows} detailed={false} stackOnPhone />
-                </div>
-              ),
+              details: <ChangeList items={changes.items} others={changes.others} />,
             },
           ];
     }),

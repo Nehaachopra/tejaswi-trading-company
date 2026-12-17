@@ -86,12 +86,12 @@ export default class SaleService {
     private readonly stockCounts = new StockCountService(),
   ) {}
 
-  // a party's saved address, which must be theirs and in use
-  async addressOf(tx: Tx, partyId: string, addressId: string): Promise<Place> {
+  // a party's saved address, which must be theirs and in use (`evenRetired`: an edited sale's own, taken off them since)
+  async addressOf(tx: Tx, partyId: string, addressId: string, evenRetired = false): Promise<Place> {
     const [a] = await tx
       .select()
       .from(partyAddressesTable)
-      .where(and(eq(partyAddressesTable.id, addressId), eq(partyAddressesTable.partyId, partyId), eq(partyAddressesTable.isActive, true)));
+      .where(and(eq(partyAddressesTable.id, addressId), eq(partyAddressesTable.partyId, partyId), evenRetired ? undefined : eq(partyAddressesTable.isActive, true)));
     if (!a) throw new TRPCError({ code: "NOT_FOUND", message: "Address not found." });
     return { id: a.id, line1: a.addressLine1, line2: a.addressLine2, city: a.city, district: a.district, state: a.state, stateCode: a.stateCode as Place["stateCode"], postalCode: a.postalCode, gstin: a.gstin };
   }
@@ -188,8 +188,8 @@ export default class SaleService {
       const products = await this.productsIn(tx, input);
 
       // the bill: each godown's part a line of its own, the charges' GST at the items' highest rate, the cash discount,
-      // the total rounded to the rupee (the round off goes into Sale)
-      const { parts, priced, chargeTaxable, gstAll, off, total, roundOff } = figureSale(input, products);
+      // the total, to the paise
+      const { parts, priced, chargeTaxable, gstAll, off, total } = figureSale(input, products);
       // a cash sale from ₹50,000 taxable value names its buyer (name and phone)
       if (input.kind === "cash" && input.customerLedgerId === null && priced.subtotal + chargeTaxable >= NAMED_BUYER_FROM * 100 && (!input.buyer?.name || !input.buyer.phone)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Give the buyer's name and phone from ₹50,000." });
@@ -253,9 +253,7 @@ export default class SaleService {
           // (a ₹0 bill, everything given free, takes nothing)
           if (received <= 0 && setOff === 0 && total > 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A cash sale takes some money now." });
           if (tds > 0) {
-            // TDS is deducted against a PAN: theirs as saved, or given now and kept
-            if (!customer.party.pan && !input.customerPan) throw new TRPCError({ code: "BAD_REQUEST", message: "Give the customer's PAN." });
-            if (!customer.party.pan) await tx.update(partiesTable).set({ pan: input.customerPan }).where(eq(partiesTable.id, customer.party.id));
+            // (the customer deducts it against our PAN: nothing of theirs is asked)
             lines.push({ ledgerId: await this.accounts.ledgerId(tx, "tdsReceivable"), side: "debit", amount: tds / 100 });
           }
           lines.push({ ledgerId: customer.ledgerId, side: "debit", amount: total / 100 });
@@ -270,10 +268,10 @@ export default class SaleService {
       } else {
         lines.push({ ledgerId: customer!.ledgerId, side: "debit", amount: total / 100 });
       }
-      // Sale up by the items' and charges' value before GST and the round off (the GST stays exact), the GST owed up by
+      // Sale up by the items' and charges' value before GST, the GST owed up by
       // the rest; the cash discount given is an expense
       if (off > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "discountGiven"), side: "debit", amount: off / 100 });
-      lines.push({ ledgerId: await this.accounts.ledgerId(tx, "sale"), side: "credit", amount: (priced.subtotal + chargeTaxable + roundOff) / 100 });
+      lines.push({ ledgerId: await this.accounts.ledgerId(tx, "sale"), side: "credit", amount: (priced.subtotal + chargeTaxable) / 100 });
       if (cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputCgst"), side: "credit", amount: cgst / 100 });
       if (sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), side: "credit", amount: sgst / 100 });
       if (igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), side: "credit", amount: igst / 100 });
@@ -608,9 +606,6 @@ export default class SaleService {
       sgst: (intra ? gstAll - cgst : 0) / 100,
       igst: (intra ? 0 : gstAll) / 100,
       discount: Number(s.discountAmount),
-      // what rounding the total to the rupee added (+) or took off (−): the total less the items (value and GST), the
-      // charges (GST in them) and the discount
-      roundOff: (toPaise(Number(t.amount)) - (toPaise(Number(s.subtotal)) + chargesAll + gstAll - chargeGst - toPaise(Number(s.discountAmount)))) / 100,
       total: Number(t.amount),
       createdByName: t.createdByName ?? "",
     };

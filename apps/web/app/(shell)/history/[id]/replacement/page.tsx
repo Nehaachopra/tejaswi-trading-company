@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { ReplacementForm } from "~/components/transaction/replacement/form";
+import { PreloadSuccessSound } from "~/components/ui/success-sound";
 import { getSession } from "~/lib/session";
 
 export const metadata: Metadata = { title: "Record replacement · Tejaswi trading company" };
@@ -12,5 +13,10 @@ export default async function ReplacementPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const session = await getSession();
   if (session!.user.role !== "admin") redirect(`/history/${id}`);
-  return <ReplacementForm id={id} />;
+  return (
+    <>
+      <PreloadSuccessSound />
+      <ReplacementForm id={id} />
+    </>
+  );
 }

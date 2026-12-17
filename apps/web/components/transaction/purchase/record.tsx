@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, Flag, Pencil, Phone, Receipt } from "lucide-react";
+import { ArrowLeft, CircleAlert, Flag, Pencil, Phone } from "lucide-react";
 import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
 import type { RouterOutputs } from "@repo/trpc/client";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { WhatsAppIcon } from "~/components/ui/icons/whatsapp-icon";
 import { amountInWords } from "~/lib/amount-words";
 import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -28,6 +29,7 @@ import {
 } from "../done/document-parts";
 import { band, cell, dated, Detail, money } from "../done/voucher";
 import { PurchaseReturnButton } from "../purchase-return/return-button";
+import { BillButton } from "./bill-button";
 
 type Purchase = RouterOutputs["transactions"]["purchase"]["get"];
 
@@ -42,8 +44,8 @@ const placeLine = (a: Purchase["billFrom"]) =>
 // purchase's details (our number and day, the supplier's bill number, the payment, the vehicle) with the remarks under
 // them; each item (quantity, a pack's rate, the discount off the line, its taxable value, GST % and the GST by tax, and
 // its total); with charges, a Sub total row and each charge as a row at the bill's highest GST rate; the Total row, the
-// cash discount and round off, the amount and the amount in words. Back goes to History; the download prints it, the
-// supplier's bill opens when attached, and (the admin's) Return while something can still go back. Under it the
+// cash discount, the amount and the amount in words. Back goes to History; the download prints it, Request bill
+// asks the supplier on WhatsApp while the bill hasn't come, Add bill / View bill, and (the admin's) Return while something can still go back. Under it the
 // purchase's returns and edits. A cancelled one has its note and a CANCELLED stamp
 export function PurchaseRecord({
   id,
@@ -126,58 +128,85 @@ export function PurchaseRecord({
     itemsTotal,
     chargeSum((c) => c.total),
   );
-  // under the table: the cash discount, then the round off; Total first when either changes it
+  // under the table: the cash discount; Total first when there is one
   const breakup =
-    d.discount > 0 || d.roundOff !== 0
+    d.discount > 0
       ? [
           { key: "total", label: ti("total"), value: `₹${money(tableTotal)}` },
           ...(d.discount > 0
             ? [{ key: "discount", label: ts("discount"), value: `− ₹${money(d.discount)}` }]
             : []),
-          ...(d.roundOff !== 0
-            ? [
-                {
-                  key: "roundOff",
-                  label: tp("roundOff"),
-                  value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}`,
-                },
-              ]
-            : []),
         ]
       : [];
 
-  // its buttons, on the ivory head (outlined in chestnut, as other heads' buttons): the supplier's bill and (the admin's)
-  // Edit purchase
+  // Request bill: WhatsApp opened on the supplier's chat, asking for the bill of the goods that came that day
+  const requestBill = () => {
+    const text = t("requestBillMessage", {
+      supplier: titleCase(d.supplier.name),
+      date: dated(`${d.invoiceDate}T12:00:00+05:30`),
+      amount: money(d.total),
+    });
+    const to = `91${d.supplier.phone!.replace(/\D/g, "").slice(-10)}`;
+    window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  };
+
+  // its buttons, on the ivory head (outlined in chestnut, as other heads' buttons), in two rows: the bill's first
+  // (Request bill while it hasn't come and the supplier's phone is kept; Add bill / View bill; Add updated bill once
+  // edited after its bill was attached), then (the admin's) Edit purchase and Record return
   const button = `${QUIET_ON_IVORY} min-h-11 disabled:opacity-50`;
+  const canRequest = !cancelled && !d.supplierInvoiceNumber && !!d.supplier.phone;
+  const askUpdated =
+    !!d.invoiceUrl &&
+    !!record.lastEditedAt &&
+    (!d.billAttachedAt || new Date(record.lastEditedAt) > new Date(d.billAttachedAt));
+  const row = "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end";
   const buttons = (
-    <>
-      {d.invoiceUrl && (
-        <a href={d.invoiceUrl} target="_blank" rel="noopener noreferrer" className={button}>
-          <Receipt className="size-4" aria-hidden /> {t("bill")}
-        </a>
-      )}
-      {/* Edit purchase: greyed once its GSTR-3B month is filed, it's a return's replacement, or every item went back;
-          a tap or hover says why */}
-      {canAsk &&
-        (record.cancelBlockedBy === "gstFiled" || record.replacementFor || record.allReturned ? (
-          <BlockedButton
+    <div className="flex w-full flex-col gap-3">
+      {(canRequest || d.invoiceUrl || canAsk) && (
+        <div className={row}>
+          {canRequest && (
+            <button type="button" onClick={requestBill} className={button}>
+              <span className="whitespace-nowrap">{t("requestBill")}</span>
+              <WhatsAppIcon className="size-4 shrink-0" />
+            </button>
+          )}
+          <BillButton
+            id={id}
+            url={d.invoiceUrl}
+            number={d.supplierInvoiceNumber}
+            canChange={canAsk}
+            askUpdated={askUpdated}
             className={button}
-            reason={th(
-              record.cancelBlockedBy === "gstFiled"
-                ? "editBlocked.gstFiledPurchase"
-                : record.replacementFor
-                  ? "editBlocked.replacement"
-                  : "editBlocked.returnedPurchase",
-            )}
-          >
-            <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
-          </BlockedButton>
-        ) : (
-          <Link href={`/history/${id}/edit`} className={button}>
-            <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
-          </Link>
-        ))}
-    </>
+          />
+        </div>
+      )}
+      {canAsk && (
+        <div className={row}>
+          {/* Edit purchase: greyed once its GSTR-3B month is filed, it's a return's replacement, or every item went back;
+          a tap or hover says why */}
+          {record.cancelBlockedBy === "gstFiled" || record.replacementFor || record.allReturned ? (
+            <BlockedButton
+              className={button}
+              reason={th(
+                record.cancelBlockedBy === "gstFiled"
+                  ? "editBlocked.gstFiledPurchase"
+                  : record.replacementFor
+                    ? "editBlocked.replacement"
+                    : "editBlocked.returnedPurchase",
+              )}
+            >
+              <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
+            </BlockedButton>
+          ) : (
+            <Link href={`/history/${id}/edit`} className={button}>
+              <Pencil className="size-4" aria-hidden /> {th("editPurchase")}
+            </Link>
+          )}
+          {/* Record return: while something of it can still go back */}
+          <PurchaseReturnButton id={id} purchaseDay={d.invoiceDate} className={button} />
+        </div>
+      )}
+    </div>
   );
 
   return (
@@ -205,10 +234,14 @@ export function PurchaseRecord({
           reason={record.cancelReason}
         />
       )}
+
+      {/* above the document, the head: its returned packs and the rest, then the buttons */}
+      <div className="no-print mb-4">
+        <RecordHead record={record} packs={quantity} actions={buttons} />
+      </div>
       {record.lastEditedAt && record.lastEditedByName && (
         <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
       )}
-
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
         <DocHead title={t("title")} jurisdiction="" />
         {cancelled ? (
@@ -495,27 +528,11 @@ export function PurchaseRecord({
         </p>
       </article>
 
-      {/* under the document, the head: its returned packs and the rest, then the buttons with Record return */}
-      <div className="no-print mt-6">
-        <RecordHead
-          record={record}
-          packs={quantity}
-          actions={
-            <>
-              {buttons}
-              {/* Record return: while something of it can still go back (the admin's) */}
-              {canAsk && (
-                <PurchaseReturnButton id={id} purchaseDay={d.invoiceDate} className={button} />
-              )}
-            </>
-          }
-        />
-      </div>
       {/* its edits and returns, newest first, then when it was purchased */}
       <RecordHistory
         kind="purchase"
         record={record}
-        nameOf={(pid) => titleCase(d.lines.find((x) => x.productId === pid)?.name ?? "")}
+        gstOf={(pid) => d.lines.find((l) => l.productId === pid)?.gstRate ?? null}
       />
     </main>
   );

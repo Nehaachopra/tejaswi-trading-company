@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { SendReplacementForm } from "~/components/transaction/send-replacement/form";
+import { PreloadSuccessSound } from "~/components/ui/success-sound";
 import { getSession } from "~/lib/session";
 
 export const metadata: Metadata = { title: "Send replacement · Tejaswi trading company" };
@@ -11,5 +12,10 @@ export default async function SendReplacementPage({ params }: { params: Promise<
   const { id } = await params;
   const session = await getSession();
   if (session!.user.role !== "admin") redirect(`/history/${id}`);
-  return <SendReplacementForm id={id} />;
+  return (
+    <>
+      <PreloadSuccessSound />
+      <SendReplacementForm id={id} />
+    </>
+  );
 }

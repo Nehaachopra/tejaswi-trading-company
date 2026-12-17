@@ -3,6 +3,7 @@ import {
   date,
   pgTable,
   text,
+  timestamp,
   uuid,
   varchar,
   index,
@@ -118,6 +119,9 @@ export const purchasesTable = pgTable(
 
     // the supplier's bill as a photo or PDF, when it's attached (then or later)
     invoiceUrl: text("invoice_url"),
+
+    // when that bill was attached (or last replaced); an edit after it asks for the updated bill in History
+    billAttachedAt: timestamp("bill_attached_at", { withTimezone: true }),
 
     rcmApplicable: boolean("rcm_applicable").default(false).notNull(),
 

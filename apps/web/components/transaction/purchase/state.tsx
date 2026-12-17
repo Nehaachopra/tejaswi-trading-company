@@ -301,18 +301,16 @@ export function usePurchaseEntryState({
   // the charges, each typed with GST in it (taken out at the highest GST rate among the items, as the server does)
   const chargesPaise =
     paise(freight) + paise(packing) + paise(loadingCharges) + paise(otherCharges);
-  // the bill before the cash discount, the discount (never more than the bill), then the total rounded to the rupee
-  // (the difference is Round off)
+  // the bill before the cash discount, the discount (never more than the bill), then the total, to the
+  // paise
   const grossPaise = itemsPaise + chargesPaise;
   const offPaise = Math.min(paise(discount), grossPaise);
   const figuredPaise = grossPaise - offPaise;
-  const totalPaise = Math.round(figuredPaise / 100) * 100;
-  const roundOff = (totalPaise - figuredPaise) / 100;
-  const total = totalPaise / 100;
+  const total = figuredPaise / 100;
 
-  // an arrival on a purchase order: the order's discount for what's arriving now (each item's share, by the part of it
-  // that comes) fills the Discount box, again whenever the cart changes, until a discount is typed: then it's left as
-  // typed
+  // the Discount box fills itself, again whenever the cart or a charge changes, until a discount is typed (then it's
+  // left as typed): an arrival on a purchase order's discount for what's arriving now (each item's share, by the part
+  // of it that comes), and the paise of what's left, so the total comes to whole rupees
   const [discountTyped, setDiscountTyped] = useState(false);
   const typeDiscount = (v: string) => {
     setDiscountTyped(true);
@@ -326,9 +324,11 @@ export function usePurchaseEntryState({
           : a;
       }, 0)
     : 0;
+  const orderOff = Math.min(orderOffPaise, grossPaise);
+  const autoOffPaise = orderOff + ((grossPaise - orderOff) % 100);
   useEffect(() => {
-    if (order && !discountTyped) setDiscount(orderOffPaise > 0 ? String(orderOffPaise / 100) : "");
-  }, [order, orderOffPaise, discountTyped]);
+    if (!discountTyped) setDiscount(autoOffPaise > 0 ? String(autoOffPaise / 100) : "");
+  }, [autoOffPaise, discountTyped]);
 
   // the bill amount changed (an item, a charge or the discount): the payment starts again (what's paid, where from, and
   // the advance asked about)
@@ -587,8 +587,8 @@ export function usePurchaseEntryState({
         ? creditDays === "" || Number(creditDays) <= 365
         : (paid > 0 || setOff > 0 || total === 0) && (payCap === null || paid <= payCap),
     source: kind === "credit" || paid === 0 || (splitOk && !upiTypedBad),
-    bill: billNumberFine(billNumber) && billDay !== "" && !billBusy,
-    details: true,
+    bill: billNumberFine(billNumber) && !billBusy,
+    details: billDay !== "",
   };
   // a count's purchase starts on the cart: no products card. The source only when something's paid now
   const STEPS = ALL_STEPS.filter(
@@ -985,10 +985,10 @@ export function usePurchaseEntryState({
                 : s === "bill"
                   ? !billNumberFine(billNumber)
                     ? t("missing.billNumber")
-                    : billDay === ""
-                      ? t("missing.billDate")
-                      : t("missing.billUpload")
-                  : "";
+                    : t("missing.billUpload")
+                  : s === "details"
+                    ? t("missing.date")
+                    : "";
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
   const { dialog: leaveDialog } = useLeaveGuard(
@@ -1176,7 +1176,6 @@ export function usePurchaseEntryState({
     otherCharges,
     setOtherCharges,
     grossTotal: grossPaise / 100,
-    roundOff,
     total,
     askingFree,
     askFreeFor,

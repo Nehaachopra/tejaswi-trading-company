@@ -1,0 +1,1 @@
+ALTER TABLE "purchases" ADD COLUMN "bill_attached_at" timestamp with time zone;

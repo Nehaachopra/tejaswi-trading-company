@@ -1,11 +1,13 @@
 "use client";
 
+import { DateInput } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
+import { RequiredMark } from "~/components/ui/required-mark";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
-import { fieldRow, input } from "../shared/form-basics";
+import { earliestDay, fieldRow, input } from "../shared/form-basics";
 import { usePurchaseEntry } from "./state";
 import { RemarksRow } from "../shared/remarks-row";
 
@@ -43,11 +45,35 @@ export function DetailsCard() {
   );
 }
 
-// Save with the total on it, and why a save failed
+// the day as a row, as a sale's: on the app's calendar, which opens under it (today until changed; staff a week back at
+// most), level with the left column above; it dates the purchase and is its bill's date. Then Save with the total on
+// it, and why a save failed
 export function SaveBlock() {
-  const { t, ts, total, saving, save, saveError } = usePurchaseEntry();
+  const { t, ts, tc, isAdmin, billDay, setBillDay, tried, today, total, saving, save, saveError } =
+    usePurchaseEntry();
+  const min = earliestDay(isAdmin);
   return (
     <>
+      {/* (not a label: a tap between two days would close the calendar) */}
+      <div className={cn(fieldRow, "mb-3 sm:w-[calc(50%-0.75rem)]")}>
+        <span>
+          {tc("q.date")}
+          <RequiredMark />
+        </span>
+        <DateInput
+          calendar
+          calendarBeside
+          calendarInFlow
+          value={billDay}
+          min={min}
+          max={today}
+          // a day outside what can be picked is left as it was
+          onChange={(d) => setBillDay(d !== "" && (d > today || d < (min ?? "")) ? billDay : d)}
+          calendarLabel={tc("q.date")}
+          aria-invalid={(tried && billDay === "") || undefined}
+          className={input(billDay === "")}
+        />
+      </div>
       <button
         type="button"
         data-recheck

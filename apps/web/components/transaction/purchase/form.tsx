@@ -45,7 +45,7 @@ import { BalanceMovedAlert } from "../shared/balance-moved";
 // /transaction/purchase (from the transaction hub): a purchase, laid out like the sale: one card at a time on the left
 // with Back and Next, and a summary on the right (a bar above the card on a phone) that goes back to any card. 1
 // Products; 2 Amount: the charges and a cash discount; 3 Cash or credit; 4 Supplier; 5 Payment (cash), then
-// Source: where it was paid from; or Due (credit); 6 Bill: its number, date and photo; 7 Details: vehicle, remarks and Save. A save goes to the purchase's success page.
+// Source: where it was paid from; or Due (credit); 6 Bill: its number and photo; 7 Details: vehicle, remarks, the date and Save. A save goes to the purchase's success page.
 // Discarding to open a menu starts the form again. `orderId` (Record arrival): an arrival on that purchase order
 export function PurchaseForm({
   isAdmin,
@@ -221,15 +221,15 @@ function PurchaseEntryView() {
             ? [placesLine<PurchaseStep>("source", ts("steps.source"), places, tc("cash"))]
             : []),
         ]),
-    // the bill: its number and its date, each on its own line (no vehicle or remarks)
+    // the bill's number; then the date only (the vehicle and remarks stay on the Details stage), as a sale's
     textLine<PurchaseStep>("billNumber", "bill", t("billNumber"), billNumber || null),
     dateLine<PurchaseStep>(
-      "billDate",
-      "bill",
-      t("billDate"),
+      "date",
+      "details",
+      tc("sum.date"),
       billDay,
       locale,
-      !!billNumber || !!billDay,
+      current === "details" || !!billNumber,
     ),
   ];
   const linesView = (

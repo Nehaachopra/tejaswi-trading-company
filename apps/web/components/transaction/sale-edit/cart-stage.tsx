@@ -20,7 +20,6 @@ export function CartStage() {
     packOf,
     savedLine,
     itemsTotal,
-    roundOff,
     total,
     setCardFor,
     discount,
@@ -83,7 +82,6 @@ export function CartStage() {
           set: setLoadingCharges,
         },
       ]}
-      roundOff={roundOff}
       total={total}
       totalLabel={t("edit.total")}
       locked={amountsLocked}

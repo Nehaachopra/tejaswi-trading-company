@@ -63,6 +63,26 @@ export type AlertRow = { label: string; was?: string | null; now: string; total?
 // packs as an alert's rows write them
 export const alertPacks = (n: number) => `× ${n.toLocaleString("en-IN")}`;
 
+// those rows: what each is on the left, its figures on the right
+export function AlertRows({ rows }: { rows: AlertRow[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {rows.map((r) => (
+        <div
+          key={r.label}
+          className={cn("tabular flex items-baseline justify-between gap-4", r.total && "border-t border-chestnut/15 pt-1.5")}
+        >
+          <span>{r.label}</span>
+          <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-right text-base">
+            {r.was != null && r.was !== r.now && <s className="opacity-60">{r.was}</s>}
+            <b>{r.now}</b>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // what an alert calls a product; an order's item has no brand (blank), and no photo
 export type AlertNames = { category: string; sub: string; brand: string; pack: string };
 
@@ -93,22 +113,7 @@ export function AlertProduct({
         group={{ brand: names.brand, name: null, categoryName: names.category, subCategoryName: names.sub }}
         pack={{ imageUrl: image }}
       />
-      {rows.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          {rows.map((r) => (
-            <div
-              key={r.label}
-              className={cn("tabular flex items-baseline justify-between gap-4", r.total && "border-t border-chestnut/15 pt-1.5")}
-            >
-              <span>{r.label}</span>
-              <span className="flex shrink-0 items-baseline gap-2 text-base">
-                {r.was != null && r.was !== r.now && <s className="opacity-60">{r.was}</s>}
-                <b>{r.now}</b>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {rows.length > 0 && <AlertRows rows={rows} />}
     </div>
   );
   if (!onCheck) return card;

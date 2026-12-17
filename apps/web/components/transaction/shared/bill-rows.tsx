@@ -9,15 +9,18 @@ export type AccountBefore = { kind: "due" | "advance"; amount: number; unknown: 
 
 // the rows a sale's and a purchase's payment stages open with, with nothing to open, cash and credit, for one saved and
 // someone new: the old due or the old advance their account had, the bill amount, then the total due under a line (an
-// advance taken off in cash, as much as the bill takes; on credit it stays as it is)
+// advance taken off in cash, as much as the bill takes; on credit it stays as it is). `paid`: rows between the bill and
+// the total (an edit's Paid originally). A total under ₹0 (an edit paid over) reads Total advance
 export function BillRows({
   before,
   bill,
   due,
+  paid = [],
 }: {
   before: AccountBefore;
   bill: number;
   due: number;
+  paid?: LeftItem[];
 }) {
   const t = useTranslations("transactions.sale");
   const rows: LeftItem[] = [
@@ -29,7 +32,14 @@ export function BillRows({
       unknown: before.unknown,
     },
     { key: "bill", label: t("billAmount"), amount: bill },
-    { key: "total", label: t("totalDue"), amount: due, total: true, unknown: before.unknown },
+    ...paid,
+    {
+      key: "total",
+      label: t(due < 0 ? "totalAdvance" : "totalDue"),
+      amount: Math.abs(due),
+      total: true,
+      unknown: before.unknown,
+    },
   ];
   return (
     <div className="flex flex-col gap-1">

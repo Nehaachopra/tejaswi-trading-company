@@ -24,7 +24,6 @@ export function CartStage() {
     otherCharges,
     setOtherCharges,
     grossTotal,
-    roundOff,
     total,
   } = usePurchaseEntry();
   return (
@@ -47,7 +46,6 @@ export function CartStage() {
         },
         { key: "other", label: t("otherCharges"), value: otherCharges, set: setOtherCharges },
       ]}
-      roundOff={roundOff}
       total={total}
       totalLabel={t("billTotal")}
     >

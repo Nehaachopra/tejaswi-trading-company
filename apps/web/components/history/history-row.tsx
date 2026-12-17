@@ -61,7 +61,7 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
               </span>
             )}
             {/* goods back on it, as the Edited badge: Returned on green; Pending return (replacements still to come) on
-                red, the only red badge */}
+                red */}
             {!cancelled && row.returned && (
               <span
                 className={cn(
@@ -72,9 +72,9 @@ export function HistoryRow({ row }: { row: HistoryRowData }) {
                 {t(row.returned === "pending" ? "pendingReturn" : "returned")}
               </span>
             )}
-            {/* a purchase whose bill hasn't come yet: Bill pending, outlined (its GST waits for the bill) */}
+            {/* a purchase whose bill hasn't come yet: Bill pending, on red as Pending return (its GST waits for the bill) */}
             {!cancelled && row.billPending && (
-              <span className="rounded-control border border-chestnut px-2 py-1 text-[0.75rem] font-semibold leading-none">
+              <span className="rounded-control bg-danger px-2 py-1 text-[0.75rem] font-semibold leading-none text-ivory">
                 {t("billPending")}
               </span>
             )}

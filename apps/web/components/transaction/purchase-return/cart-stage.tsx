@@ -15,7 +15,7 @@ const keep = () => {};
 // a purchase return's cart stage, as a sale return's: every item of the purchase that can still go back as the cart
 // cards (no bin), its rate and how many, the old quantity struck off once some are going back with what's left beside
 // it, and its Mode (Replace or Refund) under that; a tap opens the product details card. On the right what goes back:
-// Items, Amount, the cash discount it gives back, the round off, and the return's total
+// Items, Amount, the cash discount it gives back, and the return's total
 export function CartStage() {
   const { t, purchase, packOf, purchaseLine, lineOf, figures, total, chosen, setCardFor } =
     useReturnEntry();
@@ -82,7 +82,6 @@ export function CartStage() {
       discount={figures.discount > 0 ? String(figures.discount / 100) : ""}
       setDiscount={keep}
       discountMax={0}
-      roundOff={figures.roundOff / 100}
       total={total}
       totalLabel={t("returnTotal")}
       locked

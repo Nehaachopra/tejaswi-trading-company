@@ -269,8 +269,13 @@ export const employmentProblems = (d: PartyDraft) => {
   };
 };
 
-export const draftOk = (d: PartyDraft, strict = false, phoneOptional = false) => {
-  const p = draftProblems(d, strict, phoneOptional);
+export const draftOk = (
+  d: PartyDraft,
+  strict = false,
+  phoneOptional = false,
+  nameOptional = false,
+) => {
+  const p = draftProblems(d, strict, phoneOptional, nameOptional);
   return (
     Object.values(p.party).every((bad) => !bad) &&
     p.addresses.every((a) => !a || Object.values(a).every((bad) => !bad)) &&

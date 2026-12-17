@@ -232,16 +232,7 @@ function useEditRows(detailed: boolean, flow: "payment" | "receipt") {
 }
 
 // one edit's changes: each one's name, the old one struck off and the new one beside it
-// (`stackOnPhone`: on a phone the old one above the new, both on the right; a sale's or purchase's History)
-export function ChangeRows({
-  rows,
-  detailed,
-  stackOnPhone = false,
-}: {
-  rows: Row[];
-  detailed: boolean;
-  stackOnPhone?: boolean;
-}) {
+function ChangeRows({ rows, detailed }: { rows: Row[]; detailed: boolean }) {
   return (
     <dl className="tabular flex flex-col gap-1 text-sm">
       {rows.map((row) =>
@@ -263,15 +254,15 @@ export function ChangeRows({
               className={
                 detailed
                   ? "flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-right font-semibold"
-                  : stackOnPhone
-                    ? "flex shrink-0 items-baseline gap-2 font-semibold max-sm:flex-col max-sm:items-end max-sm:gap-0"
-                    : "flex shrink-0 items-baseline gap-2 font-semibold"
+                  : "flex shrink-0 items-baseline gap-2 font-semibold"
               }
             >
               {/* (none before, as money moved with the edit: the new one alone, on the label's line) */}
               {row.old !== "" && (
                 <s
-                  className={detailed ? "break-all font-normal opacity-60" : "font-normal opacity-60"}
+                  className={
+                    detailed ? "break-all font-normal opacity-60" : "font-normal opacity-60"
+                  }
                 >
                   {row.old}
                 </s>

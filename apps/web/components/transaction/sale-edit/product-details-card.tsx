@@ -34,7 +34,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
   );
   const close = () => setCardFor(null);
   const name = `${productTitle(group)} ${packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}`;
-  const gst = pack.gstPercent ?? 0;
+  // (the GST % it was sold at)
+  const gst = savedLine(pack.productId).gstRate;
   const list = pack.priceAfterGst ?? 0;
 
   // the figures: the price, its rate before GST, and the line's total at the quantity sold

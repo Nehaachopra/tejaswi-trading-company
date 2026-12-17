@@ -86,8 +86,7 @@ function billOf(
   const gst = items.reduce((a, x) => a + x.gst, 0) + charges - chargeTaxable;
   const gross = value + chargeTaxable + gst;
   const off = Math.min(p(purchase.discount), gross);
-  const total = Math.round((gross - off) / 100) * 100;
-  return { off, total, roundOff: total - (gross - off) };
+  return { off, total: gross - off };
 }
 
 // a return's figures in paise (the refunded items): the bill as it stands less the bill as if these packs had never
@@ -109,7 +108,6 @@ function figureReturn(purchase: PurchaseForReturn, quantities: Record<string, nu
     items,
     itemsTotal: items.reduce((a, i) => a + i.total, 0),
     discount: before.off - after.off,
-    roundOff: before.roundOff - after.roundOff,
     total: before.total - after.total,
   };
 }

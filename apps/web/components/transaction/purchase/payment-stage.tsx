@@ -5,16 +5,17 @@ import { useState } from "react";
 import { FieldMessage } from "~/components/ui/field-message";
 import { rupees } from "~/lib/format";
 
-import { TypedBanner } from "../shared/amount-banner";
-import { Line } from "../shared/payment-stage";
+import { FixedBanner, TypedBanner } from "../shared/amount-banner";
+import { Line, TOTAL_LINE } from "../shared/payment-stage";
+import { NoTdsRow } from "../shared/no-tds-row";
 import { BillRows } from "./bill-rows";
 import { usePurchaseEntry } from "./state";
 
-// a cash purchase's payment stage, as a cash sale's: the old due or old advance, Bill amount and Total due, then To pay
-// (typed, never more than cash and the banks hold together: typing past it is cut there with a warning). Where it's paid
-// from is the next stage, Source
+// a cash purchase's payment stage, as a cash sale's: the old due or old advance, Bill amount and Total due, then Want to
+// pay (typed, never more than cash and the banks hold together: typing past it is cut there with a warning) and To pay on
+// chestnut under a line. Where it's paid from is the next stage, Source
 export function PaymentStage() {
-  const { t, tpf, tried, paid, paidText, typePaid, payCap, setOff } = usePurchaseEntry();
+  const { t, tc, tpf, tried, paid, paidText, typePaid, payCap, setOff } = usePurchaseEntry();
   // typed past what cash and the banks hold: cut to it, and it says so (until typed again)
   const [cut, setCut] = useState(false);
   return (
@@ -22,7 +23,7 @@ export function PaymentStage() {
       <BillRows />
       <TypedBanner
         id="paid-field"
-        label={t("toPayAmount")}
+        label={t("wantToPay")}
         value={paidText}
         onChange={(v) => {
           setCut(false);
@@ -42,6 +43,12 @@ export function PaymentStage() {
           }
         />
       )}
+      {/* no TDS on a purchase bill: its row reads ₹0 with no switch, as a sale's */}
+      <NoTdsRow label={tc("sum.tds")} />
+      {/* To pay, under a line as Total due's */}
+      <div className={TOTAL_LINE}>
+        <FixedBanner label={t("toPayAmount")} amount={paid} />
+      </div>
     </div>
   );
 }

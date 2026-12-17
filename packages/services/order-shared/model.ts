@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { itemNamesModel } from "../product/item-names-model";
+
 // the shapes sale and purchase orders share
 
 const idModel = z.string().uuid();
@@ -52,17 +54,7 @@ export const orderEditModel = z.object({
       // a sale order row of any brand: its name (no product)
       itemName: z.string().nullable(),
       // a product's names and pack size, as it is now (listed, or deleted): to name it once its row is gone
-      item: z
-        .object({
-          category: z.string(),
-          subCategory: z.string(),
-          title: z.string(),
-          packSize: z.number(),
-          packSizeCode: z.enum(["KGS", "LTR", "BOX", "PCS"]),
-          packCount: z.number(),
-          gstRate: z.number().nullable(),
-        })
-        .nullable(),
+      item: itemNamesModel.nullable(),
       from: z.string().nullable(),
       to: z.string().nullable(),
     }),

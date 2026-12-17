@@ -141,23 +141,14 @@ export function SaleInvoice({
     itemsTotal,
     chargeSum((c) => c.total),
   );
-  // under the table: the cash discount off (after GST, which stays on the full value), then the round off (the amount
-  // rounded to the rupee); the amount closes it. Total first, when either changes it
+  // under the table: the cash discount off (after GST, which stays on the full value); the amount closes it. Total
+  // first, when there is one
   const breakup =
-    d.discount > 0 || d.roundOff !== 0
+    d.discount > 0
       ? [
           { key: "total", label: t("total"), value: `₹${money(tableTotal)}` },
           ...(d.discount > 0
             ? [{ key: "discount", label: ts("discount"), value: `− ₹${money(d.discount)}` }]
-            : []),
-          ...(d.roundOff !== 0
-            ? [
-                {
-                  key: "roundOff",
-                  label: ts("roundOff"),
-                  value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}`,
-                },
-              ]
             : []),
         ]
       : [];
@@ -251,11 +242,27 @@ export function SaleInvoice({
           reason={record.cancelReason}
         />
       )}
+
+      {/* in History, above the invoice: the head, its returned packs and the rest, then the buttons with Record return */}
+      {record && (
+        <div className="no-print mb-4">
+          <RecordHead
+            record={record}
+            packs={quantity}
+            actions={
+              <>
+                {buttons}
+                {/* Record return: while something of it can still come back (the admin's) */}
+                {canAsk && <ReturnButton id={id} saleDay={d.invoiceDate} className={button} />}
+              </>
+            }
+          />
+        </div>
+      )}
       {/* an edited one: when it was last edited, and by whom */}
       {record?.lastEditedAt && record.lastEditedByName && (
         <EditedNote at={record.lastEditedAt} by={record.lastEditedByName} />
       )}
-
       {/* the invoice itself */}
       <article className="print-area on-ivory relative overflow-hidden rounded-control bg-ivory p-3 text-sm text-chestnut sm:p-5">
         <DocHead
@@ -643,33 +650,12 @@ export function SaleInvoice({
         </div>
       </article>
 
-      {/* in History, under the document: the head, its returned packs and the rest, then the buttons with Record return */}
-      {record && (
-        <div className="no-print mt-6">
-          <RecordHead
-            record={record}
-            packs={quantity}
-            actions={
-              <>
-                {buttons}
-                {/* Record return: while something of it can still come back (the admin's) */}
-                {canAsk && <ReturnButton id={id} saleDay={d.invoiceDate} className={button} />}
-              </>
-            }
-          />
-        </div>
-      )}
       {/* in History: its edits and returns, newest first, then when it was sold */}
       {record && (
         <RecordHistory
           kind="sale"
           record={record}
-          nameOf={(pid) => {
-            const l = d.lines.find((x) => x.productId === pid);
-            return l
-              ? `${titleCase(l.title)} ${packLabel(l.packSize, l.packSizeCode, l.packCount)}`
-              : "";
-          }}
+          gstOf={(pid) => d.lines.find((l) => l.productId === pid)?.gstRate ?? null}
         />
       )}
     </main>

@@ -184,7 +184,6 @@ export const creditNoteModel = z.object({
   sgst: z.number(),
   igst: z.number(),
   discount: z.number(),
-  roundOff: z.number(),
   total: z.number(),
   // off what the customer owed (or left as advance), paid back now, or counted on the exchange's sale
   settled: z.object({ onAccount: z.number(), refunded: z.number(), exchanged: z.number() }),

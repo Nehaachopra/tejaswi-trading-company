@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import { moreBankPartModel } from "../payment/model";
-import { imageUrlModel } from "../product/model";
-import { partyUpiIdModel } from "../party/model";
+import { imageUrlModel, productGroupModel } from "../product/model";
+import { partyUpiIdModel, updatePartyInputModel } from "../party/model";
 import { appOfUpi } from "../bank/upi-handles";
 
 const idModel = z.string().uuid();
@@ -16,6 +16,10 @@ export const editPurchaseInputModel = z
   .object({
     transactionId: idModel,
     saveKey: z.string().uuid().nullable().default(null),
+    // the purchase as the form has it (its `seen`): edited by someone else meanwhile, this save is refused
+    seen: z.string().max(64).nullable().default(null),
+    // the supplier's details changed in the edit: saved with it, never before
+    supplierEdit: updatePartyInputModel.nullable().default(null),
     // the supplier's balance as the screen showed it (₹, debit +, credit −; post-dated entries included). Changed
     // meanwhile (another purchase or payment of theirs saved first): refused, so it's checked again before saving
     supplierBalanceSeen: z.number().nullable().default(null),
@@ -44,6 +48,7 @@ export const editPurchaseInputModel = z
     packingCharges: rupeesModel.default(0),
     loadingCharges: rupeesModel.default(0),
     otherCharges: rupeesModel.default(0),
+    // as it was saved: an edit never changes it
     kind: z.enum(["cash", "credit"]),
     // cash: what's paid now (or taken back, when the bill went down), from cash and bank accounts
     cashAmount: rupeesModel.default(0),
@@ -109,6 +114,11 @@ export const purchaseForEditModel = z.object({
   lockedLines: z.array(z.object({ productId: idModel, why: z.enum(["refunded", "pending"]) })),
   firstReturnDate: z.string().nullable(),
   editBlockedBy: z.enum(["cancelled", "gstFiled", "replacement", "returned"]).nullable(),
+  // its items since deleted from the products, to show them
+  deletedProducts: z.array(productGroupModel),
+  // the purchase as it stands, in one text (sent back with the save), and its last edit
+  seen: z.string(),
+  lastEdit: z.object({ at: z.date(), byName: z.string() }).nullable(),
 });
 
 export type PurchaseForEditModel = z.infer<typeof purchaseForEditModel>;

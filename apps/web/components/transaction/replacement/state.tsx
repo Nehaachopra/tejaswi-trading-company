@@ -90,7 +90,7 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
   const [remarks, setRemarks] = useState("");
   const today = indiaDay(new Date());
 
-  // the figures, at the rate each was bought at: each line's value and GST, in paise, and the bill rounded to the rupee
+  // the figures, at the rate each was bought at: each line's value and GST, in paise, and the bill
   const figureOf = (id: string, q: number) => {
     const l = pendingLine(id);
     const value = Math.round(l.rate * 100) * q;
@@ -98,10 +98,8 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
     return { value, tax, total: value + tax };
   };
   const itemsPaise = Object.entries(lines).reduce((a, [id, l]) => a + figureOf(id, Number(l.quantity) || 0).total, 0);
-  const totalPaise = Math.round(itemsPaise / 100) * 100;
-  const total = totalPaise / 100;
+  const total = itemsPaise / 100;
   const itemsTotal = itemsPaise / 100;
-  const roundOff = (totalPaise - itemsPaise) / 100;
   const chosen = Object.keys(lines).length;
 
   // when each stage is filled in; Next or Save tapped with something missing shows it in red
@@ -253,7 +251,6 @@ export function useReplacementState({ pending, products, stock, onDiscard }: Rep
     setCardFor,
     figureOf,
     itemsTotal,
-    roundOff,
     total,
     chosen,
     billNumber,

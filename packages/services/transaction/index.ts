@@ -8,6 +8,7 @@ import type { ActorModel, PostingLine } from "../accounts/model";
 import { fromPaise } from "../accounts/money";
 import { LEDGERS } from "../accounts/structure";
 import { queueCancelled } from "../document/queue";
+import { itemNamesIn } from "../product/item-names";
 import { undoPurchase } from "../purchase/undo";
 import { saleOrderDelivered, syncSaleOrderDispatched } from "../sale-order/moved";
 import { holdOpenAgain } from "../sale-order/holds";
@@ -833,6 +834,18 @@ export default class TransactionService {
     return rows.map((r) => ({ year: Number(r.ym.slice(0, 4)), month: Number(r.ym.slice(5, 7)) }));
   }
 
+  // the products a sale's or purchase's edits name, on the bill still or not
+  private async editItemsOf(type: string, edits: TransactionModel["edits"]): Promise<TransactionModel["editItems"]> {
+    if (type !== "sale" && type !== "purchase") return [];
+    const ids = edits.flatMap((e) =>
+      e.changes
+        .filter((c) => c.field === "items")
+        .flatMap((c) => [c.old, c.new])
+        .flatMap((list) => (Array.isArray(list) ? (list as { productId: string }[]).map((i) => i.productId) : [])),
+    );
+    return [...(await itemNamesIn(db, ids))].map(([productId, names]) => ({ productId, ...names }));
+  }
+
   // one transaction in full, with every line it posted; staff only one they made (anyone else's reads as not found)
   async get(input: TransactionIdInputModel, viewer?: Viewer): Promise<TransactionModel> {
     const [t] = await db.select().from(transactionsTable).where(eq(transactionsTable.id, input.id));
@@ -844,6 +857,13 @@ export default class TransactionService {
       .where(eq(ledgerEntriesTable.transactionId, t.id))
       .orderBy(asc(ledgerEntriesTable.createdAt), sql`${ledgerEntriesTable.transactionType} desc`);
     const edit = (await this.lastEdits([t.id])).get(t.id);
+    const edits = (
+      await db
+        .select({ at: transactionEditLogsTable.createdAt, byName: transactionEditLogsTable.editedByName, changes: transactionEditLogsTable.changes })
+        .from(transactionEditLogsTable)
+        .where(eq(transactionEditLogsTable.transactionId, t.id))
+        .orderBy(desc(transactionEditLogsTable.createdAt))
+    ).map((e) => ({ at: e.at, byName: e.byName, changes: e.changes.map((c) => ({ field: c.field, old: c.old, new: c.new })) }));
     return {
       id: t.id,
       type: t.type,
@@ -876,13 +896,8 @@ export default class TransactionService {
         : t.type === "sale_return"
           ? await this.saleReplacementsOf(t.id)
           : { replacements: [], replacementsOwed: 0, replacementsSent: 0 }),
-      edits: (
-        await db
-          .select({ at: transactionEditLogsTable.createdAt, byName: transactionEditLogsTable.editedByName, changes: transactionEditLogsTable.changes })
-          .from(transactionEditLogsTable)
-          .where(eq(transactionEditLogsTable.transactionId, t.id))
-          .orderBy(desc(transactionEditLogsTable.createdAt))
-      ).map((e) => ({ at: e.at, byName: e.byName, changes: e.changes.map((c) => ({ field: c.field, old: c.old, new: c.new })) })),
+      edits,
+      editItems: await this.editItemsOf(t.type, edits),
       cancelledAt: t.cancelledAt,
       cancelledByName: t.cancelledByName,
       cancelReason: t.cancelReason,

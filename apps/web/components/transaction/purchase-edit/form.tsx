@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { dayInWords } from "~/components/ui/date-input";
 import { rupees, titleCase } from "~/lib/format";
 import { usePurchaseForEdit, useSavePurchaseEdit } from "~/providers/purchase-edit";
@@ -18,13 +19,13 @@ import {
   SummaryCard,
   SummaryLines,
 } from "../shared/entry-frame";
-import { FixedPartyCard } from "../shared/fixed-party-card";
-import { productsLine, textLine } from "../shared/summary";
+import { FixedPartyStage } from "../shared/fixed-party-stage";
+import { placesLine, productsLine, textLine } from "../shared/summary";
 import { BillCard } from "./bill-card";
 import { CartStage } from "./cart-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
-import { MoneyStage } from "./money-stage";
 import { PaymentStage } from "./payment-stage";
+import { SourceStage } from "./source-stage";
 import {
   type EditStep,
   PurchaseEditProvider,
@@ -34,13 +35,21 @@ import {
 import { BalanceMovedAlert } from "../shared/balance-moved";
 
 // /history/[id]/edit for a purchase, from Edit purchase on its page (the admin's), as an edited sale: 1 Cart: each
-// item's cost (quantities, discounts and charges as saved); 2 Cash or credit and the payment, only when money moves (the
-// bill went up, or below what was paid); 3 Bill: its number and date; 4 Details: vehicle, remarks and Save. Saved over
+// item's cost (quantities as saved), the discount and charges; 2 Supplier: only their
+// details can change; 3 the payment (when the total changed; cash or credit stays as saved) and its source; 4 Bill: its
+// number and photo; 5 Details: vehicle, remarks, the date and Save. Saved over
 // it and back to it in History; discarding starts it again from the saved purchase
 export function PurchaseEditForm({ id }: { id: string }) {
   const [round, setRound] = useState(0);
   return <EditLoader key={round} id={id} onDiscard={() => setRound((r) => r + 1)} />;
 }
+
+// the purchase as the form opened it (a change made elsewhere meanwhile is asked about at Save, never slipped in), with
+// what was typed before it opened again
+type Opened = Pick<
+  Parameters<typeof usePurchaseEditState>[0],
+  "purchase" | "products" | "typed"
+> & { round: number };
 
 // waits for the purchase, the products (to name and picture its items) and cash and the banks, then opens the stages
 function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
@@ -50,14 +59,24 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
   const read = usePurchaseForEdit(id);
   const { saveEdit, saving, saved } = useSavePurchaseEdit();
   const title = te("title");
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const loading = sources.loading || read.loading;
+  if (!opened && !loading && !sources.loadFailed && !read.loadFailed && read.purchase)
+    setOpened({
+      round: 0,
+      purchase: read.purchase,
+      // (with its items deleted since)
+      products: [...sources.products, ...read.purchase.deletedProducts],
+      typed: null,
+    });
 
-  if (sources.loading || read.loading)
+  if (!opened && loading)
     return (
       <EntryNote title={title} loading>
         {ts("loading")}
       </EntryNote>
     );
-  if (sources.loadFailed || read.loadFailed || !read.purchase)
+  if (!opened)
     return (
       <EntryNote
         title={title}
@@ -72,8 +91,19 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
     );
   return (
     <EditEntry
-      purchase={read.purchase}
-      products={sources.products}
+      key={opened.round}
+      purchase={opened.purchase}
+      products={opened.products}
+      typed={opened.typed}
+      reload={read.reload}
+      onReopen={(now, typed) =>
+        setOpened({
+          round: opened.round + 1,
+          purchase: now,
+          products: [...opened.products, ...now.deletedProducts],
+          typed,
+        })
+      }
       money={sources.money}
       saveEdit={saveEdit}
       saving={saving}
@@ -100,16 +130,16 @@ function EditView() {
     te,
     ts,
     tc,
+    tpf,
     locale,
     purchase,
     lines,
     packOf,
     figures,
     total,
-    kind,
     credit,
     moving,
-    takingBack,
+    places,
     owedAfter,
     billNumber,
     billDay,
@@ -126,17 +156,20 @@ function EditView() {
     tried,
     complete,
     missingOf,
+    advance,
+    askingAdvance,
+    supplierEdit,
+    holdSupplier,
     leaveDialog,
     balanceMoved,
     checkPayment,
+    editMovedDialog,
   } = usePurchaseEdit();
   const title = te("title");
 
   // the summary, as a purchase's: the items, the total, cash or credit and what moves (or what we'll owe), the bill,
   // then the vehicle and remarks
   const summary: SummaryItem<EditStep>[] = [
-    // who it's from (fixed)
-    textLine<EditStep>("party", "cart", t("steps.supplier"), titleCase(purchase.supplier.name)),
     productsLine<EditStep>(
       "cart",
       ts("steps.products"),
@@ -148,33 +181,36 @@ function EditView() {
       figures.map((f) => f.total),
     ),
     { key: "amount", step: "cart", heading: ts("steps.amount"), value: rupees(total) },
-    ...(steps.includes("money")
+    // cash or credit, as saved (shown only)
+    ...(steps.includes("payment")
+      ? [textLine<EditStep>("money", "payment", ts("steps.money"), ts(`kinds.${purchase.kind}`))]
+      : []),
+    // who it's from (fixed)
+    textLine<EditStep>("party", "supplier", t("steps.supplier"), titleCase(purchase.supplier.name)),
+    ...(steps.includes("payment")
       ? [
           textLine<EditStep>(
-            "money",
-            "money",
-            ts("steps.money"),
-            kind ? ts(`kinds.${kind}`) : null,
-          ),
-          textLine<EditStep>(
             "payment",
             "payment",
-            credit ? ts("leftDue") : takingBack ? te("toReceive") : te("toPay"),
-            kind === null || index < steps.indexOf("payment")
-              ? null
-              : rupees(credit ? owedAfter : moving),
+            credit ? ts("leftDue") : t("toPayAmount"),
+            index < steps.indexOf("payment") ? null : rupees(credit ? owedAfter : moving),
           ),
+          // where it was paid from (or came into), once it moves now
+          ...(steps.includes("source")
+            ? [placesLine<EditStep>("source", ts("steps.source"), places, tc("cash"))]
+            : []),
         ]
       : []),
     textLine<EditStep>("bill", "bill", t("billNumber"), billNumber || null),
-    {
-      key: "billDate",
-      step: "bill",
-      heading: t("billDate"),
-      value: billDay ? dayInWords(billDay, locale) : null,
-    },
     textLine<EditStep>("vehicle", "details", ts("vehicle"), vehicle || null),
     textLine<EditStep>("remarks", "details", tc("q.remarks"), remarks.trim() || null),
+    // the date, on Details as a sale's (it's the bill's date too)
+    {
+      key: "date",
+      step: "details",
+      heading: tc("sum.date"),
+      value: billDay ? dayInWords(billDay, locale) : null,
+    },
   ];
   const linesView = (
     <SummaryLines<EditStep>
@@ -211,6 +247,8 @@ function EditView() {
       }
     >
       {leaveDialog}
+      {/* Save refused: someone else changed the purchase meanwhile */}
+      {editMovedDialog}
       {/* Save refused: the supplier's balance changed meanwhile */}
       {balanceMoved && (
         <BalanceMovedAlert
@@ -220,46 +258,57 @@ function EditView() {
           onCheck={checkPayment}
         />
       )}
+      {/* an advance in what's paid: asked before going on */}
+      <ConfirmDialog
+        open={askingAdvance !== null}
+        tone="plain"
+        title={tpf("advanceAsk.title")}
+        body={tpf("advanceAsk.body", { amount: rupees(advance) })}
+        confirmLabel={tpf("advanceAsk.yes")}
+        cancelLabel={tpf("advanceAsk.no")}
+        busy={false}
+        onConfirm={() => askingAdvance?.(true)}
+        onCancel={() => askingAdvance?.(false)}
+      />
       <StepCard
         key={current}
         id={current}
         name={
           current === "cart"
             ? ts("steps.amount")
-            : current === "money"
-              ? ts("steps.money")
+            : current === "supplier"
+              ? t("steps.supplier")
               : current === "payment"
-                ? ts(credit ? "steps.due" : "steps.received")
-                : current === "bill"
-                  ? t("steps.bill")
-                  : ts("steps.details")
+                ? credit
+                  ? ts("steps.due")
+                  : t("steps.paid")
+                : current === "source"
+                  ? ts("steps.source")
+                  : current === "bill"
+                    ? t("steps.bill")
+                    : ts("steps.details")
         }
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
-        // Cash or credit moves on by itself; Details saves
-        end={
-          current === "details" ? (
-            <SaveBlock />
-          ) : current === "money" ? null : (
-            <NextButton onClick={next} />
-          )
-        }
+        // Details saves
+        end={current === "details" ? <SaveBlock /> : <NextButton onClick={() => void next()} />}
       >
         {current === "cart" ? (
-          // who it's from, fixed, then the cart
-          <div className="flex flex-col gap-4">
-            <FixedPartyCard
-              side="supplier"
-              partyId={purchase.supplier.partyId}
-              name={purchase.supplier.name}
-            />
-            <CartStage />
-          </div>
-        ) : current === "money" ? (
-          <MoneyStage />
+          <CartStage />
+        ) : current === "supplier" ? (
+          // who it's from, fixed: only their details can change
+          <FixedPartyStage
+            side="supplier"
+            partyId={purchase.supplier.partyId}
+            name={purchase.supplier.name}
+            held={supplierEdit}
+            onHold={holdSupplier}
+          />
         ) : current === "payment" ? (
           <PaymentStage />
+        ) : current === "source" ? (
+          <SourceStage />
         ) : current === "bill" ? (
           <BillCard />
         ) : (

@@ -10,7 +10,7 @@ type Priced = { gstRate: number };
 // a sale's bill, worked out the same way for a new sale and an edit, in paise: each godown's part of each item as a
 // line of its own (so GST falls on each part), the items' value and GST, the charges (typed with GST in them, their
 // GST taken out at the highest rate among the items), the cash discount (never more than the bill, not lowering GST),
-// and the total rounded to the rupee with its round off
+// and the total, to the paise
 export function figureSale<P extends Priced>(
   input: { lines: SaleLineInputModel[]; discount: number; transportCharges: number; packingCharges: number; loadingCharges: number },
   products: P[],
@@ -28,8 +28,6 @@ export function figureSale<P extends Priced>(
   const gross = priced.subtotal + priced.gst + charges;
   const off = toPaise(input.discount);
   if (off > gross) throw new TRPCError({ code: "BAD_REQUEST", message: "The discount can't be more than the bill." });
-  const figured = gross - off;
-  const total = Math.round(figured / 100) * 100;
-  const roundOff = total - figured;
-  return { parts, priced, chargeTaxable, gstAll, off, total, roundOff };
+  const total = gross - off;
+  return { parts, priced, chargeTaxable, gstAll, off, total };
 }

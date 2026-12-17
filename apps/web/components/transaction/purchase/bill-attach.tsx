@@ -24,10 +24,22 @@ async function upload(body: Blob): Promise<string> {
   return ((await res.json()) as { url: string }).url;
 }
 
+// a bill picked from the device: a PDF as it is ("tooBig" past 10 MB), a photo shrunk first; answers with its link
+export async function uploadBill(f: File): Promise<string> {
+  if (f.type === "application/pdf" && f.size > PDF_MAX) throw new Error("tooBig");
+  return upload(f.type === "application/pdf" ? f : await shrink(f));
+}
+
+// what a bill's link is: a PDF or a photo
+export const isPdf = (url: string) => url.toLowerCase().endsWith(".pdf");
+
+// what the file chooser offers: photos and PDFs
+export const BILL_ACCEPT = "image/*,application/pdf";
+
 // the supplier's bill: Take photo (the phone's camera) and Upload (a photo or a PDF) side by side, full width on a
 // phone; once attached, a row with Bill attached (opens it) and a bin to take it off. A photo is shrunk on the device
 // first
-// `note`: a supplier's credit note instead (its own words)
+// `note`: a supplier's credit note instead (its own words). Not `removable` (an edit's original bill): no bin over it
 export function BillAttach({
   value,
   onChange,
@@ -64,14 +76,13 @@ export function BillAttach({
   // a photo or PDF picked: shrink a photo, upload it, keep its link
   async function pick(f: File | undefined) {
     if (!f) return;
-    if (f.type === "application/pdf" && f.size > PDF_MAX) return setFailed(t("billTooBig"));
     setBusy(true);
     onBusy(true);
     setFailed(null);
     try {
-      onChange(await upload(f.type === "application/pdf" ? f : await shrink(f)));
-    } catch {
-      setFailed(t("billFailed"));
+      onChange(await uploadBill(f));
+    } catch (e) {
+      setFailed(t(e instanceof Error && e.message === "tooBig" ? "billTooBig" : "billFailed"));
     } finally {
       setBusy(false);
       onBusy(false);
@@ -95,7 +106,7 @@ export function BillAttach({
       <input
         ref={file}
         type="file"
-        accept="image/*,application/pdf"
+        accept={BILL_ACCEPT}
         className="hidden"
         onChange={(e) => void pick(e.target.files?.[0])}
       />
@@ -106,7 +117,7 @@ export function BillAttach({
       ) : value ? (
         // attached: a preview, a bill's shape (the photo; a PDF as its icon), that opens it, and the bin always over its
         // corner
-        <div className="relative h-44 w-36 overflow-hidden rounded-control border border-chestnut/25 bg-ivory">
+        <div className="relative h-44 w-36 shrink-0 overflow-hidden rounded-control border border-chestnut/25 bg-ivory">
           <a
             href={value}
             target="_blank"
@@ -114,7 +125,7 @@ export function BillAttach({
             aria-label={t("billAttached")}
             className="grid size-full place-items-center"
           >
-            {value.endsWith(".pdf") ? (
+            {isPdf(value) ? (
               <span className="flex flex-col items-center gap-1 text-xs font-semibold">
                 <FileText className="size-8" aria-hidden /> PDF
               </span>

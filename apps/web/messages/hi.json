@@ -746,6 +746,7 @@
       "transfer": "बैंकों में ट्रांसफर",
       "salary": "वेतन",
       "other": "अन्य",
+      "stock_adjustment": "स्टॉक गिनती",
       "opening_balance": "प्रारंभिक शेष"
     },
     "ledger": {
@@ -2224,6 +2225,7 @@
         "save": "पार्टी सहेजें",
         "party": "पार्टी का विवरण",
         "transporter": "ट्रांसपोर्टर का विवरण",
+        "lender": "ऋणदाता का विवरण",
         "balance": "बैलेंस",
         "balanceSide": "किसकी ओर",
         "theyOweUs": "वे हमें देंगे",
@@ -2399,7 +2401,6 @@
       "leftToPlace": "रखना बाकी",
       "freight": "भाड़ा",
       "otherCharges": "अन्य शुल्क",
-      "roundOff": "राउंड ऑफ",
       "billTotal": "कुल",
       "noAddress": "इस सप्लायर का पता नहीं है। जोड़ने के लिए Edit दबाएँ।",
       "advance": "उनके पास अग्रिम",
@@ -2434,7 +2435,8 @@
         "upi": "कृपया सप्लायर की UPI ID ठीक करें, या उसे खाली करें।",
         "billNumber": "कृपया बिल नंबर लिखें।",
         "billDate": "कृपया बिल तारीख चुनें।",
-        "billUpload": "कृपया बिल अपलोड होने तक रुकें।"
+        "billUpload": "कृपया बिल अपलोड होने तक रुकें।",
+        "date": "कृपया तारीख चुनें।"
       },
       "errors": {
         "gone": "इस बीच कोई उत्पाद या सप्लायर बदल गया। जाँचकर फिर कोशिश करें।",
@@ -2461,7 +2463,18 @@
         "amount": "राशि",
         "bill": "बिल",
         "paidPart": "₹{paid} दिए, ₹{left} बाकी",
-        "loadError": "खरीद लोड नहीं हो सकी।"
+        "loadError": "खरीद लोड नहीं हो सकी।",
+        "addBill": "बिल जोड़ें",
+        "viewBill": "बिल देखें",
+        "close": "बंद करें",
+        "billPlaceholder": "बिल चुनने के लिए टैप करें (फ़ोटो या PDF)",
+        "billSaveFailed": "बिल सेव नहीं हो सका। कृपया फिर से कोशिश करें।",
+        "requestBill": "बिल माँगें",
+        "requestBillMessage": "नमस्ते {supplier}, {date} को मिले ₹{amount} के माल का बिल कृपया भेज दें।",
+        "saveBill": "सेव करें",
+        "deleteBill": "हटाएँ",
+        "replaceBill": "बदलें",
+        "addUpdatedBill": "नया बिल जोड़ें"
       },
       "edit": {
         "lockedRefunded": "वापसी पर धनवापसी हुई, इसलिए यह वैसा ही रहेगा।",
@@ -2471,13 +2484,10 @@
         "save": "बदलाव सेव करें",
         "done": "बदलाव सफल",
         "viewPurchase": "खरीद देखें",
-        "alreadyPaid": "पहले चुकाया",
-        "toPay": "चुकाना है",
-        "toReceive": "वापस मिलना है",
-        "leftToReceive": "मिलना बाकी",
         "missingCost": "कृपया हर आइटम की कीमत डालें।",
-        "billLeft": "बिल बाकी",
-        "missingReceive": "कृपया मिलने वाली रकम लिखें।"
+        "originalBill": "पुराना बिल",
+        "updatedBill": "नया बिल",
+        "paidOriginally": "पहले चुकाया"
       },
       "typeFromOrder": "<link>{number}</link> से खरीद",
       "failed": "खरीद नहीं हो सकी",
@@ -2487,7 +2497,8 @@
         "received": "एक उत्पाद पहले ही मिल चुका है",
         "receivedQuantity": "मिली हुई मात्रा"
       },
-      "newPack": "नया"
+      "newPack": "नया",
+      "wantToPay": "कितना देना है"
     },
     "sale": {
       "title": "बिक्री",
@@ -2687,7 +2698,6 @@
         "amount": "कृपया कुल राशि शून्य से ज़्यादा होनी चाहिए।",
         "kind": "कृपया नकद या उधार चुनें।",
         "received": "कृपया प्राप्त राशि लिखें।",
-        "pan": "कृपया ग्राहक का PAN लिखें।",
         "into": "कृपया पूरी राशि रखें, और हर खाते में कैसे आई चुनें।",
         "customer": "कृपया ग्राहक चुनें, या नया जोड़ें।",
         "buyer": "₹50,000 से खरीदार का नाम और फ़ोन चाहिए।",
@@ -2785,8 +2795,7 @@
         "remaining": "बाकी",
         "leftToRefund": "वापस करना बाकी",
         "paidBy": "भुगतान का तरीका",
-        "originalReceived": "मूल बिक्री में प्राप्त",
-        "originalBreakdown": "मूल बिक्री का पैसा कहाँ आया",
+        "originalReceived": "पहले मिला",
         "done": "बदलाव सफल रहा",
         "viewSale": "बिक्री देखें"
       },
@@ -2810,7 +2819,8 @@
       },
       "countingInCart": "{product}: {kind, select, office {ऑफ़िस} other {गोदाम}} {godown} की गिनती चल रही है। पैक फिर से रखने के लिए इसे खोलें।",
       "countingCleared": "{kind, select, office {ऑफ़िस} other {गोदाम}} {godown} की गिनती चल रही है, इसलिए उसके पैक हटा दिए गए। उन्हें कहीं और रखें।",
-      "beingCountedBy": "{person} गिन रहे हैं"
+      "beingCountedBy": "{person} गिन रहे हैं",
+      "totalAdvance": "कुल एडवांस"
     },
     "drawing": {
       "reference": "चेक, UPI या वाउचर नंबर",
@@ -2896,7 +2906,6 @@
       "lineTotal": "कुल",
       "items": "आइटम",
       "discountBack": "नकद छूट वापस",
-      "roundOff": "राउंड ऑफ",
       "total": "कुल",
       "due": "बकाया",
       "advance": "अग्रिम",
@@ -3129,7 +3138,6 @@
         "onAccount": "खाते में समायोजित ₹{amount}",
         "creditNote": "सप्लायर का क्रेडिट नोट",
         "discountBack": "नकद छूट वापस दी",
-        "roundOff": "राउंड ऑफ",
         "record": "बदला माल दर्ज करें",
         "whatsAppMessage": "{company} से डेबिट नोट {number}, ₹{amount}: {url}",
         "creditNoteFile": "क्रेडिट नोट"
@@ -3178,6 +3186,12 @@
         "billAttached": "क्रेडिट नोट लगा है",
         "billRemove": "क्रेडिट नोट हटाएँ"
       }
+    },
+    "editMoved": {
+      "saleTitle": "बिक्री बदली गई",
+      "purchaseTitle": "खरीद बदली गई",
+      "saleCheck": "आपके बदलाव के दौरान यह बिक्री बदली गई। कृपया इसे जाँचकर फिर से सहेजें।",
+      "purchaseCheck": "आपके बदलाव के दौरान यह खरीद बदली गई। कृपया इसे जाँचकर फिर से सहेजें।"
     },
     "balanceMoved": {
       "title": "बैलेंस बदल गया",
@@ -4029,7 +4043,6 @@
       "nothing": "कुछ नहीं",
       "fields": {
         "date": "तारीख",
-        "billNumber": "बिल नंबर",
         "kind": "नकद या उधार",
         "cash": "नकद",
         "credit": "उधार",
@@ -4044,16 +4057,20 @@
         "packing": "पैकिंग",
         "loading": "लदाई",
         "other": "अन्य शुल्क",
+        "phone": "फ़ोन",
+        "email": "ईमेल",
+        "billTo": "बिल का पता",
+        "gstin": "जीएसटीआईएन",
         "shipTo": "भेजा गया",
         "vehicle": "गाड़ी",
         "remarks": "टिप्पणी",
-        "bill": "सप्लायर का बिल",
-        "attached": "लगा है",
         "customer": "ग्राहक",
         "received": "मिला",
         "tds": "टीडीएस",
         "refunded": "लौटाया",
         "paid": "दिया",
+        "supplier": "सप्लायर",
+        "billFrom": "बिल भेजने का पता",
         "takenBack": "वापस लिया",
         "total": "कुल"
       }

@@ -102,7 +102,7 @@ export type ExchangeHandoff = {
 };
 
 // a replacement's new sale in paise, as the server works it out: each godown's part at the rate it first sold at with
-// its GST, rounded to the rupee, never more than the return (a cash discount takes the rest off)
+// its GST, never more than the return (a cash discount takes the rest off)
 export function replacementTotal(
   sale: SaleForReturn,
   lines: Record<string, ReturnLine>,
@@ -118,12 +118,12 @@ export function replacementTotal(
       gross += value + Math.round((value * s.gstRate) / 100);
     }
   }
-  return gross === 0 ? 0 : Math.min(Math.round(gross / 100) * 100, returnTotal);
+  return Math.min(gross, returnTotal);
 }
 
 // the bill as if only `left` of each item had been sold, in paise, as the server works it out (and a sale's is): each
 // item at the rate it sold at with its GST, the charges as they were (their GST taken out at the highest rate among the
-// items still on it), the cash discount as it was (never more than the bill), rounded to the rupee
+// items still on it), the cash discount as it was (never more than the bill), to the paise
 function billOf(sale: SaleForReturn, left: (l: SaleForReturn["lines"][number]) => number) {
   const p = (r: number) => Math.round(r * 100);
   const items = sale.lines.map((l) => {
@@ -134,8 +134,7 @@ function billOf(sale: SaleForReturn, left: (l: SaleForReturn["lines"][number]) =
   const itemsTotal = items.reduce((a, x) => a + x.value + x.gst, 0);
   const gross = itemsTotal + charges;
   const off = Math.min(p(sale.discount), gross);
-  const total = Math.round((gross - off) / 100) * 100;
-  return { itemsTotal, off, total, roundOff: total - (gross - off) };
+  return { itemsTotal, off, total: gross - off };
 }
 
 // a return's figures in paise: the bill as it stands less the bill as if these packs had never been sold (the
@@ -156,16 +155,15 @@ export function figureReturn(sale: SaleForReturn, quantities: Record<string, num
   return {
     items,
     itemsTotal: items.reduce((a, i) => a + i.total, 0),
-    // the cash discount that no longer fits the smaller bill, and the round off's change
+    // the cash discount that no longer fits the smaller bill
     discount: before.off - after.off,
-    roundOff: before.roundOff - after.roundOff,
     after,
     total: before.total - after.total,
   };
 }
 
 // what the items replaced later keep on the customer's account until they go out, in paise, as the server works it out:
-// each at the rate it first sold at with its GST, rounded to the rupee, never more than `most`
+// each at the rate it first sold at with its GST, never more than `most`
 export function laterHold(sale: SaleForReturn, lines: Record<string, ReturnLine>, most: number) {
   let gross = 0;
   for (const [id, l] of Object.entries(lines)) {
@@ -175,7 +173,7 @@ export function laterHold(sale: SaleForReturn, lines: Record<string, ReturnLine>
     const value = Math.round(s.rate * 100) * (Number(l.quantity) || 0);
     gross += value + Math.round((value * s.gstRate) / 100);
   }
-  return gross === 0 ? 0 : Math.max(0, Math.min(Math.round(gross / 100) * 100, most));
+  return Math.max(0, Math.min(gross, most));
 }
 
 // what a customer picked owes and holds now, in rupees

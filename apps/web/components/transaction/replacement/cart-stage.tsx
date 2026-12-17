@@ -12,9 +12,9 @@ const keep = () => {};
 
 // the Items stage, on the shared cart stage (as a purchase return's): a card for each item still to come (no bin), its
 // rate and how many were received; a tap opens the product details card. On the right the
-// items that came, Amount, the round off and the bill's total
+// items that came, Amount and the bill's total
 export function CartStage() {
-  const { t, ts, pending, packOf, lineOf, figureOf, itemsTotal, roundOff, total, chosen, setCardFor } = useReplacement();
+  const { t, ts, pending, packOf, lineOf, figureOf, itemsTotal, total, chosen, setCardFor } = useReplacement();
   const rows = pending.lines.map((l) => {
     const came = Number(lineOf(l.productId).quantity) || 0;
     return { productId: l.productId, price: l.rate, quantity: l.quantity, total: figureOf(l.productId, came).total / 100 };
@@ -46,7 +46,6 @@ export function CartStage() {
       discount=""
       setDiscount={keep}
       discountMax={0}
-      roundOff={roundOff}
       total={total}
       totalLabel={t("total")}
       locked

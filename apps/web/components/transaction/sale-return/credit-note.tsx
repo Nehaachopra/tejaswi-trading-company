@@ -24,7 +24,7 @@ const pill =
 // /transaction/sale-return/[id]/credit-note: a return as its credit note, in the invoice's frame. Our details beside the
 // note's (its number and day, the invoice it's against and its day, the reason), the remarks under them; who it's to;
 // the items back (how each was settled, quantity, a pack's price, taxable value, GST % and the GST by tax, total);
-// then the breakup (the cash discount taken back, the round off) closing in the amount credited, in words too. A
+// then the breakup (the cash discount taken back) closing in the amount credited, in words too. A
 // cancelled one carries a CANCELLED stamp. Sent on WhatsApp when the customer's phone is kept
 // `history`: opened from a sale's Returns in History: back goes to the sale (a return is never cancelled); the sale it
 // made for replaced items under it
@@ -83,22 +83,13 @@ export function CreditNoteView({
     Math.round(d.lines.reduce((a, l) => a + pick(l), 0) * 100) / 100;
   const quantity = d.lines.reduce((a, l) => a + l.quantity, 0);
   const tableTotal = Math.round((sum((l) => l.taxable) + sum((l) => l.gst)) * 100) / 100;
-  // under the table: the cash discount taken back, then the round off; Total first when either changes it
+  // under the table: the cash discount taken back; Total first when there is one
   const breakup =
-    d.discount > 0 || d.roundOff !== 0
+    d.discount > 0
       ? [
           { key: "total", label: ti("total"), value: `₹${money(tableTotal)}` },
           ...(d.discount > 0
             ? [{ key: "discount", label: tr("discountBack"), value: `− ₹${money(d.discount)}` }]
-            : []),
-          ...(d.roundOff !== 0
-            ? [
-                {
-                  key: "roundOff",
-                  label: tr("roundOff"),
-                  value: `${d.roundOff > 0 ? "+" : "−"} ₹${money(Math.abs(d.roundOff))}`,
-                },
-              ]
             : []),
         ]
       : [];

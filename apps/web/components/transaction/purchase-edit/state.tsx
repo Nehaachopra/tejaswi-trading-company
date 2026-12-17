@@ -13,24 +13,32 @@ import type { PurchaseForEdit } from "~/providers/purchase-edit";
 import type { useReturnSources } from "~/providers/sale-return";
 
 import { indiaDay } from "../../account/balance";
+import type { HeldPartyEdit } from "../../account/party/party-sheet";
 import type { Pack, ProductGroup } from "../../product/products/product-tile";
-import { type OrderLine, settleLine } from "../order/new/state";
 import { billNumberFine } from "../purchase/state";
 import { refOkFor } from "../shared/bank-mode";
 import { moveCard, useCardHistory } from "../shared/card-steps";
+import { editMovedBy, editorOf, useEditMoved } from "../shared/edit-moved";
 import { momentOf } from "../shared/form-basics";
 import type { QrItem } from "../shared/qr-spot";
 import type { GridPlace } from "../shared/split-grid";
 import { balanceNowOf } from "../shared/balance-moved";
+import {
+  type CostLine,
+  mergeTyped,
+  movedFields,
+  type PurchaseTyped,
+  rateOf as rateOn,
+  typedOf,
+} from "./typed";
 
-// the stages, in order, as an edited sale's: the cart (prices only), cash or credit and the payment (only when money
-// moves: the bill went up, or it's now below what was paid), the supplier's bill, then the details
-export type EditStep = "cart" | "money" | "payment" | "bill" | "details";
+export type { CostLine };
+
+// the stages, in order, as a purchase's: the cart (prices only), the supplier (only their details can change), the payment
+// and its source (only when the total changed), the supplier's bill, then the details. Cash or credit stays as saved
+export type EditStep = "cart" | "supplier" | "payment" | "source" | "bill" | "details";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-
-// one item's cost as typed: per unit with GST, the pack before GST, or the pack with GST (each fills the others)
-export type CostLine = Omit<OrderLine, "quantity">;
 
 type EditPurchaseIn = RouterInputs["transactions"]["purchase"]["edit"];
 
@@ -44,6 +52,11 @@ export type PurchaseEditInput = {
   saving: boolean;
   saved: boolean;
   onDiscard: () => void;
+  // what was typed before it opened again (someone else changed the purchase meanwhile); none: as saved
+  typed: PurchaseTyped | null;
+  // the purchase as it is now, and opening the form again on it
+  reload: () => Promise<PurchaseForEdit | null>;
+  onReopen: (now: PurchaseForEdit, typed: PurchaseTyped) => void;
 };
 
 // everything an edit holds and works out. Made once in the form; every stage reads it with usePurchaseEdit()
@@ -55,6 +68,9 @@ export function usePurchaseEditState({
   saving: editSaving,
   saved,
   onDiscard,
+  typed,
+  reload,
+  onReopen,
 }: PurchaseEditInput) {
   const t = useTranslations("transactions.purchase");
   const te = useTranslations("transactions.purchase.edit");
@@ -76,55 +92,39 @@ export function usePurchaseEditState({
   };
 
   // the answers: each item's cost (starting at its saved rate), the bill, vehicle and remarks
-  const startLines = (): CostLine[] =>
-    p.lines.map((l) =>
-      settleLine(
-        {
-          productId: l.productId,
-          unitGst: "",
-          price: String(l.rateBeforeGst),
-          priceGst: "",
-          from: "price",
-          quantity: "1",
-        },
-        sizeOf(l.productId),
-        l.gstRate,
-      ),
-    );
-  const [lines, setLines] = useState<CostLine[]>(startLines);
+  // (as saved, or with what was typed before it opened again)
+  const [opening] = useState(() => typed ?? typedOf(p, packOf));
+  const [lines, setLines] = useState<CostLine[]>(opening.lines);
   const putLine = (line: CostLine) =>
     setLines((all) => all.map((l) => (l.productId === line.productId ? line : l)));
   const [cardFor, setCardFor] = useState<string | null>(null);
   // (empty: Bill pending, the number given here once the bill comes)
-  const [billNumber, setBillNumber] = useState(p.supplierInvoiceNumber ?? "");
-  const [billDay, setBillDay] = useState(() => indiaDay(new Date(p.dateTime)));
-  const [vehicle, setVehicle] = useState(p.vehicleNumber ?? "");
+  const [billNumber, setBillNumber] = useState(opening.billNumber);
+  const [billDay, setBillDay] = useState(opening.day);
+  const [vehicle, setVehicle] = useState(opening.vehicle);
   // the supplier's bill's file (as attached, until changed), and whether one is uploading
-  const [billUrl, setBillUrl] = useState<string | null>(p.invoiceUrl);
+  const [billUrl, setBillUrl] = useState<string | null>(opening.billUrl);
   const [billBusy, setBillBusy] = useState(false);
-  const [remarks, setRemarks] = useState(p.remarks ?? "");
+  // an updated bill in place of the one saved has its own number: the box is emptied and needed; taken off again, the
+  // saved number is back
+  const billNumberNeeded = p.invoiceUrl !== null && billUrl !== p.invoiceUrl;
+  const billNumberRight = billNumberFine(billNumber) && (!billNumberNeeded || billNumber !== "");
+  function changeBill(url: string | null) {
+    setBillUrl(url ?? p.invoiceUrl);
+    if (p.invoiceUrl !== null) setBillNumber(url ? "" : (p.supplierInvoiceNumber ?? ""));
+  }
+  const [remarks, setRemarks] = useState(opening.remarks);
   // the cash discount and the charges, as saved till changed (a return made on it: kept as they are)
-  const asText = (n: number) => (n > 0 ? String(n) : "");
-  const [discount, setDiscount] = useState(asText(p.discount));
-  const [freight, setFreight] = useState(asText(p.freightCharges));
-  const [packing, setPacking] = useState(asText(p.packingCharges));
-  const [loadingCharges, setLoadingCharges] = useState(asText(p.loadingCharges));
-  const [otherCharges, setOtherCharges] = useState(asText(p.otherCharges));
+  const [discount, setDiscount] = useState(opening.discount);
+  const [freight, setFreight] = useState(opening.freight);
+  const [packing, setPacking] = useState(opening.packing);
+  const [loadingCharges, setLoadingCharges] = useState(opening.loadingCharges);
+  const [otherCharges, setOtherCharges] = useState(opening.otherCharges);
   const amountsLocked = p.firstReturnDate !== null;
   const paise = (v: string) => Math.round((parseAmount(v) ?? 0) * 100);
 
-  // each item's rate before GST, in paise: a cost left as it was (or typed again as it was saved, before GST or with
-  // it) keeps the saved rate to the paisa, so re-typing it never counts as a change
-  const rateOf = (l: CostLine) => {
-    const s = savedLine(l.productId);
-    const typed = parseAmount(l.price);
-    if (typed === null) return 0;
-    const savedGst = round2(s.rateBeforeGst * (1 + s.gstRate / 100));
-    const same =
-      round2(typed) === round2(s.rateBeforeGst) ||
-      (l.from !== "price" && round2(parseAmount(l.priceGst) ?? -1) === savedGst);
-    return same ? Math.round(s.rateBeforeGst * 100) : Math.round(typed * 100);
-  };
+  // each item's rate before GST, in paise (a cost left as it was keeps the saved one)
+  const rateOf = (l: CostLine) => rateOn(p, l);
   // the cart, worked out as the server does: each item's value (its saved discount off) and GST, the charges and cash
   // discount as typed, the total rounded to the rupee
   const figures = lines.map((l) => {
@@ -141,9 +141,7 @@ export function usePurchaseEditState({
   const grossTotal = (itemsPaise + chargesPaise) / 100;
   const discountPaise = Math.min(paise(discount), itemsPaise + chargesPaise);
   const figuredPaise = itemsPaise + chargesPaise - discountPaise;
-  const totalPaise = Math.round(figuredPaise / 100) * 100;
-  const total = totalPaise / 100;
-  const roundOff = (totalPaise - figuredPaise) / 100;
+  const total = figuredPaise / 100;
   const itemsTotal = itemsPaise / 100;
   // every cost typed (₹0 is got free, asked at its Save)
   const costsOk = lines.every((l) => parseAmount(l[l.from]) !== null);
@@ -155,14 +153,13 @@ export function usePurchaseEditState({
     paise(loadingCharges) !== Math.round(p.loadingCharges * 100) ||
     paise(otherCharges) !== Math.round(p.otherCharges * 100);
 
-  // the money, asked whenever the total changed: cash or credit. The bill up, cash: any amount paid now, as a purchase's
+  // the money, asked whenever the total changed, by cash or credit as saved. The bill up, cash: any amount paid now, as a purchase's
   // payment (older dues first; past all that's due an advance), an advance with them set off unless switched off;
-  // credit owes it. The bill down, cash: the supplier pays back any part of the cut now (typed, never more than the
-  // cut; the rest comes off what we owe); credit, it all comes off what we owe (past it, an advance)
+  // credit owes it. Cash: decided by the total (their account, the edited bill, less what was paid originally), not by
+  // the bill going up or down
   const paid = p.paid;
   const rise = round2(total - p.total);
   const asksMoney = pricesChanged && rise !== 0;
-  const [kind, setKind] = useState<"cash" | "credit" | null>(null);
   // the supplier's account as read when the form opened (what we owe them +, an advance with them −); replaced when
   // Save finds it changed meanwhile
   const [supplierBalance, setSupplierBalance] = useState(p.supplierBalance);
@@ -170,64 +167,69 @@ export function usePurchaseEditState({
   // told in an alert before going back to Payment
   const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
 
-  const credit = kind === "credit";
-  const asksDays = credit;
-  const takingBack = asksMoney && kind === "cash" && rise < 0;
-  const paying = asksMoney && kind === "cash" && rise > 0;
-  const [creditDays, setCreditDays] = useState(() =>
-    p.kind === "credit" && p.creditPeriodDays !== null
-      ? String(p.creditPeriodDays)
-      : p.kind === "credit"
-        ? ""
-        : "30",
-  );
+  const credit = p.kind === "credit";
+  const [creditDays, setCreditDays] = useState(opening.creditDays);
   // the supplier's account besides this bill: what we owe them from before, or an advance with them
   const besides = round2(supplierBalance - (p.total - paid));
   const oldDue = Math.max(0, besides);
   const heldAdvance = Math.max(0, -besides);
-  // what's left of this bill (after what was paid towards it), the advance set off, and all that's due with older dues
+  // the Payment stage's rows: their account before this bill (an advance, or else the old due), the edited bill, Paid
+  // originally, then the total under a line: still owed (+, Total due) or paid over (−, Total advance)
+  // (credit: no originally row, so what was since settled on the bill is in their account's row, and the rows still add
+  // up to the total)
+  const shownBefore = credit ? round2(besides - paid) : besides;
+  const accountBefore = {
+    kind: shownBefore < 0 ? ("advance" as const) : ("due" as const),
+    amount: Math.abs(shownBefore),
+    unknown: false,
+  };
+  const totalLeft = round2(besides + total - paid);
+  // cash, with the total changed: Want to pay, then To pay. Needed while there's a Total due; with a Total advance (or
+  // nothing left) it may be left empty, and what's paid adds to the advance
+  const paying = asksMoney && !credit;
+  const payNeeded = paying && totalLeft > 0;
+  // what's left of this bill (after what was paid towards it); an advance with them taken off it, as much as it takes
   const billLeft = Math.max(0, round2(total - paid));
-  const [setOffOn, setSetOffOn] = useState(true);
-  const setOff = paying && setOffOn ? Math.min(heldAdvance, billLeft) : 0;
-  const dueNow = round2(oldDue + billLeft - setOff);
-  // paying: what's paid now, as typed; it goes to the older dues first, then this bill; past both, an advance. Taking
-  // back: what comes back now, as typed in the same box
+  const setOff = paying ? Math.min(heldAdvance, billLeft) : 0;
+  const dueNow = Math.max(0, totalLeft);
+  // Want to pay: typed; it goes to the older dues first, then this bill; past both, an advance
   const [paidText, setPaidText] = useState("");
   const payNow = paying ? (parseAmount(paidText) ?? 0) : 0;
   const towardsOld = Math.min(payNow, oldDue);
-  const towardsBill = Math.min(round2(payNow - towardsOld), round2(billLeft - setOff));
+  const towardsBill = Math.min(round2(payNow - towardsOld), billLeft);
   const advance = payNow > dueNow ? round2(payNow - dueNow) : 0;
   const dueLeft = Math.max(0, round2(dueNow - payNow));
-  // what moves now: what's paid, or what of the cut comes back (never more than the cut)
-  const cut = takingBack ? -rise : 0;
-  const cashBack = takingBack ? Math.min(parseAmount(paidText) ?? 0, cut) : 0;
-  const moving = paying ? payNow : cashBack;
-  // what we'll owe them after: credit, the change on top of what we owe; cash, less what's paid, more what came back
-  const after = round2(p.supplierBalance + rise + cashBack - payNow);
+  // an advance in it: asked once before going on ("Did you pay ₹X as advance?"), as a purchase's; asked again if the
+  // advance changes
+  const [advanceOk, setAdvanceOk] = useState<number | null>(null);
+  const [askingAdvance, setAskingAdvance] = useState<((go: boolean) => void) | null>(null);
+  function confirmAdvance() {
+    if (advance <= 0 || advanceOk === advance) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingAdvance(() => (go: boolean) => {
+        setAskingAdvance(null);
+        if (go) setAdvanceOk(advance);
+        answer(go);
+      }),
+    );
+  }
+  // what moves now: what's paid
+  const moving = payNow;
+  // what we'll owe them after: credit, the change on top of what we owe; cash, less what's paid
+  const after = round2(p.supplierBalance + rise - payNow);
   const owedAfter = Math.max(0, after);
   const advanceAfter = Math.max(0, -after);
 
-  // where the money moves: cash and every bank account. Paid out (as a purchase's): Auto fills them from what each
-  // holds, never more than it holds; coming back: typed, no cap
+  // where the money moves (the Source stage, as a purchase's): cash and every bank account, each put in by hand. Paid
+  // out: never more than a place holds; coming back: no cap
   const [typedSplit, setTypedSplit] = useState<Record<string, string> | null>(null);
   const [bankModes, setBankModes] = useState<Record<string, BankMode | null>>({});
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
-  const [refLeft, setRefLeft] = useState<string[]>([]);
   const placeList = [
     { id: "cash", held: money?.cash ?? null },
     ...(money?.banks ?? []).map((b) => ({ id: b.id, held: b.available })),
   ];
-  const autoSplit = (() => {
-    let need = moving;
-    return Object.fromEntries(
-      placeList.map((x) => {
-        const take = round2(Math.max(0, Math.min(x.held ?? Infinity, need)));
-        need = round2(need - take);
-        return [x.id, take > 0 ? String(take) : ""];
-      }),
-    );
-  })();
-  const split = typedSplit ?? (paying ? autoSplit : {});
+  const split = typedSplit ?? {};
   const places: GridPlace[] = placeList.map((x) => {
     const b = money?.banks.find((y) => y.id === x.id);
     return {
@@ -253,30 +255,40 @@ export function usePurchaseEditState({
     splitTotal === moving &&
     !overHeld &&
     banksUsed.every((x) => x.mode !== null && refOkFor(x.mode, refOf(x.id, x.mode)));
-  const setSplitText = (id: string, text: string) =>
-    setTypedSplit((was) => ({ ...(was ?? (paying ? autoSplit : {})), [id]: text }));
-  // Auto switched off by hand empties every card, as a payment's
-  const setSplitAuto = (on: boolean) => setTypedSplit(on ? null : {});
-  // what's paid changed: the cards start again
+  // a source put in (or changed), and one taken out. By UPI, the supplier's UPI ID typed with it is kept too
+  function putSource(id: string, part: { amount: number; mode: BankMode | null; ref: string }) {
+    setTypedSplit((all) => ({ ...(all ?? {}), [id]: String(part.amount) }));
+    setBankModes((all) => ({ ...all, [id]: part.mode }));
+    setRefs((all) => {
+      const rest = { ...all };
+      delete rest[id];
+      return part.mode ? { ...rest, [id]: { mode: part.mode, text: part.ref } } : rest;
+    });
+    if (part.mode === "upi" && typedUpiOk) {
+      setUpiLeft(true);
+      setUpiEditing(false);
+    }
+  }
+  function clearSource(id: string) {
+    putSource(id, { amount: 0, mode: null, ref: "" });
+  }
+  // what's paid changed: where it's from starts again
   function typePaid(text: string) {
     setPaidText(text);
-    setTypedSplit((was) => (was === null ? null : {}));
-  }
-  // cash or credit, or the cut, changed: the cards start again, and what's typed with them
-  const [splitFor, setSplitFor] = useState(`${kind}|${cut}`);
-  if (splitFor !== `${kind}|${cut}`) {
-    setSplitFor(`${kind}|${cut}`);
-    setPaidText("");
     setTypedSplit(null);
     setBankModes({});
     setRefs({});
-    setRefLeft([]);
   }
 
   // an account paying by UPI, as a purchase's: the supplier's UPI ID (saved on them) fills the box; with none it's asked
   // in the card (it may be left empty), and a new one is kept on them. Once there's one, each card paying by UPI shows
   // the supplier's QR
-  const savedUpis = p.supplier.upiIds.map((u) => u.toLowerCase()).filter((u) => upiFormatOk(u));
+  // (changed on the Supplier stage: as they are there. Their details changed there are kept, and saved only with the edit)
+  const [supplierEdit, setSupplierEdit] = useState(opening.supplierEdit);
+  const [supplierUpis, setSupplierUpis] = useState(
+    opening.supplierEdit?.input.upiIds ?? p.supplier.upiIds,
+  );
+  const savedUpis = supplierUpis.map((u) => u.toLowerCase()).filter((u) => upiFormatOk(u));
   const [typedUpi, setTypedUpi] = useState(savedUpis[0] ?? "");
   const [upiLeft, setUpiLeft] = useState(false);
   const [upiEditing, setUpiEditing] = useState(false);
@@ -286,6 +298,15 @@ export function usePurchaseEditState({
     (appOfUpi(typedUpi) !== null || savedUpis.includes(typedUpi.trim().toLowerCase()));
   const asksUpi = paying && banksUsed.some((x) => x.mode === "upi");
   const upiTypedBad = asksUpi && typedUpi.trim() !== "" && !typedUpiOk;
+  function holdSupplier(kept: HeldPartyEdit) {
+    setSupplierEdit(kept);
+    const { upiIds } = kept.input;
+    if (upiIds.join() === supplierUpis.join()) return;
+    setSupplierUpis(upiIds);
+    setTypedUpi(upiIds[0]?.toLowerCase() ?? "");
+    setUpiLeft(false);
+    setUpiEditing(false);
+  }
   const upiKept =
     !upiEditing && typedUpiOk && (upiLeft || savedUpis.includes(typedUpi.trim().toLowerCase()));
   const qrItems: QrItem[] =
@@ -314,47 +335,46 @@ export function usePurchaseEditState({
   const dayMax = p.firstReturnDate && p.firstReturnDate < capped ? p.firstReturnDate : capped;
   const complete: Record<EditStep, boolean> = {
     cart: costsOk,
-    money: kind !== null,
+    supplier: true,
     payment: credit
       ? creditDays === "" || Number(creditDays) <= 365
       : paying
-        ? (payNow > 0 || setOff > 0) &&
-          (payCap === null || payNow <= payCap) &&
-          (payNow === 0 || splitOk) &&
-          !upiTypedBad
-        : cashBack > 0 && splitOk,
-    bill: billNumberFine(billNumber) && billDay !== "" && !billBusy,
-    details: true,
+        ? (!payNeeded || payNow > 0 || setOff > 0) && (payCap === null || payNow <= payCap)
+        : true,
+    source: splitOk && !upiTypedBad,
+    bill: billNumberRight && !billBusy,
+    details: billDay !== "",
   };
   const missingOf = (s: EditStep) =>
     s === "cart"
       ? te("missingCost")
-      : s === "money"
-        ? ts("missing.kind")
-        : s === "payment"
-          ? credit
-            ? t("missing.creditDays")
-            : paying && payNow === 0 && setOff === 0
-              ? t("missing.paid")
-              : takingBack && cashBack === 0
-                ? te("missingReceive")
-                : upiTypedBad
-                  ? t("missing.upi")
-                  : splitTotal < moving
-                    ? t("missing.left", { amount: rupees(round2(moving - splitTotal)) })
-                    : t("missing.into")
+      : s === "payment"
+        ? credit
+          ? t("missing.creditDays")
+          : payCap !== null && payNow > payCap
+            ? tpf("capOnly", { amount: rupees(payCap) })
+            : t("missing.paid")
+        : s === "source"
+          ? upiTypedBad
+            ? t("missing.upi")
+            : splitTotal < moving
+              ? t("missing.left", { amount: rupees(round2(moving - splitTotal)) })
+              : t("missing.into")
           : s === "bill"
-            ? !billNumberFine(billNumber)
+            ? !billNumberRight
               ? t("missing.billNumber")
-              : billBusy
-                ? t("missing.billUpload")
-                : t("missing.billDate")
-            : "";
+              : t("missing.billUpload")
+            : s === "details"
+              ? t("missing.date")
+              : "";
 
   // moving between stages: the phone's Back goes to the stage before
   const STEPS: EditStep[] = [
     "cart",
-    ...(asksMoney ? (["money", "payment"] as const) : []),
+    "supplier",
+    ...(asksMoney ? (["payment"] as const) : []),
+    // where it's paid from (or comes into): only when money moves now
+    ...(paying && moving > 0 ? (["source"] as const) : []),
     "bill",
     "details",
   ];
@@ -392,14 +412,10 @@ export function usePurchaseEditState({
       50,
     );
   }
-  function next() {
+  async function next() {
     if (!complete[current]) return guide();
+    if (current === "payment" && !(await confirmAdvance())) return;
     show(STEPS[index + 1]!);
-  }
-  // cash or credit picked: moves straight on (a chip-only stage)
-  function pickKind(k: "cash" | "credit") {
-    setKind(k);
-    show("payment");
   }
 
   // leaving with a change made asks first (not after the save, which goes on to its success card)
@@ -409,7 +425,8 @@ export function usePurchaseEditState({
     billDay !== indiaDay(new Date(p.dateTime)) ||
     vehicle !== (p.vehicleNumber ?? "") ||
     remarks.trim() !== (p.remarks ?? "") ||
-    billUrl !== p.invoiceUrl;
+    billUrl !== p.invoiceUrl ||
+    supplierEdit !== null;
   const { dialog: leaveDialog } = useLeaveGuard(!saved && changed, onDiscard);
 
   // the save: the new prices, the bill, vehicle and remarks, and what moves now
@@ -431,6 +448,48 @@ export function usePurchaseEditState({
             ? t("errors.gone")
             : t("errors.failed");
   }
+  // refused because someone else changed the purchase meanwhile: which changes stay is asked, then the form opens again
+  // on the purchase as it is now with them, to be checked and saved
+  const editMoved = useEditMoved();
+  const th = useTranslations("history.timeline.fields");
+  const to = useTranslations("orders");
+  async function askMoved() {
+    const now = await reload();
+    if (!now) return setSaveError(ts("errors.network"));
+    const yours: PurchaseTyped = {
+      lines,
+      discount,
+      freight,
+      packing,
+      loadingCharges,
+      otherCharges,
+      creditDays,
+      billNumber,
+      billUrl,
+      day: billDay,
+      vehicle,
+      remarks,
+      supplierEdit,
+    };
+    editMoved.ask({
+      kind: "purchase",
+      who: editorOf(p.lastEdit, now.lastEdit),
+      fields: movedFields(p, now, yours, {
+        packOf,
+        cost: to("costGst"),
+        bill: {
+          photo: t("billPhoto"),
+          original: te("originalBill"),
+          updated: te("updatedBill"),
+          number: t("billNumber"),
+        },
+        label: (f) => th(f as "date"),
+        days: (v) => (v === "" ? th("noPeriod") : th("days", { n: Number(v) })),
+        locale,
+      }),
+      done: (side) => onReopen(now, mergeTyped(now, yours, packOf, side)),
+    });
+  }
   async function save() {
     // nothing changed: nothing saved, no edit recorded; straight back to the purchase
     if (!changed) {
@@ -441,14 +500,15 @@ export function usePurchaseEditState({
       setAt(STEPS[firstOpen]!);
       return guide();
     }
+    if (!(await confirmAdvance())) return;
     setSaving(true);
     setSaveError(null);
-    // money asked: the kind picked; otherwise as saved
-    const k = asksMoney ? kind! : p.kind;
     try {
       const done = await saveEdit({
         transactionId: p.transactionId,
         saveKey,
+        seen: p.seen,
+        supplierEdit: supplierEdit?.input ?? null,
         // their balance as shown (debit +, as the server compares it): changed meanwhile, the edit is refused and told
         supplierBalanceSeen: -supplierBalance,
         dateTime: momentOf(billDay),
@@ -459,15 +519,8 @@ export function usePurchaseEditState({
         packingCharges: paise(packing) / 100,
         loadingCharges: paise(loadingCharges) / 100,
         otherCharges: paise(otherCharges) / 100,
-        kind: k,
-        creditPeriodDays:
-          k === "credit"
-            ? asksMoney
-              ? creditDays === ""
-                ? null
-                : Number(creditDays)
-              : p.creditPeriodDays
-            : null,
+        kind: p.kind,
+        creditPeriodDays: credit && creditDays !== "" ? Number(creditDays) : null,
         advanceSetOff: setOff > 0,
         supplierUpiId:
           asksUpi && typedUpiOk && !savedUpis.includes(typedUpi.trim().toLowerCase())
@@ -490,6 +543,10 @@ export function usePurchaseEditState({
       // on to its success card; replace, so going back doesn't land on the form
       router.replace(`/history/${done.transactionId}/edit/done`);
     } catch (err) {
+      if (editMovedBy(err)) {
+        await askMoved();
+        return setSaving(false);
+      }
       setSaving(false);
       // their balance changed meanwhile: the new one taken, and told
       const now = balanceNowOf(err);
@@ -536,25 +593,20 @@ export function usePurchaseEditState({
     cardFor,
     setCardFor,
     itemsTotal,
-    roundOff,
     total,
     paid,
-    kind,
     credit,
-    pickKind,
     creditDays,
-    asksDays,
     setCreditDays,
-    takingBack,
+    payNeeded,
     paying,
     moving,
-    cut,
     oldDue,
     heldAdvance,
     billLeft,
-    setOffOn,
-    setSetOffOn,
     setOff,
+    accountBefore,
+    totalLeft,
     dueNow,
     paidText,
     typePaid,
@@ -563,15 +615,16 @@ export function usePurchaseEditState({
     towardsOld,
     towardsBill,
     advance,
+    askingAdvance,
+    supplierEdit,
+    holdSupplier,
     dueLeft,
     owedAfter,
     advanceAfter,
     places,
-    setSplitText,
-    splitAuto: typedSplit === null,
-    setSplitAuto,
-    setBankMode: (id: string, mode: BankMode | null) =>
-      setBankModes((all) => ({ ...all, [id]: mode })),
+    putSource,
+    clearSource,
+    refOf,
     asksUpi,
     upiKept,
     qrItems,
@@ -587,16 +640,14 @@ export function usePurchaseEditState({
       tried,
     },
     splitTotal,
-    refs,
-    setRefs,
-    refLeft,
-    setRefLeft,
     billNumber,
     setBillNumber,
     billDay,
     setBillDay,
     billUrl,
-    setBillUrl,
+    changeBill,
+    billNumberNeeded,
+    billNumberRight,
     setBillBusy,
     dayMin,
     dayMax,
@@ -621,6 +672,7 @@ export function usePurchaseEditState({
     saveError,
     balanceMoved,
     checkPayment,
+    editMovedDialog: editMoved.dialog,
   };
 }
 

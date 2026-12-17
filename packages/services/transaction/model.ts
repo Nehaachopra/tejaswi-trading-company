@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { balanceModel, sideModel, transactionTypeModel } from "../accounts/model";
+import { itemNamesModel } from "../product/item-names-model";
 
 const idModel = z.string().uuid();
 
@@ -137,6 +138,8 @@ export const transactionModel = transactionSummaryModel.extend({
       changes: z.array(z.object({ field: z.string(), old: z.unknown(), new: z.unknown() })),
     }),
   ),
+  // a sale's or purchase's: each product its edits changed, named as it is now (listed, or deleted); others: []
+  editItems: z.array(itemNamesModel.extend({ productId: idModel })),
   // why it can't be cancelled, if it can't (already cancelled, a filed GST month, reverse-charge GST already paid ...)
   cancelBlockedBy: z.enum(["cancelled", "gstFiled", "openingBalance", "openingStock", "rcmPaid", "salePaid", "purchasePaid", "saleReturned", "exchangeSale", "purchaseReturned", "replacementPurchase"]).nullable(),
 });

@@ -4,8 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { rupees, titleCase } from "~/lib/format";
-import { SaleDataProvider, useSaleData } from "~/providers/sale";
-import { useSaleForEdit, useSaveSaleEdit } from "~/providers/sale-edit";
+import { useSaleEditSources, useSaleForEdit, useSaveSaleEdit } from "~/providers/sale-edit";
 
 import {
   EntryNote,
@@ -17,53 +16,66 @@ import {
   SummaryCard,
   SummaryLines,
 } from "../shared/entry-frame";
-import { FixedPartyCard } from "../shared/fixed-party-card";
-import { dateLine, productsLine, textLine } from "../shared/summary";
+import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
 import { CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
 import { DetailsStage } from "./details-stage";
-import { DueStage } from "./due-stage";
-import { MoneyStage } from "./money-stage";
 import { PaymentStage } from "./payment-stage";
+import { SourceStage } from "./source-stage";
 import { ChangeAlert } from "~/components/ui/change-alert";
+import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 
 import { BalanceMovedAlert } from "../shared/balance-moved";
 import { type EditStep, SaleEditProvider, useSaleEdit, useSaleEditState } from "./state";
 
 // /history/[id]/edit, from Edit sale on the sale's page (the admin's): the sale's own stages with only what can change:
-// 1 Cart: each item's price (quantities, charges and discount as saved); 2 Payment: the breakup, and what's taken now
-// or refunded (cash); 3 Details: the date and Save. The summary as a sale's. Saved over it and back to it in History;
+// 1 Cart: each item's price (quantities, charges and discount as saved); 2 Payment: the bill's rows, and what's received
+// now (cash), then its Source; 3 Details: the date and Save. Between them, always, who it's for: only their details can change. The summary as a sale's. Saved over it and back to it in History;
 // discarding starts it again from the saved sale
 export function SaleEditForm({ id }: { id: string }) {
   const [round, setRound] = useState(0);
-  return (
-    <SaleDataProvider>
-      <EditLoader key={round} id={id} onDiscard={() => setRound((r) => r + 1)} />
-    </SaleDataProvider>
-  );
+  return <EditLoader key={round} id={id} onDiscard={() => setRound((r) => r + 1)} />;
 }
+
+// the sale as the form opened it (a change made elsewhere meanwhile is asked about at Save, never slipped in), with what
+// was typed before it opened again
+type Opened = Pick<
+  Parameters<typeof useSaleEditState>[0],
+  "sale" | "ledger" | "products" | "typed"
+> & { round: number };
 
 // waits for the sale, its customer and the products (to name and price its items), then opens the stages
 function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
   const t = useTranslations("transactions.sale");
-  const data = useSaleData();
+  const data = useSaleEditSources();
   const read = useSaleForEdit(id);
   const { saveEdit, saving, saved } = useSaveSaleEdit();
   const title = t("edit.title");
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const loading = data.loading || read.loading;
+  if (!opened && !loading && !read.loadFailed && read.sale && data.products && data.banks)
+    setOpened({
+      round: 0,
+      sale: read.sale,
+      ledger: read.ledger,
+      // (with its items deleted since)
+      products: [...data.products, ...read.sale.deletedProducts],
+      typed: null,
+    });
 
-  if (data.loading || read.loading)
+  if (!opened && loading)
     return (
       <EntryNote title={title} loading>
         {t("loading")}
       </EntryNote>
     );
-  if (data.loadFailed || read.loadFailed || !read.sale || !data.products)
+  if (!opened)
     return (
       <EntryNote
         title={title}
         failed
         onRetry={() => {
-          data.retryLoad();
+          data.retry();
           read.retry();
         }}
       >
@@ -72,9 +84,20 @@ function EditLoader({ id, onDiscard }: { id: string; onDiscard: () => void }) {
     );
   return (
     <EditEntry
-      sale={read.sale}
-      ledger={read.ledger}
-      products={data.products}
+      key={opened.round}
+      sale={opened.sale}
+      ledger={opened.ledger}
+      products={opened.products}
+      typed={opened.typed}
+      reload={read.reload}
+      onReopen={(now, typed) =>
+        setOpened({
+          round: opened.round + 1,
+          ...now,
+          products: [...opened.products, ...now.sale.deletedProducts],
+          typed,
+        })
+      }
       banks={data.banks ?? []}
       saveEdit={saveEdit}
       saving={saving}
@@ -104,12 +127,14 @@ function EditView() {
     packOf,
     figures,
     total,
-    editLeft,
-    creditDue,
-    kind,
+    dueNow,
+    received,
+    movingLabel,
+    gridPlaces,
+    advance,
+    askingAdvance,
     credit,
-    customer,
-    newParty,
+    buyer,
     day,
     current,
     index,
@@ -127,8 +152,10 @@ function EditView() {
     leaveDialog,
     balanceMoved,
     checkPayment,
+    editMovedDialog,
   } = useSaleEdit();
   const locale = useLocale();
+  const tr = useTranslations("transactions.receipt.form");
   const title = t("edit.title");
 
   // the summary, as a sale's: the items, the total, cash or credit, who bought it, what stays owed, the date
@@ -144,28 +171,29 @@ function EditView() {
       figures.map((f) => f.total),
     ),
     { key: "amount", step: "cart", heading: t("steps.amount"), value: rupees(total) },
-    textLine<EditStep>("money", "money", t("steps.money"), t(`kinds.${kind}`)),
-    // the sale's customer or walk-in; a walk-in put on credit: the customer picked or added now
+    // cash or credit, as saved (shown only)
+    textLine<EditStep>("money", "payment", t("steps.money"), t(`kinds.${sale.kind}`)),
+    // the sale's customer, or the walk-in as changed
     textLine<EditStep>(
       "customer",
-      steps.includes("customer") ? "customer" : "money",
+      "customer",
       t("steps.customer"),
-      titleCase(
-        steps.includes("customer")
-          ? customer?.kind === "ledger"
-            ? customer.ledger.name
-            : customer?.kind === "party"
-              ? newParty.name
-              : ""
-          : (sale.customer?.name ?? sale.buyer?.name ?? ""),
-      ) || null,
+      titleCase(sale.customer?.name ?? buyer.name) || null,
     ),
-    textLine<EditStep>(
-      "left",
-      "payment",
-      t("leftDue"),
-      current === "payment" || current === "details" ? rupees(credit ? creditDue : editLeft) : null,
-    ),
+    // what we're owed after it (credit), or what moves now and where it came in
+    ...(steps.includes("payment")
+      ? [
+          textLine<EditStep>(
+            "payment",
+            "payment",
+            credit ? t("leftDue") : movingLabel,
+            index < steps.indexOf("payment") ? null : rupees(credit ? dueNow : received),
+          ),
+        ]
+      : []),
+    ...(steps.includes("source")
+      ? [placesLine<EditStep>("source", t("steps.source"), gridPlaces, tc("cash"))]
+      : []),
     dateLine<EditStep>("date", "details", tc("sum.date"), day, locale, true),
   ];
   const linesView = (
@@ -203,6 +231,8 @@ function EditView() {
       }
     >
       {leaveDialog}
+      {/* Save refused: someone else changed the sale meanwhile */}
+      {editMovedDialog}
       {/* Save refused: the customer's balance changed meanwhile */}
       {balanceMoved && sale.customer && (
         <BalanceMovedAlert
@@ -220,6 +250,22 @@ function EditView() {
           no={{ label: t("no"), onClick: () => askingFree(false) }}
         />
       )}
+      {/* an advance in the amount: asked before going on, with the customer's full name */}
+      <ConfirmDialog
+        open={askingAdvance !== null}
+        tone="plain"
+        title={tr("advanceAsk.title")}
+        sideBySide
+        body={t("advanceAsk", {
+          amount: rupees(advance),
+          name: titleCase(sale.customer?.name ?? ""),
+        })}
+        confirmLabel={tr("advanceAsk.yes")}
+        cancelLabel={tr("advanceAsk.no")}
+        busy={false}
+        onConfirm={() => askingAdvance?.(true)}
+        onCancel={() => askingAdvance?.(false)}
+      />
       <StepCard
         key={current}
         id={current}
@@ -236,36 +282,17 @@ function EditView() {
         onBack={index > 0 ? back : null}
         onChange={null}
         missing={tried && !complete[current] ? missingOf(current) : null}
-        // Cash or credit moves on by itself; Details saves
-        end={
-          current === "details" ? (
-            <DetailsStage />
-          ) : current === "money" ? null : (
-            <NextButton onClick={() => void next()} />
-          )
-        }
+        // Details saves
+        end={current === "details" ? <DetailsStage /> : <NextButton onClick={() => void next()} />}
       >
         {current === "cart" ? (
-          // who it's for, fixed (a walk-in: the buyer as typed), then the cart
-          <div className="flex flex-col gap-4">
-            <FixedPartyCard
-              side="customer"
-              partyId={sale.customer?.partyId ?? null}
-              name={sale.customer?.name ?? sale.buyer?.name ?? ""}
-              phone={sale.buyer?.phone ?? null}
-            />
-            <CartStage />
-          </div>
-        ) : current === "money" ? (
-          <MoneyStage />
+          <CartStage />
         ) : current === "customer" ? (
           <CustomerStage />
         ) : current === "payment" ? (
-          credit ? (
-            <DueStage />
-          ) : (
-            <PaymentStage />
-          )
+          <PaymentStage />
+        ) : current === "source" ? (
+          <SourceStage />
         ) : null}
       </StepCard>
     </EntryPage>

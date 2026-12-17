@@ -1,44 +1,63 @@
 "use client";
 
-import { DateInput } from "~/components/ui/date-input";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { cn } from "~/lib/utils";
 
 import { BillAttach } from "../purchase/bill-attach";
-import { BILL_NUMBER_MAX, billNumberFine } from "../purchase/state";
+import { BILL_NUMBER_MAX } from "../purchase/state";
 import { fieldRow, input } from "../shared/form-basics";
 import { usePurchaseEdit } from "./state";
 
-// an edit's Bill card, as a purchase's: the supplier's bill on top (its preview when attached, opening it, with a bin;
-// or Take photo / Upload), then its number (capital letters, digits, / and - only) and its date (within the purchase's
-// own month, never after today) side by side, each a row: label left, box right
+// an edit's Bill card, as a purchase's: the supplier's bill on top (Take photo / Upload, its preview once attached); one
+// saved with the purchase shows as Original bill (its preview, opening it, no bin), with Updated bill under it: Take
+// photo / Upload, then its preview, whose bin goes back to the original. Then its number (capital letters, digits, / and
+// - only), each a row: label left, box right.
+// An updated bill has its own number: the box is emptied when one is added (and needed then), and gets the original's
+// back when it's taken off. The date is on Details
 export function BillCard() {
   const {
     t,
-    tc,
+    te,
+    purchase,
     billNumber,
     setBillNumber,
-    billDay,
-    setBillDay,
+    billNumberNeeded,
+    billNumberRight,
     billUrl,
-    setBillUrl,
+    changeBill,
     setBillBusy,
-    dayMin,
-    dayMax,
     tried,
   } = usePurchaseEdit();
-  const numberBad = tried && !billNumberFine(billNumber);
-  const dayBad = tried && billDay === "";
+  const numberBad = tried && !billNumberRight;
+  const original = purchase.invoiceUrl;
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
       {/* the bill on top, in the left column (the right one empty) */}
+      {original && (
+        <div className={cn(fieldRow, "sm:col-start-1")}>
+          <span>{te("originalBill")}</span>
+          <BillAttach
+            value={original}
+            onChange={() => undefined}
+            onBusy={() => undefined}
+            removable={false}
+          />
+        </div>
+      )}
       <div className={cn(fieldRow, "sm:col-start-1")}>
-        <span>{t("billPhoto")}</span>
-        <BillAttach value={billUrl} onChange={setBillUrl} onBusy={setBillBusy} />
+        <span>{original ? te("updatedBill") : t("billPhoto")}</span>
+        <BillAttach
+          value={billUrl === original ? null : billUrl}
+          onChange={changeBill}
+          onBusy={setBillBusy}
+        />
       </div>
       <label className={cn(fieldRow, "sm:col-start-1")}>
         {/* (optional: a purchase saved before its bill came gets the number here) */}
-        <span>{t("billNumberOptional")}</span>
+        <span>
+          {t(billNumberNeeded ? "billNumber" : "billNumberOptional")}
+          {billNumberNeeded && <RequiredMark />}
+        </span>
         <input
           value={billNumber}
           maxLength={BILL_NUMBER_MAX}
@@ -57,26 +76,6 @@ export function BillCard() {
           className={cn(input(numberBad), "tabular uppercase")}
         />
       </label>
-      {/* on the app's calendar, which opens under it (not a label: a tap between two days would close it) */}
-      <div className={fieldRow}>
-        <span>
-          {t("billDate")}
-          <RequiredMark />
-        </span>
-        <DateInput
-          calendar
-          calendarBeside
-          calendarInFlow
-          value={billDay}
-          min={dayMin}
-          max={dayMax}
-          // a day outside what can be picked is left as it was
-          onChange={(d) => setBillDay(d !== "" && (d > dayMax || d < dayMin) ? billDay : d)}
-          calendarLabel={tc("q.date")}
-          aria-invalid={dayBad || undefined}
-          className={input(dayBad)}
-        />
-      </div>
     </div>
   );
 }

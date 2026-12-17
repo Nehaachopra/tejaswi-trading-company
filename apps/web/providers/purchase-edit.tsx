@@ -10,7 +10,18 @@ export type PurchaseForEdit = RouterOutputs["transactions"]["purchase"]["forEdit
 // account
 export function usePurchaseForEdit(transactionId: string) {
   const q = trpc.transactions.purchase.forEdit.useQuery({ transactionId });
-  return { purchase: q.data ?? null, loading: q.isPending, loadFailed: q.isError, retry: () => void q.refetch() };
+  return {
+    purchase: q.data ?? null,
+    // (not a copy kept from before and being read again)
+    loading: q.isPending || q.isFetching,
+    loadFailed: q.isError,
+    retry: () => void q.refetch(),
+    // the purchase as it is now (someone else changed it); null: couldn't be read
+    reload: async () => {
+      const now = await q.refetch();
+      return now.isError ? null : (now.data ?? null);
+    },
+  };
 }
 
 // saving an edit (never tried again by itself); then what it changed is asked again: stock and costs, balances and

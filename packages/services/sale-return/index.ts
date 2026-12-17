@@ -82,7 +82,7 @@ type SaleItem = {
 const rateOf = (i: SaleItem) => Math.round((i.gross - i.off) / i.sold);
 
 // what the items replaced later keep on the customer's account until they go out, in paise: each at the rate it sold at
-// with its GST, rounded to the rupee, never more than `most` (what's left of the return)
+// with its GST, never more than `most` (what's left of the return)
 const laterHoldOf = (loaded: { items: Map<string, SaleItem> }, lines: ReturnLineInputModel[], most: number) => {
   let gross = 0;
   for (const l of lines) {
@@ -90,7 +90,7 @@ const laterHoldOf = (loaded: { items: Map<string, SaleItem> }, lines: ReturnLine
     const value = rateOf(loaded.items.get(l.productId)!) * l.quantity;
     gross += value + Math.round((value * loaded.items.get(l.productId)!.gstRate) / 100);
   }
-  return gross === 0 ? 0 : Math.max(0, Math.min(Math.round(gross / 100) * 100, most));
+  return gross === 0 ? 0 : Math.max(0, Math.min(gross, most));
 };
 
 // Sale returns: goods coming back against one saved sale (the admin's). They go back into the godowns picked, and that
@@ -178,7 +178,7 @@ export default class SaleReturnService {
 
   // the bill as if only `left` of each item had been sold, in paise, worked out as a sale's is: each item at the rate it
   // sold at with its GST, the charges as they were (their GST taken out at the highest rate among the items still on
-  // it), the cash discount as it was (never more than the bill), rounded to the rupee
+  // it), the cash discount as it was (never more than the bill), to the paise
   private bill(loaded: Loaded, left: (i: SaleItem) => number) {
     const items = [...loaded.items.values()].map((i) => {
       const value = rateOf(i) * left(i);
@@ -190,7 +190,7 @@ export default class SaleReturnService {
     const gst = items.reduce((a, x) => a + x.gst, 0) + loaded.charges - chargeTaxable;
     const gross = value + chargeTaxable + gst;
     const off = Math.min(loaded.discount, gross);
-    const total = Math.round((gross - off) / 100) * 100;
+    const total = gross - off;
     return { taxable: value + chargeTaxable, gst, off, total };
   }
 
@@ -277,7 +277,7 @@ export default class SaleReturnService {
     const gst = before.gst - after.gst;
     const discount = before.off - after.off;
     const total = before.total - after.total;
-    return { items, taxable, gst, discount, total, roundOff: total - (taxable + gst - discount), dueLeft: loaded.due?.left ?? 0 };
+    return { items, taxable, gst, discount, total, dueLeft: loaded.due?.left ?? 0 };
   }
 
   // what a refund's cash and bank parts take out, each part fitting what that place holds today
@@ -334,10 +334,10 @@ export default class SaleReturnService {
     const sgst = intra ? f.gst - cgst : 0;
     const igst = intra ? 0 : f.gst;
 
-    // the sale turned round: Sale return up by the value (and the round off), the GST owed down, the cash discount
+    // the sale turned round: Sale return up by the value, the GST owed down, the cash discount
     // taken back. Then where the total goes: the customer's account (off what they owe, the rest an advance, any of it
     // paid back now); a walk-in's cash and bank (an exchange's part in cash, taken straight back by its sale)
-    const lines: PostingLine[] = [{ ledgerId: await this.accounts.ledgerId(tx, "saleReturn"), side: "debit", amount: (f.taxable + f.roundOff) / 100 }];
+    const lines: PostingLine[] = [{ ledgerId: await this.accounts.ledgerId(tx, "saleReturn"), side: "debit", amount: f.taxable / 100 }];
     if (cgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputCgst"), side: "debit", amount: cgst / 100 });
     if (sgst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputSgst"), side: "debit", amount: sgst / 100 });
     if (igst > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "outputIgst"), side: "debit", amount: igst / 100 });
@@ -478,8 +478,8 @@ export default class SaleReturnService {
   }
 
   // a replacement's new sale: the replaced items to the same buyer at the rate they first sold at, leaving the godowns
-  // given, going where the first sale went. Its cash discount keeps it from coming to more than the return (a rupee of
-  // rounding, or a discount the first bill had); a customer's is on credit (the return is on their account), a
+  // given, going where the first sale went. Its cash discount keeps it from coming to more than the return (a discount
+  // the first bill had); a customer's is on credit (the return is on their account), a
   // walk-in's is paid for by the return
   private async replacementSale(tx: Tx, loaded: Loaded, replaced: ReturnLineInputModel[], dateTime: Date, returnTotal: number, customerLedgerId: string | null) {
     const { sale } = loaded;
@@ -514,8 +514,8 @@ export default class SaleReturnService {
     });
     const bill = figureSale(draft, await this.sales.productsIn(tx, draft));
     if (bill.total <= returnTotal) return { sale: draft, total: bill.total };
-    // more than the return: the cash discount takes the difference off (the bill before rounding, down to the return)
-    const off = bill.total - bill.roundOff - returnTotal;
+    // more than the return: the cash discount takes the difference off (the bill down to the return)
+    const off = bill.total - returnTotal;
     const lowered = { ...draft, discount: off / 100 };
     return { sale: lowered, total: figureSale(lowered, await this.sales.productsIn(tx, lowered)).total };
   }
@@ -797,7 +797,6 @@ export default class SaleReturnService {
       sgst: (intra ? gstAll - cgst : 0) / 100,
       igst: (intra ? 0 : gstAll) / 100,
       discount: Number(r.discountAmount),
-      roundOff: (total - (toPaise(r.subtotal) + gstAll - toPaise(r.discountAmount))) / 100,
       total: total / 100,
       settled: { onAccount: onAccount / 100, refunded: refunded / 100, exchanged: exchanged / 100 },
       exchangeSale: exchangeSale ? { transactionId: exchangeSale.transactionId, assignedId: exchangeSale.assignedId } : null,
