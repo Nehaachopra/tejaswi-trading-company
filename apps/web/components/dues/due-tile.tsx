@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Angry, HandCoins, MapPin, Meh, Phone, Smile } from "lucide-react";
+import { Calendar, Angry, HandCoins, MapPin, Meh, Phone, Smile, ThumbsUp, ThumbsDown } from "lucide-react";
 import Link from "~/components/ui/app-link";
 import { TileArrow } from "~/components/ui/tile-arrow";
 import { useTranslations } from "next-intl";
@@ -18,7 +18,7 @@ import { dayText } from "./due-parts";
 
 // each standing's face and colour: a smile when not due, flat when almost due, sad when overdue (a party's dues table
 // borrows them)
-export const FACE = { notDue: Smile, almost: Meh, overdue: Angry } as const;
+export const FACE = { notDue: ThumbsUp, almost: Meh, overdue: ThumbsDown } as const;
 export const TONE: Record<DueStatus, string> = {
   notDue: "text-success",
   almost: PENDING_TONE,
@@ -71,9 +71,9 @@ export function DueTile({
           {p.nextDueOn ? dateThenDay(p.nextDueOn, locale) : tp("noDueDate")} */}
         </span>
         <span
-          className={cn("flex shrink-0 items-center gap-1.5 text-xs font-semibold", TONE[status])}
+          className={cn("flex shrink-0 items-center justify-center gap-1.5 text-xs font-semibold", TONE[status])}
         >
-          <Face className="size-6" strokeWidth={2} aria-hidden />
+          <Face className={`size-5`} strokeWidth={2} fill={status === "overdue" ? `currentColor` : "transparent"} aria-hidden />
           {tf(status)}
         </span>
       </span>
