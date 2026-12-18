@@ -357,7 +357,9 @@
         "add": "Add",
         "packUnit": "Pack unit",
         "replacePhoto": "Replace photo",
-        "packCount": "How many in a pack"
+        "packCount": "How many in a pack",
+        "removeAdded": "Remove {name}",
+        "newTag": "New"
       },
       "ratePer": "Rate / {unit}",
       "loss": "Loss",
@@ -2436,7 +2438,11 @@
         "billNumber": "Please enter the bill number.",
         "billDate": "Please select the bill date.",
         "billUpload": "Please wait for the bill to upload.",
-        "date": "Please select the date."
+        "date": "Please select the date.",
+        "lineCost": "Please enter the purchase price of {product}.",
+        "lineQuantity": "Please enter how many {product} came.",
+        "lineGodowns": "Please put every pack of {product} in a godown.",
+        "linePast": "Only {n} more {product} can arrive on this order."
       },
       "errors": {
         "gone": "A product or supplier changed meanwhile. Please check and try again.",
@@ -2498,7 +2504,16 @@
         "receivedQuantity": "Received quantity"
       },
       "newPack": "New",
-      "wantToPay": "Want to pay"
+      "wantToPay": "Want to pay",
+      "autoFill": {
+        "button": "Auto fill",
+        "reading": "Reading the bill…",
+        "failed": "Auto fill couldn't read the bill. Please try again.",
+        "unnamed": "Product",
+        "onBill": "On the bill",
+        "newHeading": "New on the bill",
+        "ours": "The seller on this bill is your own business, so no supplier was filled in. Please check it is a supplier's bill."
+      }
     },
     "sale": {
       "title": "Sale",

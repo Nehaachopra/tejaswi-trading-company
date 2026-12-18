@@ -10,7 +10,7 @@ import { packLabel, rupees } from "~/lib/format";
 import { parseAmount, unitsIn } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { isNewName } from "~/providers/categories";
-import { usePurchaseData } from "~/providers/purchase";
+import { usePurchaseData, useReadBill } from "~/providers/purchase";
 import { useCountLine } from "~/providers/stock-count";
 
 import { indiaDay } from "../../account/balance";
@@ -25,7 +25,9 @@ import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
 import type { LedgerChoice } from "../pickers/ledger-picker";
 import { usePhoneMatches } from "../pickers/party-finder";
-import { emptyLine, lineFigures, type OrderLine } from "../order/new/state";
+import { emptyLine, lineFigures, type OrderLine, settleLine } from "../order/new/state";
+import { emptyAddress } from "../../account/party/party-fields";
+import { GST_STATES, type StateCode } from "../../account/party/party-kinds";
 import { refOkFor } from "../shared/bank-mode";
 import type { Browse } from "../shared/product-lists/browse-products";
 import type { OrderBrowse } from "../shared/product-lists/order-items";
@@ -36,9 +38,13 @@ import { type OrderMove, orderMovesOf } from "../shared/order-moves";
 import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 import { useNewProducts } from "../shared/new-products";
 import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-moved";
+import type { RouterOutputs } from "@repo/trpc/client";
+
+type BillItemModel = RouterOutputs["transactions"]["purchase"]["readBill"]["items"][number];
 
 // the cards, in order: the cart, the amount (charges, a cash discount), cash or credit, who it's from, what's paid now
-// (cash) or the credit period (credit), where it's paid from (cash, when something is), the supplier's bill, then the vehicle, remarks and Save
+// (cash) or the credit period (credit), where it's paid from (cash, when something is), the supplier's bill, then the vehicle, remarks and Save.
+// A plain purchase (not an arrival or a count's) starts on the bill instead, for Auto fill
 export type PurchaseStep =
   "products" | "amount" | "money" | "supplier" | "paid" | "source" | "bill" | "details";
 const ALL_STEPS: PurchaseStep[] = [
@@ -52,7 +58,13 @@ const ALL_STEPS: PurchaseStep[] = [
   "details",
 ];
 
+const BILL_FIRST: PurchaseStep[] = ["bill", ...ALL_STEPS.filter((s) => s !== "bill")];
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// a bill's item Auto fill read, waiting to go in the cart: one of our products, or one to add first (productId null
+// until Add product makes it)
+export type BillItem = { key: number; item: BillItemModel; productId: string | null };
 
 // the supplier's own bill number: up to 16 letters, digits, / and -, as GST allows (as the server checks it)
 export const BILL_NUMBER_MAX = 16;
@@ -93,9 +105,12 @@ export type Choosing = {
 export function usePurchaseEntryState({
   isAdmin,
   onDiscard,
+  arrival = false,
 }: {
   isAdmin: boolean;
   onDiscard: () => void;
+  // an arrival on a purchase order: its order's items first, the bill where it was
+  arrival?: boolean;
 }) {
   const t = useTranslations("transactions.purchase");
   const ts = useTranslations("transactions.sale");
@@ -108,6 +123,8 @@ export function usePurchaseEntryState({
   const { countLine: counted } = useCountLine(countLine);
   // a purchase for a count's excess: only the counted pack size, into the counted godown, at most the excess left
   const countCap = counted?.kind === "purchase" ? counted : null;
+  // a plain purchase starts on the bill (Auto fill); an arrival or a count's purchase keeps it near the end
+  const billFirst = !arrival && !countLine;
   const sameName = useSameNameConfirm();
   const {
     products: savedProducts,
@@ -182,6 +199,8 @@ export function usePurchaseEntryState({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
+  // Auto fill's reading of the bill (Gemini)
+  const reader = useReadBill();
 
   // each pack size with its product, to find a line's name, photo and GST %
   const packs = new Map<string, { group: ProductGroup; pack: Pack }>();
@@ -587,14 +606,14 @@ export function usePurchaseEntryState({
         ? creditDays === "" || Number(creditDays) <= 365
         : (paid > 0 || setOff > 0 || total === 0) && (payCap === null || paid <= payCap),
     source: kind === "credit" || paid === 0 || (splitOk && !upiTypedBad),
-    bill: billNumberFine(billNumber) && !billBusy,
+    bill: billNumberFine(billNumber) && !billBusy && !reader.reading,
     details: billDay !== "",
   };
   // a count's purchase starts on the cart: no products card. The source only when something's paid now
-  const STEPS = ALL_STEPS.filter(
+  const STEPS = (billFirst ? BILL_FIRST : ALL_STEPS).filter(
     (s) => !(s === "products" && countLine) && !(s === "source" && (kind !== "cash" || paid === 0)),
   );
-  const [at, setAt] = useState<PurchaseStep>(countLine ? "amount" : "products");
+  const [at, setAt] = useState<PurchaseStep>(countLine ? "amount" : billFirst ? "bill" : "products");
   // a count's purchase: the counted item put in once it's known, the whole excess left, all into the counted godown,
   // its card open for the cost; the bill dated the count's day
   const countFilled = useRef(false);
@@ -619,7 +638,7 @@ export function usePurchaseEntryState({
 
   // the phone's Back goes to the card before
   const remember = useCardHistory<PurchaseStep | "others">(
-    countLine ? "amount" : "products",
+    countLine ? "amount" : billFirst ? "bill" : "products",
     (card) => {
       moveCard(() => {
         setTried(false);
@@ -932,6 +951,11 @@ export function usePurchaseEntryState({
           setSupplier({ kind: "party" });
           setNewSupplier({ ...emptyParty(), name: order.party.name, phone: order.phone ?? "" });
         }
+        // the supplier Auto fill found on the bill: kept, whichever is picked
+        else if (billSupplier) {
+          setSupplier(billSupplier.choice);
+          setNewSupplier(billSupplier.draft);
+        }
         // cash, the admin's: no search, a new supplier's details straight away (nothing filled in)
         else if (next === "cash" && isAdmin) {
           setSupplier({ kind: "party" });
@@ -950,6 +974,111 @@ export function usePurchaseEntryState({
   const cashNew =
     kind === "cash" && isAdmin && !orderLocked && !cashSearch && supplier?.kind !== "ledger";
 
+  // ---- Auto fill: the bill read by Gemini fills what's empty on the form (nothing typed is changed)
+
+  const [readError, setReadError] = useState<string | null>(null);
+  // the supplier it found (one of ours, or someone new with the bill's details), kept when cash or credit is picked
+  const [billSupplier, setBillSupplier] = useState<{ choice: LedgerChoice; draft: PartyDraft } | null>(null);
+  // the bill's items, in the bill's order: on the products stage, a card each till it's in the cart (as an order's items)
+  const [billQueue, setBillQueue] = useState<BillItem[]>([]);
+  // a new one just made by Add product (or brought back): its own card next
+  const setBillProduct = (key: number, productId: string) =>
+    setBillQueue((q) => q.map((b) => (b.key === key ? { ...b, productId } : b)));
+  // what a bill's item's card opens with: the bill's price before GST and how many
+  const billSeedOf = (productId: string) => {
+    const b = billQueue.find((x) => x.productId === productId);
+    const found = packOf(productId);
+    return b && found ? billLine(b.item, productId, found.pack) : null;
+  };
+  // a cart line for a bill's item: its price before GST and how many, the godowns left to place
+  const billLine = (item: BillItemModel, productId: string, pack: Pack): CartLine => ({
+    ...settleLine(
+      {
+        ...emptyLine(productId),
+        price: item.rateBeforeGst !== null ? String(item.rateBeforeGst) : "",
+        from: "price",
+        quantity: String(item.quantity ?? 1),
+      },
+      unitsIn(pack),
+      pack.gstPercent,
+    ),
+    godowns: {},
+  });
+  async function autoFill() {
+    if (!billUrl || reader.reading) return;
+    setReadError(null);
+    const { bill, error } = await reader.read(billUrl);
+    if (!bill) return setReadError(error || t("autoFill.failed"));
+    // the seller on it is our own business: nothing filled in as the supplier, and said under Auto fill
+    if (bill.ours) setReadError(t("autoFill.ours"));
+    // the bill's number and day, each only when nothing else is there (a day ahead of today is left out)
+    if (!billNumber && bill.billNumber) setBillNumber(bill.billNumber);
+    if (bill.billDate && bill.billDate <= indiaDay(new Date())) setBillDay(bill.billDate);
+    // the charges and the discount, where empty
+    const fill = (v: string, set: (v: string) => void, n: number | null) => {
+      if (v === "" && n !== null && n > 0) set(String(n));
+    };
+    fill(freight, setFreight, bill.freight);
+    fill(packing, setPacking, bill.packing);
+    fill(loadingCharges, setLoadingCharges, bill.loading);
+    fill(otherCharges, setOtherCharges, bill.other);
+    if (!discountTyped && bill.discount !== null && bill.discount > 0) typeDiscount(String(bill.discount));
+    // the items, each card to open in turn: ours (one in the cart already, or twice on the bill, once), and the rest to
+    // add first (staff can't add a product: only ours)
+    const seen = new Set(lines.map((l) => l.productId));
+    const queue = bill.items.flatMap((item, i): BillItem[] => {
+      const ours = item.productId && packOf(item.productId) ? item.productId : null;
+      if (ours ? seen.has(ours) : !isAdmin) return [];
+      if (ours) seen.add(ours);
+      return [{ key: Date.now() + i, item, productId: ours }];
+    });
+    setBillQueue(queue);
+    // the supplier, when none is picked yet: one of ours (by GSTIN, phone or name), else a new one with the bill's details
+    if (!supplier && !orderLocked) {
+      const s = bill.supplier;
+      const ledger = s.partyId ? await reader.supplierOf(s.partyId) : null;
+      const stateCode = GST_STATES.find(([code]) => code === s.gstin.slice(0, 2))?.[0] as StateCode | undefined;
+      const draft: PartyDraft = {
+        ...emptyParty(),
+        // (a name takes letters and spaces only)
+        name: s.name.replace(/[^A-Za-z ]/g, " ").replace(/\s+/g, " ").trim(),
+        phone: s.phone,
+        addresses: [
+          {
+            ...emptyAddress(true),
+            addressLine1: s.addressLine,
+            city: s.city,
+            postalCode: s.postalCode,
+            gstin: s.gstin,
+            stateCode: stateCode ?? null,
+            state: GST_STATES.find(([code]) => code === stateCode)?.[1] ?? "",
+          },
+        ],
+      };
+      const choice: LedgerChoice = ledger ? { kind: "ledger", ledger } : s.name || s.phone || s.gstin ? { kind: "party" } : null;
+      if (choice) {
+        setBillSupplier({ choice, draft });
+        setSupplier(choice);
+        setNewSupplier(draft);
+      }
+    }
+    // on to the products, where the bill's items are (nothing found: stays here)
+    if (queue.length > 0) show("products");
+  }
+
+  // the first product in the cart not ready, and what it lacks, by name
+  const lineMissing = () => {
+    const l = lines.find((x) => {
+      const q = Number(x.quantity) || 0;
+      return !(parseAmount(x[x.from]) !== null && q >= 1 && placedOf(x) === q && !pastOrder(x));
+    });
+    if (!l) return ts("missing.lines");
+    const product = nameOf(l.productId);
+    if (parseAmount(l[l.from]) === null) return t("missing.lineCost", { product });
+    if ((Number(l.quantity) || 0) < 1) return t("missing.lineQuantity", { product });
+    if (pastOrder(l)) return t("missing.linePast", { product, n: orderLeft(l.productId).toLocaleString("en-IN") });
+    return t("missing.lineGodowns", { product });
+  };
   // what the card still needs, once Next or Save was tapped
   const missingOf = (s: PurchaseStep) =>
     s === "products"
@@ -961,7 +1090,7 @@ export function usePurchaseEntryState({
               godown: locked.spot.name,
               kind: locked.spot.office ? "office" : "godown",
             })
-          : ts("missing.lines")
+          : lineMissing()
       : s === "amount"
         ? ts("missing.amount")
         : s === "money"
@@ -992,7 +1121,7 @@ export function usePurchaseEntryState({
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
   const { dialog: leaveDialog } = useLeaveGuard(
-    !saved && !askClosed && lines.length > 0,
+    !saved && !askClosed && (lines.length > 0 || billUrl !== null),
     onDiscard,
   );
 
@@ -1228,6 +1357,14 @@ export function usePurchaseEntryState({
     setBillUrl,
     billBusy,
     setBillBusy,
+    billFirst,
+    autoFill,
+    reading: reader.reading,
+    readError,
+    billQueue,
+    setBillQueue,
+    setBillProduct,
+    billSeedOf,
     vehicle,
     setVehicle,
     remarks,

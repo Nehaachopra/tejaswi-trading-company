@@ -3,6 +3,7 @@
 import { ChevronDown, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { ClearButton } from "~/components/ui/clear-button";
 import { FieldMessage } from "~/components/ui/field-message";
 import { Spinner } from "~/components/ui/icons/spinner";
 import { ADD_ON_IVORY } from "~/components/ui/page-styles";
@@ -16,6 +17,9 @@ export type Place<Id extends string> = {
   sub?: string;
   hint?: string;
   disabled: boolean;
+  // one just added here with + (Add product's new category, sub-category or brand): an × beside it takes it off
+  // (`onRemove`), and there's no + row while it's there
+  removable?: boolean;
 };
 
 // choices still being read, or that couldn't be: what's said in place of the + row till they're in
@@ -42,7 +46,12 @@ export function PlacePicker<Id extends string>({
   addLabel,
   onAdd,
   waiting = null,
+  onRemove,
+  removeLabel,
 }: {
+  // the × beside a removable choice, and its words for a screen reader
+  onRemove?: (id: Id) => void;
+  removeLabel?: (name: string) => string;
   label: string;
   places: Place<Id>[];
   value: Id | null;
@@ -71,6 +80,8 @@ export function PlacePicker<Id extends string>({
   const root = useRef<HTMLDivElement>(null);
   const picked = places.find((p) => p.id === value) ?? null;
   const expanded = !picked || open;
+  // a new one added already: taken off with its × (no second + beside it)
+  const added = !!onRemove && places.some((p) => p.removable);
 
   // opened again from the pick: it collapses on a tap anywhere else, or Escape (hooks first: the + alone returns below)
   useEffect(() => {
@@ -112,6 +123,24 @@ export function PlacePicker<Id extends string>({
       </button>
     );
 
+  // the one added is the only choice: nothing to pick between, so no list, just it with its ×
+  if (added && places.length === 1 && picked)
+    return (
+      <div
+        className={cn(
+          "flex min-h-12 items-center gap-3 rounded-control py-2 pl-3.5 pr-2.5 text-base font-medium",
+          quiet ? "bg-ivory text-chestnut" : "bg-chestnut text-ivory",
+        )}
+      >
+        <span className={cn("min-w-0 flex-1 break-words", (alignEnd || pickEnd) && "text-right")}>{picked.name}</span>
+        <ClearButton
+          label={removeLabel ? removeLabel(picked.name) : picked.name}
+          surface={quiet ? "ivory" : "chestnut"}
+          onClear={() => onRemove!(picked.id)}
+        />
+      </div>
+    );
+
   return (
     <div
       ref={root}
@@ -129,7 +158,7 @@ export function PlacePicker<Id extends string>({
         <div role="radiogroup" aria-label={label} className="flex flex-col">
           {places.map((o) => {
             const on = value === o.id;
-            return (
+            const row = (
               <button
                 key={o.id}
                 type="button"
@@ -164,11 +193,35 @@ export function PlacePicker<Id extends string>({
                 {o.hint && <span className="tabular shrink-0 text-[15px] font-semibold">{o.hint}</span>}
               </button>
             );
+            // a new one added here: its × beside it, in the same row
+            if (!(onRemove && o.removable)) return row;
+            return (
+              <div
+                key={o.id}
+                className={cn(
+                  "flex items-center",
+                  LINE,
+                  on && !quiet ? "bg-chestnut text-ivory" : on ? "bg-chestnut/10" : "",
+                )}
+              >
+                <div className="min-w-0 flex-1 *:before:hidden">{row}</div>
+                <span className="shrink-0 pr-2.5">
+                  <ClearButton
+                    label={removeLabel ? removeLabel(o.name) : o.name}
+                    surface={on && !quiet ? "chestnut" : "ivory"}
+                    onClear={() => {
+                      setOpen(false);
+                      onRemove(o.id);
+                    }}
+                  />
+                </span>
+              </div>
+            );
           })}
           {/* + New ..., under the choices */}
           {/* (a chestnut-edged button, as the add button in every dropdown) */}
           {waitingRow}
-          {addLabel && onAdd && !waiting && (
+          {addLabel && onAdd && !waiting && !added && (
             <div className={cn("flex px-3 py-2.5", LINE, alignEnd ? "justify-end" : "justify-start")}>
               <button
                 type="button"

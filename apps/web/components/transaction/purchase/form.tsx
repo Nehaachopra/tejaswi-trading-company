@@ -46,6 +46,7 @@ import { BalanceMovedAlert } from "../shared/balance-moved";
 // with Back and Next, and a summary on the right (a bar above the card on a phone) that goes back to any card. 1
 // Products; 2 Amount: the charges and a cash discount; 3 Cash or credit; 4 Supplier; 5 Payment (cash), then
 // Source: where it was paid from; or Due (credit); 6 Bill: its number and photo; 7 Details: vehicle, remarks, the date and Save. A save goes to the purchase's success page.
+// A plain purchase (not an arrival) starts on the Bill instead, where Auto fill reads the uploaded bill.
 // Discarding to open a menu starts the form again. `orderId` (Record arrival): an arrival on that purchase order
 export function PurchaseForm({
   isAdmin,
@@ -57,13 +58,26 @@ export function PurchaseForm({
   const [round, setRound] = useState(0);
   return (
     <PurchaseDataProvider orderId={orderId}>
-      <PurchaseEntry key={round} isAdmin={isAdmin} onDiscard={() => setRound((r) => r + 1)} />
+      <PurchaseEntry
+        key={round}
+        isAdmin={isAdmin}
+        arrival={orderId !== null}
+        onDiscard={() => setRound((r) => r + 1)}
+      />
     </PurchaseDataProvider>
   );
 }
 
-function PurchaseEntry({ isAdmin, onDiscard }: { isAdmin: boolean; onDiscard: () => void }) {
-  const state = usePurchaseEntryState({ isAdmin, onDiscard });
+function PurchaseEntry({
+  isAdmin,
+  arrival,
+  onDiscard,
+}: {
+  isAdmin: boolean;
+  arrival: boolean;
+  onDiscard: () => void;
+}) {
+  const state = usePurchaseEntryState({ isAdmin, onDiscard, arrival });
   return (
     <PurchaseEntryProvider value={state}>
       <PurchaseEntryView />
@@ -121,6 +135,7 @@ function PurchaseEntryView() {
     closeOrderEdit,
     othersOpen,
     showItems,
+    billFirst,
   } = usePurchaseEntry();
   const locale = useLocale();
 
@@ -166,7 +181,10 @@ function PurchaseEntryView() {
 
   // a line for each card answered: each item, the total, cash or credit, who it's from, where it was paid from (or the
   // credit period), the bill, then the vehicle and remarks
+  // the bill's number (first on a plain purchase, where the Bill stage is)
+  const billLine = textLine<PurchaseStep>("billNumber", "bill", t("billNumber"), billNumber || null);
   const summary: SummaryItem<PurchaseStep>[] = [
+    ...(billFirst ? [billLine] : []),
     // (a count's purchase has no products card: its items line opens the cart)
     productsLine<PurchaseStep>(
       steps.includes("products") ? "products" : "amount",
@@ -222,7 +240,7 @@ function PurchaseEntryView() {
             : []),
         ]),
     // the bill's number; then the date only (the vehicle and remarks stay on the Details stage), as a sale's
-    textLine<PurchaseStep>("billNumber", "bill", t("billNumber"), billNumber || null),
+    ...(billFirst ? [] : [billLine]),
     dateLine<PurchaseStep>(
       "date",
       "details",

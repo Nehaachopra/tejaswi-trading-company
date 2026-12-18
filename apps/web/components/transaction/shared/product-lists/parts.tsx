@@ -39,7 +39,9 @@ export function StageBox({
   return (
     <div
       className={cn(
-        "-mx-1 flex flex-col gap-4 px-1 py-0.5 lg:min-h-72 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
+        // (relative: what's placed inside it, a screen reader's hidden words too, stays inside it and is cut off with
+        // the rest, never stretching the page below)
+        "relative -mx-1 flex flex-col gap-4 px-1 py-0.5 lg:min-h-72 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
         backAbove ? "lg:max-h-[calc(100dvh-21rem)]" : "lg:max-h-[calc(100dvh-18rem)]",
       )}
     >

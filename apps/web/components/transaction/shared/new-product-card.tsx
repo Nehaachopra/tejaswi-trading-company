@@ -29,7 +29,16 @@ export function NewProductCard({
   onAdd,
   onBringBack,
   tileClassName,
+  seed,
+  suggest,
+  tile = true,
 }: {
+  // a bill's category and sub-category to add, by name: their + popups open in turn with them
+  suggest?: { category: string; sub: string };
+  // what the popup opens filled with (a purchase bill's item from Auto fill); none: empty
+  seed?: Partial<ProductDraft>;
+  // the dashed card that opens it (none: opened from elsewhere)
+  tile?: boolean;
   // the tile's size where the row sets one
   tileClassName?: string;
   open: boolean;
@@ -51,13 +60,18 @@ export function NewProductCard({
   const [draft, setDraft] = useState(empty);
   const [tried, setTried] = useState(false);
   const [askActive, setAskActive] = useState(false);
+  // a fresh set of fields each time it opens (so a bill's names are offered again for the next one)
+  const [opening, setOpening] = useState(0);
 
-  // each time it opens: empty
+  // each time it opens: empty, or with what it was given
   useEffect(() => {
     if (!open) return;
-    setDraft(empty());
+    setDraft({ ...empty(), ...seed });
+    setOpening((n) => n + 1);
     setTried(false);
     setAskActive(false);
+    // (only as it opens: the seed is what it opens with)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // the product as the form takes it, its category and sub-category by name too
@@ -96,13 +110,15 @@ export function NewProductCard({
   return (
     <>
       {/* the dashed card after the last product */}
-      <AddTile label={to("newProduct")} onClick={onOpen} className={tileClassName} />
+      {tile && <AddTile label={to("newProduct")} onClick={onOpen} className={tileClassName} />}
 
       <Sheet popup open={open} title={t("form.addTitle")} closeLabel={t("close")} onClose={onClose}>
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overflow-x-hidden px-5 py-5 *:shrink-0">
             <h3 className="-mb-1 text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{t("productDetails")}</h3>
             <ProductFields
+              key={opening}
+              suggest={suggest}
               value={draft}
               onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
               products={all}

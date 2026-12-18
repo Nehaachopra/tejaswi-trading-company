@@ -103,3 +103,22 @@ export function useAttachBill() {
     failed: m.isError,
   };
 }
+
+// Auto fill on the Bill stage: the uploaded bill read by Gemini (`read` answers what it says, or why it couldn't), and
+// the supplier it matched as the supplier search would show them (null: not one a purchase can be from)
+export function useReadBill() {
+  const utils = trpc.useUtils();
+  const m = trpc.transactions.purchase.readBill.useMutation();
+  return {
+    read: (url: string) =>
+      m.mutateAsync({ url }).then(
+        (bill) => ({ bill, error: null }),
+        (e: unknown) => ({ bill: null, error: e instanceof Error ? e.message : "" }),
+      ),
+    reading: m.isPending,
+    supplierOf: (partyId: string) =>
+      utils.accounts.ledger.pickable
+        .fetch({ purpose: "payment", paymentKind: "supplier", partyId })
+        .then((found) => found[0] ?? null, () => null),
+  };
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -11,7 +11,8 @@ import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import { fieldRow } from "../../transaction/shared/form-basics";
-import { PlacePicker } from "../../transaction/shared/place-picker";
+import { type Place, PlacePicker } from "../../transaction/shared/place-picker";
+import { NewTag } from "./new-tag";
 import { ExistsBox } from "./exists-box";
 import { type NameChoice, nameMatch } from "./similar";
 import { brandChars } from "./product-details";
@@ -34,7 +35,11 @@ export function BrandField({
   onChange,
   invalid,
   labelClass,
+  suggest = false,
 }: {
+  // the brand came off a purchase bill (Auto fill): one the sub-category hasn't got opens + Brand with it, to check
+  // against the close ones
+  suggest?: boolean;
   // the sub-category's products, whose brands are the choices (A–Z)
   products: Pick<ProductGroup, "brand" | "imageUrl" | "subCategoryName">[];
   // the products' own reading: till they're in, the brands can't all be shown
@@ -47,13 +52,29 @@ export function BrandField({
 }) {
   const t = useTranslations("products.items");
   const [adding, setAdding] = useState(false);
+  // what + Brand opens with (a bill's brand)
+  const [initial, setInitial] = useState("");
 
   // the brands, and one added here (not on any product yet) as a choice too
   const key = (b: string) => b.trim().toLowerCase();
   const brands = [...new Set(products.map((g) => key(g.brand)))].sort();
   const photoOf = (brand: string) => products.find((g) => key(g.brand) === brand && g.imageUrl)?.imageUrl ?? null;
-  const places = brands.map((b) => ({ id: b, name: titleCase(b), disabled: false }));
-  if (value.trim() !== "" && !brands.includes(key(value))) places.push({ id: key(value), name: titleCase(value.trim()), disabled: false });
+  const places: Place<string>[] = brands.map((b) => ({ id: b, name: titleCase(b), disabled: false }));
+  // (a new one, added here: an × to take it off, and no + Brand)
+  if (value.trim() !== "" && !brands.includes(key(value)))
+    places.push({ id: key(value), name: titleCase(value.trim()), disabled: false, removable: true });
+
+  // a bill's brand the sub-category hasn't got: + Brand with it, once the brands are in
+  const offered = useRef(false);
+  useEffect(() => {
+    if (!suggest || offered.current || !status.products || value.trim() === "") return;
+    offered.current = true;
+    if (brands.includes(key(value))) return;
+    setInitial(value.trim());
+    setAdding(true);
+    // (once, as the brands come in)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status.products]);
 
   return (
     <>
@@ -61,6 +82,8 @@ export function BrandField({
         <span>
           {t("brand")}
           <RequiredMark />
+          {/* (once the brands are in: one the sub-category hasn't got) */}
+          <NewTag show={!!status.products && value.trim() !== "" && !brands.includes(key(value))} />
         </span>
         <PlacePicker
           label={t("brand")}
@@ -72,7 +95,16 @@ export function BrandField({
           waiting={status.products ? null : { failed: status.loadFailed, text: t(status.loadFailed ? "loadError" : "loading") }}
           // the + row's words: just what it adds
           addLabel={t("brand")}
-          onAdd={() => setAdding(true)}
+          onAdd={() => {
+            setInitial("");
+            setAdding(true);
+          }}
+          // × on the one added: + Brand opens with its name, to change (nothing changes till another name is added)
+          onRemove={() => {
+            setInitial(value.trim());
+            setAdding(true);
+          }}
+          removeLabel={(name) => t("form.removeAdded", { name })}
         />
       </div>
 
@@ -80,16 +112,18 @@ export function BrandField({
       <Sheet popup open={adding} title={t("form.newBrand")} closeLabel={t("close")} onClose={() => setAdding(false)}>
         {adding && (
           <BrandForm
+            initial={initial}
             choices={brands.map((b) => ({ id: b, match: b, name: b }))}
             photoOf={photoOf}
             // (one that has brands has its name on their products)
             subName={titleCase(products[0]?.subCategoryName ?? "")}
+            // the same one again: nothing changes, so the pack size under it isn't cleared
             onUse={(brand) => {
-              onChange(brand);
+              if (key(brand) !== key(value)) onChange(brand);
               setAdding(false);
             }}
             onAdd={(name) => {
-              onChange(name);
+              if (key(name) !== key(value)) onChange(name);
               setAdding(false);
             }}
           />
@@ -107,7 +141,9 @@ function BrandForm({
   photoOf,
   onUse,
   onAdd,
+  initial,
 }: {
+  initial: string;
   // the sub-category, named when it has such a brand
   subName: string;
   choices: NameChoice[];
@@ -117,7 +153,7 @@ function BrandForm({
   onAdd: (name: string) => void;
 }) {
   const t = useTranslations("products.items");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initial);
   const [error, setError] = useState<"brandName" | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const found = nameMatch(name, choices);

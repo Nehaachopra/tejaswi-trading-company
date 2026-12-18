@@ -2,6 +2,7 @@ import { JobsService, QueuedOtpSender } from "@repo/jobs";
 import AccountsService from "@repo/services/accounts";
 import AuthService from "@repo/services/auth";
 import BankService from "@repo/services/bank";
+import BillReaderService from "@repo/services/bill-reader";
 import ContraService from "@repo/services/contra";
 import ContraEditService from "@repo/services/contra/edit";
 import DispatchingService from "@repo/services/dispatching";
@@ -73,6 +74,8 @@ export const saleEditService = new SaleEditService(accountsService, transactionS
 export const purchaseEditService = new PurchaseEditService(accountsService, transactionService, partyService);
 export const saleReturnService = new SaleReturnService(accountsService, transactionService, partyService);
 export const purchaseService = new PurchaseService(accountsService, transactionService, partyService);
+// a purchase bill read by Gemini for Auto fill
+export const billReaderService = new BillReaderService();
 export const purchaseReturnService = new PurchaseReturnService(accountsService, transactionService, partyService);
 
 export const paymentService = new PaymentService(accountsService, transactionService, partyService);

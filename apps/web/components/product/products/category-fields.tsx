@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { fieldClass, SubmitButton } from "~/components/ui/card-form";
 import { FieldMessage } from "~/components/ui/field-message";
@@ -14,6 +14,7 @@ import { isNewName, newName, newNameId, useCategories } from "~/providers/catego
 import { fieldRow } from "../../transaction/shared/form-basics";
 import { PlacePicker } from "../../transaction/shared/place-picker";
 import { ExistsBox } from "./exists-box";
+import { NewTag } from "./new-tag";
 import type { ProductGroup } from "./product-tile";
 import { type NameChoice, nameMatch } from "./similar";
 
@@ -36,12 +37,16 @@ export function CategoryFields({
   subInvalid,
   labelClass,
   pickEnd = false,
+  suggest,
 }: {
+  // names read off a purchase bill (Auto fill), to add: the category's popup opens with its name (one already there by
+  // that exact name is just picked), then once there's a category the sub-category's. Close names show, to use instead
+  suggest?: { category: string; sub: string };
   categoryId: string | null;
   subCategoryId: string | null;
   // products added on the same form and not saved yet: their new categories and sub-categories are choices too
   added?: Pick<ProductGroup, "categoryId" | "subCategoryId">[];
-  onChange: (patch: { categoryId?: string; subCategoryId: string | null }) => void;
+  onChange: (patch: { categoryId?: string | null; subCategoryId: string | null }) => void;
   categoryInvalid?: boolean;
   subInvalid: boolean;
   labelClass: string;
@@ -56,6 +61,12 @@ export function CategoryFields({
     ? null
     : { failed: categories.loadFailed, text: tc(categories.loadFailed ? "loadError" : "loading") };
   const [adding, setAdding] = useState<"category" | "sub" | null>(null);
+  // what the popup opens with (a bill's name; empty from + Category / + Sub-category)
+  const [initial, setInitial] = useState("");
+  const add = (what: "category" | "sub", name = "") => {
+    setInitial(name);
+    setAdding(what);
+  };
 
   // the active categories, and the new one typed (not saved yet) as a choice too
   const active = (categories.categories ?? []).filter((c) => c.isActive);
@@ -63,7 +74,10 @@ export function CategoryFields({
   const newPlaces = (ids: (string | null)[]) =>
     [...new Set(ids)].flatMap((id) => (id && isNewName(id) ? [{ id, name: titleCase(newName(id)), disabled: false }] : []));
   const newCategories = newPlaces([...added.map((p) => p.categoryId), categoryId]);
-  categoryPlaces.push(...newCategories);
+  // (the one added here, not one another product on the form has too: an × to take it off, and no + Category)
+  categoryPlaces.push(
+    ...newCategories.map((p) => ({ ...p, removable: p.id === categoryId && !added.some((a) => a.categoryId === p.id) })),
+  );
 
   // the picked category's active sub-categories (a new category has none yet), and a new one typed
   const category = active.find((c) => c.id === categoryId);
@@ -71,7 +85,9 @@ export function CategoryFields({
     .filter((s) => s.isActive)
     .map((s) => ({ id: s.id, name: titleCase(s.name), disabled: false }));
   const newSubs = newPlaces([...added.filter((p) => p.categoryId === categoryId).map((p) => p.subCategoryId), subCategoryId]);
-  subPlaces.push(...newSubs);
+  subPlaces.push(
+    ...newSubs.map((p) => ({ ...p, removable: p.id === subCategoryId && !added.some((a) => a.subCategoryId === p.id) })),
+  );
 
   // a name an active one already has isn't added again: it's shown, to use instead (a sub-category's within its
   // category); an inactive one's can be: saving switches that one back on
@@ -82,6 +98,31 @@ export function CategoryFields({
     ...newChoices(newSubs),
   ];
 
+  // a bill's names: the category first (once the categories are in), then its sub-category once there's a category
+  const started = useRef(false);
+  const subNext = useRef(false);
+  useEffect(() => {
+    if (!suggest || started.current || !categories.categories) return;
+    started.current = true;
+    subNext.current = true;
+    if (categoryId || !suggest.category) return;
+    const found = nameMatch(suggest.category, categoryChoices);
+    if (found?.exact) onChange({ categoryId: found.choice.id, subCategoryId: null });
+    else add("category", suggest.category);
+    // (once, as the categories come in)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categories.categories]);
+  useEffect(() => {
+    if (!suggest || !subNext.current || !categoryId || adding === "category") return;
+    subNext.current = false;
+    if (subCategoryId || !suggest.sub) return;
+    const found = nameMatch(suggest.sub, subChoices);
+    if (found?.exact) onChange({ subCategoryId: found.choice.id });
+    else add("sub", suggest.sub);
+    // (as the category is picked, or its popup closes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryId, adding, categories.categories]);
+
   return (
     <>
       {/* category: the list, then + Category */}
@@ -89,6 +130,7 @@ export function CategoryFields({
         <span>
           {t("category")}
           <RequiredMark />
+          <NewTag show={!!categoryId && isNewName(categoryId)} />
         </span>
         <PlacePicker
           label={t("category")}
@@ -102,7 +144,10 @@ export function CategoryFields({
           // the + row's words: just what it adds
           waiting={waiting}
           addLabel={t("category")}
-          onAdd={() => setAdding("category")}
+          onAdd={() => add("category")}
+          // × on the one added: + Category opens with its name, to change (nothing changes till another name is added)
+          onRemove={(id) => add("category", newName(id))}
+          removeLabel={(name) => t("form.removeAdded", { name })}
         />
       </div>
 
@@ -112,6 +157,7 @@ export function CategoryFields({
           <span>
             {t("subCategory")}
             <RequiredMark />
+            <NewTag show={!!subCategoryId && isNewName(subCategoryId)} />
           </span>
           <PlacePicker
             label={t("subCategory")}
@@ -122,7 +168,9 @@ export function CategoryFields({
             pickEnd={pickEnd}
             waiting={waiting}
             addLabel={t("subCategory")}
-            onAdd={() => setAdding("sub")}
+            onAdd={() => add("sub")}
+            onRemove={(id) => add("sub", newName(id))}
+            removeLabel={(name) => t("form.removeAdded", { name })}
           />
         </div>
       )}
@@ -132,14 +180,21 @@ export function CategoryFields({
         open={adding === "category"}
         title={t("form.newCategory")}
         errors="categories"
-        choices={categoryChoices}
+        initial={initial}
+        // (the one being changed isn't one to match against)
+        choices={categoryChoices.filter((c) => c.id !== categoryId || !isNewName(c.id))}
+        // the same one again: nothing changes, so nothing under it is cleared
         onUse={(id) => {
-          onChange({ categoryId: id, subCategoryId: null });
+          if (id !== categoryId) onChange({ categoryId: id, subCategoryId: null });
           setAdding(null);
         }}
-        onClose={() => setAdding(null)}
+        onClose={() => {
+          // (closed without one: no sub-category popup after it)
+          subNext.current = false;
+          setAdding(null);
+        }}
         onAdd={(name) => {
-          onChange({ categoryId: newNameId(name), subCategoryId: null });
+          if (newNameId(name) !== categoryId) onChange({ categoryId: newNameId(name), subCategoryId: null });
           setAdding(null);
         }}
       />
@@ -147,14 +202,15 @@ export function CategoryFields({
         open={adding === "sub"}
         title={t("form.newSubCategory")}
         errors="subCategories"
-        choices={subChoices}
+        initial={initial}
+        choices={subChoices.filter((c) => c.id !== subCategoryId || !isNewName(c.id))}
         onUse={(id) => {
-          onChange({ subCategoryId: id });
+          if (id !== subCategoryId) onChange({ subCategoryId: id });
           setAdding(null);
         }}
         onClose={() => setAdding(null)}
         onAdd={(name) => {
-          onChange({ subCategoryId: newNameId(name) });
+          if (newNameId(name) !== subCategoryId) onChange({ subCategoryId: newNameId(name) });
           setAdding(null);
         }}
       />

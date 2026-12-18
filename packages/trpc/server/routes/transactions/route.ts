@@ -14,6 +14,7 @@ import {
 } from "@repo/services/transaction/model";
 
 import { journalLedgerModel, ledgerSummaryModel } from "@repo/services/accounts/model";
+import { billReadModel, readBillInputModel } from "@repo/services/bill-reader/model";
 import { attachBillInputModel, createPurchaseInputModel, purchaseIdInputModel, purchaseModel, savedPurchaseModel } from "@repo/services/purchase/model";
 import { editSaleInputModel, saleForEditModel } from "@repo/services/sale/edit-model";
 import { editPurchaseInputModel, purchaseForEditModel } from "@repo/services/purchase/edit-model";
@@ -62,7 +63,7 @@ import { editSalaryInputModel, salaryForEditModel } from "@repo/services/salary/
 import { checkDate } from "@repo/services/transaction/dates";
 import { noteKey, opensNote, opensSale, opensVoucher, saleKey, voucherKey } from "@repo/services/transaction/share-link";
 
-import { accountsService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherEditService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
+import { accountsService, billReaderService, contraEditService, contraService, documentService, drawingEditService, drawingService, dueService, otherEditService, otherService, paymentEditService, paymentService, purchaseEditService, purchaseReturnService, purchaseService, receiptEditService, receiptService, salaryEditService, salaryService, saleEditService, saleReturnService, saleService, settingService, transactionService } from "../../services";
 import { adminProcedure, countAdmin, protectedProcedure, publicProcedure, router } from "../../trpc";
 import { limitSaves, onceFor } from "../../guards";
 
@@ -243,6 +244,16 @@ const purchaseRouter = router({
     .input(attachBillInputModel)
     .output(purchaseModel)
     .mutation(({ input }) => purchaseService.attachBill(input)),
+
+  // Auto fill: an uploaded bill read by Gemini, its supplier and products matched to ours (nothing is saved)
+  readBill: protectedProcedure
+    .meta({ openapi: { method: "POST", path: "/transactions/purchases/read-bill", tags: ["transactions"] } })
+    .input(readBillInputModel)
+    .output(billReadModel)
+    .mutation(({ ctx, input }) => {
+      limitSaves(ctx.session.user.id);
+      return billReaderService.read(input);
+    }),
 });
 
 const receiptRouter = router({

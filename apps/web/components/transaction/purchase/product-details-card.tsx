@@ -92,6 +92,7 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
     askFreeFor,
     setChainFree,
     weightedCostGst,
+    billSeedOf,
   } = usePurchaseEntry();
   // a count's purchase: this is the counted item, never more than the excess left, all into the counted godown
   const counted = countCap?.productId === pack.productId ? countCap : null;
@@ -108,6 +109,8 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
   const [draft, setDraft] = useState<CartLine>(
     () =>
       saved ??
+      // (a bill's item from Auto fill: the bill's price and quantity)
+      billSeedOf(pack.productId) ??
       (left > 0
         ? {
             ...settleLine(

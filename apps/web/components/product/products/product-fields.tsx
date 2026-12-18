@@ -16,6 +16,7 @@ import { fieldRow, pickRow } from "../../transaction/shared/form-basics";
 import { BrandField, type ProductsStatus } from "./brand-field";
 import { CategoryFields } from "./category-fields";
 import { GstPicker } from "./gst-picker";
+import { NewTag } from "./new-tag";
 import { CODES, emptyPack, type PackDraft, packProblems, settle, unitsOf, wholeAbove0 } from "./pack-draft";
 import { PackCountInput } from "./pack-count-input";
 import { brandChars } from "./product-details";
@@ -110,7 +111,11 @@ export function ProductFields({
   sizeLocked = false,
   duplicate,
   tried,
+  suggest,
 }: {
+  // names read off a purchase bill (Auto fill) to add: + Category, + Sub-category and + Brand open in turn with them,
+  // and nothing filled in is cleared as they're picked
+  suggest?: { category: string; sub: string };
   value: ProductDraft;
   onChange: (patch: Partial<ProductDraft>) => void;
   // the pack size started again: what goes with it (its cost) does too
@@ -154,6 +159,25 @@ export function ProductFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the category's units change, or the pack is emptied
   }, [lockedUnit, subUnits.join("|"), pack.packSizeCode]);
 
+  // the pack size typed isn't one this brand has in its sub-category (once the products are in; Edit's is its own)
+  const sameBrand = (g: ProductGroup) =>
+    g.subCategoryId === subCategoryId && g.brand.trim().toLowerCase() === brand.trim().toLowerCase();
+  const newSize =
+    !sizeLocked &&
+    !!status.products &&
+    wholeAbove0(pack.packSize) &&
+    wholeAbove0(pack.packCount) &&
+    !products.some(
+      (g) =>
+        sameBrand(g) &&
+        g.packs.some(
+          (p) =>
+            p.packSize === Number(pack.packSize) &&
+            p.packSizeCode === pack.packSizeCode &&
+            p.packCount === Number(pack.packCount),
+        ),
+    );
+
   return (
     <>
       {/* category, then its sub-categories (+ New) */}
@@ -164,7 +188,7 @@ export function ProductFields({
         onChange={(patch) => {
           // the brands belong to the sub-category: a new one clears the brand picked, and the pack size, GST %
           // and price under it
-          const another = patch.subCategoryId !== subCategoryId && !keep;
+          const another = patch.subCategoryId !== subCategoryId && !keep && !suggest;
           if (another) onRestart?.();
           onChange({ ...patch, ...(another ? { brand: "", pack: emptyPack(0, fixedUnit) } : {}) });
         }}
@@ -172,6 +196,7 @@ export function ProductFields({
         subInvalid={tried && bad.subCategory}
         labelClass={pickRow}
         pickEnd
+        suggest={suggest}
       />
 
       {/* everything after the sub-category shows once one is picked */}
@@ -184,12 +209,13 @@ export function ProductFields({
             value={brand}
             onChange={(b) => {
               // another brand: its pack size, GST %, price and cost start again
-              const another = b.trim().toLowerCase() !== brand.trim().toLowerCase() && !keep;
+              const another = b.trim().toLowerCase() !== brand.trim().toLowerCase() && !keep && !suggest;
               if (another) onRestart?.();
               onChange({ brand: b, ...(another ? { pack: emptyPack(0, fixedUnit) } : {}) });
             }}
             invalid={tried && bad.brand}
             labelClass={pickRow}
+            suggest={!!suggest}
           />
           {/* the rest once there's a brand: the pack size, then its name and HSN (shared with an order item's), then GST % */}
           {brand.trim() !== "" && (
@@ -199,6 +225,7 @@ export function ProductFields({
                 <span>
                   {t("form.packSize")}
                   <RequiredMark />
+                  <NewTag show={newSize} />
                 </span>
                 {/* Edit, once it's been used: the size as plain text */}
                 {sizeLocked ? (

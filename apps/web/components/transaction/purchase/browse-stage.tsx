@@ -33,6 +33,7 @@ export function BrowseStage({ nested = false }: { nested?: boolean }) {
     openItem,
     browse,
     setBrowse,
+    billQueue,
   } = usePurchaseEntry();
   const [adding, setAdding] = useState(false);
   // the one just added: its card opens once the form has it
@@ -44,7 +45,13 @@ export function BrowseStage({ nested = false }: { nested?: boolean }) {
   }, [made, openItem]);
   const listed = products.map((g) => ({
     ...g,
-    packs: g.packs.filter((p) => buyable(p) && orderLine(p.productId) === null),
+    // (not a bill's item still to add: it's above, with the bill's)
+    packs: g.packs.filter(
+      (p) =>
+        buyable(p) &&
+        orderLine(p.productId) === null &&
+        !billQueue.some((b) => b.productId === p.productId && !lines.some((l) => l.productId === p.productId)),
+    ),
   }));
   return (
     <div className="flex flex-col gap-4">
