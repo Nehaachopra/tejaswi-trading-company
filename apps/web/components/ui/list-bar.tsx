@@ -53,7 +53,7 @@ export function ListBar({
     };
   }, [ivory]);
   return (
-    <div ref={bar} className={ivory ? "sticky top-16 z-20 -mx-1 bg-ivory px-1 py-2 lg:-top-0.5" : FILTER_BAR}>
+    <div ref={bar} className={ivory ? "sticky top-16 z-20 -mx-1 bg-ivory px-1 py-2" : FILTER_BAR}>
       <div className="mx-auto flex w-full flex-col gap-4">
         {/* second row: a filter icon, every filter, then the search (16rem wide); always one row, sliding sideways when it runs out of room */}
         {(filters || search) && (

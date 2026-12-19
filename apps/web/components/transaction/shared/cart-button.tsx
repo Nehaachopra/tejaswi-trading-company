@@ -16,10 +16,6 @@ import { type CartRow } from "./cart-table";
 // the products' tiles in rows of two (three wider)
 export const TILE_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3";
 
-// the products' box: as tall as the screen leaves between the card's top (heading, filters) and Next, scrolled up and
-// down inside (room at the sides for the tiles' edges)
-export const SCROLL_BOX =
-  "-mx-1 flex max-h-[calc(100dvh-26rem)] min-h-72 flex-col gap-4 overflow-y-auto overscroll-contain px-1 py-0.5 [scrollbar-width:thin] lg:max-h-[calc(100dvh-21rem)]";
 
 // the cart button at the top of a Products card (a purchase's or a sale's): the cart icon and the cart's total (the
 // count shows in the Total row beside it). Quiet, as the filters; greyed out while the cart is empty. A tap opens the cart card, a popup as the line card: the In the cart cards, the Items | Total row, then Done.

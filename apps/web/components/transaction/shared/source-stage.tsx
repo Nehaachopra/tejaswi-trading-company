@@ -55,7 +55,7 @@ export type SourcesApi = {
 // much of it has a source so far, then the table of where it came in or went from. Half the card wide on a wider screen
 export function SourceStage({ api }: { api: SourcesApi }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
+    <div className="flex min-w-0 flex-col gap-5 sm:w-[calc(50%-1.5rem)]">
       <FixedBanner noSlot label={api.amountLabel} amount={api.amount} />
       <PackBar way={barWay(api)} total={api.amount} added={api.placed} totalLabel={api.amountLabel} />
       <SourcesTable api={api} />

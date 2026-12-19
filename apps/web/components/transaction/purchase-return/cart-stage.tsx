@@ -83,7 +83,7 @@ export function CartStage() {
       setDiscount={keep}
       discountMax={0}
       total={total}
-      totalLabel={t("returnTotal")}
+      totalLabel={t("returnAmount")}
       locked
     >
       <ProductDetailsCard />

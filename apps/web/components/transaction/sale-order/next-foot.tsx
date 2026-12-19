@@ -9,7 +9,7 @@ import { SlotNumber } from "../shared/slot-number";
 import { useSaleOrder } from "./state";
 
 // the Products stage's end, as a sale's Cart button: Items with how many on the left, Next on the right, and
-// what's still missing once it was tapped. Always in view on a phone, above the bottom bar
+// what's still missing once it was tapped (in the card's sticky foot)
 export function NextFoot() {
   const { rows, next, tried, complete, missingOf } = useSaleOrder();
   const ts = useTranslations("transactions.sale");
@@ -17,7 +17,7 @@ export function NextFoot() {
   // (the rows with a quantity)
   const count = rows.filter((r) => Number(r.quantity) > 0).length;
   return (
-    <div className="max-lg:sticky max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:-mx-1 max-lg:bg-ivory max-lg:px-1 max-lg:pb-6">
+    <div>
       <button
         type="button"
         data-recheck

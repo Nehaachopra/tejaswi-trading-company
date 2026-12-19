@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { rupees } from "~/lib/format";
 
-import { CartCards } from "../shared/cart-cards";
+import { CartProductCards } from "../shared/cart-product-cards";
 import { CartStage as SharedStage } from "../shared/cart-stage";
 import { ProductDetailsCard } from "./product-details-card";
 import { useReturnEntry } from "./state";
@@ -12,47 +12,49 @@ import { useReturnEntry } from "./state";
 // shown, not typed: the return keeps the sale's discount and charges
 const keep = () => {};
 
-// a return's cart stage, on the shared one: every item of the sale that can still come back as the sale's cart cards
-// (no bin), its price and how many, the old quantity struck off once some are coming back with what's left beside it;
-// a tap opens the product details card to say how many come back. On the right what comes back: Items, Amount, the cash
-// discount it gives back (when the smaller bill can't carry all of it), and the return's total
+// a return's cart stage, on the shared one, as a sale's: every item of the sale that can still come back as the sale's
+// own cart cards (no bin), its rate and how many, the old quantity struck off once some are coming back with what's
+// left beside it, and its Mode once Replace or Refund is chosen; the pen opens the product details card to say how
+// many come back. On the right what comes back: Items, Amount, the cash discount it gives back (when the smaller bill
+// can't carry all of it), and the return's total
 export function CartStage() {
   const { t, sale, packOf, saleLine, lineOf, figures, total, chosen, setCardFor } =
     useReturnEntry();
   const ts = useTranslations("transactions.sale");
-  // a card for each item that can still come back
+  // a card for each item that can still come back (its product's pack size, as a sale's cart row)
   const rows = sale.lines
     .filter((l) => l.canReturn > 0)
-    .map((l) => {
-      const back = Number(lineOf(l.productId).quantity) || 0;
-      const value = Math.round(l.rate * 100) * back;
-      return {
-        productId: l.productId,
-        price: l.rate,
-        quantity: l.canReturn,
-        total: (value + Math.round((value * l.gstRate) / 100)) / 100,
-      };
+    .flatMap((l) => {
+      const found = packOf(l.productId);
+      return found
+        ? [
+            {
+              rowId: l.productId,
+              group: found.group,
+              pack: found.pack,
+              rate: l.rate,
+              quantity: l.canReturn,
+            },
+          ]
+        : [];
     });
   return (
     <SharedStage
       idPrefix="sale-return"
       cards={
-        <CartCards
-          lines={rows}
-          packOf={packOf}
-          priceLabel={ts("rate")}
-          itemsTotal={figures.itemsTotal / 100}
+        <CartProductCards
+          rows={rows}
           onOpen={setCardFor}
           onRemove={keep}
-          canRemove={() => false}
-          showTotal={false}
-          twoPerRow
+          // (a sale's item stays on the return's list: no bin)
+          kept={() => true}
           // the rate, then how many: once some come back, the old quantity struck off and what's left after it
-          detailRows={(row) => {
-            const back = Number(lineOf(row.productId).quantity) || 0;
-            const settle = lineOf(row.productId).settle;
+          detailRows={(id) => {
+            const left = saleLine(id).canReturn;
+            const back = Number(lineOf(id).quantity) || 0;
+            const settle = lineOf(id).settle;
             return [
-              { key: "rate", label: ts("rate"), value: rupees(saleLine(row.productId).rate) },
+              { key: "rate", label: ts("rate"), value: rupees(saleLine(id).rate) },
               {
                 key: "quantity",
                 label: ts("quantity"),
@@ -60,15 +62,15 @@ export function CartStage() {
                   back > 0 ? (
                     <>
                       <s className="mr-1.5 font-normal opacity-60">
-                        {row.quantity.toLocaleString("en-IN")}
+                        {left.toLocaleString("en-IN")}
                       </s>
-                      {(row.quantity - back).toLocaleString("en-IN")}
+                      {(left - back).toLocaleString("en-IN")}
                     </>
                   ) : (
-                    row.quantity.toLocaleString("en-IN")
+                    left.toLocaleString("en-IN")
                   ),
               },
-              // once some come back: Mode, and the one chosen (Replace or Refund)
+              // Mode, only once Replace or Refund is chosen
               ...(back > 0 && settle
                 ? [{ key: "settle", label: t("modeLabel"), value: t(`settle.${settle}`) }]
                 : []),
@@ -83,7 +85,7 @@ export function CartStage() {
       setDiscount={keep}
       discountMax={0}
       total={total}
-      totalLabel={t("returnTotal")}
+      totalLabel={ts("edit.total")}
       locked
     >
       <ProductDetailsCard />

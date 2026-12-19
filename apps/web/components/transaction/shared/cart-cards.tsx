@@ -21,9 +21,9 @@ import { SlotNumber } from "./slot-number";
 const GRID =
   "-mx-1 grid min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto overscroll-contain px-1 py-0.5 [scrollbar-width:thin] sm:grid-cols-3 sm:gap-3";
 
-// what's in the cart as cards, scrolled up and down: each card its pack chip, a pen and a red bin on top,
-// the name and category | sub-category, the photo, then the price (Rate on a purchase) and Quantity, a row each; a tap
-// on a card opens its product card to change it. Under them, the Total row: Items (how many) and Total (the
+// what's in the cart as cards, scrolled up and down: each card its pack chip on top, the name and category |
+// sub-category, the photo, then the price (Rate on a purchase) and Quantity, a row each, and under them the red bin and
+// the pen; a tap on a card opens its product card to change it. Under them, the Total row: Items (how many) and Total (the
 // cart's total) side by side, which stays put
 export function CartCards({
   lines,
@@ -80,8 +80,8 @@ export function CartCards({
               title={reason ?? undefined}
               className="row-arrive flex min-w-0 cursor-pointer flex-col gap-2 rounded-control border border-chestnut/15 p-2.5 hover:bg-chestnut/[0.03] sm:p-3.5"
             >
-              {/* the pack chip (the card's button, for the keyboard), then the pen (change it) and the bin */}
-              <div className="flex items-center justify-between gap-2">
+              {/* the pack chip (the card's button, for the keyboard) */}
+              <div className="flex items-center">
                 <button
                   type="button"
                   aria-haspopup={reason ? undefined : "dialog"}
@@ -94,40 +94,6 @@ export function CartCards({
                 >
                   {packLabel(pack.packSize, pack.packSizeCode, pack.packCount)}
                 </button>
-                <span className="flex shrink-0 items-center">
-                  {reason ? (
-                    <span className="grid size-8 shrink-0 place-items-center text-chestnut/60" aria-hidden>
-                      <Lock className="size-4" />
-                    </span>
-                  ) : (
-                  <button
-                    type="button"
-                    aria-label={`${t("change")}: ${label}`}
-                    title={t("change")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpen(line.productId);
-                    }}
-                    className={`${ICON_BUTTON} size-8`}
-                  >
-                    <Pencil className="size-4" aria-hidden />
-                  </button>
-                  )}
-                  {(canRemove?.(line.productId) ?? true) && (
-                    <button
-                      type="button"
-                      aria-label={`${t("remove")}: ${label}`}
-                      title={t("remove")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRemove(line.productId);
-                      }}
-                      className={`${ICON_BUTTON} size-8 text-danger`}
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                    </button>
-                  )}
-                </span>
               </div>
 
               {/* the name, then category | sub-category */}
@@ -158,6 +124,41 @@ export function CartCards({
                     <b className="truncate text-sm font-bold">{r.value}</b>
                   </p>
                 ))}
+              </div>
+              {/* under a line, on the right: the bin (where it can come out), then the pen (change it), or a lock */}
+              <div className="flex items-center justify-end gap-1 border-t border-chestnut/15">
+                {(canRemove?.(line.productId) ?? true) && (
+                  <button
+                    type="button"
+                    aria-label={`${t("remove")}: ${label}`}
+                    title={t("remove")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemove(line.productId);
+                    }}
+                    className={`${ICON_BUTTON} size-10 text-danger`}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </button>
+                )}
+                {reason ? (
+                  <span className="grid size-10 shrink-0 place-items-center text-chestnut/60" aria-hidden>
+                    <Lock className="size-4" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`${t("change")}: ${label}`}
+                    title={t("change")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpen(line.productId);
+                    }}
+                    className={`${ICON_BUTTON} size-10`}
+                  >
+                    <Pencil className="size-4" aria-hidden />
+                  </button>
+                )}
               </div>
               {/* a locked card tapped: why */}
               {reason && saidFor === line.productId && (

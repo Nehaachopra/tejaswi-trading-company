@@ -21,7 +21,7 @@ export function DetailsCard() {
   const reasonBad =
     tried && (reasonKind === null || (reasonKind === "other" && reason.trim() === ""));
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-row gap-4">
       <div className={cn(fieldRow, "sm:w-[calc(50%-0.75rem)]")}>
         <span>
           {t("reason")}

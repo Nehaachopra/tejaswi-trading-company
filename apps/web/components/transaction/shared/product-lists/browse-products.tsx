@@ -33,7 +33,6 @@ export function BrowseProducts({
   browse,
   setBrowse,
   empty,
-  backAbove,
   extra,
   flat = false,
 }: {
@@ -49,7 +48,6 @@ export function BrowseProducts({
   // said when there's nothing at all to add
   empty: string;
   // Back is above the stage
-  backAbove: boolean;
   // a last card after the products (a purchase's New product)
   extra?: ReactNode;
   // under an order's items in the stage's box: no scrolling of its own
@@ -132,7 +130,7 @@ export function BrowseProducts({
       </>
     );
   return (
-    <StageBox backAbove={backAbove} flat={flat}>
+    <StageBox flat={flat}>
       <ListBar
         surface="ivory"
         count={shown.length}

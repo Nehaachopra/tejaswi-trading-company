@@ -76,7 +76,6 @@ export function BrowseStage({ nested = false }: { nested?: boolean }) {
         browse={browse}
         setBrowse={setBrowse}
         empty={t(order ? "noOthers" : "noProducts")}
-        backAbove={!!order}
         extra={
           isAdmin && (
             // (one of an item the order waits for goes on that item)

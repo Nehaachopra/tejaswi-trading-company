@@ -94,7 +94,6 @@ export function BillStage() {
               browse={browse}
               setBrowse={setBrowse}
               empty=""
-              backAbove={false}
             />
           </div>
         )}

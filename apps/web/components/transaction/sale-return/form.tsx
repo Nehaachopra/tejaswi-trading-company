@@ -24,6 +24,8 @@ import { CustomerStage } from "./customer-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyStage } from "./money-stage";
 import { PaymentStage } from "./payment-stage";
+import { SourceStage } from "./source-stage";
+import { placesLine } from "../shared/summary";
 import { ReturnEntryProvider, type ReturnStep, useReturnEntry, useReturnEntryState } from "./state";
 import type { SaleForReturn } from "~/providers/sale-return";
 import type { Pickable } from "../pickers/ledger-picker";
@@ -71,6 +73,7 @@ function ReturnEntry({ sale, ledger }: { sale: SaleForReturn; ledger: Pickable |
 function ReturnEntryView() {
   const {
     t,
+    tc,
     sale,
     loading,
     loadFailed,
@@ -83,7 +86,8 @@ function ReturnEntryView() {
     pickedChoice,
     newParty,
     cashRefund,
-    owedAfter,
+    payBack,
+    dueAfter,
     nameOf,
     packOf,
     places,
@@ -194,31 +198,32 @@ function ReturnEntryView() {
           },
         ]
       : []),
-    // paid back: where from; on credit: what's left owed
+    // in cash: what's paid back, then where from, a line each; on credit: what's left on their account (an advance
+    // under ₹0)
     ...(hasRefund
-      ? [
-          cashRefund
-            ? {
-                key: "payment",
-                step: "payment" as const,
-                heading: t("steps.refund"),
-                value: places
-                  .filter((p) => p.amount > 0)
-                  .map((p) => ({
-                    name: `${p.name} ${p.sub ?? ""}`.trim(),
-                    amount: rupees(p.amount),
-                  })),
-              }
-            : {
-                key: "payment",
-                step: "payment" as const,
-                heading: ts("leftDue"),
-                value:
-                  refundIn === "credit" && index >= steps.indexOf("payment")
-                    ? rupees(owedAfter)
-                    : null,
-              },
-        ]
+      ? cashRefund
+        ? [
+            {
+              key: "payment",
+              step: "payment" as const,
+              heading: t("toRefund"),
+              value: index >= steps.indexOf("payment") ? rupees(payBack) : null,
+            },
+            ...(steps.includes("source")
+              ? [{ ...placesLine<ReturnStep>("source", ts("steps.source"), places, tc("cash")), key: "source" }]
+              : []),
+          ]
+        : [
+            {
+              key: "payment",
+              step: "payment" as const,
+              heading: ts(dueAfter < 0 ? "totalAdvance" : "leftDue"),
+              value:
+                refundIn === "credit" && index >= steps.indexOf("payment")
+                  ? rupees(Math.abs(dueAfter))
+                  : null,
+            },
+          ]
       : []),
     // the details, each under its own heading: the day (once on Details), why it came back, and any remarks
     {
@@ -294,6 +299,8 @@ function ReturnEntryView() {
               ? ts("steps.customer")
               : current === "payment"
                 ? ts(cashRefund ? "steps.received" : "steps.due")
+                : current === "source"
+                  ? ts("steps.source")
                 : t(`steps.${current}`)
         }
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
@@ -316,6 +323,8 @@ function ReturnEntryView() {
           <CustomerStage />
         ) : current === "payment" ? (
           <PaymentStage />
+        ) : current === "source" ? (
+          <SourceStage />
         ) : (
           <DetailsCard />
         )}

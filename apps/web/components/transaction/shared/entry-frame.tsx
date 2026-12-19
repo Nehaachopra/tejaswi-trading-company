@@ -98,6 +98,11 @@ export function EntryPage({
   );
 }
 
+// the stage's end, in view on every stage: at the screen's bottom, on a phone above the bottom bar (and its raised +);
+// across the card's full width, under a line. Next, Save or a stage's own button (the products stage's Cart) sit in it
+export const STICKY_FOOT =
+  "sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col gap-2 rounded-b-2xl border-t border-chestnut/30 bg-ivory px-4 pb-4 pt-2.5 max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:pb-6 sm:-mx-5 sm:-mb-5 sm:px-5";
+
 // one card: Back to the card before, its name (Change beside it for someone new), what it holds, then Next (or the
 // card's own end, as Save on the last), and under it what it still needs once Next or Save was tapped. Keyed by the
 // caller with its id, so each card comes in fresh
@@ -130,7 +135,8 @@ export function StepCard({
   return (
     <section
       aria-labelledby={`card-${id}`}
-      className="txn-card on-ivory chat-rise flex flex-col gap-4 rounded-2xl bg-ivory p-4 text-chestnut sm:p-5"
+      // (a field the cursor is put on stops above the sticky foot, never behind it)
+      className="txn-card on-ivory chat-rise flex flex-col gap-4 rounded-2xl bg-ivory p-4 text-chestnut sm:p-5 [&_*]:scroll-mb-40"
     >
       {onBack && (
         <button
@@ -163,9 +169,13 @@ export function StepCard({
         )}
       </div>
       {children}
-      {end}
-      {/* what's still missing, just below Next or Save (or a stage's own button, as the products stage's Cart) */}
-      {missing && <FieldMessage className="mt-0">{missing}</FieldMessage>}
+      {/* Next or Save, and what's still missing just below it, in the sticky foot */}
+      {(end || missing) && (
+        <div className={STICKY_FOOT}>
+          {end}
+          {missing && <FieldMessage className="mt-0">{missing}</FieldMessage>}
+        </div>
+      )}
     </section>
   );
 }

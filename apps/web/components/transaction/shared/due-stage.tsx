@@ -102,7 +102,7 @@ export function DueStage({
       {bill !== null && <Figure label={t("billAmount")} amount={bill} />}
       <Figure label={t("oldDue")} amount={oldDue} />
       {paid && <Figure label={paid.label} amount={paid.amount} minus />}
-      <Figure label={dueLabel ?? tpf("due")} amount={due} strong />
+      <Figure label={dueLabel ?? tpf("totalDue")} amount={due} strong />
       {after}
       {/* the credit period: a box with "days" at its right end */}
       {days !== undefined && setDays && (

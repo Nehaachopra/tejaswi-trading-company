@@ -31,8 +31,9 @@ import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 
 // the stages, in order, as a sale's: the cart (how many of each come back, each replaced or refunded), then with any
 // refunded: the refund in cash or on credit, the customer (the sale's, only editable; a walk-in's on credit: picked or
-// added now), the payment (paid back, or what's left on their account); then the reason, remarks, day and Save
-export type ReturnStep = "cart" | "money" | "customer" | "payment" | "details";
+// added now), the payment (what's paid back, or what's left on their account), in cash where it's paid back from; then
+// the reason, remarks, day and Save
+export type ReturnStep = "cart" | "money" | "customer" | "payment" | "source" | "details";
 
 export const REASONS = ["damaged", "shortage", "wrong_item", "other"] as const;
 export type Reason = (typeof REASONS)[number];
@@ -213,7 +214,6 @@ export function useReturnEntryState({
   const [splitTexts, setSplitTexts] = useState<Record<string, string>>({});
   const [bankModes, setBankModes] = useState<Record<string, BankMode | null>>({});
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
-  const [refLeft, setRefLeft] = useState<string[]>([]);
   const [day, setDay] = useState(() => indiaDay(new Date()));
   const [reasonKind, setReasonKind] = useState<Reason | null>(null);
   const [reason, setReason] = useState("");
@@ -343,8 +343,14 @@ export function useReturnEntryState({
   // credit: what they owe and hold now (the sale's customer, or the one picked; someone new: nothing), then once the
   // return is taken off
   const account = customer ?? (picked ? accountOf(picked) : { owed: 0, held: 0 });
-  const owedAfter = Math.max(0, round2(account.owed - refund));
-  const advanceAfter = round2(account.held + Math.max(0, round2(refund - account.owed)));
+  // the payment rows: what their account had before, an advance or else the old due (₹0 too; not read yet: "–"), and
+  // the total once the return is taken off (under ₹0: an advance)
+  const accountBefore = {
+    kind: account.held > 0 ? ("advance" as const) : ("due" as const),
+    amount: account.held > 0 ? account.held : account.owed,
+    unknown: !customer && !!picked && !picked.balance,
+  };
+  const dueAfter = round2(account.owed - account.held - refund);
 
   // the places it's paid back from: cash and every bank account, each never past what it holds (staff never get here)
   const placeList = [
@@ -417,11 +423,14 @@ export function useReturnEntryState({
       !needsCustomer ||
       pickedChoice?.kind === "ledger" ||
       (pickedChoice?.kind === "party" && !matched && partyOk(newParty, true)),
-    payment: payBack === 0 || autoCash || ((payCap === null || payBack <= payCap) && splitOk),
+    // (To refund is fixed: nothing to fill in)
+    payment: true,
+    source: payBack === 0 || autoCash || ((payCap === null || payBack <= payCap) && splitOk),
     details: day !== "" && reasonOk,
   };
   // with any refunded: cash or credit (not a walk-in's with an item replaced), the customer (the sale's; a walk-in's on
-  // credit: who it goes to), then the payment or the due; a return all replaced goes straight to Details
+  // credit: who it goes to), then the payment or the due, and in cash its source; a return all replaced goes straight to
+  // Details
   const STEPS: ReturnStep[] = [
     "cart",
     ...(hasRefund
@@ -429,6 +438,7 @@ export function useReturnEntryState({
           ...(askRefundIn ? ["money"] : []),
           ...(needsCustomer || customerLedger ? ["customer"] : []),
           "payment",
+          ...(cashRefund ? ["source"] : []),
         ] as ReturnStep[])
       : []),
     "details",
@@ -509,6 +519,8 @@ export function useReturnEntryState({
         : s === "customer"
           ? ts("missing.customer")
           : s === "payment"
+            ? t("missing.amount")
+            : s === "source"
             ? payCap !== null && payBack > payCap
               ? t("missing.cap", { amount: rupees(payCap) })
               : splitTotal < payBack
@@ -605,6 +617,7 @@ export function useReturnEntryState({
 
   return {
     t,
+    ts,
     tc,
     locale,
     sale,
@@ -653,8 +666,8 @@ export function useReturnEntryState({
     setTried,
     cashRefund,
     oldDue: account.owed,
-    owedAfter,
-    advanceAfter,
+    accountBefore,
+    dueAfter,
     payBack,
     payCap,
     places,
@@ -663,8 +676,6 @@ export function useReturnEntryState({
     splitTotal,
     refs,
     setRefs,
-    refLeft,
-    setRefLeft,
     day,
     setDay,
     reasonKind,

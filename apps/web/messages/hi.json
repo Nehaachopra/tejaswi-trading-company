@@ -1947,6 +1947,7 @@
         "rentPerMonth": "मासिक किराया",
         "godown": "गोदाम",
         "due": "बकाया",
+        "totalDue": "कुल बकाया",
         "advancePart": "अग्रिम",
         "settledPart": "चुकता",
         "balance": "शेष",
@@ -2943,6 +2944,7 @@
       "save": "वापसी सेव करें",
       "missing": {
         "items": "कृपया चुनें क्या वापस आ रहा है।",
+        "amount": "कृपया लौटाने की राशि लिखें।",
         "godowns": "कृपया हर पैक किसी गोदाम में रखें।",
         "cap": "केवल {amount} लौटाया जा सकता है।",
         "left": "{amount} अभी रखना बाकी है।",
@@ -3013,7 +3015,7 @@
       "newBill": "नया बिल",
       "lessAmountPaid": "दी गई राशि",
       "received": "प्राप्त",
-      "returnTotal": "वापसी कुल",
+      "returnAmount": "वापसी राशि",
       "removeFromReturn": "वापसी से हटाएँ",
       "toRefund": "लौटाना है",
       "receivedIn": "माल आया",
@@ -3076,7 +3078,7 @@
         "creditNote": "क्रेडिट नोट"
       },
       "returning": "वापस जा रहा",
-      "returnTotal": "वापसी कुल",
+      "returnAmount": "वापसी राशि",
       "removeFromReturn": "वापसी से हटाएं",
       "sentFrom": "माल भेजा गया",
       "quantityAndGodowns": "मात्रा और गोदाम",

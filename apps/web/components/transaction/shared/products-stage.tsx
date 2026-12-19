@@ -10,7 +10,8 @@ import { Spinner } from "~/components/ui/icons/spinner";
 import { cn } from "~/lib/utils";
 
 import { type Pack, type ProductGroup, TileTop } from "../../product/products/product-tile";
-import { SCROLL_BOX, TILE_GRID } from "./cart-button";
+import { TILE_GRID } from "./cart-button";
+import { STICKY_FOOT } from "./entry-frame";
 import { CartTotalRow } from "./cart-cards";
 
 // a part's small heading on the card
@@ -77,7 +78,7 @@ export function ProductsStage({
 
   // the filters: category, then its sub-categories; an open list is over the products
   const filters = (
-    <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+    <div className="sticky top-16 z-20 -mx-1 flex items-center gap-2 overflow-x-auto bg-ivory px-1 py-2 [scrollbar-width:none]">
       <FilterMenu
         surface="ivory"
         label={t("category")}
@@ -120,10 +121,12 @@ export function ProductsStage({
       <h3 className={cn(heading, "-mb-2 min-w-0 truncate")}>{t("products")}</h3>
       {filters}
 
-      {/* the products, scrolled up and down between the top and the Cart button */}
-      <div className={SCROLL_BOX}>{restGrid}</div>
+      {/* the products, as tall as they come (the page scrolls) */}
+      {restGrid}
 
-      <ToCartButton count={count} itemsTotal={itemsTotal} onNext={onNext} />
+      <div className={STICKY_FOOT}>
+        <ToCartButton count={count} itemsTotal={itemsTotal} onNext={onNext} />
+      </div>
 
       {/* the product details card, over the page, for the pack size being added or changed */}
       {children}

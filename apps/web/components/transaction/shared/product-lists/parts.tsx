@@ -9,6 +9,7 @@ import { packLabel } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 import type { Pack } from "../../../product/products/product-tile";
+import { STICKY_FOOT } from "../entry-frame";
 import { ToCartButton } from "../products-stage";
 
 // the parts the two products stages share (see OrderItems and BrowseProducts), a sale's and a purchase's
@@ -22,15 +23,12 @@ export function sizeText(pack: Pick<Pack, "packSize" | "packSizeCode" | "packCou
   return `${size} ${size.replace(/\s+/g, "")}`;
 }
 
-// the stage's list. On a wide screen, a box scrolled up and down above the Cart button, the list bar staying
-// at its top. On a phone the page itself scrolls, so the cards get the whole screen: the list bar stays under the
-// header, the Cart button above the bottom bar. `backAbove`: the stage has Back above it (an order's other products)
+// the stage's list, as tall as it comes: the page scrolls, the list bar staying under the header and the Cart button in
+// view at the bottom
 export function StageBox({
-  backAbove = false,
   flat = false,
   children,
 }: {
-  backAbove?: boolean;
   // one part of a stage whose box holds two (an order's items, then other products): no scrolling of its own
   flat?: boolean;
   children: ReactNode;
@@ -39,10 +37,8 @@ export function StageBox({
   return (
     <div
       className={cn(
-        // (relative: what's placed inside it, a screen reader's hidden words too, stays inside it and is cut off with
-        // the rest, never stretching the page below)
-        "relative -mx-1 flex flex-col gap-4 px-1 py-0.5 lg:min-h-72 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
-        backAbove ? "lg:max-h-[calc(100dvh-21rem)]" : "lg:max-h-[calc(100dvh-18rem)]",
+        // (relative: what's placed inside it, a screen reader's hidden words too, stays inside it)
+        "relative -mx-1 flex flex-col gap-4 px-1 py-0.5",
       )}
     >
       {children}
@@ -86,8 +82,7 @@ export function PartHeading({ label }: { label: string }) {
   return <h3 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{label}</h3>;
 }
 
-// on to the cart, and what's still missing once it was tapped: always in view on a phone, above the bottom bar (and its
-// raised +). On an order's items (`onAddOthers`), Add other products is on its left; on a phone it's at the end of the
+// on to the cart, and what's still missing once it was tapped: in the sticky foot, as every stage's Next. On an order's items (`onAddOthers`), Add other products is on its left; on a phone it's at the end of the
 // items instead, and scrolls with them
 export function StageFoot({
   count,
@@ -112,7 +107,7 @@ export function StageFoot({
   return (
     <>
       {side && <AddOthersButton onClick={side} back={back} className="flex w-full sm:hidden" />}
-      <div className="max-lg:sticky max-lg:bottom-[calc(4rem+1px+env(safe-area-inset-bottom))] max-lg:z-10 max-lg:-mx-1 max-lg:bg-ivory max-lg:px-1 max-lg:pb-6">
+      <div className={STICKY_FOOT}>
         <div className="flex gap-2">
           {side && (
             <AddOthersButton onClick={side} back={back} className="mt-2 hidden shrink-0 sm:flex" />
@@ -121,7 +116,7 @@ export function StageFoot({
             <ToCartButton count={count} itemsTotal={itemsTotal} onNext={onNext} busy={busy} />
           </div>
         </div>
-        {missing && <FieldMessage className="mt-2">{missing}</FieldMessage>}
+        {missing && <FieldMessage className="mt-0">{missing}</FieldMessage>}
       </div>
     </>
   );

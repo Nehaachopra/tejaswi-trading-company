@@ -29,7 +29,7 @@ import { OrderClosed } from "../shared/order-closed";
 import { BalanceMovedAlert } from "../shared/balance-moved";
 import { OrderMoves } from "../shared/order-moves";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
-import { CartFoot, CartStage } from "./cart-stage";
+import { CartStage } from "./cart-stage";
 import { ChangeAsk } from "./change-ask";
 import { CustomerStage } from "./customer-stage";
 import { DueStage } from "./due-stage";
@@ -145,6 +145,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
     openOrderEdit,
     editingOrder,
     closeOrderEdit,
+    checking,
   } = useSaleEntry();
   // an exchange's page is named for the sale it's against
   const title = exchange ? t("exchange.title", { number: exchange.saleAssignedId }) : t("title");
@@ -405,7 +406,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         onChange={null}
         // (the products and the cart say it themselves, under their Cart button and Next)
         missing={
-          tried && !complete[current] && current !== "products" && current !== "amount"
+          tried && !complete[current] && current !== "products"
             ? missingOf(current)
             : null
         }
@@ -415,7 +416,7 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
           current === "details" ? (
             <SaveBlock />
           ) : current === "amount" ? (
-            <CartFoot />
+            <NextButton onClick={() => void next()} busy={checking} />
           ) : current === "money" || current === "products" ? null : (
             <NextButton onClick={() => void next()} />
           )

@@ -48,7 +48,6 @@ export function BrowseStage({
         browse={browse}
         setBrowse={setBrowse}
         empty={t("noProducts")}
-        backAbove={!!order && othersOpen}
       />
       {!nested && <StageFoot />}
     </div>

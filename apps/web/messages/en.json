@@ -1947,6 +1947,7 @@
         "rentPerMonth": "Rent per month",
         "godown": "Godown",
         "due": "Due",
+        "totalDue": "Total due",
         "advancePart": "Advance",
         "settledPart": "Settled",
         "balance": "Balance",
@@ -2943,6 +2944,7 @@
       "save": "Save return",
       "missing": {
         "items": "Please select what's coming back.",
+        "amount": "Please enter the amount to refund.",
         "godowns": "Please select a godown for every pack.",
         "cap": "Only {amount} can be paid back. Please lower the amount.",
         "left": "{amount} is still to be placed. Please place the whole amount.",
@@ -3013,7 +3015,7 @@
       "newBill": "New bill",
       "lessAmountPaid": "Amount paid",
       "received": "Received",
-      "returnTotal": "Return total",
+      "returnAmount": "Return amount",
       "removeFromReturn": "Take off the return",
       "toRefund": "To refund",
       "receivedIn": "Item received in",
@@ -3076,7 +3078,7 @@
         "creditNote": "Credit note"
       },
       "returning": "Returning",
-      "returnTotal": "Return total",
+      "returnAmount": "Return amount",
       "removeFromReturn": "Take off the return",
       "sentFrom": "Item sent from",
       "quantityAndGodowns": "Quantity and godowns",
