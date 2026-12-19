@@ -1,13 +1,21 @@
 "use client";
 
 import { appOfUpi, UPI_HANDLES, type UpiApp, upiFormatOk, upiProblem } from "@repo/trpc/client";
+import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
+import { SubmitButton } from "~/components/ui/card-form";
+import { ClearButton } from "~/components/ui/clear-button";
 import { FieldMessage } from "~/components/ui/field-message";
+import { ADD_ON_IVORY } from "~/components/ui/page-styles";
 import { RequiredMark } from "~/components/ui/required-mark";
+import { Sheet } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils";
 
-import { fieldRow, input, pickRow } from "./form-basics";
+import { NewTag } from "../../product/products/new-tag";
+
+import { fieldRow, input, oneLineRow, pickRow } from "./form-basics";
 import { PlacePicker } from "./place-picker";
 
 // the UPI apps, as the bank account form lists them
@@ -29,79 +37,184 @@ export function newUpiProblem(u: NewUpi, taken: (upiId: string) => boolean): New
   return null;
 }
 
-// an account by UPI with no UPI ID of ours (the admin's, in the + Source popup): the app it's in (picked by itself from
-// a known handle, @ybl → PhonePe), then the ID, as a receipt asks them; added to the account with the transaction. Its
-// mistakes show once Save is tapped
+// an account by UPI with no UPI ID of ours (the admin's, in the + Source popup): UPI app with + UPI app and ID beside it,
+// opening a card that asks the app, then the ID. Once added, the app and the ID as plain rows, × beside the app reopening
+// the card to change them. Added to the account with the transaction
 export function NewUpiRows({
   value,
   onChange,
-  problem,
+  taken,
   tried,
 }: {
   value: NewUpi;
   onChange: (next: NewUpi) => void;
-  problem: NewUpiProblem;
+  // another account's ID: refused in the card
+  taken: (upiId: string) => boolean;
+  // Save tapped in the + Source popup: nothing added shows in red
   tried: boolean;
 }) {
   const t = useTranslations("transactions.receipt.form");
   const tb = useTranslations("accounts.bank.form");
-  const appBad = tried && problem === "app";
-  const bad = tried && problem !== null && problem !== "app";
+  const tp = useTranslations("products.items");
+  const [open, setOpen] = useState(false);
+  const added = value.app !== null && value.upiId.trim() !== "";
+  const missing = tried && !added;
+
   return (
     <>
-      {/* the app it's in: name left, the apps in an accordion right */}
-      <div className={pickRow}>
-        <span>
-          {t("upiApp")}
-          <RequiredMark />
-        </span>
-        <PlacePicker
-          quiet
-          bare
-          alignEnd
-          label={t("upiApp")}
-          places={APPS.map((a) => ({ id: a, name: tb(`providers.${a}`), disabled: false }))}
-          value={value.app}
-          onPick={(a) => onChange({ ...value, app: a })}
-          invalid={appBad}
-        />
-        {appBad && <FieldMessage className="mt-0">{tb("upiPickApp")}</FieldMessage>}
-      </div>
-      {/* the ID, typed at the box's right end; lowercase, letters, digits and . @ _ - only */}
-      <label className={fieldRow}>
-        <span>
-          {t("ourUpi")}
-          <RequiredMark />
-        </span>
-        <input
-          type="text"
-          inputMode="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={value.upiId}
-          maxLength={255}
-          onChange={(e) => {
-            const next = e.target.value.toLowerCase().replace(/[^a-z0-9.@_-]/g, "");
-            // a known handle picks its app by itself
-            onChange({ upiId: next, app: appOfUpi(next) ?? value.app });
-          }}
-          placeholder="name@bank"
-          aria-invalid={bad || undefined}
-          className={cn(input(bad), "text-right")}
-        />
-        {bad && (
-          <FieldMessage className="mt-0">
-            {problem === "handle"
-              ? t("ourUpiHandle", { handle: `@${value.upiId.trim().split("@")[1]}` })
-              : problem === "wrongApp" && value.app
-                ? tb("upiWrongHandle", { app: tb(`providers.${value.app}`) })
-                : problem === "taken"
-                  ? t("ourUpiTaken")
-                  : t("ourUpiBad")}
-          </FieldMessage>
+      {added ? (
+        <>
+          {/* added: the app and its ID, each with the New pill (made with the transaction) and × beside it, reopening
+              the card to change them */}
+          <div className={oneLineRow}>
+            <span>
+              {t("upiApp")}
+              <RequiredMark />
+              <NewTag show />
+            </span>
+            <span className="flex min-h-12 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
+              {tb(`providers.${value.app!}`)}
+              <ClearButton surface="ivory" label={t("editUpi")} onClear={() => setOpen(true)} />
+            </span>
+          </div>
+          <div className={oneLineRow}>
+            <span>
+              {t("ourUpi")}
+              <RequiredMark />
+              <NewTag show />
+            </span>
+            <span className="flex min-h-12 min-w-0 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
+              <span className="min-w-0 break-all">{value.upiId}</span>
+              <ClearButton surface="ivory" label={t("editUpi")} onClear={() => setOpen(true)} />
+            </span>
+          </div>
+        </>
+      ) : (
+        // nothing yet: UPI app, with the button that opens the card beside it
+        <div className={pickRow}>
+          <span>
+            {t("upiApp")}
+            <RequiredMark />
+          </span>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-invalid={missing || undefined}
+            className={cn(ADD_ON_IVORY, "justify-self-end", missing && "border-danger text-danger")}
+          >
+            <Plus className="size-4" aria-hidden /> {t("addUpi")}
+          </button>
+          {missing && <FieldMessage className="mt-0">{t("addUpiMissing")}</FieldMessage>}
+        </div>
+      )}
+
+      <Sheet popup open={open} title={t("addUpiTitle")} closeLabel={tp("close")} onClose={() => setOpen(false)}>
+        {/* (a fresh form each time it opens, with what was added to change) */}
+        {open && (
+          <NewUpiForm
+            initial={value}
+            taken={taken}
+            onAdd={(next) => {
+              onChange(next);
+              setOpen(false);
+            }}
+          />
         )}
-      </label>
+      </Sheet>
     </>
+  );
+}
+
+// the card: the app first; once picked, the ID. Another app clears the ID typed. Mistakes show once Add is tapped
+function NewUpiForm({ initial, taken, onAdd }: { initial: NewUpi; taken: (upiId: string) => boolean; onAdd: (next: NewUpi) => void }) {
+  const t = useTranslations("transactions.receipt.form");
+  const tb = useTranslations("accounts.bank.form");
+  const tp = useTranslations("products.items");
+  const [upi, setUpi] = useState<NewUpi>(initial);
+  const [tried, setTried] = useState(false);
+  const problem = newUpiProblem(upi, taken);
+  const appBad = tried && upi.app === null;
+  const bad = tried && upi.app !== null && problem !== null;
+
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    // (this card sits inside the + Source popup's form in React's tree: without this, its submit would submit that one too)
+    e.stopPropagation();
+    setTried(true);
+    if (problem !== null) return;
+    onAdd({ app: upi.app, upiId: upi.upiId.trim() });
+  }
+
+  return (
+    <form onSubmit={add} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 [&_input]:text-right">
+        {/* the app it's in: name left, the apps in an accordion right */}
+        <div className={pickRow}>
+          <span>
+            {t("upiApp")}
+            <RequiredMark />
+          </span>
+          <PlacePicker
+            quiet
+            bare
+            alignEnd
+            label={t("upiApp")}
+            places={APPS.map((a) => ({ id: a, name: tb(`providers.${a}`), disabled: false }))}
+            value={upi.app}
+            // another app: the ID typed for the last one starts again
+            onPick={(a) => setUpi((u) => (u.app === a ? u : { app: a, upiId: "" }))}
+            invalid={appBad}
+          />
+          {appBad && <FieldMessage className="mt-0">{tb("upiPickApp")}</FieldMessage>}
+        </div>
+        {/* once the app is picked: the ID, lowercase, letters, digits and . @ _ - only */}
+        {upi.app && (
+          <label className={fieldRow}>
+            <span>
+              {t("ourUpi")}
+              <RequiredMark />
+            </span>
+            <input
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus
+              value={upi.upiId}
+              maxLength={255}
+              onChange={(e) => {
+                const next = e.target.value.toLowerCase().replace(/[^a-z0-9.@_-]/g, "");
+                setUpi((u) => ({ ...u, upiId: next }));
+              }}
+              placeholder="name@bank"
+              aria-invalid={bad || undefined}
+              className={input(bad)}
+            />
+            {bad && (
+              <FieldMessage className="mt-0">
+                {problem === "empty"
+                  ? t("ourUpiEmpty")
+                  : problem === "handle"
+                    ? t("ourUpiHandle", { handle: `@${upi.upiId.trim().split("@")[1]}` })
+                    : problem === "wrongApp"
+                      ? tb("upiWrongHandle", { app: tb(`providers.${upi.app}`) })
+                      : problem === "taken"
+                        ? t("ourUpiTaken")
+                        : t("ourUpiBad")}
+              </FieldMessage>
+            )}
+          </label>
+        )}
+      </div>
+
+      {/* Add, always tappable */}
+      <footer className="flex shrink-0 flex-col gap-3 border-t border-chestnut/15 px-5 py-4">
+        <SubmitButton busy={false} keepFocus>
+          {tp("form.add")}
+        </SubmitButton>
+      </footer>
+    </form>
   );
 }

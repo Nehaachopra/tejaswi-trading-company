@@ -212,7 +212,7 @@ function SourcePopup({
   // no UPI ID on the account: the admin types one here (then nothing is said against it); staff are told why
   const typingUpi = lacksUpi !== null && !!api.newUpi?.can;
   const noUpi = typingUpi ? null : lacksUpi;
-  const upiProblem = typingUpi ? newUpiProblem(upi, (u) => api.newUpi!.taken(place.id, u)) : null;
+  const upiProblem = typingUpi && place ? newUpiProblem(upi, (u) => api.newUpi!.taken(place.id, u)) : null;
   const typedUpi = typingUpi && upiProblem === null ? upi.upiId.trim() : null;
   const missing = !place ? t("sources.pick") : amount <= 0 ? api.amountMissing : null;
 
@@ -357,10 +357,10 @@ function SourcePopup({
               {noUpi && <FieldMessage className="mt-0">{noUpi}</FieldMessage>}
             </div>
           )}
-          {/* by UPI into an account with no UPI ID: the admin's app and ID, then (fine, with an amount) its QR code */}
-          {typingUpi && <NewUpiRows value={upi} onChange={setUpi} problem={upiProblem} tried={tried} />}
-          {typedUpi && amount > 0 && (
-            <UpiQr key={typedUpi} upiIds={[typedUpi]} payee={api.newUpi!.payee(place.id)} amount={amount} idAsRow codeCentered idLabel={tf("upiId")} />
+          {/* by UPI into an account with no UPI ID: the admin adds its app and ID in a card, then (with an amount) its QR code */}
+          {typingUpi && place && <NewUpiRows value={upi} onChange={setUpi} taken={(u) => api.newUpi!.taken(place.id, u)} tried={tried} />}
+          {typedUpi && amount > 0 && place && (
+            <UpiQr key={typedUpi} upiIds={[typedUpi]} payee={api.newUpi!.payee(place.id)} amount={amount} hideId codeCentered />
           )}
           {/* by UPI, once there's an amount: the UPI ID and its QR code, right under how it came in */}
           {isBank && mode === "upi" && !noUpi && !typingUpi && amount > 0 && api.upiPart(place.id, amount, tried)}
