@@ -15,8 +15,8 @@
   --radius-control: 10px;
 
   /* Latin fonts have no Kannada or Devanagari letters; the Noto fallbacks render them */
-  /* headings: Baloo Tamma 2 for English and Kannada, Baloo 2 for Hindi (one family, so all three match) */
-  --font-heading: var(--font-baloo), var(--font-baloo-deva), system-ui, sans-serif;
+  /* headings: Baloo Tamma 2 for English, then its Kannada file, Baloo 2 for Hindi (one family, so all three match) */
+  --font-heading: var(--font-baloo), var(--font-baloo-kannada), var(--font-baloo-deva), system-ui, sans-serif;
   --font-sans: var(--font-inter), var(--font-kannada), var(--font-devanagari), sans-serif;
 
   /* sheets slide in from the edge they sit on (stopped under reduced motion, below) */

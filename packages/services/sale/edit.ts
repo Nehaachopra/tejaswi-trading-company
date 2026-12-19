@@ -38,7 +38,7 @@ import { sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
 import { assertEditSeen, editSeen, lastEditOf } from "../transaction/edit-seen";
 import { moveBankLines } from "../transaction/bank-lines";
-import { addNewBankUpiIds } from "../bank/new-upi";
+import { addNewBankUpiIds } from "../bank/add-new-upi";
 import { type BillPlace, editPartyOnBill } from "../transaction/party-edit";
 import { lockedLinesOf, saleReturnLocks } from "../transaction/return-locks";
 import { settleLedger } from "../transaction/settle";

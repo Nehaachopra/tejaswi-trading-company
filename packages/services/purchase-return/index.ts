@@ -29,7 +29,7 @@ import { lockAccount, onceMoreIfDeadlocked } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
-import { addNewBankUpiIds } from "../bank/new-upi";
+import { addNewBankUpiIds } from "../bank/add-new-upi";
 import { BANK_MODE_DB, type MoreBankPartModel } from "../payment/model";
 import { anyProduct } from "../product/any-product";
 import PurchaseService from "../purchase";

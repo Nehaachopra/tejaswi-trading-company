@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Baloo_2, Baloo_Tamma_2, Inter, Noto_Sans_Devanagari, Noto_Sans_Kannada } from "next/font/google";
+import { Baloo_2, Inter, Noto_Sans_Devanagari, Noto_Sans_Kannada } from "next/font/google";
+import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 
@@ -7,8 +8,23 @@ import "./globals.css";
 import { cn } from "~/lib/utils";
 import { GlobalProviders } from "~/providers/global";
 
-// headings: round letters that read like food packaging, and they draw Kannada too
-const baloo = Baloo_Tamma_2({ subsets: ["latin", "kannada"], weight: ["600", "700"], variable: "--font-baloo" });
+// headings: Baloo Tamma 2, round letters that read like food packaging; kept in app/fonts because
+// Google's links for this font break Turbopack. One file per alphabet: Latin first, Kannada next in the stack
+const baloo = localFont({
+  src: [
+    { path: "./fonts/baloo-tamma-2-latin-600-normal.woff2", weight: "600" },
+    { path: "./fonts/baloo-tamma-2-latin-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-baloo",
+});
+const balooKannada = localFont({
+  src: [
+    { path: "./fonts/baloo-tamma-2-kannada-600-normal.woff2", weight: "600" },
+    { path: "./fonts/baloo-tamma-2-kannada-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-baloo-kannada",
+  preload: false,
+});
 // the same family drawn for Hindi; fetched only when Devanagari letters appear
 const balooDeva = Baloo_2({ subsets: ["devanagari"], weight: ["600", "700"], variable: "--font-baloo-deva", preload: false });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -34,7 +50,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       suppressHydrationWarning
-      className={cn(baloo.variable, balooDeva.variable, inter.variable, notoKannada.variable, notoDevanagari.variable)}
+      className={cn(baloo.variable, balooKannada.variable, balooDeva.variable, inter.variable, notoKannada.variable, notoDevanagari.variable)}
     >
       <body>
         <NextIntlClientProvider>

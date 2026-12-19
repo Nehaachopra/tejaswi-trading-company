@@ -32,7 +32,7 @@ import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
 import ProductService from "../product";
-import { addNewBankUpiIds } from "../bank/new-upi";
+import { addNewBankUpiIds } from "../bank/add-new-upi";
 import { BANK_MODE_DB } from "../payment/model";
 import SettingService from "../setting";
 import StockCountService from "../stock-count";

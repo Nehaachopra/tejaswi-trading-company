@@ -11,7 +11,7 @@ import PartyService from "../party";
 import TransactionService from "../transaction";
 import SettingService from "../setting";
 import { BANK_MODE_DB, type BankMode, SETTLED_IN_DB, type SettledInModel } from "../payment/model";
-import { addNewBankUpiIds } from "../bank/new-upi";
+import { addNewBankUpiIds } from "../bank/add-new-upi";
 import { counterLedger, moneyPartsIn } from "../transaction/settle";
 import type { Tx } from "../stock/engine";
 import { type CreateReceiptInputModel, createReceiptInputModel, gstOutOf, NEW_LEDGER_FOR, SCRAP_GST, RECEIPT_TDS_RATE, RECEIVED_FOR_DB, type ReceiptIdInputModel, type ReceiptModel, type SavedReceiptModel, tdsOn } from "./model";

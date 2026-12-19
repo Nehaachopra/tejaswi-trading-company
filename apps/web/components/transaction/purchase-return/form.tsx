@@ -87,6 +87,7 @@ function ReturnEntryView() {
     chosen,
     refundIn,
     cashRefund,
+    payBack,
     owedAfter,
     nameOf,
     packOf,
