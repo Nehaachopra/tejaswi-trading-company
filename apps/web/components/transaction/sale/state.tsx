@@ -34,6 +34,7 @@ import { productTitle } from "../../product/products/product-tile";
 import type { LedgerChoice } from "../pickers/ledger-picker";
 import { useBuyerPhoneMatches } from "../pickers/party-finder";
 import { refOkFor } from "../shared/bank-mode";
+import { useNewUpis } from "../shared/new-upis";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { buyerPlaces } from "../shared/buyer-places";
 import { momentOf } from "../shared/form-basics";
@@ -253,6 +254,8 @@ export function useSaleEntryState({
   const [gridTexts, setGridTexts] = useState<Record<string, string>>({});
   const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>({});
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
+  // UPI IDs the admin typed for our accounts that had none; an account's UPI IDs, saved or typed
+  const { upiIdsOf, putNewUpi, clearNewUpis, bankUpiIdsFor, newUpiApi } = useNewUpis(banks, isAdmin);
   // the customer, searched and picked (cash or credit), or someone new: on credit a new customer (their details typed
   // on the card), for cash the buyer below; a picked one's details changed here
   const [customer, setCustomer] = useState<LedgerChoice>(null);
@@ -815,10 +818,11 @@ export function useSaleEntryState({
     setReceivedText("");
     setGridTexts({});
     setGridModes({});
+    clearNewUpis();
     setRefs({});
     setTdsOnIt(false);
     setAdvanceOk(null);
-  }, [total]);
+  }, [total, clearNewUpis]);
   // someone else picked (or cash or credit changed): what was received starts again
   useEffect(() => {
     setReceivedText("");
@@ -842,7 +846,6 @@ export function useSaleEntryState({
   const gridAccs = gridPlaces.filter((p) => p.id !== "cash" && p.amount > 0);
   const refOf = (id: string, mode: BankMode | null) =>
     mode && refs[id]?.mode === mode ? refs[id]!.text : "";
-  const upiIdsOf = (id: string) => banks?.find((b) => b.id === id)?.upiIds ?? [];
   // the cards add up to what's received; every account says how it came in, with a reference that fits, and an
   // account by UPI has a UPI ID of ours
   const intoOk =
@@ -858,7 +861,8 @@ export function useSaleEntryState({
   useEffect(() => {
     setGridTexts({});
     setGridModes({});
-  }, [received]);
+    clearNewUpis();
+  }, [received, clearNewUpis]);
   // a QR for each account by UPI with a UPI ID of ours, inside its card
   const qrItems: QrItem[] = gridAccs
     .filter((p) => p.mode === "upi" && upiIdsOf(p.id).length > 0)
@@ -1499,6 +1503,7 @@ export function useSaleEntryState({
       setKind(next);
       setGridTexts({});
       setGridModes({});
+      clearNewUpis();
       // the customer stage starts again, nothing kept from before (only what an order gives); an exchange keeps its buyer
       if (!exchange) {
         setNewParty(emptyParty());
@@ -1710,6 +1715,7 @@ export function useSaleEntryState({
             settleAmount: tdsIs && wanted > 0 ? wanted : null,
             advanceSetOff: setOff > 0,
             bankParts,
+            bankUpiIds: bankUpiIdsFor(bankParts),
             // someone new: their addresses, and their name and phone (typed, or needed from ₹50,000), kept on the sale
             ...(customer?.kind === "party"
               ? {
@@ -1860,6 +1866,8 @@ export function useSaleEntryState({
     gridTotal,
     gridAccs,
     upiIdsOf,
+    putNewUpi,
+    newUpiApi,
     refs,
     setRefs,
     qrItems,

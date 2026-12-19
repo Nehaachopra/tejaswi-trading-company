@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { stateCodeModel } from "../party/model";
 import { createPartyInputModel, PHONE_PATTERN, updatePartyInputModel } from "../party/model";
+import { newBankUpiIdsModel, newUpisFit } from "../bank/new-upi";
 import { moreBankPartModel } from "../payment/model";
 import { companyModel } from "../setting/model";
 
@@ -98,6 +99,8 @@ export const createSaleInputModel = z
     // cash: the cash part, and each bank account's part with how it came in
     cashAmount: rupeesModel.default(0),
     bankParts: z.array(moreBankPartModel).max(5).default([]),
+    // a UPI ID the admin typed for an account it came into by UPI that had none: added to that account with it
+    bankUpiIds: newBankUpiIdsModel,
     // cash, to a saved customer: they deducted TDS from what they paid (the law's rate, never typed), and their PAN
     // when none is saved yet
     tdsDeducted: z.boolean().default(false),
@@ -152,6 +155,10 @@ export const createSaleInputModel = z
   })
   .refine((s) => new Set(s.lines.map((l) => l.productId)).size === s.lines.length, { message: "Each pack size once.", path: ["lines"] })
   .refine((s) => new Set(s.bankParts.map((b) => b.bankDetailsId)).size === s.bankParts.length, { message: "An account is in twice.", path: ["bankParts"] })
+  .refine((s) => newUpisFit(s.bankUpiIds, (id) => s.bankParts.some((b) => b.bankDetailsId === id && b.mode === "upi")), {
+    message: "A UPI ID is only added to an account it came into by UPI, once.",
+    path: ["bankUpiIds"],
+  })
   // a cash sale may be to a customer already saved, but adds none and has no credit period; a credit sale has a
   // customer and takes no money now
   .refine((s) => s.kind === "credit" || (s.newCustomer === null && s.creditPeriodDays === null), {

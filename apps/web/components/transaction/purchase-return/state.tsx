@@ -16,6 +16,7 @@ import type { Pack, ProductGroup } from "../../product/products/product-tile";
 import { productTitle } from "../../product/products/product-tile";
 import type { Pickable } from "../pickers/ledger-picker";
 import { refOkFor } from "../shared/bank-mode";
+import { useNewUpis } from "../shared/new-upis";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
 import type { GodownSpot } from "../shared/product-details-card";
@@ -254,8 +255,9 @@ export function useReturnEntryState({
   const banksUsed = places.filter((p) => p.id !== "cash" && p.amount > 0);
   const refOf = (id: string, m: BankMode | null) =>
     m && refs[id]?.mode === m ? refs[id]!.text : "";
-  // our account's UPI IDs (by UPI: the supplier pays into one, its QR code shown)
-  const upiIdsOf = (id: string) => banks.find((b) => b.id === id)?.upiIds ?? [];
+  // our account's UPI IDs (by UPI: the supplier pays into one, its QR code shown), saved or typed in the popup (a
+  // purchase return is the admin's)
+  const { upiIdsOf, putNewUpi, clearNewUpis, bankUpiIdsFor, newUpiApi } = useNewUpis(banks, true);
   const splitOk =
     splitTotal === payBack &&
     banksUsed.every(
@@ -280,6 +282,7 @@ export function useReturnEntryState({
     setSplitFor(payBack);
     setSplitTexts({});
     setBankModes({});
+    clearNewUpis();
   }
 
   // an item in the cart with packs placed in a godown being counted now: Next stops and names it (opening it resets it)
@@ -472,6 +475,10 @@ export function useReturnEntryState({
                 referenceNumber: refOf(p.id, p.mode).trim() || null,
               }))
             : [],
+        bankUpiIds:
+          payBack > 0
+            ? bankUpiIdsFor(banksUsed.map((p) => ({ bankDetailsId: p.id, mode: p.mode, amount: p.amount })))
+            : [],
       });
       router.replace(`/transaction/purchase-return/${r.transactionId}`);
     } catch (err) {
@@ -541,6 +548,8 @@ export function useReturnEntryState({
     upiIdsOf,
     qrItems,
     payeeOf: (id: string) => banks.find((b) => b.id === id)?.accountHolderName ?? "",
+    putNewUpi,
+    newUpiApi,
     day,
     setDay,
     reasonKind,

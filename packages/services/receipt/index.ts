@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, db, eq, inArray, sql } from "@repo/database";
-import { bankDetailsTable, bankUpiIdsTable, dueSettlementsTable, duesTable, ledgerEntriesTable, ledgersTable, partiesTable, partyAddressesTable, receiptsTable, transactionBankDetailsTable, transactionsTable } from "@repo/database/schema";
+import { bankDetailsTable, dueSettlementsTable, duesTable, ledgerEntriesTable, ledgersTable, partiesTable, partyAddressesTable, receiptsTable, transactionBankDetailsTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
@@ -11,6 +11,7 @@ import PartyService from "../party";
 import TransactionService from "../transaction";
 import SettingService from "../setting";
 import { BANK_MODE_DB, type BankMode, SETTLED_IN_DB, type SettledInModel } from "../payment/model";
+import { addNewBankUpiIds } from "../bank/new-upi";
 import { counterLedger, moneyPartsIn } from "../transaction/settle";
 import type { Tx } from "../stock/engine";
 import { type CreateReceiptInputModel, createReceiptInputModel, gstOutOf, NEW_LEDGER_FOR, SCRAP_GST, RECEIPT_TDS_RATE, RECEIVED_FOR_DB, type ReceiptIdInputModel, type ReceiptModel, type SavedReceiptModel, tdsOn } from "./model";
@@ -202,15 +203,7 @@ export default class ReceiptService {
     }
 
     // a UPI ID typed for an account that had none: added to it, unless another account already has it
-    for (const u of input.bankUpiIds) {
-      const [held] = await tx.select({ bankDetailsId: bankUpiIdsTable.bankDetailsId }).from(bankUpiIdsTable).where(eq(bankUpiIdsTable.upiId, u.upiId));
-      if (held && held.bankDetailsId !== u.bankDetailsId) throw new TRPCError({ code: "BAD_REQUEST", message: "That UPI ID is on another account." });
-      // the account's default when it has no other
-      if (!held) {
-        const [other] = await tx.select({ id: bankUpiIdsTable.id }).from(bankUpiIdsTable).where(eq(bankUpiIdsTable.bankDetailsId, u.bankDetailsId)).limit(1);
-        await tx.insert(bankUpiIdsTable).values({ bankDetailsId: u.bankDetailsId, upiId: u.upiId, provider: u.provider, isDefault: !other });
-      }
-    }
+    await addNewBankUpiIds(tx, input.bankUpiIds);
 
     // what it does to the dues: a customer's settled oldest first (with the TDS), the loan given back brought down, a
     // loan taken made a due with its terms

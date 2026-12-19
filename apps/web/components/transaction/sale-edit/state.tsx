@@ -1,6 +1,6 @@
 "use client";
 
-import type { BankMode, RouterInputs } from "@repo/trpc/client";
+import type { BankMode, RouterInputs, UpiApp } from "@repo/trpc/client";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -22,6 +22,7 @@ import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-mov
 import { lineFigures, NAMED_BUYER_FROM, SALE_TDS_RATE } from "../sale/state";
 import { refOkFor } from "../shared/bank-mode";
 import { buyerPlaces } from "../shared/buyer-places";
+import { useNewUpis } from "../shared/new-upis";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { editMovedBy, editorOf, useEditMoved } from "../shared/edit-moved";
 import { momentOf } from "../shared/form-basics";
@@ -256,9 +257,14 @@ export function useSaleEditState({
   const gridAccs = gridPlaces.filter((p) => p.id !== "cash" && p.amount > 0);
   const refOf = (id: string, mode: BankMode | null) =>
     mode && refs[id]?.mode === mode ? refs[id]!.text : "";
-  const upiIdsOf = (id: string) => banks.find((b) => b.id === id)?.upiIds ?? [];
+  // UPI IDs typed for our accounts that had none (an edit is the admin's); an account's UPI IDs, saved or typed
+  const { upiIdsOf, putNewUpi, clearNewUpis, bankUpiIdsFor, newUpiApi } = useNewUpis(banks, true);
   // a source put in (or changed), and one taken out
-  function putSource(id: string, part: { amount: number; mode: BankMode | null; ref: string }) {
+  function putSource(
+    id: string,
+    part: { amount: number; mode: BankMode | null; ref: string; newUpi?: { upiId: string; provider: UpiApp } | null },
+  ) {
+    putNewUpi(id, part.mode, part.newUpi);
     setGridTexts((all) => ({ ...all, [id]: part.amount > 0 ? String(part.amount) : "" }));
     setGridModes((all) => ({ ...all, [id]: part.mode }));
     setRefs((all) => {
@@ -290,8 +296,9 @@ export function useSaleEditState({
   useEffect(() => {
     setGridTexts({});
     setGridModes({});
+    clearNewUpis();
     setRefs({});
-  }, [received]);
+  }, [received, clearNewUpis]);
   // a QR for each account by UPI with a UPI ID of ours, inside its card
   const qrItems: QrItem[] = gridAccs
     .filter((p) => !refunding && p.mode === "upi" && upiIdsOf(p.id).length > 0)
@@ -519,6 +526,11 @@ export function useSaleEditState({
               referenceNumber: refOf(p.id, p.mode).trim() || null,
             }))
           : [],
+      // (money paid back goes to their UPI ID: none of ours added)
+      bankUpiIds:
+        moving && !credit && !refunding
+          ? bankUpiIdsFor(gridAccs.map((p) => ({ bankDetailsId: p.id, mode: p.mode, amount: p.amount })))
+          : [],
       tdsDeducted: tdsIs && received > 0,
       settleAmount: tdsIs && received > 0 ? wanted : null,
       advanceSetOff: setOff > 0,
@@ -618,6 +630,7 @@ export function useSaleEditState({
     refOf,
     gridTotal,
     upiIdsOf,
+    newUpiApi,
     qrItems,
     day,
     vehicle,

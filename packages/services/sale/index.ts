@@ -32,6 +32,7 @@ import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
 import ProductService from "../product";
+import { addNewBankUpiIds } from "../bank/new-upi";
 import { BANK_MODE_DB } from "../payment/model";
 import SettingService from "../setting";
 import StockCountService from "../stock-count";
@@ -265,6 +266,8 @@ export default class SaleService {
           banks.push({ part: b, ledgerId });
           lines.push({ ledgerId, side: "debit", amount: toPaise(b.amount) / 100 });
         }
+        // a UPI ID typed for an account that had none: added to it
+        await addNewBankUpiIds(tx, input.bankUpiIds);
       } else {
         lines.push({ ledgerId: customer!.ledgerId, side: "debit", amount: total / 100 });
       }

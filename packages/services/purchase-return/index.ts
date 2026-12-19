@@ -29,6 +29,7 @@ import { lockAccount, onceMoreIfDeadlocked } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
+import { addNewBankUpiIds } from "../bank/new-upi";
 import { BANK_MODE_DB, type MoreBankPartModel } from "../payment/model";
 import { anyProduct } from "../product/any-product";
 import PurchaseService from "../purchase";
@@ -347,6 +348,8 @@ export default class PurchaseReturnService {
 
     // cash pays back the refunded items' part; credit (and replaced items) none of it
     const refund = await this.refundLines(tx, input.cashAmount, input.bankParts);
+    // a UPI ID typed for an account that had none: added to it
+    await addNewBankUpiIds(tx, input.bankUpiIds);
     if (refundPart === 0 && refund.paid !== 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing is refunded on this return." });
     if (refundPart > 0 && input.refundIn === "cash" && refund.paid !== refundPart) throw new TRPCError({ code: "BAD_REQUEST", message: "Cash and bank must add up to the refund." });
     if (input.refundIn === "credit" && refund.paid !== 0) throw new TRPCError({ code: "BAD_REQUEST", message: "A refund on credit takes nothing back now." });

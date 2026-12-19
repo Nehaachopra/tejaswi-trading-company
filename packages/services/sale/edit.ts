@@ -38,6 +38,7 @@ import { sizeKey } from "../stock/sizes";
 import TransactionService from "../transaction";
 import { assertEditSeen, editSeen, lastEditOf } from "../transaction/edit-seen";
 import { moveBankLines } from "../transaction/bank-lines";
+import { addNewBankUpiIds } from "../bank/new-upi";
 import { type BillPlace, editPartyOnBill } from "../transaction/party-edit";
 import { lockedLinesOf, saleReturnLocks } from "../transaction/return-locks";
 import { settleLedger } from "../transaction/settle";
@@ -615,6 +616,8 @@ export default class SaleEditService {
 
       // each bank account's part of what came in now, or went back: on the bill's own line for that account
       const bankMoved = await moveBankLines(tx, t.id, input.bankParts, refunded > 0);
+      // a UPI ID typed for an account that had none: added to it
+      await addNewBankUpiIds(tx, input.bankUpiIds);
 
       // the due follows the new total: what was settled past it is let go (the newest first: it's their advance)
       // credit: due after its period (none: no set day); cash: no day

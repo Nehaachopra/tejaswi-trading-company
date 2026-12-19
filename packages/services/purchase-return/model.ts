@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { imageUrlModel } from "../product/model";
+import { newBankUpiIdsModel, newUpisFit } from "../bank/new-upi";
 import { moreBankPartModel } from "../payment/model";
 import { companyModel } from "../setting/model";
 
@@ -87,9 +88,15 @@ export const createPurchaseReturnInputModel = z
     refundIn: z.enum(["cash", "credit"]).default("credit"),
     cashAmount: rupeesModel.default(0),
     bankParts: z.array(moreBankPartModel).max(5).default([]),
+    // a UPI ID the admin typed for an account it came into by UPI that had none: added to that account with it
+    bankUpiIds: newBankUpiIdsModel,
   })
   .refine((r) => new Set(r.lines.map((l) => l.productId)).size === r.lines.length, { message: "Each pack size once.", path: ["lines"] })
   .refine((r) => new Set(r.bankParts.map((b) => b.bankDetailsId)).size === r.bankParts.length, { message: "An account is in twice.", path: ["bankParts"] })
+  .refine((r) => newUpisFit(r.bankUpiIds, (id) => r.bankParts.some((b) => b.bankDetailsId === id && b.mode === "upi")), {
+    message: "A UPI ID is only added to an account it came into by UPI, once.",
+    path: ["bankUpiIds"],
+  })
   .refine((r) => (r.reasonKind === "other") === !!r.reason, { message: "Say why, for Other only.", path: ["reason"] })
   .refine((r) => r.lines.some((l) => l.replace === "now") === (r.replacementBillNumber !== null), { message: "Give the replacement's bill number.", path: ["replacementBillNumber"] });
 

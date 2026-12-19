@@ -22,6 +22,9 @@ export function SourceStage() {
     qrItems,
     upiIdsOf,
     banks,
+    isAdmin,
+    putNewUpi,
+    newUpiApi,
   } = useSaleEntry();
   const tf = useTranslations("transactions.receipt.form");
   return (
@@ -39,7 +42,9 @@ export function SourceStage() {
         refOf: (id, mode) => (refs[id]?.mode === mode ? refs[id]!.text : ""),
         qrItems,
         tried,
-        noUpi: (id) => (upiIdsOf(id).length === 0 ? t("noUpi") : null),
+        // no UPI ID on the account: the admin types one in the popup; staff are told to ask
+        noUpi: (id) => (upiIdsOf(id).length > 0 ? null : isAdmin ? "" : tf("noUpiStaff")),
+        newUpi: newUpiApi,
         upiPart: (id, amount) => (
           <UpiQr
             key={id}
@@ -52,15 +57,17 @@ export function SourceStage() {
           />
         ),
         upiBad: false,
-        put: (id, { amount, mode, ref }) => {
+        put: (id, { amount, mode, ref, newUpi }) => {
           setGridText(id, String(amount));
           setGridMode(id, mode);
+          putNewUpi(id, mode, newUpi);
           if (mode) setRefs((all) => ({ ...all, [id]: { mode, text: ref } }));
         },
         // its amount and how it came in go (its reference is asked again with them)
         clear: (id) => {
           setGridText(id, "");
           setGridMode(id, null);
+          putNewUpi(id, null, null);
         },
       }}
     />

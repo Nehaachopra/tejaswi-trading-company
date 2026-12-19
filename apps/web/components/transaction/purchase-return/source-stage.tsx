@@ -12,7 +12,6 @@ import { useReturnEntry } from "./state";
 export function SourceStage() {
   const {
     t,
-    ts,
     tried,
     payBack,
     splitTotal,
@@ -24,6 +23,8 @@ export function SourceStage() {
     upiIdsOf,
     qrItems,
     payeeOf,
+    putNewUpi,
+    newUpiApi,
   } = useReturnEntry();
   const tr = useTranslations("transactions.receipt.form");
   const trm = useTranslations("transactions.receipt.form.missing");
@@ -42,8 +43,9 @@ export function SourceStage() {
         refOf: (id, mode) => (refs[id]?.mode === mode ? refs[id]!.text : ""),
         qrItems,
         tried,
-        // by UPI: into one of our UPI IDs, its QR code for the amount
-        noUpi: (id) => (upiIdsOf(id).length === 0 ? ts("noUpi") : null),
+        // by UPI: into one of our UPI IDs, its QR code for the amount; none on the account: typed in the popup
+        noUpi: (id) => (upiIdsOf(id).length === 0 ? "" : null),
+        newUpi: newUpiApi,
         upiPart: (id, amount) => (
           <UpiQr
             key={id}
@@ -56,15 +58,17 @@ export function SourceStage() {
           />
         ),
         upiBad: false,
-        put: (id, { amount, mode, ref }) => {
+        put: (id, { amount, mode, ref, newUpi }) => {
           setSplitText(id, String(amount));
           setBankMode(id, mode);
+          putNewUpi(id, mode, newUpi);
           if (mode) setRefs((all) => ({ ...all, [id]: { mode, text: ref } }));
         },
         // its amount and how it came in go (its reference is asked again with them)
         clear: (id) => {
           setSplitText(id, "");
           setBankMode(id, null);
+          putNewUpi(id, null, null);
         },
       }}
     />

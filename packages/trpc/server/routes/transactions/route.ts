@@ -117,6 +117,8 @@ const saleRouter = router({
     .mutation(async ({ ctx, input }) => {
       // only the admin adds a customer while recording one
       if (input.newCustomer && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds customers." });
+      // and a UPI ID to one of our accounts
+      if (input.bankUpiIds?.length && ctx.session.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN", message: "Only the admin adds a UPI ID." });
       // one from a stock count's Resolve: by the admin signed in to the stock count
       if (input.stockCountLineId) await countAdmin(ctx.session.sessionId);
       // dated today or before (staff a few days back at most), within the user's saves a minute, and once per form

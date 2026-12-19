@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { PHONE_PATTERN, stateCodeModel, updatePartyInputModel } from "../party/model";
+import { newBankUpiIdsModel, newUpisFit } from "../bank/new-upi";
 import { moreBankPartModel } from "../payment/model";
 import { productGroupModel } from "../product/model";
 import { saleAddressInputModel, saleLineInputModel } from "./model";
@@ -34,6 +35,8 @@ export const editSaleInputModel = z
     // cash: what's received now (or refunded, a walk-in's bill gone down), in cash and bank accounts
     cashAmount: rupeesModel.default(0),
     bankParts: z.array(moreBankPartModel).max(5).default([]),
+    // a UPI ID the admin typed for an account it came into by UPI that had none: added to that account with it
+    bankUpiIds: newBankUpiIdsModel,
     // cash, to a saved customer: they deducted TDS from what they paid (the law's rate), with it what's received and the
     // TDS come to, as typed (the TDS then takes a paisa of rounding), and an advance of theirs set off against the bill
     tdsDeducted: z.boolean().default(false),
@@ -76,6 +79,10 @@ export const editSaleInputModel = z
   })
   .refine((s) => new Set(s.lines.map((l) => l.productId)).size === s.lines.length, { message: "Each pack size once.", path: ["lines"] })
   .refine((s) => new Set(s.bankParts.map((b) => b.bankDetailsId)).size === s.bankParts.length, { message: "An account is in twice.", path: ["bankParts"] })
+  .refine((s) => newUpisFit(s.bankUpiIds, (id) => s.bankParts.some((b) => b.bankDetailsId === id && b.mode === "upi")), {
+    message: "A UPI ID is only added to an account it came into by UPI, once.",
+    path: ["bankUpiIds"],
+  })
   .refine((s) => s.kind === "cash" || (s.cashAmount === 0 && s.bankParts.length === 0), { message: "Credit takes no money now.", path: ["cashAmount"] })
   .refine((s) => s.kind === "credit" || s.creditPeriodDays === null, { message: "Only credit has a credit period.", path: ["creditPeriodDays"] });
 

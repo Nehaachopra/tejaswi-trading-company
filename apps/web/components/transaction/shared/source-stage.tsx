@@ -12,10 +12,11 @@ import { RequiredMark } from "~/components/ui/required-mark";
 import { Sheet } from "~/components/ui/sheet";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
-import { type BankMode } from "@repo/trpc/client";
+import { type BankMode, type UpiApp } from "@repo/trpc/client";
 
 import { FixedBanner } from "./amount-banner";
 import { BankRefField, ModeRows, refOkFor } from "./bank-mode";
+import { type NewUpi, newUpiProblem, NewUpiRows } from "./new-upi-rows";
 import { fieldRow, input, oneLineRow, pickRow, pickRowTwo } from "./form-basics";
 import { PackBar } from "./pack-bar";
 import { PlacePicker } from "./place-picker";
@@ -47,7 +48,11 @@ export type SourcesApi = {
   // its UPI part, once there's an amount (the QR code, a purchase's UPI ID too); and whether that ID is wrong
   upiPart: (id: string, amount: number, tried: boolean) => ReactNode;
   upiBad: boolean;
-  put: (id: string, part: { amount: number; mode: BankMode | null; ref: string }) => void;
+  // money coming into one of our accounts by UPI where it has no UPI ID (noUpi says so): the admin types one in the
+  // popup, its QR made from it, added to the account with the transaction (`taken`: another account has it; `payee`:
+  // the account's holder, for the QR). Not given, or staff: noUpi's words alone
+  newUpi?: { can: boolean; taken: (accountId: string, upiId: string) => boolean; payee: (accountId: string) => string };
+  put: (id: string, part: { amount: number; mode: BankMode | null; ref: string; newUpi?: { upiId: string; provider: UpiApp } | null }) => void;
   clear: (id: string) => void;
 };
 
@@ -191,6 +196,8 @@ function SourcePopup({
   const [tried, setTried] = useState(false);
   // why the amount was cut: to what's left, or to what the place holds
   const [capped, setCapped] = useState<number | null>(null);
+  // a UPI ID typed for an account that has none (the admin's)
+  const [upi, setUpi] = useState<NewUpi>({ upiId: "", app: null });
 
   // the places not in the table yet, and the one being changed
   const places = api.places.filter((p) => p.id === id || p.amount === 0);
@@ -201,14 +208,24 @@ function SourcePopup({
   const held = paying ? (place?.held ?? null) : null;
   const cap = held === null ? most : Math.min(most, Math.max(0, held));
   const amount = Number(text) || 0;
-  const noUpi = isBank && mode === "upi" ? api.noUpi(place.id) : null;
+  const lacksUpi = isBank && mode === "upi" ? api.noUpi(place.id) : null;
+  // no UPI ID on the account: the admin types one here (then nothing is said against it); staff are told why
+  const typingUpi = lacksUpi !== null && !!api.newUpi?.can;
+  const noUpi = typingUpi ? null : lacksUpi;
+  const upiProblem = typingUpi ? newUpiProblem(upi, (u) => api.newUpi!.taken(place.id, u)) : null;
+  const typedUpi = typingUpi && upiProblem === null ? upi.upiId.trim() : null;
   const missing = !place ? t("sources.pick") : amount <= 0 ? api.amountMissing : null;
 
   function save() {
     setTried(true);
-    if (!place || missing || (isBank && (!mode || noUpi || (mode === "upi" && api.upiBad) || !refOkFor(mode, ref)))) return;
+    if (!place || missing || (isBank && (!mode || noUpi || upiProblem || (mode === "upi" && api.upiBad) || !refOkFor(mode, ref)))) return;
     if (id && id !== place.id) api.clear(id);
-    api.put(place.id, { amount, mode: isBank ? mode : null, ref: isBank ? ref : "" });
+    api.put(place.id, {
+      amount,
+      mode: isBank ? mode : null,
+      ref: isBank ? ref : "",
+      newUpi: typedUpi && upi.app ? { upiId: typedUpi, provider: upi.app } : null,
+    });
     onClose();
   }
 
@@ -279,6 +296,7 @@ function SourcePopup({
                 setMode(null);
                 setRef("");
                 setRefLeft(false);
+                setUpi({ upiId: "", app: null });
               }}
             />
           </div>
@@ -333,13 +351,19 @@ function SourcePopup({
                   setMode(m);
                   setRef("");
                   setRefLeft(false);
+                  setUpi({ upiId: "", app: null });
                 }}
               />
               {noUpi && <FieldMessage className="mt-0">{noUpi}</FieldMessage>}
             </div>
           )}
+          {/* by UPI into an account with no UPI ID: the admin's app and ID, then (fine, with an amount) its QR code */}
+          {typingUpi && <NewUpiRows value={upi} onChange={setUpi} problem={upiProblem} tried={tried} />}
+          {typedUpi && amount > 0 && (
+            <UpiQr key={typedUpi} upiIds={[typedUpi]} payee={api.newUpi!.payee(place.id)} amount={amount} idAsRow codeCentered idLabel={tf("upiId")} />
+          )}
           {/* by UPI, once there's an amount: the UPI ID and its QR code, right under how it came in */}
-          {isBank && mode === "upi" && !noUpi && amount > 0 && api.upiPart(place.id, amount, tried)}
+          {isBank && mode === "upi" && !noUpi && !typingUpi && amount > 0 && api.upiPart(place.id, amount, tried)}
           {isBank && mode && !noUpi && (
             <BankRefField plain row mode={mode} text={ref} onText={setRef} left={refLeft} onLeave={() => setRefLeft(true)} tried={tried} />
           )}

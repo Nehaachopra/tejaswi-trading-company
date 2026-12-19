@@ -27,7 +27,9 @@ export function SourceStage() {
         qrItems: e.qrItems,
         tried: e.tried,
         // (money paid back goes to their UPI ID, not ours)
-        noUpi: (id) => (!e.refunding && e.upiIdsOf(id).length === 0 ? e.t("noUpi") : null),
+        // (money paid back goes to their UPI ID, not ours) no UPI ID on our account: typed in the popup
+        noUpi: (id) => (!e.refunding && e.upiIdsOf(id).length === 0 ? "" : null),
+        newUpi: e.refunding ? undefined : e.newUpiApi,
         upiPart: (id, amount) =>
           e.refunding ? null : (
             <UpiQr

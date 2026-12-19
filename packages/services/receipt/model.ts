@@ -2,9 +2,8 @@ import { z } from "zod";
 
 import { amountModel, ledgerNameModel, ledgerSummaryModel, LOAN_RECEIPT_KINDS, PARTY_RECEIPT_KINDS, type ReceiptKind, receiptKindModel } from "../accounts/model";
 import { lenderLoanInputModel, loanTermsInputModel } from "../due/model";
-import { upiProblem } from "../bank/upi-handles";
-import { upiProviderModel } from "../bank/model";
-import { createPartyInputModel, partyUpiIdModel } from "../party/model";
+import { newBankUpiIdsModel } from "../bank/new-upi";
+import { createPartyInputModel } from "../party/model";
 import { BANK_MODE_REFERENCE, bankModeModel, moreBankPartModel, settledInModel } from "../payment/model";
 import { remarksModel } from "../transaction/model";
 
@@ -90,14 +89,7 @@ export const createReceiptInputModel = z
     moreBankParts: z.array(moreBankPartModel).max(4).default([]),
     // a UPI ID typed for an account that had none (for its QR), with the app it's in: added to that account with the
     // receipt. Its handle must be one that app uses
-    bankUpiIds: z
-      .array(
-        z
-          .object({ bankDetailsId: idModel, upiId: partyUpiIdModel, provider: upiProviderModel })
-          .refine((u) => upiProblem(u.upiId, u.provider) === null, { message: "That handle isn't one this app uses.", path: ["upiId"] }),
-      )
-      .max(5)
-      .default([]),
+    bankUpiIds: newBankUpiIdsModel,
     tdsRate: rateModel.nullable().default(null),
     // a scrap sale: the ledger of the party who bought it (added in Entities), printed on its invoice; GST is taken out
     // of the amount
