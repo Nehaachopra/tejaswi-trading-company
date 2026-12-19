@@ -2,24 +2,31 @@
 
 import { useTranslations } from "next-intl";
 
+import { TreasuryDoor } from "~/components/ui/icons/treasury-door";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 // the filled part's end: a lightning edge, slightly slanted, with a small step in the middle
 const BOLT =
   "polygon(0 0, 100% 0, calc(100% - 9px) 46%, calc(100% - 1px) 46%, calc(100% - 12px) 100%, 0 100%)";
+// a treasury bar's end: an arrow point the way the money goes, out of the door (left to right) or into it (from the right)
+const ARROW_OUT = "polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%)";
+const ARROW_IN = "polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%)";
 
 // how many of the packs are given so far (shared out among godowns, or a sale order's any-brand item among its brands):
 // Dispatched (going out), Placed (into godowns) or Received (an order's item coming in; `way` money: a sale's amount, in ₹) or Paid (a purchase's, in ₹) and Remaining over a thick bar with their numbers inside it, the filled
 // part ending in a lightning edge with an ivory line along it. All given: the filled part green, its edge at the right border. More than `total`: what
 // the total is (`totalLabel`), and Extra in red. `way` reserved: a sub-category's packs, Reserved and Unreserved, never
-// green. `bare`: the bar alone, its two labels said elsewhere (a table's heading)
+// green. `bare`: the bar alone, its two labels said elsewhere (a table's heading). `treasury`: our cash and bank's door
+// beside it, on the left, and the filled part ending in an arrow: money paid leaves the door (the bar as ever, left to
+// right); money received comes into it, the bar flipped (filling from the right, what's given on the right)
 export function PackBar({
   total,
   added,
   way,
   totalLabel,
   bare = false,
+  treasury = false,
   className,
 }: {
   total: number;
@@ -27,6 +34,7 @@ export function PackBar({
   way: "in" | "out" | "received" | "money" | "paid" | "reserved";
   totalLabel: string;
   bare?: boolean;
+  treasury?: boolean;
   className?: string;
 }) {
   const t = useTranslations("transactions.sale.packBar");
@@ -46,14 +54,19 @@ export function PackBar({
   // the filled part: none given, only the edge at the left border; all given, up to the edge at the right border
   const none = added === 0;
   const fill = none ? "14px" : done ? "calc(100% - 8px)" : `calc(${end} + 6px)`;
+  // a treasury bar with money coming in fills from the right: the sides swap
+  const flip = treasury && (way === "money" || way === "received");
+  const from = flip ? "right" : "left";
+  const edge = treasury ? (flip ? ARROW_IN : ARROW_OUT) : BOLT;
+  const labels = [
+    <span key="given" className="opacity-75">{left.label}</span>,
+    <span key="left" className={over ? "text-danger" : "opacity-75"}>{right.label}</span>,
+  ];
 
-  return (
-    <div className={cn("tabular flex min-w-0 flex-col gap-2", !bare && "pt-1", className)}>
+  const bar = (
+    <div className={cn("tabular flex min-w-0 flex-col gap-2", treasury ? "flex-1" : className, !bare && "pt-1")}>
       {!bare && (
-        <div className="flex justify-between gap-3 text-[13px]">
-          <span className="opacity-75">{left.label}</span>
-          <span className={over ? "text-danger" : "opacity-75"}>{right.label}</span>
-        </div>
+        <div className="flex justify-between gap-3 text-[13px]">{flip ? labels.reverse() : labels}</div>
       )}
       <div
         role="progressbar"
@@ -71,20 +84,38 @@ export function PackBar({
         {/* the ivory line along the edge, then the filled part over it: always there, so it reads as a
             bar that fills and not a plain row */}
         <div
-          className="absolute inset-y-0 left-0 bg-ivory transition-[width] duration-300 motion-reduce:transition-none"
-          style={{ width: `calc(${fill} + 8px)`, clipPath: BOLT }}
+          className="absolute inset-y-0 bg-ivory transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ [from]: 0, width: `calc(${fill} + 8px)`, clipPath: edge }}
         />
         <div
           className={cn(
-            "absolute inset-y-0 left-0 transition-[width,background-color] duration-300 motion-reduce:transition-none",
+            "absolute inset-y-0 transition-[width,background-color] duration-300 motion-reduce:transition-none",
             done && way !== "reserved" ? "bg-success" : "bg-chestnut",
           )}
-          style={{ width: fill, clipPath: BOLT }}
+          style={{ [from]: 0, width: fill, clipPath: edge }}
         />
-        {/* (a 0 sits just clear of the edge at its border) */}
-        <span className={cn("absolute inset-y-0 leading-9", none ? "left-7" : "left-3 text-ivory")}>{text(left.n)}</span>
-        <span className={cn("absolute inset-y-0 leading-9", done ? "right-7" : "right-3", (over || done) && "text-ivory")}>{text(right.n)}</span>
+        {/* (a 0 sits just clear of the edge at its border; flipped, the given amount on the right) */}
+        <span
+          className={cn("absolute inset-y-0 leading-9", !none && "text-ivory")}
+          style={{ [from]: none ? "1.75rem" : "0.75rem" }}
+        >
+          {text(left.n)}
+        </span>
+        <span
+          className={cn("absolute inset-y-0 leading-9", (over || done) && "text-ivory")}
+          style={{ [flip ? "left" : "right"]: done ? "1.75rem" : "0.75rem" }}
+        >
+          {text(right.n)}
+        </span>
       </div>
+    </div>
+  );
+  if (!treasury) return bar;
+  // the door, as tall as the bar, level with it under the labels
+  return (
+    <div className={cn("flex min-w-0 items-end gap-2.5", className)}>
+      <TreasuryDoor label={t("treasury")} className="size-9 shrink-0 text-chestnut" />
+      {bar}
     </div>
   );
 }

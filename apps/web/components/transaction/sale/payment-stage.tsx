@@ -54,7 +54,8 @@ export function PaymentStage() {
         </>
       }
       amountBox={
-        <div className="flex flex-col gap-2.5">
+        // no row has a mic or an arrow here: the empty column at their right end goes, the figures up to the edge
+        <div className="flex flex-col gap-2.5 [&_[data-slot]:empty]:hidden">
           {(tdsCan || !e.exchange) && <BillRows />}
           {/* someone new (not an exchange): TDS can't apply, so its row reads ₹0 with no switch */}
           {!tdsCan && !e.exchange && <NoTdsRow label={tc("sum.tds")} />}
@@ -89,12 +90,10 @@ export function PaymentStage() {
               />
             </>
           )}
-          {/* To receive, under a line as Total due's */}
-          {(tdsCan || received > 0) && (
-            <div className={TOTAL_LINE}>
-              <FixedBanner label={t("toReceiveOnly")} amount={received} />
-            </div>
-          )}
+          {/* To receive, under a line as Total due's: always, ₹0 too (a ₹0 bill) */}
+          <div className={TOTAL_LINE}>
+            <FixedBanner label={t("toReceiveOnly")} amount={received} />
+          </div>
         </div>
       }
     />

@@ -8,6 +8,7 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ChangeAlert } from "~/components/ui/change-alert";
 
 import { rupees, titleCase } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import { SaleDataProvider } from "~/providers/sale";
 
 import { SaleOrderEditForm } from "../sale-order/form";
@@ -29,6 +30,7 @@ import { OrderClosed } from "../shared/order-closed";
 import { BalanceMovedAlert } from "../shared/balance-moved";
 import { OrderMoves } from "../shared/order-moves";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
+import { SECTION_TITLE } from "../../account/party/party-fields";
 import { CartStage } from "./cart-stage";
 import { ChangeAsk } from "./change-ask";
 import { CustomerStage } from "./customer-stage";
@@ -258,8 +260,8 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
             t("steps.received"),
             complete.received && index >= steps.indexOf("received") ? rupees(received) : null,
           ),
-          ...(steps.includes("source")
-            ? [placesLine<SaleStep>("source", t("steps.source"), into, tc("cash"))]
+          ...(received > 0
+            ? [placesLine<SaleStep>("received", t("steps.source"), into, tc("cash"))]
             : []),
         ]),
     // the date only (the vehicle and remarks stay on the Details stage)
@@ -400,6 +402,8 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         }
         // (not while the sale is saving)
         backDisabled={saving}
+        // a cash sale's Source heading, level with Payment's, while there's something to receive
+        sideName={current === "received" && kind === "cash" && received > 0 ? t("steps.source") : null}
         // someone new being typed in: Change goes back to the search (as a receipt's); not for an order's buyer, who
         // stays the order's
         // (the customer stage has its own Change, beside Edit)
@@ -433,9 +437,23 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         ) : current === "received" && kind === "credit" ? (
           <DueStage />
         ) : current === "received" ? (
-          <PaymentStage />
-        ) : current === "source" ? (
-          <SourceStage />
+          // (experiment) Payment, with Source in its empty right half on a computer; on a phone under it, once there is
+          // something to receive
+          <div className="flex flex-col gap-6 sm:grid sm:gap-0">
+            <div className="min-w-0 sm:[grid-area:1/1]">
+              <PaymentStage />
+            </div>
+            {/* only while there's something to receive: its heading, then where it came in */}
+            {received > 0 && (
+              <section aria-labelledby="sale-source-title" className="flex min-w-0 flex-col gap-3 sm:ml-[calc(50%+1.5rem)] sm:[grid-area:1/1]">
+                {/* (on a wider screen it sits level with Payment's, in the card's heading row) */}
+                <h3 id="sale-source-title" className={cn(SECTION_TITLE, "sm:sr-only")}>
+                  {t("steps.source")}
+                </h3>
+                <SourceStage />
+              </section>
+            )}
+          </div>
         ) : (
           <DetailsCard />
         )}

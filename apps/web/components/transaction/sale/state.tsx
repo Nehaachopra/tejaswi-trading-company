@@ -919,6 +919,9 @@ export function useSaleEntryState({
       const q = Number(l.quantity) || 0;
       return !!p && q >= 1 && q <= freeOf(p) && placedOf(l) === q;
     });
+  // (experiment) a cash sale's Source sits beside its Payment: the amount, and where it came in, the whole of it
+  const amountOk = ((exchangeWalkIn || total === 0) && received === 0) || receivedOk;
+  const sourceOk = received === 0 || intoOk;
   const complete: Record<SaleStep, boolean> = {
     products: linesOk,
     // (a count's sale skips the products card: its items are checked here)
@@ -930,7 +933,7 @@ export function useSaleEntryState({
     received:
       kind === "credit"
         ? creditDays === "" || Number(creditDays) <= 365
-        : ((exchangeWalkIn || total === 0) && received === 0) || receivedOk,
+        : amountOk && sourceOk,
     // where it came in, the whole of it
     source: kind === "credit" || received === 0 || intoOk,
     customer:
@@ -948,7 +951,8 @@ export function useSaleEntryState({
     (s) =>
       !(s === "money" && exchangeWalkIn) &&
       !(s === "products" && countLine) &&
-      !(s === "source" && (kind !== "cash" || received === 0)),
+      // (experiment) Source is part of Payment now: never a stage of its own
+      s !== "source",
   );
   const [at, setAt] = useState<SaleStep>(countLine ? "amount" : "products");
   // a count's sale: the counted item put in once it's known, the whole shortage left, all from the counted godown, and
@@ -1555,6 +1559,11 @@ export function useSaleEntryState({
     if (walkIn && customer?.kind !== "party") setCustomer({ kind: "party" });
   }, [walkIn, customer]);
 
+  // what's still to be placed, or (all placed) how an account got its part
+  const sourceMissing = () =>
+    gridTotal < received
+      ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
+      : t("missing.into");
   // what the card still needs, once Next or Save was tapped
   const missingOf = (s: SaleStep) =>
     s === "products"
@@ -1574,12 +1583,11 @@ export function useSaleEntryState({
           : s === "received"
             ? kind === "credit"
               ? tp("missing.creditDays")
-              : t("missing.received")
+              : !amountOk
+                ? t("missing.received")
+                : sourceMissing()
             : s === "source"
-              ? // what's still to be placed, or (all placed) how an account got its part
-                gridTotal < received
-                ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
-                : t("missing.into")
+              ? sourceMissing()
               : s === "details"
                 ? t("missing.date")
                 : kind === "credit" || customer?.kind !== "party"

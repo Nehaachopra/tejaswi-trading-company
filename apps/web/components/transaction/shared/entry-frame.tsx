@@ -115,6 +115,7 @@ export function StepCard({
   missing,
   end,
   hideName = false,
+  sideName,
   children,
 }: {
   // Back can't be tapped while the save is going through (it would leave the card mid-save)
@@ -123,6 +124,9 @@ export function StepCard({
   name: string;
   // the name for screen readers only (a salary's Amount card, whose meter says what it's about)
   hideName?: boolean;
+  // a second part's heading, level with the name where the card's right half starts (a sale's Source beside its
+  // Payment); wider screens only, a phone shows it over the part itself
+  sideName?: string | null;
   onBack: (() => void) | null;
   onChange: (() => void) | null;
   missing: string | null;
@@ -148,16 +152,22 @@ export function StepCard({
           <ArrowLeft className="size-4" aria-hidden /> {tr("back")}
         </button>
       )}
-      <div className="-mb-1 flex items-center justify-between gap-2">
+      <div className={cn("-mb-1 flex items-center", sideName ? "gap-0" : "justify-between gap-2")}>
         <h2
           id={`card-${id}`}
           className={cn(
             "text-xs font-semibold uppercase tracking-[0.08em] opacity-60",
             hideName && "sr-only",
+            sideName && "sm:w-[calc(50%+1.5rem)] sm:shrink-0",
           )}
         >
           {name}
         </h2>
+        {sideName && (
+          <span aria-hidden className="hidden text-xs font-semibold uppercase tracking-[0.08em] opacity-60 sm:block">
+            {sideName}
+          </span>
+        )}
         {onChange && (
           <button
             type="button"

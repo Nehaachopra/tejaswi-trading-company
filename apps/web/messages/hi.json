@@ -2583,7 +2583,8 @@
         "extra": "अतिरिक्त",
         "paid": "दिया गया",
         "reserved": "आरक्षित",
-        "unreserved": "बिना आरक्षित"
+        "unreserved": "बिना आरक्षित",
+        "treasury": "नकद और बैंक"
       },
       "changed": {
         "remove": "हटाएँ",

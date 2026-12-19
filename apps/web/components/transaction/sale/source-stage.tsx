@@ -26,6 +26,7 @@ export function SourceStage() {
   const tf = useTranslations("transactions.receipt.form");
   return (
     <SharedStage
+      beside
       api={{
         way: "received",
         amountLabel: t("toReceiveOnly"),

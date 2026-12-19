@@ -31,7 +31,7 @@ export function FixedBanner({ label, amount, noSlot = false, plain = false }: { 
       >
         {rupees(amount)}
       </span>
-      {!noSlot && <span className={slotClass} aria-hidden />}
+      {!noSlot && <span data-slot className={slotClass} aria-hidden />}
     </div>
   );
 }
@@ -79,7 +79,7 @@ export function TypedBanner({
         <span className="tabular flex min-h-14 w-[55%] shrink-0 items-center justify-end rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
           {rupee ? rupees(Number(value) || 0) : value}
         </span>
-        <span className={slotClass}>{slot}</span>
+        <span data-slot className={slotClass}>{slot}</span>
       </div>
     );
   return (
@@ -123,7 +123,7 @@ export function TypedBanner({
           />
         </span>
       </label>
-      <span className={slotClass}>{slot}</span>
+      <span data-slot className={slotClass}>{slot}</span>
     </div>
   );
 }

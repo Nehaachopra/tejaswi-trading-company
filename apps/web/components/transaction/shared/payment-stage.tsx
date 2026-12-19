@@ -17,7 +17,7 @@ import { Meter } from "./meter";
 // a figure that isn't typed: its name on the left, the figure on the right; `strong` closes a part with a line above
 export function Figure({ label, amount, strong = false, className }: { label: ReactNode; amount: string; strong?: boolean; className?: string }) {
   return (
-    <div className={cn("tabular flex items-center justify-between gap-3 text-sm", strong && "border-t border-chestnut/30 pt-2 font-semibold", className)}>
+    <div className={cn("tabular flex items-center justify-between gap-3 text-sm", strong && "border-t border-chestnut/30 pt-2=", className)}>
       <span className="flex min-w-0 items-center">{label}</span>
       <span className={cn("shrink-0 whitespace-nowrap text-base font-semibold", strong && "font-bold")}>{amount}</span>
     </div>
@@ -25,13 +25,13 @@ export function Figure({ label, amount, strong = false, className }: { label: Re
 }
 
 // a row on the left: its name, its figure or box (ending at the same edge in every row), then a slot for the mic, the
-// arrow or Auto at the right end (empty for a plain figure)
+// arrow or Auto at the right end (empty for a plain figure; `data-slot`, so a stage with none can drop the empty ones)
 export function Line({ label, value, slot }: { label?: ReactNode; value: ReactNode; slot?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm">{label}</span>
       <span className="w-[55%] shrink-0">{value}</span>
-      <span className="grid size-10 shrink-0 place-items-center">{slot}</span>
+      <span data-slot className="grid size-10 shrink-0 place-items-center">{slot}</span>
     </div>
   );
 }

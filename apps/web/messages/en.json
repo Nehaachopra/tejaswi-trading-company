@@ -2583,7 +2583,8 @@
         "extra": "Extra",
         "paid": "Paid",
         "reserved": "Reserved",
-        "unreserved": "Unreserved"
+        "unreserved": "Unreserved",
+        "treasury": "Cash and bank"
       },
       "changed": {
         "remove": "Remove",

@@ -53,11 +53,14 @@ export type SourcesApi = {
 
 // the Source stage of a cash sale and a cash purchase, after Payment (only when money moves): the amount as settled there, how
 // much of it has a source so far, then the table of where it came in or went from. Half the card wide on a wider screen
-export function SourceStage({ api }: { api: SourcesApi }) {
+// (beside: next to a sale's Payment, which shows the amount already: the whole width it's given, no amount row;
+// otherwise half the card, the amount on top)
+export function SourceStage({ api, beside = false }: { api: SourcesApi; beside?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-5 sm:w-[calc(50%-1.5rem)]">
-      <FixedBanner noSlot label={api.amountLabel} amount={api.amount} />
-      <PackBar way={barWay(api)} total={api.amount} added={api.placed} totalLabel={api.amountLabel} />
+    <div className={cn("flex min-w-0 flex-col gap-5", !beside && "sm:w-[calc(50%-1.5rem)]")}>
+      {!beside && <FixedBanner noSlot label={api.amountLabel} amount={api.amount} />}
+      {/* beside a sale's Payment: the treasury door beside the bar */}
+      <PackBar way={barWay(api)} total={api.amount} added={api.placed} totalLabel={api.amountLabel} treasury={beside} />
       <SourcesTable api={api} />
     </div>
   );
