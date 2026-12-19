@@ -1525,7 +1525,6 @@
         "addUpi": "UPI app and ID",
         "ourUpiEmpty": "Please enter the UPI ID.",
         "addUpiTitle": "Add UPI app and ID",
-        "addUpiMissing": "Please add the UPI app and UPI ID.",
         "editUpi": "Change the UPI app and ID",
         "receiptGroup": "Receipt",
         "towardsGroup": "Received towards",

@@ -283,8 +283,7 @@ export function useSaleEditState({
     gridAccs.every(
       (p) =>
         p.mode !== null &&
-        refOkFor(p.mode, refOf(p.id, p.mode)) &&
-        (p.mode !== "upi" || refunding || upiIdsOf(p.id).length > 0),
+        refOkFor(p.mode, refOf(p.id, p.mode)),
     );
   // the total (a price) changed: what's received starts again; what's received changed: where it came
   // in starts again

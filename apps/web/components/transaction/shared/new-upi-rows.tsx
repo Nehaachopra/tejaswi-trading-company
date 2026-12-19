@@ -1,14 +1,14 @@
 "use client";
 
 import { appOfUpi, UPI_HANDLES, type UpiApp, upiFormatOk, upiProblem } from "@repo/trpc/client";
-import { Plus } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { SubmitButton } from "~/components/ui/card-form";
 import { ClearButton } from "~/components/ui/clear-button";
 import { FieldMessage } from "~/components/ui/field-message";
-import { ADD_ON_IVORY } from "~/components/ui/page-styles";
+import { ADD_ON_IVORY, ICON_BUTTON } from "~/components/ui/page-styles";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { Sheet } from "~/components/ui/sheet";
 import { cn } from "~/lib/utils";
@@ -39,26 +39,24 @@ export function newUpiProblem(u: NewUpi, taken: (upiId: string) => boolean): New
 
 // an account by UPI with no UPI ID of ours (the admin's, in the + Source popup): UPI app with + UPI app and ID beside it,
 // opening a card that asks the app, then the ID. Once added, the app and the ID as plain rows, × beside the app reopening
-// the card to change them. Added to the account with the transaction
+// the card to change them. Optional: without one the account is still by UPI, with no QR. Added to the account with the
+// transaction
 export function NewUpiRows({
   value,
   onChange,
   taken,
-  tried,
 }: {
   value: NewUpi;
   onChange: (next: NewUpi) => void;
   // another account's ID: refused in the card
   taken: (upiId: string) => boolean;
-  // Save tapped in the + Source popup: nothing added shows in red
-  tried: boolean;
 }) {
   const t = useTranslations("transactions.receipt.form");
   const tb = useTranslations("accounts.bank.form");
   const tp = useTranslations("products.items");
+  const ts = useTranslations("transactions.sale");
   const [open, setOpen] = useState(false);
   const added = value.app !== null && value.upiId.trim() !== "";
-  const missing = tried && !added;
 
   return (
     <>
@@ -69,7 +67,6 @@ export function NewUpiRows({
           <div className={oneLineRow}>
             <span>
               {t("upiApp")}
-              <RequiredMark />
               <NewTag show />
             </span>
             <span className="flex min-h-12 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
@@ -80,7 +77,6 @@ export function NewUpiRows({
           <div className={oneLineRow}>
             <span>
               {t("ourUpi")}
-              <RequiredMark />
               <NewTag show />
             </span>
             <span className="flex min-h-12 min-w-0 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
@@ -92,24 +88,47 @@ export function NewUpiRows({
       ) : (
         // nothing yet: UPI app, with the button that opens the card beside it
         <div className={pickRow}>
-          <span>
-            {t("upiApp")}
-            <RequiredMark />
-          </span>
+          <span>{t("upiApp")}</span>
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-haspopup="dialog"
-            aria-invalid={missing || undefined}
-            className={cn(ADD_ON_IVORY, "justify-self-end", missing && "border-danger text-danger")}
+            className={cn(ADD_ON_IVORY, "justify-self-end")}
           >
             <Plus className="size-4" aria-hidden /> {t("addUpi")}
           </button>
-          {missing && <FieldMessage className="mt-0">{t("addUpiMissing")}</FieldMessage>}
         </div>
       )}
 
-      <Sheet popup open={open} title={t("addUpiTitle")} closeLabel={tp("close")} onClose={() => setOpen(false)}>
+      <Sheet
+        popup
+        open={open}
+        title={t("addUpiTitle")}
+        closeLabel={tp("close")}
+        onClose={() => setOpen(false)}
+        // one added: a bin beside the ✕, taking the app and ID off (back to + UPI app and ID)
+        actions={
+          added && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange({ upiId: "", app: null });
+                  setOpen(false);
+                }}
+                aria-label={ts("remove")}
+                title={ts("remove")}
+                className={`${ICON_BUTTON} p-2 text-danger`}
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </button>
+              <button type="button" onClick={() => setOpen(false)} aria-label={tp("close")} className={`${ICON_BUTTON} p-2`}>
+                <X className="size-5" aria-hidden />
+              </button>
+            </>
+          )
+        }
+      >
         {/* (a fresh form each time it opens, with what was added to change) */}
         {open && (
           <NewUpiForm

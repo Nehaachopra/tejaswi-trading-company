@@ -52,6 +52,7 @@ export function UpiQr({
   row = false,
   idAsRow = false,
   codeCentered = false,
+  oneAppRow = false,
   idLabel,
 }: {
   upiIds: string[];
@@ -68,6 +69,9 @@ export function UpiQr({
   idAsRow?: boolean;
   // with `idAsRow`: the code in the middle with no name beside it (a sale's source popup)
   codeCentered?: boolean;
+  // with `idAsRow` and one UPI ID: its app as a plain row above the ID (our account in the + Source popup), as the
+  // dropdown would show it with more than one
+  oneAppRow?: boolean;
   // a payment's cards: the UPI ID box's own label (Supplier UPI ID ...) above the ID (or its dropdown)
   idLabel?: string;
 }) {
@@ -138,6 +142,13 @@ export function UpiQr({
       {/* a payment's or receipt's cards: the ID's name on the left; on the right the ID in plain words on one line (no
           box, only the amount is filled there) and the pen under it, in line with the ▾ of the picks above. With more
           than one ID it comes under the UPI app picked, showing that app's ID */}
+      {/* one UPI ID (`oneAppRow`): "UPI app" and its app in plain words, when the handle names one */}
+      {!hideId && !row && idAsRow && oneAppRow && upiIds.length === 1 && providerOf(picked) && (
+        <div className={cn("w-full min-w-0", oneLineRow)}>
+          <span>{t("upiApp")}</span>
+          <span className="flex min-h-12 items-center justify-end px-3.5 text-base font-medium">{providerOf(picked)}</span>
+        </div>
+      )}
       {!hideId && !row && idLabel && idAsRow && (
         <div className={cn("w-full min-w-0", oneLineRow)}>
           <span>{idLabel}</span>

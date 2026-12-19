@@ -52,6 +52,7 @@ export function SourceStage() {
             payee={banks.find((b) => b.id === id)?.accountHolderName ?? ""}
             amount={amount}
             idAsRow
+            oneAppRow
             codeCentered
             idLabel={tf("upiId")}
           />

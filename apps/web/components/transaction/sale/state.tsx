@@ -855,7 +855,8 @@ export function useSaleEntryState({
       (p) =>
         p.mode !== null &&
         refOkFor(p.mode, refOf(p.id, p.mode)) &&
-        (p.mode !== "upi" || upiIdsOf(p.id).length > 0),
+        // by UPI into an account with no UPI ID: fine for the admin (adding one is optional), not for staff
+        (p.mode !== "upi" || isAdmin || upiIdsOf(p.id).length > 0),
     );
   // what's received changed: what came in where starts again
   useEffect(() => {

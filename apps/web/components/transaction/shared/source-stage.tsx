@@ -100,7 +100,7 @@ function SourcesTable({ api, treasury }: { api: SourcesApi; treasury: boolean })
         {rows.length === 0 && <li className="col-span-4 py-4 text-center opacity-70">{t(api.way === "paid" ? "sources.nonePaid" : "sources.none")}</li>}
         {rows.map((p) => {
           // (its account lost its UPI ID since it was added, or the supplier's was made wrong)
-          const bad = tried && p.id !== "cash" && (p.mode === null || (p.mode === "upi" && (api.noUpi(p.id) !== null || api.upiBad)));
+          const bad = tried && p.id !== "cash" && (p.mode === null || (p.mode === "upi" && (!!api.noUpi(p.id) || api.upiBad)));
           return (
             <li key={p.id} className="col-span-4 grid grid-cols-subgrid items-center py-1.5 [&+&]:border-t [&+&]:border-chestnut/15">
               <button
@@ -212,13 +212,13 @@ function SourcePopup({
   // no UPI ID on the account: the admin types one here (then nothing is said against it); staff are told why
   const typingUpi = lacksUpi !== null && !!api.newUpi?.can;
   const noUpi = typingUpi ? null : lacksUpi;
-  const upiProblem = typingUpi && place ? newUpiProblem(upi, (u) => api.newUpi!.taken(place.id, u)) : null;
-  const typedUpi = typingUpi && upiProblem === null ? upi.upiId.trim() : null;
+  // (optional: one added in its card is already checked there)
+  const typedUpi = typingUpi && place && newUpiProblem(upi, (u) => api.newUpi!.taken(place.id, u)) === null ? upi.upiId.trim() : null;
   const missing = !place ? t("sources.pick") : amount <= 0 ? api.amountMissing : null;
 
   function save() {
     setTried(true);
-    if (!place || missing || (isBank && (!mode || noUpi || upiProblem || (mode === "upi" && api.upiBad) || !refOkFor(mode, ref)))) return;
+    if (!place || missing || (isBank && (!mode || noUpi || (mode === "upi" && api.upiBad) || !refOkFor(mode, ref)))) return;
     if (id && id !== place.id) api.clear(id);
     api.put(place.id, {
       amount,
@@ -358,7 +358,7 @@ function SourcePopup({
             </div>
           )}
           {/* by UPI into an account with no UPI ID: the admin adds its app and ID in a card, then (with an amount) its QR code */}
-          {typingUpi && place && <NewUpiRows value={upi} onChange={setUpi} taken={(u) => api.newUpi!.taken(place.id, u)} tried={tried} />}
+          {typingUpi && place && <NewUpiRows value={upi} onChange={setUpi} taken={(u) => api.newUpi!.taken(place.id, u)} />}
           {typedUpi && amount > 0 && place && (
             <UpiQr key={typedUpi} upiIds={[typedUpi]} payee={api.newUpi!.payee(place.id)} amount={amount} hideId codeCentered />
           )}

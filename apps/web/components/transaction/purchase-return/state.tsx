@@ -263,8 +263,7 @@ export function useReturnEntryState({
     banksUsed.every(
       (p) =>
         p.mode !== null &&
-        refOkFor(p.mode, refOf(p.id, p.mode)) &&
-        (p.mode !== "upi" || upiIdsOf(p.id).length > 0),
+        refOkFor(p.mode, refOf(p.id, p.mode)),
     );
   // a QR code for each account by UPI with a UPI ID of ours, opened from its row
   const qrItems: QrItem[] = banksUsed

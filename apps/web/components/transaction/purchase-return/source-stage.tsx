@@ -53,6 +53,7 @@ export function SourceStage() {
             payee={payeeOf(id)}
             amount={amount}
             idAsRow
+            oneAppRow
             codeCentered
             idLabel={tr("upiId")}
           />
