@@ -2584,7 +2584,8 @@
         "paid": "ಪಾವತಿಸಿದ್ದು",
         "reserved": "ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ",
         "unreserved": "ಕಾಯ್ದಿರಿಸದ",
-        "treasury": "ನಗದು ಮತ್ತು ಬ್ಯಾಂಕ್"
+        "treasury": "ನಗದು ಮತ್ತು ಬ್ಯಾಂಕ್",
+        "godown": "ಗೋದಾಮು"
       },
       "changed": {
         "remove": "ತೆಗೆದುಹಾಕಿ",
@@ -3023,6 +3024,8 @@
       "modeLabel": "ವಿಧಾನ",
       "quantityAndGodowns": "ಪ್ರಮಾಣ ಮತ್ತು ಗೋದಾಮು",
       "settleLabel": "ಬದಲಿಸಿ ಅಥವಾ ಹಣ ವಾಪಸ್",
+      "timeLabel": "ಸಮಯ",
+      "dispatchedFrom": "ಸಾಮಾನು ಇಲ್ಲಿಂದ ಕಳುಹಿಸಲಾಗಿದೆ",
       "next": "ಮುಂದೆ",
       "replaced": "ಬದಲಿಸಲಾಗಿದೆ",
       "settle": {
@@ -3084,6 +3087,8 @@
       "sentFrom": "ಸರಕು ಕಳುಹಿಸಿದ್ದು",
       "quantityAndGodowns": "ಪ್ರಮಾಣ ಮತ್ತು ಗೋದಾಮು",
       "settleLabel": "ಬದಲಿಸಿ ಅಥವಾ ಹಣ ವಾಪಸ್",
+      "timeLabel": "ಸಮಯ",
+      "receivedIn": "ಸಾಮಾನು ಇಲ್ಲಿಗೆ ಬಂದಿದೆ",
       "modeLabel": "ವಿಧಾನ",
       "next": "ಮುಂದೆ",
       "settle": {

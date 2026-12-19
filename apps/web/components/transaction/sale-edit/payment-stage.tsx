@@ -59,6 +59,7 @@ export function PaymentStage() {
           ) : (
             <>
               <TypedBanner
+                plain
                 id="received-field"
                 label={t("wantToReceive")}
                 value={e.receivedText}

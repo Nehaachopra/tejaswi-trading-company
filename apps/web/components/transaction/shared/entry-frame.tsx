@@ -116,6 +116,7 @@ export function StepCard({
   end,
   hideName = false,
   sideName,
+  noLine = false,
   children,
 }: {
   // Back can't be tapped while the save is going through (it would leave the card mid-save)
@@ -127,6 +128,8 @@ export function StepCard({
   // a second part's heading, level with the name where the card's right half starts (a sale's Source beside its
   // Payment); wider screens only, a phone shows it over the part itself
   sideName?: string | null;
+  // the foot without its line above (a sale's and a purchase's Details, their edits' and returns')
+  noLine?: boolean;
   onBack: (() => void) | null;
   onChange: (() => void) | null;
   missing: string | null;
@@ -181,7 +184,7 @@ export function StepCard({
       {children}
       {/* Next or Save, and what's still missing just below it, in the sticky foot */}
       {(end || missing) && (
-        <div className={STICKY_FOOT}>
+        <div className={cn(STICKY_FOOT, noLine && "border-t-0")}>
           {end}
           {missing && <FieldMessage className="mt-0">{missing}</FieldMessage>}
         </div>

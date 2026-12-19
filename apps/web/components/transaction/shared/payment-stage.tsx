@@ -17,7 +17,7 @@ import { Meter } from "./meter";
 // a figure that isn't typed: its name on the left, the figure on the right; `strong` closes a part with a line above
 export function Figure({ label, amount, strong = false, className }: { label: ReactNode; amount: string; strong?: boolean; className?: string }) {
   return (
-    <div className={cn("tabular flex items-center justify-between gap-3 text-sm", strong && "border-t border-chestnut/30 pt-2=", className)}>
+    <div className={cn("tabular flex items-center justify-between gap-3 text-sm", strong && "border-t border-chestnut/30 pt-2", className)}>
       <span className="flex min-w-0 items-center">{label}</span>
       <span className={cn("shrink-0 whitespace-nowrap text-base font-semibold", strong && "font-bold")}>{amount}</span>
     </div>

@@ -22,6 +22,7 @@ export function PaymentStage() {
     <div className="flex min-w-0 flex-col gap-2.5 sm:w-[calc(50%-1.5rem)]">
       <BillRows />
       <TypedBanner
+        plain
         id="paid-field"
         label={t("wantToPay")}
         value={paidText}

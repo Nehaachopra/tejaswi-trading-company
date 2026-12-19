@@ -378,6 +378,8 @@ function CardBody({
               onPart: (godownId, v) =>
                 setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } })),
               way: "out",
+              // the godown beside the bar, filling away from it
+              door: true,
               capAtHeld: true,
               invalid: tried && bad.godowns,
             }

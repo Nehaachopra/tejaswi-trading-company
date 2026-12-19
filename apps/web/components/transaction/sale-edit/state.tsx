@@ -32,7 +32,7 @@ import { buyerText, mergeTyped, movedFields, type SaleTyped, typedOf } from "./t
 // the stages, in order, as a sale's: the cart (prices only), the customer, always (the sale's own: only their details
 // can change; a walk-in: theirs, kept on the sale), the payment (credit: its period; cash: only when the total changed),
 // the source (when money moves), then the date. Cash or credit stays as it was saved
-export type EditStep = "cart" | "customer" | "payment" | "source" | "details";
+export type EditStep = "cart" | "customer" | "payment" | "details";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -305,15 +305,13 @@ export function useSaleEditState({
 
   // when each stage is filled in; Next or Save tapped with something missing shows it in red
   const [tried, setTried] = useState(false);
+  const amountOk = !receiveNeeded || received > 0 || setOff > 0;
   const complete: Record<EditStep, boolean> = {
     cart: pricesOk,
     customer: !walkIn || partyOk(buyer, true, !buyerNeeded, !buyerNeeded),
     // credit: its period never more than 365 days; cash: some money received, or an advance taken off, while there's
-    // a Total due
-    payment: credit
-      ? creditDays === "" || Number(creditDays) <= 365
-      : !receiveNeeded || received > 0 || setOff > 0,
-    source: intoOk,
+    // a Total due, and (Source beside it) where it came in, the whole of it
+    payment: credit ? creditDays === "" || Number(creditDays) <= 365 : amountOk && (received === 0 || intoOk),
     details: day !== "",
   };
   // what a walk-in's details still need
@@ -333,21 +331,21 @@ export function useSaleEditState({
         ? t("missing.date")
         : s === "customer"
           ? buyerMissing()
-          : s === "payment"
-            ? credit
-              ? tp("missing.creditDays")
-              : t("missing.received")
-            : gridTotal < received
-              ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
-              : t("missing.into");
+          : credit
+            ? tp("missing.creditDays")
+            : !amountOk
+              ? t("missing.received")
+              : // (Source, beside it) what's still to be placed, or (all placed) how an account got its part
+                gridTotal < received
+                ? t("missing.left", { amount: rupees(round2(received - gridTotal)) })
+                : t("missing.into");
 
   // moving between stages: the phone's Back goes to the stage before
   const STEPS: EditStep[] = [
     "cart",
     "customer",
+    // (where it came in, or is paid back from, sits beside Payment)
     ...(credit || asksMoney ? (["payment"] as const) : []),
-    // where it came in (or is paid back from): only when money moves now
-    ...(received > 0 ? (["source"] as const) : []),
     "details",
   ];
   const [at, setAt] = useState<EditStep>("cart");

@@ -36,7 +36,7 @@ export type { CostLine };
 
 // the stages, in order, as a purchase's: the cart (prices only), the supplier (only their details can change), the payment
 // and its source (only when the total changed), the supplier's bill, then the details. Cash or credit stays as saved
-export type EditStep = "cart" | "supplier" | "payment" | "source" | "bill" | "details";
+export type EditStep = "cart" | "supplier" | "payment" | "bill" | "details";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -333,15 +333,16 @@ export function usePurchaseEditState({
   // with returns: not past the first one's day
   const capped = monthEnd < today ? monthEnd : today;
   const dayMax = p.firstReturnDate && p.firstReturnDate < capped ? p.firstReturnDate : capped;
+  // cash: what's paid, then (Source beside it) where it's paid from (or comes into), the whole of it
+  const amountOk = (!payNeeded || payNow > 0 || setOff > 0) && (payCap === null || payNow <= payCap);
   const complete: Record<EditStep, boolean> = {
     cart: costsOk,
     supplier: true,
     payment: credit
       ? creditDays === "" || Number(creditDays) <= 365
       : paying
-        ? (!payNeeded || payNow > 0 || setOff > 0) && (payCap === null || payNow <= payCap)
+        ? amountOk && (moving === 0 || (splitOk && !upiTypedBad))
         : true,
-    source: splitOk && !upiTypedBad,
     bill: billNumberRight && !billBusy,
     details: billDay !== "",
   };
@@ -353,28 +354,27 @@ export function usePurchaseEditState({
           ? t("missing.creditDays")
           : payCap !== null && payNow > payCap
             ? tpf("capOnly", { amount: rupees(payCap) })
-            : t("missing.paid")
-        : s === "source"
-          ? upiTypedBad
-            ? t("missing.upi")
-            : splitTotal < moving
-              ? t("missing.left", { amount: rupees(round2(moving - splitTotal)) })
-              : t("missing.into")
-          : s === "bill"
-            ? !billNumberRight
-              ? t("missing.billNumber")
-              : t("missing.billUpload")
-            : s === "details"
-              ? t("missing.date")
-              : "";
+            : !amountOk
+              ? t("missing.paid")
+              : upiTypedBad
+                ? t("missing.upi")
+                : splitTotal < moving
+                  ? t("missing.left", { amount: rupees(round2(moving - splitTotal)) })
+                  : t("missing.into")
+        : s === "bill"
+          ? !billNumberRight
+            ? t("missing.billNumber")
+            : t("missing.billUpload")
+          : s === "details"
+            ? t("missing.date")
+            : "";
 
   // moving between stages: the phone's Back goes to the stage before
   const STEPS: EditStep[] = [
     "cart",
     "supplier",
+    // (where it's paid from, or comes into, sits beside Payment)
     ...(asksMoney ? (["payment"] as const) : []),
-    // where it's paid from (or comes into): only when money moves now
-    ...(paying && moving > 0 ? (["source"] as const) : []),
     "bill",
     "details",
   ];

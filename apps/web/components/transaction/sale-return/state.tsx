@@ -33,7 +33,7 @@ import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 // refunded: the refund in cash or on credit, the customer (the sale's, only editable; a walk-in's on credit: picked or
 // added now), the payment (what's paid back, or what's left on their account), in cash where it's paid back from; then
 // the reason, remarks, day and Save
-export type ReturnStep = "cart" | "money" | "customer" | "payment" | "source" | "details";
+export type ReturnStep = "cart" | "money" | "customer" | "payment" | "details";
 
 export const REASONS = ["damaged", "shortage", "wrong_item", "other"] as const;
 export type Reason = (typeof REASONS)[number];
@@ -423,9 +423,8 @@ export function useReturnEntryState({
       !needsCustomer ||
       pickedChoice?.kind === "ledger" ||
       (pickedChoice?.kind === "party" && !matched && partyOk(newParty, true)),
-    // (To refund is fixed: nothing to fill in)
-    payment: true,
-    source: payBack === 0 || autoCash || ((payCap === null || payBack <= payCap) && splitOk),
+    // (To refund is fixed: nothing to fill in) where it's paid back from, beside it, the whole of it
+    payment: payBack === 0 || autoCash || ((payCap === null || payBack <= payCap) && splitOk),
     details: day !== "" && reasonOk,
   };
   // with any refunded: cash or credit (not a walk-in's with an item replaced), the customer (the sale's; a walk-in's on
@@ -437,8 +436,8 @@ export function useReturnEntryState({
       ? ([
           ...(askRefundIn ? ["money"] : []),
           ...(needsCustomer || customerLedger ? ["customer"] : []),
+          // (in cash, where it's paid back from sits beside Payment)
           "payment",
-          ...(cashRefund ? ["source"] : []),
         ] as ReturnStep[])
       : []),
     "details",
@@ -519,8 +518,6 @@ export function useReturnEntryState({
         : s === "customer"
           ? ts("missing.customer")
           : s === "payment"
-            ? t("missing.amount")
-            : s === "source"
             ? payCap !== null && payBack > payCap
               ? t("missing.cap", { amount: rupees(payCap) })
               : splitTotal < payBack

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { Godown } from "~/components/ui/icons/godown";
 import { TreasuryDoor } from "~/components/ui/icons/treasury-door";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
@@ -9,7 +10,8 @@ import { cn } from "~/lib/utils";
 // the filled part's end: a lightning edge, slightly slanted, with a small step in the middle
 const BOLT =
   "polygon(0 0, 100% 0, calc(100% - 9px) 46%, calc(100% - 1px) 46%, calc(100% - 12px) 100%, 0 100%)";
-// a treasury bar's end: an arrow point the way the money goes, out of the door (left to right) or into it (from the right)
+// a door bar's end (treasury, godown): an arrow point the way the money or packs go, out of the door (left to right) or
+// into it (from the right)
 const ARROW_OUT = "polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%)";
 const ARROW_IN = "polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%)";
 
@@ -17,16 +19,17 @@ const ARROW_IN = "polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%)";
 // Dispatched (going out), Placed (into godowns) or Received (an order's item coming in; `way` money: a sale's amount, in ₹) or Paid (a purchase's, in ₹) and Remaining over a thick bar with their numbers inside it, the filled
 // part ending in a lightning edge with an ivory line along it. All given: the filled part green, its edge at the right border. More than `total`: what
 // the total is (`totalLabel`), and Extra in red. `way` reserved: a sub-category's packs, Reserved and Unreserved, never
-// green. `bare`: the bar alone, its two labels said elsewhere (a table's heading). `treasury`: our cash and bank's door
-// beside it, on the left, and the filled part ending in an arrow: money paid leaves the door (the bar as ever, left to
-// right); money received comes into it, the bar flipped (filling from the right, what's given on the right)
+// green. `bare`: the bar alone, its two labels said elsewhere (a table's heading). `door`: what the bar is about beside it,
+// on the left, and the filled part ending in an arrow: treasury, our cash and bank (money paid leaves it, the bar as
+// ever, left to right; money received comes into it, the bar flipped: filling from the right, what's given on the
+// right); godown, the godowns (packs going out leave it, left to right; packs coming in, `in`, flipped)
 export function PackBar({
   total,
   added,
   way,
   totalLabel,
   bare = false,
-  treasury = false,
+  door,
   className,
 }: {
   total: number;
@@ -34,7 +37,7 @@ export function PackBar({
   way: "in" | "out" | "received" | "money" | "paid" | "reserved";
   totalLabel: string;
   bare?: boolean;
-  treasury?: boolean;
+  door?: "treasury" | "godown";
   className?: string;
 }) {
   const t = useTranslations("transactions.sale.packBar");
@@ -54,17 +57,17 @@ export function PackBar({
   // the filled part: none given, only the edge at the left border; all given, up to the edge at the right border
   const none = added === 0;
   const fill = none ? "14px" : done ? "calc(100% - 8px)" : `calc(${end} + 6px)`;
-  // a treasury bar with money coming in fills from the right: the sides swap
-  const flip = treasury && (way === "money" || way === "received");
+  // a door bar with money or packs coming in fills from the right: the sides swap
+  const flip = door === "treasury" ? way === "money" || way === "received" : door === "godown" && way === "in";
   const from = flip ? "right" : "left";
-  const edge = treasury ? (flip ? ARROW_IN : ARROW_OUT) : BOLT;
+  const edge = door ? (flip ? ARROW_IN : ARROW_OUT) : BOLT;
   const labels = [
     <span key="given" className="opacity-75">{left.label}</span>,
     <span key="left" className={over ? "text-danger" : "opacity-75"}>{right.label}</span>,
   ];
 
   const bar = (
-    <div className={cn("tabular flex min-w-0 flex-col gap-2", treasury ? "flex-1" : className, !bare && "pt-1")}>
+    <div className={cn("tabular flex min-w-0 flex-col gap-2", door ? "flex-1" : className, !bare && "pt-1")}>
       {!bare && (
         <div className="flex justify-between gap-3 text-[13px]">{flip ? labels.reverse() : labels}</div>
       )}
@@ -110,11 +113,12 @@ export function PackBar({
       </div>
     </div>
   );
-  if (!treasury) return bar;
+  if (!door) return bar;
   // the door, as tall as the bar, level with it under the labels
+  const Icon = door === "treasury" ? TreasuryDoor : Godown;
   return (
-    <div className={cn("flex min-w-0 items-end gap-2.5", className)}>
-      <TreasuryDoor label={t("treasury")} className="size-9 shrink-0 text-chestnut" />
+    <div className={cn("flex min-w-0 items-end gap-3", className)}>
+      <Icon label={t(door)} className="size-8 shrink-0 text-chestnut" />
       {bar}
     </div>
   );

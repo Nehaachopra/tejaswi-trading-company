@@ -592,6 +592,8 @@ export function usePurchaseEntryState({
       // an ordered pack size: never more than the order still waits for
       return parseAmount(l[l.from]) !== null && q >= 1 && placedOf(l) === q && !pastOrder(l);
     });
+  const amountOk = (paid > 0 || setOff > 0 || total === 0) && (payCap === null || paid <= payCap);
+  const sourceOk = kind === "credit" || paid === 0 || (splitOk && !upiTypedBad);
   const complete: Record<PurchaseStep, boolean> = {
     products: linesOk,
     // (a count's purchase skips the products card: its items are checked here)
@@ -600,18 +602,16 @@ export function usePurchaseEntryState({
     supplier:
       (supplier?.kind === "ledger" && !!supplier.ledger.party?.city) ||
       (supplier?.kind === "party" && !matched && partyOk(newSupplier, true)),
-    // cash: something paid (or the advance set off), then all of it with a source; credit: a period or none
-    paid:
-      kind === "credit"
-        ? creditDays === "" || Number(creditDays) <= 365
-        : (paid > 0 || setOff > 0 || total === 0) && (payCap === null || paid <= payCap),
-    source: kind === "credit" || paid === 0 || (splitOk && !upiTypedBad),
+    // cash: something paid (or the advance set off), then (Source beside it) all of it with a source; credit: a period
+    // or none
+    paid: kind === "credit" ? creditDays === "" || Number(creditDays) <= 365 : amountOk && sourceOk,
+    source: sourceOk,
     bill: billNumberFine(billNumber) && !billBusy && !reader.reading,
     details: billDay !== "",
   };
-  // a count's purchase starts on the cart: no products card. The source only when something's paid now
+  // a count's purchase starts on the cart: no products card. Source is part of Payment: never a stage of its own
   const STEPS = (billFirst ? BILL_FIRST : ALL_STEPS).filter(
-    (s) => !(s === "products" && countLine) && !(s === "source" && (kind !== "cash" || paid === 0)),
+    (s) => !(s === "products" && countLine) && s !== "source",
   );
   const [at, setAt] = useState<PurchaseStep>(countLine ? "amount" : billFirst ? "bill" : "products");
   // a count's purchase: the counted item put in once it's known, the whole excess left, all into the counted godown,
@@ -1104,13 +1104,11 @@ export function usePurchaseEntryState({
                 ? t("missing.creditDays")
                 : payCap !== null && paid > payCap
                   ? tpf("capOnly", { amount: rupees(payCap) })
-                  : t("missing.paid")
+                  : !amountOk
+                    ? t("missing.paid")
+                    : sourceMissing()
               : s === "source"
-                ? splitTotal < paid
-                  ? t("missing.left", { amount: round2(paid - splitTotal).toLocaleString("en-IN") })
-                  : upiTypedBad
-                    ? t("missing.upi")
-                    : t("missing.into")
+                ? sourceMissing()
                 : s === "bill"
                   ? !billNumberFine(billNumber)
                     ? t("missing.billNumber")
@@ -1118,6 +1116,13 @@ export function usePurchaseEntryState({
                   : s === "details"
                     ? t("missing.date")
                     : "";
+  // (Source, beside Payment) what's still to be placed, a wrong UPI ID, or how an account paid its part
+  const sourceMissing = () =>
+    splitTotal < paid
+      ? t("missing.left", { amount: round2(paid - splitTotal).toLocaleString("en-IN") })
+      : upiTypedBad
+        ? t("missing.upi")
+        : t("missing.into");
 
   // leaving with something entered asks first (not after a save, which goes on to its own page)
   const { dialog: leaveDialog } = useLeaveGuard(

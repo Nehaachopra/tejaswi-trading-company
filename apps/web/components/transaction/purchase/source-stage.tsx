@@ -25,6 +25,7 @@ export function SourceStage() {
   } = usePurchaseEntry();
   return (
     <SharedStage
+      beside
       api={{
         way: "paid",
         amountLabel: t("toPayAmount"),

@@ -315,6 +315,8 @@ function CardBody({ group, pack, brand }: { group: ProductGroup; pack: Pack; bra
                 setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } }));
               },
               way: "in",
+              // the godown beside the bar, filling into it
+              door: true,
               invalid: tried && bad.godowns,
               note: clearedNote,
             }

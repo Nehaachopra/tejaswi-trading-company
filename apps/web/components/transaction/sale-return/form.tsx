@@ -23,6 +23,7 @@ import { CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyStage } from "./money-stage";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { PaymentStage } from "./payment-stage";
 import { SourceStage } from "./source-stage";
 import { placesLine } from "../shared/summary";
@@ -209,8 +210,8 @@ function ReturnEntryView() {
               heading: t("toRefund"),
               value: index >= steps.indexOf("payment") ? rupees(payBack) : null,
             },
-            ...(steps.includes("source")
-              ? [{ ...placesLine<ReturnStep>("source", ts("steps.source"), places, tc("cash")), key: "source" }]
+            ...(payBack > 0
+              ? [{ ...placesLine<ReturnStep>("payment", ts("steps.source"), places, tc("cash")), key: "source" }]
               : []),
           ]
         : [
@@ -299,12 +300,14 @@ function ReturnEntryView() {
               ? ts("steps.customer")
               : current === "payment"
                 ? ts(cashRefund ? "steps.received" : "steps.due")
-                : current === "source"
-                  ? ts("steps.source")
                 : t(`steps.${current}`)
         }
+        // a cash refund's Source heading, level with Payment's
+        sideName={current === "payment" && cashRefund && payBack > 0 ? ts("steps.source") : null}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
+        // (Details: no line above its foot)
+        noLine={current === "details"}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Cash or credit waits for a pick and move on by themselves; Details saves
         end={
@@ -321,10 +324,16 @@ function ReturnEntryView() {
           <MoneyStage />
         ) : current === "customer" ? (
           <CustomerStage />
+        ) : current === "payment" && cashRefund ? (
+          // Payment, with where it's paid back from beside it
+          <PaymentWithSource
+            idPrefix="sale-return"
+            payment={<PaymentStage />}
+            source={payBack > 0 ? <SourceStage /> : null}
+            sourceName={ts("steps.source")}
+          />
         ) : current === "payment" ? (
           <PaymentStage />
-        ) : current === "source" ? (
-          <SourceStage />
         ) : (
           <DetailsCard />
         )}

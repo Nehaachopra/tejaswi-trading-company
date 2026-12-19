@@ -22,7 +22,9 @@ import { CartStage } from "./cart-stage";
 import { CreditNoteCard } from "./credit-note-card";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyStage } from "./money-stage";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { PaymentStage } from "./payment-stage";
+import { SourceStage } from "./source-stage";
 import { ReturnEntryProvider, type ReturnStep, useReturnEntry, useReturnEntryState } from "./state";
 import { SupplierStage } from "./supplier-stage";
 import { BalanceMovedAlert } from "../shared/balance-moved";
@@ -280,6 +282,10 @@ function ReturnEntryView() {
         }
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
+        // (Details: no line above its foot)
+        noLine={current === "details"}
+        // a cash refund's Source heading, level with Payment's
+        sideName={current === "payment" && cashRefund && payBack > 0 ? ts("steps.source") : null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Cash or credit waits for a pick and moves on by itself; Details saves
         end={
@@ -296,6 +302,14 @@ function ReturnEntryView() {
           <MoneyStage />
         ) : current === "supplier" ? (
           <SupplierStage />
+        ) : current === "payment" && cashRefund ? (
+          // Payment, with where the money comes into beside it
+          <PaymentWithSource
+            idPrefix="purchase-return"
+            payment={<PaymentStage />}
+            source={payBack > 0 ? <SourceStage /> : null}
+            sourceName={ts("steps.source")}
+          />
         ) : current === "payment" ? (
           <PaymentStage />
         ) : current === "creditNote" ? (

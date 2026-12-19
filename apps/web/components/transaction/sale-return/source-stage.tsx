@@ -13,6 +13,7 @@ export function SourceStage() {
   const tpf = useTranslations("transactions.payment.form");
   return (
     <SharedStage
+      beside
       api={{
         way: "paid",
         amountLabel: t("toRefund"),

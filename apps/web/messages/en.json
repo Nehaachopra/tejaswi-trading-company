@@ -2584,7 +2584,8 @@
         "paid": "Paid",
         "reserved": "Reserved",
         "unreserved": "Unreserved",
-        "treasury": "Cash and bank"
+        "treasury": "Cash and bank",
+        "godown": "Godown"
       },
       "changed": {
         "remove": "Remove",
@@ -3023,6 +3024,8 @@
       "modeLabel": "Mode",
       "quantityAndGodowns": "Quantity and godowns",
       "settleLabel": "Replace or refund",
+      "timeLabel": "Time",
+      "dispatchedFrom": "Items dispatched from",
       "next": "Next",
       "replaced": "Replaced",
       "settle": {
@@ -3084,6 +3087,8 @@
       "sentFrom": "Item sent from",
       "quantityAndGodowns": "Quantity and godowns",
       "settleLabel": "Replace or refund",
+      "timeLabel": "Time",
+      "receivedIn": "Items received in",
       "modeLabel": "Mode",
       "next": "Next",
       "settle": {

@@ -60,8 +60,8 @@ export function SourceStage({ api, beside = false }: { api: SourcesApi; beside?:
     <div className={cn("flex min-w-0 flex-col gap-5", !beside && "sm:w-[calc(50%-1.5rem)]")}>
       {!beside && <FixedBanner noSlot label={api.amountLabel} amount={api.amount} />}
       {/* beside a sale's Payment: the treasury door beside the bar */}
-      <PackBar way={barWay(api)} total={api.amount} added={api.placed} totalLabel={api.amountLabel} treasury={beside} />
-      <SourcesTable api={api} />
+      <PackBar way={barWay(api)} total={api.amount} added={api.placed} totalLabel={api.amountLabel} door={beside ? "treasury" : undefined} />
+      <SourcesTable api={api} treasury={beside} />
     </div>
   );
 }
@@ -69,7 +69,8 @@ const barWay = (api: SourcesApi) => (api.way === "paid" ? "paid" : "money");
 
 // where the money came in or went from (cash, a bank account), as a table: Source, Received or Paid, and Actions (the pen,
 // and the QR code for an account by UPI). + Source, while some is left, adds one in a popup; a tap on a row changes it
-function SourcesTable({ api }: { api: SourcesApi }) {
+// treasury: the popup's bar gets the door too, as the stage's has it (a sale)
+function SourcesTable({ api, treasury }: { api: SourcesApi; treasury: boolean }) {
   const t = useTranslations("transactions.sale");
   const { tried, places, qrItems } = api;
   const tr = useTranslations("transactions.receipt");
@@ -142,7 +143,7 @@ function SourcesTable({ api }: { api: SourcesApi }) {
         </button>
       )}
 
-      {editing && <SourcePopup api={api} id={editing.id} left={left} onClose={() => setEditing(null)} />}
+      {editing && <SourcePopup api={api} id={editing.id} left={left} treasury={treasury} onClose={() => setEditing(null)} />}
 
       {/* an account's UPI QR code for its amount */}
       {qr && (
@@ -163,6 +164,7 @@ function SourcePopup({
   api,
   id,
   left,
+  treasury,
   onClose,
 }: {
   api: SourcesApi;
@@ -170,6 +172,8 @@ function SourcePopup({
   id: string | null;
   // what's left, as the table has it
   left: number;
+  // the door beside the bar, as on the stage
+  treasury: boolean;
   onClose: () => void;
 }) {
   const t = useTranslations("transactions.sale");
@@ -250,7 +254,7 @@ function SourcePopup({
             the amount typed counted in; both stay in view while the fields scroll */}
         <div className="flex shrink-0 flex-col gap-1 px-5 pt-3">
           <FixedBanner noSlot plain label={api.amountLabel} amount={most} />
-          <PackBar way={barWay(api)} total={api.amount} added={Math.round((api.amount - most + amount) * 100) / 100} totalLabel={api.amountLabel} />
+          <PackBar way={barWay(api)} total={api.amount} added={Math.round((api.amount - most + amount) * 100) / 100} totalLabel={api.amountLabel} door={treasury ? "treasury" : undefined} />
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 [&_input]:text-right">
           <div className={place?.sub ? pickRowTwo : pickRow}>

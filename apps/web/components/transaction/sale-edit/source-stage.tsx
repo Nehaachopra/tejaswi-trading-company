@@ -13,6 +13,7 @@ export function SourceStage() {
   const tf = useTranslations("transactions.receipt.form");
   return (
     <SharedStage
+      beside
       api={{
         way: e.refunding ? "paid" : "received",
         amountLabel: e.movingLabel,

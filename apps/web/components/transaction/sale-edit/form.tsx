@@ -20,6 +20,7 @@ import { dateLine, placesLine, productsLine, textLine } from "../shared/summary"
 import { CartStage } from "./cart-stage";
 import { CustomerStage } from "./customer-stage";
 import { DetailsStage } from "./details-stage";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { PaymentStage } from "./payment-stage";
 import { SourceStage } from "./source-stage";
 import { ChangeAlert } from "~/components/ui/change-alert";
@@ -191,8 +192,8 @@ function EditView() {
           ),
         ]
       : []),
-    ...(steps.includes("source")
-      ? [placesLine<EditStep>("source", t("steps.source"), gridPlaces, tc("cash"))]
+    ...(received > 0
+      ? [placesLine<EditStep>("payment", t("steps.source"), gridPlaces, tc("cash"))]
       : []),
     dateLine<EditStep>("date", "details", tc("sum.date"), day, locale, true),
   ];
@@ -281,6 +282,10 @@ function EditView() {
         )}
         onBack={index > 0 ? back : null}
         onChange={null}
+        // (Details: no line above its foot)
+        noLine={current === "details"}
+        // a cash Payment's Source heading, level with Payment's, while money moves
+        sideName={current === "payment" && !credit && received > 0 ? t("steps.source") : null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Details saves
         end={current === "details" ? <DetailsStage /> : <NextButton onClick={() => void next()} />}
@@ -289,10 +294,16 @@ function EditView() {
           <CartStage />
         ) : current === "customer" ? (
           <CustomerStage />
+        ) : current === "payment" && !credit ? (
+          // Payment, with Source beside it while money moves
+          <PaymentWithSource
+            idPrefix="sale-edit"
+            payment={<PaymentStage />}
+            source={received > 0 ? <SourceStage /> : null}
+            sourceName={t("steps.source")}
+          />
         ) : current === "payment" ? (
           <PaymentStage />
-        ) : current === "source" ? (
-          <SourceStage />
         ) : null}
       </StepCard>
     </EntryPage>

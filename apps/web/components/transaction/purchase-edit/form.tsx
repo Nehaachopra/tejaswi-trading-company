@@ -24,6 +24,7 @@ import { placesLine, productsLine, textLine } from "../shared/summary";
 import { BillCard } from "./bill-card";
 import { CartStage } from "./cart-stage";
 import { DetailsCard, SaveBlock } from "./details-card";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { PaymentStage } from "./payment-stage";
 import { SourceStage } from "./source-stage";
 import {
@@ -196,8 +197,8 @@ function EditView() {
             index < steps.indexOf("payment") ? null : rupees(credit ? owedAfter : moving),
           ),
           // where it was paid from (or came into), once it moves now
-          ...(steps.includes("source")
-            ? [placesLine<EditStep>("source", ts("steps.source"), places, tc("cash"))]
+          ...(!credit && moving > 0
+            ? [placesLine<EditStep>("payment", ts("steps.source"), places, tc("cash"))]
             : []),
         ]
       : []),
@@ -282,14 +283,16 @@ function EditView() {
                 ? credit
                   ? ts("steps.due")
                   : t("steps.paid")
-                : current === "source"
-                  ? ts("steps.source")
-                  : current === "bill"
-                    ? t("steps.bill")
-                    : ts("steps.details")
+                : current === "bill"
+                  ? t("steps.bill")
+                  : ts("steps.details")
         }
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={null}
+        // (Details: no line above its foot)
+        noLine={current === "details"}
+        // a cash Payment's Source heading, level with Payment's, while money moves
+        sideName={current === "payment" && !credit && moving > 0 ? ts("steps.source") : null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // Details saves
         end={current === "details" ? <SaveBlock /> : <NextButton onClick={() => void next()} />}
@@ -305,10 +308,16 @@ function EditView() {
             held={supplierEdit}
             onHold={holdSupplier}
           />
+        ) : current === "payment" && !credit ? (
+          // Payment, with Source beside it while money moves
+          <PaymentWithSource
+            idPrefix="purchase-edit"
+            payment={<PaymentStage />}
+            source={moving > 0 ? <SourceStage /> : null}
+            sourceName={ts("steps.source")}
+          />
         ) : current === "payment" ? (
           <PaymentStage />
-        ) : current === "source" ? (
-          <SourceStage />
         ) : current === "bill" ? (
           <BillCard />
         ) : (

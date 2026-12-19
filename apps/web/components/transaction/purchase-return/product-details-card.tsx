@@ -4,11 +4,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { packLabel, rupees } from "~/lib/format";
+import { RequiredMark } from "~/components/ui/required-mark";
 import { cn } from "~/lib/utils";
 
 import { type Pack, type ProductGroup, productTitle } from "../../product/products/product-tile";
-import { SETTLE_ICON } from "../sale-return/product-details-card";
-import { chip } from "../shared/form-basics";
+import { SECTION_TITLE } from "../../account/party/party-fields";
+import { pickRow } from "../shared/form-basics";
+import { PlacePicker } from "../shared/place-picker";
 import { QuantityBox } from "../shared/pack-parts";
 import { BeforeCountAsk } from "../shared/before-count-ask";
 import { lockedPart } from "../shared/locked-godowns";
@@ -210,6 +212,8 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
           setDraft((d) => ({ ...d, godowns: { ...d.godowns, [godownId]: v } }));
         },
         way: "out",
+        // the godown beside the bar, filling away from it
+        door: true,
         invalid: tried && step === "first" && bad.godowns,
         note: noteFor("out"),
         label: t("sentFrom"),
@@ -226,51 +230,46 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
         },
         body: (
           <>
-            <div className="grid grid-cols-2 gap-2 py-1" role="group" aria-label={t("settleLabel")}>
-              {(["replace", "refund"] as const).map((s) => {
-                const Icon = SETTLE_ICON[s];
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={draft.settle === s}
-                    aria-invalid={tried && bad.settle}
-                    onClick={() => pick(s)}
-                    className={cn(
-                      chip(draft.settle === s),
-                      "inline-flex items-center justify-center gap-2",
-                      tried && bad.settle && "border-danger",
-                    )}
-                  >
-                    <Icon className="size-[18px]" aria-hidden />
-                    {t(`settle.${s}`)}
-                  </button>
-                );
-              })}
+            {/* Mode (replace or refund), then (Replace) Time (now or later): label left, the two choices in an
+                accordion right */}
+            <div className={pickRow}>
+              <span>
+                {t("modeLabel")}
+                <RequiredMark />
+              </span>
+              {/* (the pick filled chestnut) */}
+              <PlacePicker
+                alignEnd
+                label={t("modeLabel")}
+                places={(["replace", "refund"] as const).map((s) => ({ id: s, name: t(`settle.${s}`), disabled: false }))}
+                value={draft.settle}
+                invalid={tried && bad.settle}
+                onPick={pick}
+              />
             </div>
-            {/* Replace: when the new packs come, plain chips */}
             {draft.settle === "replace" && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold opacity-60">{t("newPacksCome")}</span>
-                <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("newPacksCome")}>
-                  {(["now", "later"] as const).map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      aria-pressed={draft.when === w}
-                      aria-invalid={tried && bad.when}
-                      onClick={() => pickWhen(w)}
-                      className={cn(chip(draft.when === w), tried && bad.when && "border-danger")}
-                    >
-                      {t(`when.${w}`)}
-                    </button>
-                  ))}
-                </div>
+              <div className={pickRow}>
+                <span>
+                  {t("timeLabel")}
+                  <RequiredMark />
+                </span>
+                <PlacePicker
+                  quiet
+                  bare
+                  alignEnd
+                  label={t("timeLabel")}
+                  places={(["now", "later"] as const).map((w) => ({ id: w, name: t(`when.${w}`), disabled: false }))}
+                  value={draft.when}
+                  invalid={tried && bad.when}
+                  onPick={pickWhen}
+                />
               </div>
             )}
             {/* Now: the godowns the new packs go into */}
             {draft.settle === "replace" && draft.when === "now" && (
-              <div className={cn("rounded-control", tried && bad.into && "ring-2 ring-danger")}>
+              <div className={cn("flex flex-col gap-1 rounded-control", tried && bad.into && "ring-2 ring-danger")}>
+                {/* its heading, over the bar, as a stage's */}
+                <h3 className={cn(SECTION_TITLE, "pt-2")}>{t("receivedIn")}</h3>
                 <GodownRows
                   spots={inSpots}
                   quantity={quantity}
@@ -280,6 +279,7 @@ function CardBody({ group, pack }: { group: ProductGroup; pack: Pack }) {
                     setDraft((d) => ({ ...d, into: { ...d.into, [godownId]: v } }));
                   }}
                   way="in"
+                  door
                   name={name}
                   note={noteFor("in")}
                 />

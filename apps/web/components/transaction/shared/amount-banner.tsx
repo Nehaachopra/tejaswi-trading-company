@@ -8,6 +8,8 @@ import { RequiredMark } from "~/components/ui/required-mark";
 import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
+import { input } from "./form-basics";
+
 // To receive (a sale's Received card, new and edit) and To pay (a purchase's Paid card): its name on the left, the amount in a chestnut box as wide as the
 // rows' figures, the arrow column at the right end (empty unless an arrow is given). Fixed (a
 // walk-in's, a refund): the amount itself on chestnut, nothing to tap. Typed (a customer's): an ivory box to type in
@@ -51,6 +53,7 @@ export function TypedBanner({
   placeholder = "0",
   slot,
   locked = false,
+  plain = false,
 }: {
   id: string;
   label: string;
@@ -71,6 +74,9 @@ export function TypedBanner({
   slot?: ReactNode;
   // as saved, not to be changed (an edited payment's): what was typed in the fixed look, nothing to tap
   locked?: boolean;
+  // the box as any other stage's field: ₹ inside, the soft ivory field, never chestnut (a sale's Want to receive, a
+  // purchase's Want to pay, their edits')
+  plain?: boolean;
 }) {
   if (locked)
     return (
@@ -78,6 +84,35 @@ export function TypedBanner({
         <span className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">{label}</span>
         <span className="tabular flex min-h-14 w-[55%] shrink-0 items-center justify-end rounded-control bg-chestnut px-4 pt-1 font-heading text-2xl font-bold leading-none text-ivory">
           {rupee ? rupees(Number(value) || 0) : value}
+        </span>
+        <span data-slot className={slotClass}>{slot}</span>
+      </div>
+    );
+  if (plain)
+    return (
+      <div className="flex min-w-0 items-center gap-2">
+        <label htmlFor={id} className="flex min-h-11 min-w-0 flex-1 items-center text-sm font-semibold">
+          {label}
+          {required && <RequiredMark />}
+        </label>
+        <span className="relative block w-[55%] shrink-0">
+          {rupee && <IndianRupee className="pointer-events-none absolute left-3 top-1/2 z-10 size-5 -translate-y-1/2" aria-hidden />}
+          <NumberInput
+            id={id}
+            value={value}
+            decimals={decimals}
+            maxDigits={maxDigits}
+            max={max}
+            onCapped={onCapped}
+            placeholder={placeholder}
+            onChange={onChange}
+            aria-invalid={invalid || undefined}
+            className={cn(
+              input(invalid),
+              "tabular min-h-11 text-right font-heading text-xl font-bold",
+              rupee && "pl-10",
+            )}
+          />
         </span>
         <span data-slot className={slotClass}>{slot}</span>
       </div>

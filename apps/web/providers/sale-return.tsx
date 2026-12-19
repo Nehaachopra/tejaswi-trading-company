@@ -37,16 +37,19 @@ export function useSaleForReturn(transactionId: string, enabled = true) {
 }
 
 // what the return form reads besides the sale: the products (names, photos), what each godown holds, and what cash
-// and each bank account hold (to pay back from)
-export function useReturnSources() {
+// and each bank account hold (to pay back from). `withUpi`: our accounts' UPI IDs too (a purchase return, whose money
+// comes in: the QR code for the supplier to pay into)
+export function useReturnSources(withUpi = false) {
   const products = trpc.inventory.product.list.useQuery({ includeInactive: true });
   const stock = trpc.inventory.stock.byGodown.useQuery();
   const money = trpc.transactions.payment.sources.useQuery();
-  const reads = [products, stock, money];
+  const banks = trpc.accounts.bank.pickable.useQuery(undefined, { enabled: withUpi });
+  const reads = withUpi ? [products, stock, money, banks] : [products, stock, money];
   return {
     products: products.data ?? [],
     stock: stock.data ?? [],
     money: money.data,
+    banks: banks.data ?? [],
     loading: reads.some((r) => r.isPending),
     loadFailed: reads.some((r) => r.isError),
     retry: () => reads.forEach((r) => r.isError && void r.refetch()),

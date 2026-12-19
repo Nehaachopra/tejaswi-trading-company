@@ -8,7 +8,6 @@ import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { ChangeAlert } from "~/components/ui/change-alert";
 
 import { rupees, titleCase } from "~/lib/format";
-import { cn } from "~/lib/utils";
 import { SaleDataProvider } from "~/providers/sale";
 
 import { SaleOrderEditForm } from "../sale-order/form";
@@ -30,7 +29,7 @@ import { OrderClosed } from "../shared/order-closed";
 import { BalanceMovedAlert } from "../shared/balance-moved";
 import { OrderMoves } from "../shared/order-moves";
 import { dateLine, placesLine, productsLine, textLine } from "../shared/summary";
-import { SECTION_TITLE } from "../../account/party/party-fields";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { CartStage } from "./cart-stage";
 import { ChangeAsk } from "./change-ask";
 import { CustomerStage } from "./customer-stage";
@@ -408,6 +407,8 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         // stays the order's
         // (the customer stage has its own Change, beside Edit)
         onChange={null}
+        // (Details: no line above its foot)
+        noLine={current === "details"}
         // (the products and the cart say it themselves, under their Cart button and Next)
         missing={
           tried && !complete[current] && current !== "products"
@@ -437,23 +438,13 @@ function SaleEntryView({ onExchangeBack }: { onExchangeBack?: () => void }) {
         ) : current === "received" && kind === "credit" ? (
           <DueStage />
         ) : current === "received" ? (
-          // (experiment) Payment, with Source in its empty right half on a computer; on a phone under it, once there is
-          // something to receive
-          <div className="flex flex-col gap-6 sm:grid sm:gap-0">
-            <div className="min-w-0 sm:[grid-area:1/1]">
-              <PaymentStage />
-            </div>
-            {/* only while there's something to receive: its heading, then where it came in */}
-            {received > 0 && (
-              <section aria-labelledby="sale-source-title" className="flex min-w-0 flex-col gap-3 sm:ml-[calc(50%+1.5rem)] sm:[grid-area:1/1]">
-                {/* (on a wider screen it sits level with Payment's, in the card's heading row) */}
-                <h3 id="sale-source-title" className={cn(SECTION_TITLE, "sm:sr-only")}>
-                  {t("steps.source")}
-                </h3>
-                <SourceStage />
-              </section>
-            )}
-          </div>
+          // Payment, with Source beside it while there's something to receive
+          <PaymentWithSource
+            idPrefix="sale"
+            payment={<PaymentStage />}
+            source={received > 0 ? <SourceStage /> : null}
+            sourceName={t("steps.source")}
+          />
         ) : (
           <DetailsCard />
         )}

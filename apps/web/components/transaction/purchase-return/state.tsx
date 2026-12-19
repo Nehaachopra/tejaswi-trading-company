@@ -19,6 +19,7 @@ import { refOkFor } from "../shared/bank-mode";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { momentOf } from "../shared/form-basics";
 import type { GodownSpot } from "../shared/product-details-card";
+import type { QrItem } from "../shared/qr-spot";
 import type { GridPlace } from "../shared/split-grid";
 import { earlyKey, firstLocked, lockedPart } from "../shared/locked-godowns";
 import { balanceNowOf } from "../shared/balance-moved";
@@ -125,7 +126,7 @@ export function useReturnEntryState({
   const tc = useTranslations("transactions.chat");
   const locale = useLocale();
   const router = useRouter();
-  const { products, stock, money, loading, loadFailed, retry } = useReturnSources();
+  const { products, stock, money, banks, loading, loadFailed, retry } = useReturnSources(true);
   const { save: saveReturn, saving: savingNow, saved } = useSavePurchaseReturn();
 
   // the answers: each item's quantity and godowns, Replace or Refund, the refund in cash or on credit, the money split,
@@ -135,7 +136,6 @@ export function useReturnEntryState({
   const [splitTexts, setSplitTexts] = useState<Record<string, string>>({});
   const [bankModes, setBankModes] = useState<Record<string, BankMode | null>>({});
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
-  const [refLeft, setRefLeft] = useState<string[]>([]);
   const [day, setDay] = useState(() => indiaDay(new Date()));
   const [reasonKind, setReasonKind] = useState<Reason | null>(null);
   const [reason, setReason] = useState("");
@@ -254,10 +254,27 @@ export function useReturnEntryState({
   const banksUsed = places.filter((p) => p.id !== "cash" && p.amount > 0);
   const refOf = (id: string, m: BankMode | null) =>
     m && refs[id]?.mode === m ? refs[id]!.text : "";
+  // our account's UPI IDs (by UPI: the supplier pays into one, its QR code shown)
+  const upiIdsOf = (id: string) => banks.find((b) => b.id === id)?.upiIds ?? [];
   const splitOk =
     splitTotal === payBack &&
-    banksUsed.every((p) => p.mode !== null && refOkFor(p.mode, refOf(p.id, p.mode)));
-  // what comes back changed: the cards start again
+    banksUsed.every(
+      (p) =>
+        p.mode !== null &&
+        refOkFor(p.mode, refOf(p.id, p.mode)) &&
+        (p.mode !== "upi" || upiIdsOf(p.id).length > 0),
+    );
+  // a QR code for each account by UPI with a UPI ID of ours, opened from its row
+  const qrItems: QrItem[] = banksUsed
+    .filter((p) => p.mode === "upi" && upiIdsOf(p.id).length > 0)
+    .map((p) => ({
+      key: p.id,
+      title: `${p.name} ${p.sub ?? ""}`.trim(),
+      upiIds: upiIdsOf(p.id),
+      payee: banks.find((b) => b.id === p.id)?.accountHolderName ?? "",
+      amount: p.amount,
+    }));
+  // what comes back changed: where it comes into starts again
   const [splitFor, setSplitFor] = useState(payBack);
   if (splitFor !== payBack) {
     setSplitFor(payBack);
@@ -477,6 +494,7 @@ export function useReturnEntryState({
 
   return {
     t,
+    ts,
     tc,
     locale,
     purchase,
@@ -520,8 +538,9 @@ export function useReturnEntryState({
     splitTotal,
     refs,
     setRefs,
-    refLeft,
-    setRefLeft,
+    upiIdsOf,
+    qrItems,
+    payeeOf: (id: string) => banks.find((b) => b.id === id)?.accountHolderName ?? "",
     day,
     setDay,
     reasonKind,

@@ -30,6 +30,7 @@ import { ChangeAsk } from "./change-ask";
 import { DetailsCard, SaveBlock } from "./details-card";
 import { MoneyCard } from "./money-card";
 import { DueStage } from "./due-stage";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { PaymentStage } from "./payment-stage";
 import { ProductsStage } from "./products-stage";
 import { SourceStage } from "./source-stage";
@@ -235,8 +236,8 @@ function PurchaseEntryView() {
             t("steps.paid"),
             complete.paid && index >= steps.indexOf("paid") ? rupees(paid) : null,
           ),
-          ...(steps.includes("source")
-            ? [placesLine<PurchaseStep>("source", ts("steps.source"), places, tc("cash"))]
+          ...(paid > 0
+            ? [placesLine<PurchaseStep>("paid", ts("steps.source"), places, tc("cash"))]
             : []),
         ]),
     // the bill's number; then the date only (the vehicle and remarks stay on the Details stage), as a sale's
@@ -363,6 +364,10 @@ function PurchaseEntryView() {
         // someone new being typed in: Change goes back to the search
         // (the supplier stage has its own Change, beside Edit)
         onChange={null}
+        // (Details: no line above its foot)
+        noLine={current === "details"}
+        // a cash purchase's Source heading, level with Payment's, while something's paid
+        sideName={current === "paid" && kind === "cash" && paid > 0 ? ts("steps.source") : null}
         // (Products says it itself, under its Cart button)
         missing={tried && !complete[current] && current !== "products" ? missingOf(current) : null}
         // Cash or credit waits for a pick and moves on by itself; Products ends in its own Cart button; Details saves
@@ -386,10 +391,14 @@ function PurchaseEntryView() {
           kind === "credit" ? (
             <DueStage />
           ) : (
-            <PaymentStage />
+            // Payment, with Source beside it while something's paid
+            <PaymentWithSource
+              idPrefix="purchase"
+              payment={<PaymentStage />}
+              source={paid > 0 ? <SourceStage /> : null}
+              sourceName={ts("steps.source")}
+            />
           )
-        ) : current === "source" ? (
-          <SourceStage />
         ) : current === "bill" ? (
           <BillCard />
         ) : (

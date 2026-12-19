@@ -54,6 +54,7 @@ export function PaymentStage() {
         e.paying && (
           <>
             <TypedBanner
+              plain
               id="paid-field"
               label={e.t("wantToPay")}
               value={e.paidText}

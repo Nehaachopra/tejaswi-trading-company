@@ -12,6 +12,7 @@ export function SourceStage() {
   const e = usePurchaseEdit();
   return (
     <SharedStage
+      beside
       api={{
         way: "paid",
         amountLabel: e.t("toPayAmount"),
