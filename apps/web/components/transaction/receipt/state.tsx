@@ -91,7 +91,12 @@ export type ReceiptEdit = {
   save: (input: Parameters<ReturnType<typeof useReceipt>["saveReceipt"]>[0], held: HeldLenderEdits) => Promise<unknown>;
   saving: boolean;
   done: boolean;
+  // reopened after someone else's edit: what was typed here that stays (the rest as saved now)
+  typed?: ReceiptTyped;
 };
+
+// what an edit form keeps of its own when it reopens on someone else's edit
+export type ReceiptTyped = Partial<{ day: string; amount: string; remarks: string; cashRef: string }>;
 
 // an effect for a change only: it skips the first render, so what an edit starts from isn't wiped as the form opens
 // (for a new receipt nothing is there yet, so skipping it changes nothing). It runs only when a dep's value really
@@ -131,7 +136,7 @@ function seedOf(e: ReceiptEdit | undefined) {
       s.banks.filter((b) => b.mode && b.referenceNumber).map((b) => [b.bankDetailsId, { mode: b.mode!, text: b.referenceNumber! }]),
     )) as Record<string, { mode: BankMode; text: string }>,
     // (a loan received's Want to receive: never filled in, always typed; anyone else's stays as saved)
-    amount: s.receivedFor === "loanTaken" ? "" : String(typed),
+    amount: e.typed?.amount ?? (s.receivedFor === "loanTaken" ? "" : String(typed)),
     from: s.from ? ({ kind: "ledger", ledger: s.from } as LedgerChoice) : null,
     buyer: s.buyer ? ({ kind: "ledger", ledger: s.buyer } as LedgerChoice) : null,
     lender: (s.receivedFor === "loanTaken" ? (s.lender ? s.lender.lender.type : "individual") : null) as Lender | null,
@@ -149,7 +154,7 @@ function seedOf(e: ReceiptEdit | undefined) {
     dueOn: lt?.dueOn ?? "",
     tdsOnIt: s.tdsAmount > 0,
     tdsRate: s.tdsRate !== null ? String(s.tdsRate) : "",
-    day: indiaDay(s.dateTime),
+    day: e.typed?.day ?? indiaDay(s.dateTime),
   };
 }
 
@@ -304,8 +309,8 @@ export function useReceiptEntryState({
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>(seed?.refs ?? {});
   const [refLeft, setRefLeft] = useState<string[]>([]);
   // the cash part's own reference (a bill or voucher number)
-  const [cashRef, setCashRef] = useState(ed?.cashReferenceNumber ?? "");
-  const [remarks, setRemarks] = useState(ed?.remarks ?? "");
+  const [cashRef, setCashRef] = useState(edit?.typed?.cashRef ?? ed?.cashReferenceNumber ?? "");
+  const [remarks, setRemarks] = useState(edit?.typed?.remarks ?? ed?.remarks ?? "");
   // the amount's breakdown, opened from the arrow beside its field
   // interest received: the months it's for, or what was typed in from a statement instead
   const [interestMonths, setInterestMonths] = useState("12");

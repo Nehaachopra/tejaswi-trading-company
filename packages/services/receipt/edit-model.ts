@@ -16,6 +16,8 @@ const idModel = z.string().uuid();
 // bank's or NBFC's (its name stays)
 export const editReceiptInputModel = z.object({
   transactionId: idModel,
+  // the receipt as the form opened it (its `seen`): edited by someone else meanwhile, this save is refused
+  seen: z.string().max(64).nullable().default(null),
   receipt: createReceiptInputModel,
   partyEdit: updatePartyInputModel.nullable().default(null),
   lenderEdit: updateLenderInputModel.omit({ openingBalance: true }).nullable().default(null),
@@ -85,6 +87,9 @@ export const receiptForEditModel = z.object({
   dayMin: z.string(),
   dayMax: z.string(),
   editBlockedBy: z.enum(["cancelled", "gstFiled"]).nullable(),
+  // its last edit as the form opened it: the same at Save means nobody else edited it meanwhile; and who made it
+  seen: z.string(),
+  lastEdit: z.object({ at: z.date(), byName: z.string() }).nullable(),
 });
 
 export type ReceiptForEditModel = z.infer<typeof receiptForEditModel>;

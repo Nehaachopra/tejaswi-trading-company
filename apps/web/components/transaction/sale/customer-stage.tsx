@@ -6,6 +6,7 @@ import { emptyDraft, type PartyDraft, PartyFields } from "../../account/party/pa
 import { PartyFace } from "../pickers/party-finder";
 import { AddressOnlyView, MatchBox, PartySearchView, PersonalRows } from "../shared/customer-stage";
 import { PickedCard } from "../shared/picked-card";
+import { WalkInEditPopup } from "../shared/walk-in-edit-popup";
 import { useSaleEntry } from "./state";
 
 // a sale's customer stage, on the shared one: a search over the customers, the picked one with Edit and Change (the
@@ -20,9 +21,14 @@ export function CustomerStage() {
     isAdmin,
     complete,
     buyerName,
+    setBuyerName,
     buyerPhone,
     setBuyerPhone,
+    buyerEmail,
+    setBuyerEmail,
+    buyerNeeded,
     addresses,
+    setAddresses,
     findSaved,
     customer,
     setCustomer,
@@ -118,6 +124,17 @@ export function CustomerStage() {
                   phone: buyerPhone || null,
                   city: (addresses.find((a) => a.isDefault) ?? addresses[0])?.city || null,
                 },
+                // Edit: the two-part popup card
+                popup: {
+                  initial: { ...emptyDraft(), name: buyerName, phone: buyerPhone, email: buyerEmail, addresses },
+                  needed: buyerNeeded,
+                  onSave: (d) => {
+                    setBuyerName(d.name);
+                    setBuyerPhone(d.phone);
+                    setBuyerEmail(d.email);
+                    setAddresses(d.addresses);
+                  },
+                },
               }
             : {
                 complete: complete.customer,
@@ -128,6 +145,8 @@ export function CustomerStage() {
                   phone: newParty.phone || null,
                   city: newParty.addresses[0]?.city || null,
                 },
+                // Edit: the two-part popup card, with their short name and PAN
+                popup: { initial: newParty, needed: true, asksShortName: true, asksPan: true, onSave: setNewParty },
               }
           : null
       }
@@ -168,12 +187,23 @@ function CashBuyer({ onChange }: { onChange?: () => void }) {
     setCustomer,
   } = useSaleEntry();
   // a walk-in (on its own, no search) back on the stage complete: shown as a picked party, with Edit and Change
-  const [formOpen, setFormOpen] = useState(() => !(onChange && complete.customer));
+  const [formOpen] = useState(() => !(onChange && complete.customer));
+  const [editOpen, setEditOpen] = useState(false);
   if (orderBuyer) return <OrderBuyer />;
   const billing = addresses.find((a) => a.isDefault) ?? addresses[0];
+  // the buyer's details as the customer form takes them (only what the sale keeps is read back)
+  const draft: PartyDraft = {
+    ...emptyDraft(),
+    name: buyerName,
+    phone: buyerPhone,
+    email: buyerEmail,
+    addresses,
+  };
+  // (Edit: their details in the two-part popup card, as an edited sale's)
   if (onChange && complete.customer && !formOpen)
     return (
-      <PickedCard onEdit={() => setFormOpen(true)} onChange={onChange}>
+      <>
+      <PickedCard onEdit={() => setEditOpen(true)} onChange={onChange}>
         <PartyFace
           name={buyerName || "–"}
           shortName={null}
@@ -183,15 +213,22 @@ function CashBuyer({ onChange }: { onChange?: () => void }) {
           scrollChips
         />
       </PickedCard>
+      {editOpen && (
+        <WalkInEditPopup
+          initial={draft}
+          needed={buyerNeeded}
+          onSave={(d) => {
+            setBuyerName(d.name);
+            setBuyerPhone(d.phone);
+            setBuyerEmail(d.email);
+            setAddresses(d.addresses);
+            setEditOpen(false);
+          }}
+          onClose={() => setEditOpen(false)}
+        />
+      )}
+      </>
     );
-  // the buyer's details as the customer form takes them (only what the sale keeps is read back)
-  const draft: PartyDraft = {
-    ...emptyDraft(),
-    name: buyerName,
-    phone: buyerPhone,
-    email: buyerEmail,
-    addresses,
-  };
   return (
     <div className="flex flex-col gap-4">
       <PartyFields

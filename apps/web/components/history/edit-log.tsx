@@ -69,8 +69,9 @@ function useEditRows(detailed: boolean, flow: "payment" | "receipt") {
       rows.push({
         key: `${key}-cash`,
         label: tv("cash"),
-        old: old.cash ? rupees(old.cash) : "—",
-        now: now.cash ? rupees(now.cash) : "—",
+        // (none before: nothing struck off; none left: ₹0, never a dash, which reads as minus)
+        old: old.cash ? rupees(old.cash) : "",
+        now: rupees(now.cash ?? 0),
       });
     const ids = [...new Set([...old.banks, ...now.banks].map((b) => b.bankDetailsId))];
     for (const id of ids) {
@@ -84,8 +85,8 @@ function useEditRows(detailed: boolean, flow: "payment" | "receipt") {
         rows.push({
           key: `${key}-${id}-amount`,
           label: account,
-          old: was ? rupees(was.amount) : "—",
-          now: is ? rupees(is.amount) : "—",
+          old: was ? rupees(was.amount) : "",
+          now: rupees(is?.amount ?? 0),
         });
       // (an account in both: its mode and reference)
       if (was && is && was.mode !== is.mode)
@@ -147,7 +148,8 @@ function useEditRows(detailed: boolean, flow: "payment" | "receipt") {
                   key: `${key}-${field}`,
                   label: t(`fields.${field}`),
                   old: field === "date" ? day(x.old) : money(x.old),
-                  now: field === "date" ? day(x.new) : money(x.new),
+                  // (none left: ₹0)
+                  now: field === "date" ? day(x.new) : money(x.new) || rupees(0),
                 },
               ]
             : [];
@@ -260,8 +262,9 @@ function ChangeRows({ rows, detailed }: { rows: Row[]; detailed: boolean }) {
                   : "flex shrink-0 items-baseline gap-2 font-semibold"
               }
             >
-              {/* (none before, as money moved with the edit: the new one alone, on the label's line) */}
-              {row.old !== "" && (
+              {/* (none before, as money moved with the edit, or nothing there before: the new one alone, on the
+                  label's line; never a dash, which reads as minus) */}
+              {row.old !== "" && row.old !== "—" && (
                 <s
                   className={
                     detailed ? "break-all font-normal opacity-60" : "font-normal opacity-60"
@@ -359,7 +362,7 @@ export function VoucherHistory({ record }: { record: HistoryTransaction }) {
                   ) : (
                     <ChangeLine
                       key={row.key}
-                      row={{ key: row.key, label: row.label, old: row.old === "" ? undefined : row.old, now: row.now }}
+                      row={{ key: row.key, label: row.label, old: row.old === "" || row.old === "—" ? undefined : row.old, now: row.now }}
                       className="py-2"
                     />
                   ),

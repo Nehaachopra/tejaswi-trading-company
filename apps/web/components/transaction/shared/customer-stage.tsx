@@ -17,6 +17,7 @@ import { PartyFace, PartyPick } from "../pickers/party-finder";
 import { chip, fieldRow } from "./form-basics";
 import { PartyEditor } from "./party-editor";
 import { PickedCard } from "./picked-card";
+import { WalkInEditPopup } from "./walk-in-edit-popup";
 
 type Search = ComponentProps<typeof LedgerSearch>;
 type Ledger = NonNullable<ComponentProps<typeof PartyPick>["ledger"]>;
@@ -55,13 +56,19 @@ export function PartySearchView({
   // what comes after that (an order's customer: where to deliver)
   afterMatch?: ReactNode;
   // someone new: whether their details are complete, and who they are as a pick shows them
-  newDone?: { complete: boolean; face: ComponentProps<typeof PartyFace> } | null;
+  // (`popup`: Edit opens their details in the two-part popup card, saved back on Save details)
+  newDone?: {
+    complete: boolean;
+    face: ComponentProps<typeof PartyFace>;
+    popup?: Omit<ComponentProps<typeof WalkInEditPopup>, "onClose">;
+  } | null;
   // someone new: what Change does (back to the search unless given; null: no Change, as an order's buyer)
   onNewChange?: (() => void) | null;
 }) {
   const tpick = useTranslations("transactions.picker");
   // the new party's form shows until their details are complete when the stage opens; Edit opens it again
   const [formOpen, setFormOpen] = useState(() => !newDone?.complete);
+  const [popupOpen, setPopupOpen] = useState(false);
   // Change for someone new: let go of them (and their form shows again for the next one)
   const changeNew =
     onNewChange === null
@@ -75,11 +82,21 @@ export function PartySearchView({
     return (
       <div className="flex flex-col gap-4">
         <PickedCard
-          onEdit={() => setFormOpen(true)}
+          onEdit={() => (newDone.popup ? setPopupOpen(true) : setFormOpen(true))}
           onChange={onNewChange || search ? changeNew : undefined}
         >
           <PartyFace {...newDone.face} scrollChips={search?.scrollChips} />
         </PickedCard>
+        {popupOpen && newDone.popup && (
+          <WalkInEditPopup
+            {...newDone.popup}
+            onSave={(d) => {
+              newDone.popup!.onSave(d);
+              setPopupOpen(false);
+            }}
+            onClose={() => setPopupOpen(false)}
+          />
+        )}
       </div>
     );
   return (

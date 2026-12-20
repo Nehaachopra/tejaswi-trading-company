@@ -57,7 +57,7 @@ export const sideOf = (moved: Moved, accept: boolean, answers: Record<string, Si
 };
 
 type Asking = {
-  kind: "sale" | "purchase";
+  kind: "sale" | "purchase" | "receipt" | "payment";
   who: string | null;
   moved: Moved;
   accept: boolean;

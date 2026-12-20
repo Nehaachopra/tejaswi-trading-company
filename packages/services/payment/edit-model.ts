@@ -9,6 +9,8 @@ const idModel = z.string().uuid();
 // a payment edited (the admin's): the payment form's own save, over the saved payment. What it was paid for stays
 export const editPaymentInputModel = z.object({
   transactionId: idModel,
+  // the payment as the form opened it (its `seen`): edited by someone else meanwhile, this save is refused
+  seen: z.string().max(64).nullable().default(null),
   payment: createPaymentInputModel,
 });
 
@@ -48,6 +50,9 @@ export const paymentForEditModel = z.object({
   dayMin: z.string(),
   dayMax: z.string(),
   editBlockedBy: z.enum(["cancelled", "gstFiled", "rcmPaid"]).nullable(),
+  // its last edit as the form opened it: the same at Save means nobody else edited it meanwhile; and who made it
+  seen: z.string(),
+  lastEdit: z.object({ at: z.date(), byName: z.string() }).nullable(),
 });
 
 export type PaymentForEditModel = z.infer<typeof paymentForEditModel>;

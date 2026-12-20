@@ -117,6 +117,8 @@ function PickCustomer() {
                 phone: newParty.phone || null,
                 city: newParty.addresses[0]?.city || null,
               },
+              // Edit: the two-part popup card, with their short name and PAN
+              popup: { initial: newParty, needed: true, asksShortName: true, asksPan: true, onSave: setNewParty },
             }
           : null
       }

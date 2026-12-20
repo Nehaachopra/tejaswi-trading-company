@@ -108,7 +108,8 @@ function useTradeChanges(
           timeZone: "Asia/Kolkata",
         })
       : "—";
-  const money = (v: unknown) => (typeof v === "number" ? rupees(v) : "—");
+  // (no amount: ₹0, never a dash, which reads as minus)
+  const money = (v: unknown) => rupees(typeof v === "number" ? v : 0);
   const plain = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : "—");
   const charges =
     kind === "sale"

@@ -14,6 +14,11 @@ export function useReceiptForEdit(transactionId: string) {
     loading: read.isPending,
     loadFailed: read.isError,
     retry: () => void read.refetch(),
+    // read again (someone else saved an edit meanwhile): the receipt as it is now, or null when that failed
+    reload: async () => {
+      const now = await read.refetch();
+      return now.isError ? null : (now.data ?? null);
+    },
   };
 }
 

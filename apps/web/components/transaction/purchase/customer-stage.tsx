@@ -113,6 +113,15 @@ export function CustomerStage() {
                 phone: newSupplier.phone || null,
                 city: newSupplier.addresses[0]?.city || null,
               },
+              // Edit: the two-part popup card, with their short name and PAN (an order's name, and phone, only shown)
+              popup: {
+                initial: newSupplier,
+                needed: true,
+                asksShortName: true,
+                asksPan: true,
+                fixed: { name: !!byName, phone: !!byName && !!order?.phone },
+                onSave: setNewSupplier,
+              },
             }
           : null
       }

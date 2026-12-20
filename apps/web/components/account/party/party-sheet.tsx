@@ -201,7 +201,7 @@ export function PartyEdit({
             onClick={() => void (personal ? next() : save())}
             disabled={update.isPending}
             aria-busy={update.isPending}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory disabled:opacity-60 sm:w-auto"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory disabled:opacity-60"
           >
             {update.isPending && <Spinner className="size-4" />} {personal ? td("next") : t("saveDetails")}
           </button>

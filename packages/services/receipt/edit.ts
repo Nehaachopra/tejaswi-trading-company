@@ -26,6 +26,7 @@ import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
 import { addNewBankUpiIds } from "../bank/add-new-upi";
 import { moveBankLines } from "../transaction/bank-lines";
+import { assertEditSeen, editSeen, lastEditOf } from "../transaction/edit-seen";
 import { settleLedger } from "../transaction/settle";
 import ReceiptService from ".";
 import { type EditReceiptInputModel, editReceiptInputModel, type ReceiptForEditModel } from "./edit-model";
@@ -193,8 +194,15 @@ export default class ReceiptEditService {
         dayMin: `${month}-01`,
         dayMax: last < today ? last : today,
         editBlockedBy: await this.blockedBy(tx, t, r),
+        ...(await this.seenIn(tx, t.id)),
       };
     });
+  }
+
+  // its last edit (none: never edited), and that as one short text the form sends back at Save
+  private async seenIn(q: Tx, transactionId: string) {
+    const lastEdit = await lastEditOf(q, transactionId);
+    return { lastEdit, seen: editSeen(lastEdit?.at.toISOString() ?? null) };
   }
 
   // saves an edit
@@ -205,6 +213,8 @@ export default class ReceiptEditService {
       const { t, r, banks, kind } = await this.load(tx, input.transactionId, true);
       const blocked = await this.blockedBy(tx, t, r);
       if (blocked === "cancelled") throw new TRPCError({ code: "CONFLICT", message: "This receipt is cancelled." });
+      // edited by someone else since the form opened (its row is locked now): refused, the form asks which changes stay
+      if (input.seen !== null) assertEditSeen(input.seen, (await this.seenIn(tx, t.id)).seen);
       if (blocked === "gstFiled") throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That month's GSTR-1 is filed, so this receipt can't be edited." });
       if (receipt.receivedFor !== kind) throw new TRPCError({ code: "BAD_REQUEST", message: "What it was received for stays as saved." });
       if (indiaMonth(receipt.dateTime) !== indiaMonth(t.dateTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "The date stays in the receipt's own month." });

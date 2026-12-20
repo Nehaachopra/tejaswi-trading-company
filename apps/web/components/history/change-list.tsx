@@ -36,7 +36,8 @@ export function ChangeLine({ row, className = "" }: { row: ChangeRow; className?
       <dt className="min-w-0 opacity-70">{row.label}</dt>
       <dd className="min-w-0 text-right">
         <span className="flex flex-wrap items-baseline justify-end gap-x-2 font-semibold max-sm:flex-col max-sm:items-end">
-          {old !== undefined && <s className="font-normal opacity-60">{old}</s>}
+          {/* (nothing there before: the new one alone, never a dash, which reads as minus) */}
+          {old !== undefined && old !== "" && old !== "—" && <s className="font-normal opacity-60">{old}</s>}
           <span>{now}</span>
         </span>
       </dd>

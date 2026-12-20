@@ -68,7 +68,12 @@ export type PaymentEdit = {
   save: (input: Parameters<ReturnType<typeof usePayment>["savePayment"]>[0]) => Promise<unknown>;
   saving: boolean;
   done: boolean;
+  // reopened after someone else's edit: what was typed here that stays (the rest as saved now)
+  typed?: PaymentTyped;
 };
+
+// what an edit form keeps of its own when it reopens on someone else's edit
+export type PaymentTyped = Partial<{ day: string; amount: string; remarks: string; cashRef: string }>;
 
 // an effect for a change only: it skips the first render, so what an edit starts from isn't wiped as the form opens
 // (for a new payment nothing is there yet, so skipping it changes nothing). It runs only when a dep's value really
@@ -108,12 +113,12 @@ function seedOf(e: PaymentEdit | undefined) {
     refs: Object.fromEntries(
       s.banks.filter((b) => b.mode && b.referenceNumber).map((b) => [b.bankDetailsId, { mode: b.mode!, text: b.referenceNumber! }]),
     ) as Record<string, { mode: BankMode; text: string }>,
-    amount: String(s.amount),
+    amount: e.typed?.amount ?? String(s.amount),
     bill,
     billText: String(bill),
     to: s.to ? ({ kind: "ledger", ledger: s.to } as LedgerChoice) : null,
     payee: s.payee ? ({ kind: "ledger", ledger: s.payee } as LedgerChoice) : null,
-    day: indiaDay(s.dateTime),
+    day: e.typed?.day ?? indiaDay(s.dateTime),
   };
 }
 
@@ -248,13 +253,13 @@ export function usePaymentEntryState({
   const [foldedCards, setFoldedCards] = useState<string[]>([]);
   const setMorePart = (key: string, patch: Partial<MorePart>) =>
     setMoreParts((all) => all.map((m) => (m.key === key ? { ...m, ...patch } : m)));
-  const [remarks, setRemarks] = useState(ed?.remarks ?? "");
+  const [remarks, setRemarks] = useState(edit?.typed?.remarks ?? ed?.remarks ?? "");
   // each bank account's UTR or cheque number (by card key; the first is "first"), with how it was paid when typed: one
   // typed for another way of paying is dropped. A box left shows what's wrong with it
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>(seed?.refs ?? {});
   const [refLeft, setRefLeft] = useState<string[]>([]);
   // a cash payment's own reference (a bill or voucher number), beside the remarks
-  const [cashRef, setCashRef] = useState(ed?.cashReferenceNumber ?? "");
+  const [cashRef, setCashRef] = useState(edit?.typed?.cashRef ?? ed?.cashReferenceNumber ?? "");
   // rent: the months being paid, and each godown's rent a month where it's changed for this payment
   const [rentMonths, setRentMonths] = useState("1");
   const [rentEdits, setRentEdits] = useState<Record<string, string>>({});

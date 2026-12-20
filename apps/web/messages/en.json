@@ -3243,6 +3243,10 @@
       }
     },
     "editMoved": {
+      "receiptTitle": "Receipt changed",
+      "paymentTitle": "Payment changed",
+      "receiptCheck": "This receipt was changed while you were editing it. Please check it and save again.",
+      "paymentCheck": "This payment was changed while you were editing it. Please check it and save again.",
       "saleTitle": "Sale changed",
       "purchaseTitle": "Purchase changed",
       "saleCheck": "This sale was changed while you were editing it. Please check it and save again.",
