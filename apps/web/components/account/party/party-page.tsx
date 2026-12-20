@@ -1,18 +1,18 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, MapPin, Pencil, Phone } from "lucide-react";
+import { ArrowLeft, CircleAlert, Pencil } from "lucide-react";
 import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
 import { PageHead } from "~/components/ui/page-head";
 import { HEAD_TAG, MAIN_ON_IVORY, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { titleCase } from "~/lib/format";
 import { useParty } from "~/providers/accounts";
 
 import { BalanceTrend } from "../balance-trend";
 import { DeleteLedger } from "../delete-ledger";
 import { LedgerSection } from "../ledger-section";
+import { PartyHeadDetails, PartyTypeChips } from "./party-head-details";
 import { kindOf, PARTY_KINDS, partyLabel, type PartyType } from "./party-kinds";
 
 // a party's page in Accounts, admin only. The head (as a ledger group's): its name with Inactive, the full name under a
@@ -22,7 +22,7 @@ export function PartyPage({ partyId, type }: { partyId: string; type: PartyType 
   const t = useTranslations("accounts.party");
   const th = useTranslations("accounts.party.ledgerHead");
   const read = useParty(partyId);
-  const list = read.party ? kindOf(read.party.types) : type;
+  const list = read.party ? kindOf(read.party.types, read.party.inCreditors) : type;
   const kind = PARTY_KINDS[list];
   return (
     <main className={`${PAGE} pb-16`}>
@@ -46,31 +46,19 @@ export function PartyPage({ partyId, type }: { partyId: string; type: PartyType 
       ) : (
         (() => {
           const p = read.party;
-          const town = p.addresses.find((a) => a.isDefault)?.city ?? p.addresses[0]?.city ?? null;
           return (
             <div className="mt-1 flex flex-col gap-3">
               {/* the head: name and details, the 5-day balance line, Edit details */}
               <PageHead
                 name={partyLabel(p)}
-                tags={!p.isActive && <span className={HEAD_TAG}>{t("inactive")}</span>}
-                details={
-                  <span className="-mt-2 flex flex-col gap-0.5">
-                    {p.shortName && <span className="truncate text-sm">{titleCase(p.name.toLowerCase())}</span>}
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs opacity-70">
-                      {p.phone && (
-                        <span className="tabular inline-flex items-center gap-1 whitespace-nowrap">
-                          <Phone className="size-3" aria-hidden /> +91 {p.phone}
-                        </span>
-                      )}
-                      {town && (
-                        <span className="inline-flex min-w-0 items-center gap-1">
-                          <MapPin className="size-3 shrink-0" aria-hidden />
-                          <span className="truncate">{titleCase(town)}</span>
-                        </span>
-                      )}
-                    </span>
-                  </span>
+                tags={
+                  <>
+                    <PartyTypeChips types={p.types} />
+                    {!p.isActive && <span className={HEAD_TAG}>{t("inactive")}</span>}
+                  </>
                 }
+                // the details under its name, as a picked customer shows them in a sale
+                details={<PartyHeadDetails party={p} />}
                 insights={<BalanceTrend ledgerId={p.ledgerId} usual={kind.head === "asset" ? "debit" : "credit"} />}
                 // Edit details, then Delete (with why not under it)
                 actions={

@@ -3,9 +3,12 @@
 import { useLocale, useTranslations } from "next-intl";
 
 import { ByWhen } from "~/components/ui/by-when";
+import { TimelineRow } from "~/components/ui/timeline";
 import { useBankName } from "~/lib/bank-names";
 import { rupees, titleCase } from "~/lib/format";
 import type { HistoryTransaction } from "~/providers/history";
+
+import { ChangeLine } from "./change-list";
 
 // what the log shows of an edit: the date and the total, in this order
 const SHOWN = ["date", "total"] as const;
@@ -318,6 +321,56 @@ export function EditLog({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// a receipt's History under its voucher (not printed), as a sale's: its edits newest first, each "Edited" with who did it
+// under it and its day and time on the right, what it changed folded under it (a line between each change, a group's
+// name over its rows); last, Received, by whom and when
+export function VoucherHistory({ record }: { record: HistoryTransaction }) {
+  const t = useTranslations("history.timeline");
+  const th = useTranslations("history");
+  const locale = useLocale();
+  const { rowsOf } = useEditRows(true, "receipt");
+  const edits = record.edits
+    .map((e, i) => ({ e, i, rows: rowsOf(e.changes, String(i)) }))
+    // (one that changed nothing shown is left out)
+    .filter((x) => x.rows.some((r) => !("group" in r)))
+    .sort((x, y) => new Date(y.e.at).getTime() - new Date(x.e.at).getTime());
+  return (
+    <section className="no-print on-ivory mt-6 flex w-full min-w-0 max-w-md flex-col gap-3 rounded-control bg-ivory p-4 text-chestnut">
+      <h2 className="text-xs font-semibold uppercase tracking-[0.08em] opacity-60">{th("title")}</h2>
+      <ol className="flex flex-col">
+        {edits.map(({ e, i, rows }) => (
+          <TimelineRow
+            key={i}
+            at={new Date(e.at)}
+            title={th("edited")}
+            by={e.byName}
+            facts={[]}
+            details={
+              <dl className="tabular mt-1.5 flex flex-col divide-y divide-chestnut/15 border-t border-chestnut/15 text-sm">
+                {rows.map((row) =>
+                  "group" in row ? (
+                    <p key={row.key} className="pt-2 font-semibold">
+                      {row.group}
+                    </p>
+                  ) : (
+                    <ChangeLine
+                      key={row.key}
+                      row={{ key: row.key, label: row.label, old: row.old === "" ? undefined : row.old, now: row.now }}
+                      className="py-2"
+                    />
+                  ),
+                )}
+              </dl>
+            }
+            locale={locale}
+          />
+        ))}
+        <TimelineRow at={new Date(record.createdAt)} title={t("received")} by={record.createdByName} facts={[]} locale={locale} last />
+      </ol>
     </section>
   );
 }

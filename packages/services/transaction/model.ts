@@ -92,6 +92,7 @@ export const transactionModel = transactionSummaryModel.extend({
       side: sideModel,
       amount: z.number(),
       isReversal: z.boolean(),
+      editNote: z.enum(["edited", "date_changed"]).nullable(),
       dateTime: z.date(),
     }),
   ),

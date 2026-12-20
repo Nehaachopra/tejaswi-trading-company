@@ -209,7 +209,8 @@ function SourcePopup({
   const most = Math.round((left + (was?.amount ?? 0)) * 100) / 100;
   // paid from: never more than the place holds (not known to staff: the server checks)
   const held = paying ? (place?.held ?? null) : null;
-  const cap = held === null ? most : Math.min(most, Math.max(0, held));
+  const limit = paying ? (place?.limit ?? null) : null;
+  const cap = Math.min(most, held === null ? most : Math.max(0, held), limit === null ? most : Math.max(0, limit));
   const amount = Number(text) || 0;
   const lacksUpi = isBank && mode === "upi" ? api.noUpi(place.id) : null;
   // no UPI ID on the account: the admin types one here (then nothing is said against it); staff are told why

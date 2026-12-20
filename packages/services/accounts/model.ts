@@ -72,6 +72,11 @@ export const statementLineModel = z.object({
   side: sideModel,
   amount: z.number(),
   isReversal: z.boolean(),
+  // an edit's correction ("edited") or an entry moved to a new day by one ("date_changed"); null otherwise
+  editNote: z.enum(["edited", "date_changed"]).nullable(),
+  // the day (in India) the line was written: an edit's correction sits on its transaction's day, so its narration names
+  // the day it was really made (and any money really moved)
+  recordedOn: z.string(),
   // the other side of this line in its transaction: each ledger and how much, largest first
   // the other side: each ledger, a party's full name (null for any other ledger) and how much
   contras: z.array(z.object({ key: z.string().nullable(), name: z.string(), partyName: z.string().nullable(), amount: z.number() })),
@@ -119,6 +124,8 @@ export const ledgerSummaryModel = z.object({
   custom: z.boolean(),
   // the bank account, party or employee it belongs to, if any
   referenceId: idModel.nullable(),
+  // a bank's or NBFC's (in Lenders with the people who lent to us)
+  bankLender: z.boolean(),
   isActive: z.boolean(),
   // an expense head's TDS (the built-in Rent is rent), null for none
   tdsType: headTdsModel.nullable(),
@@ -168,7 +175,7 @@ export type GroupTrendModel = z.infer<typeof groupTrendModel>;
 
 // the sub-groups with no list of their own elsewhere in /account (bank accounts and parties have theirs): bank loans,
 // rent payable to landlords, employees
-export const GROUP_PAGES = ["lenders", "personalLenders", "agents", "rentPayable", "employees", "gstPayable", "gstInput"] as const;
+export const GROUP_PAGES = ["lenders", "agents", "rentPayable", "employees", "gstPayable", "gstInput"] as const;
 
 // the GST owed, gathered on /account as one group under Liability (they stay built-in ledgers under the head itself):
 // output GST, then reverse-charge GST
@@ -258,15 +265,15 @@ export type ReceiptKind = z.infer<typeof receiptKindModel>;
 // built-in ledgers that only their own screens post to (a sale, a purchase, their returns, salary, a bad debt written
 // off on Dues, a discount given with a sale or receipt), never a receipt or payment: no money moves for them by itself
 // the sub-groups a party's ledger can sit in (a landlord's Rent payable aside, which its own pages use)
-export const PARTY_MASTERS = ["debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees"];
+export const PARTY_MASTERS = ["debtors", "creditors", "parties", "lenders", "agents", "employees"];
 
 // who a sale can be made to: any party we deal with (customers, suppliers, both, Others, agents, employees), never a
 // landlord or a lender. Selling to them never changes what they are to us
-export const BUYER_MASTERS = ["debtors", "creditors", "debtorCreditors", "parties", "agents", "employees"];
+export const BUYER_MASTERS = ["debtors", "creditors", "parties", "agents", "employees"];
 
 // who a supplier payment can go to: any party we deal with (suppliers, customers, both, Others, agents), never an
 // employee (salary has its own screen), a landlord or a lender
-export const SELLER_MASTERS = ["debtors", "creditors", "debtorCreditors", "parties", "agents"];
+export const SELLER_MASTERS = ["debtors", "creditors", "parties", "agents"];
 
 // Round off too: only the paise a tax payment is rounded by go there, never picked as an expense
 export const OWN_SCREEN_LEDGERS = ["sale", "purchase", "saleReturn", "purchaseReturn", "salary", "badDebts", "discountGiven", "interestPaid", "roundOff"];
@@ -301,10 +308,11 @@ export const LOAN_RECEIPT_KINDS: ReceiptKind[] = ["loanReturned", "interestRecei
 
 // whether a ledger can take money in for a kind: a party's ledger for a payment or a loan; Capital for capital; any
 // income head of our own for other income
-export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey: string | null; key: string | null; referenceId: string | null }) {
-  const party = PARTY_MASTERS.includes(l.masterKey ?? "");
+export function fitsReceiptKind(kind: ReceiptKind, l: { head: string; masterKey: string | null; key: string | null; referenceId: string | null; bankLender: boolean }) {
+  // (a bank's or NBFC's ledger sits in Lenders too, but is never a party's)
+  const party = PARTY_MASTERS.includes(l.masterKey ?? "") && !l.bankLender;
   // a loan received can come from a bank or NBFC
-  if (kind === "loanTaken" && l.masterKey === "lenders") return true;
+  if (kind === "loanTaken" && l.bankLender) return true;
   // money from someone buying from us: anyone a sale can be made to (a supplier, an employee… too)
   if (kind === "customer") return BUYER_MASTERS.includes(l.masterKey ?? "");
   if (PARTY_RECEIPT_KINDS.includes(kind)) return party;
@@ -330,10 +338,11 @@ export const TAX_LEDGERS = ["tdsPayable", "tcs", "outputCgst", "outputSgst", "ou
 
 // whether a ledger can take money paid out for a kind: a party's ledger for a supplier or a loan; a tax
 // ledger for a tax; any expense head of our own (not salary, purchase or a sale return) for an expense
-export function fitsPaymentKind(kind: PaymentKind, l: { head: string; masterKey: string | null; key: string | null; referenceId: string | null }) {
-  const party = PARTY_MASTERS.includes(l.masterKey ?? "");
+export function fitsPaymentKind(kind: PaymentKind, l: { head: string; masterKey: string | null; key: string | null; referenceId: string | null; bankLender: boolean }) {
+  // (a bank's or NBFC's ledger sits in Lenders too, but is never a party's)
+  const party = PARTY_MASTERS.includes(l.masterKey ?? "") && !l.bankLender;
   // a loan from a bank or NBFC, and its interest, go to that lender
-  if (LOAN_PAYMENT_KINDS.includes(kind) && l.masterKey === "lenders") return true;
+  if (LOAN_PAYMENT_KINDS.includes(kind) && l.bankLender) return true;
   // money to someone we buy from: any party but an employee, a landlord or a lender (a customer too)
   if (kind === "supplier") return SELLER_MASTERS.includes(l.masterKey ?? "");
   if (PARTY_PAYMENT_KINDS.includes(kind)) return party;

@@ -43,7 +43,7 @@ export function SourceStage() {
           <>
             <UpiIdField
               row
-              saveBeside
+              popup
               show={!upiKept}
               label={tpf("supplierUpi")}
               state={{ ...upiId, tried: popupTried }}

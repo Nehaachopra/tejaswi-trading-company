@@ -43,7 +43,7 @@ export function PartySearchView({
   search?: Omit<Search, "addParty"> | null;
   // the picked one's details, changed right here
   // (`hold`: its changes kept by the form, saved only with it)
-  editor?: { open: boolean; ledger: Ledger; setLedger: (l: Ledger) => void; close: () => void; hold?: ComponentProps<typeof PartyEditor>["hold"]; fixedPersonal?: boolean } | null;
+  editor?: { open: boolean; ledger: Ledger; setLedger: (l: Ledger) => void; close: () => void; hold?: ComponentProps<typeof PartyEditor>["hold"]; fixedPersonal?: boolean; popup?: boolean } | null;
   // the picked one has no address: what to say
   noAddress?: string | null;
   // someone new: "New party" with Change above their details (back to the search)
@@ -78,7 +78,7 @@ export function PartySearchView({
           onEdit={() => setFormOpen(true)}
           onChange={onNewChange || search ? changeNew : undefined}
         >
-          <PartyFace {...newDone.face} />
+          <PartyFace {...newDone.face} scrollChips={search?.scrollChips} />
         </PickedCard>
       </div>
     );
@@ -87,7 +87,7 @@ export function PartySearchView({
       {search && <LedgerSearch {...(search as Search)} addParty />}
 
       {/* the picked one's details, changed right here */}
-      {editor?.open && <PartyEditor rows ledger={editor.ledger} setLedger={editor.setLedger} close={editor.close} hold={editor.hold} fixedPersonal={editor.fixedPersonal} />}
+      {editor?.open && <PartyEditor rows ledger={editor.ledger} setLedger={editor.setLedger} close={editor.close} hold={editor.hold} fixedPersonal={editor.fixedPersonal} popup={editor.popup} stepped={editor.popup} />}
       {/* one with no address */}
       {noAddress && !editor?.open && (
         <FieldMessage tone="warning" className="mt-0">
@@ -261,7 +261,7 @@ export function AddressOnlyView({
     return (
       <PickedCard onEdit={() => setFormOpen(true)} onChange={onChange}>
         {/* as a picked party shows: no name yet (–), Customer, and the town entered */}
-        <PartyFace name="–" shortName={null} types={["customer"]} phone={null} city={first.city || null} />
+        <PartyFace name="–" shortName={null} types={["customer"]} phone={null} city={first.city || null} scrollChips />
       </PickedCard>
     );
   return (

@@ -45,13 +45,14 @@ export function FixedPartyStage({
   if (!ledger?.party)
     return (
       <PickedCard>
-        <PartyFace name={name} shortName={null} types={[]} phone={null} city={null} />
+        <PartyFace name={name} shortName={null} types={[]} phone={null} city={null} scrollChips />
       </PickedCard>
     );
   return (
     <PartySearchView
       search={{
         ...search,
+        scrollChips: true,
         value: { kind: "ledger", ledger },
         onChange: () => undefined,
         locked: true,
@@ -68,6 +69,8 @@ export function FixedPartyStage({
         hold: { kept: held, keep: onHold },
         close: () => setEditing(false),
         fixedPersonal: true,
+        // Edit details: in a popup card (sale and purchase edits)
+        popup: true,
       }}
     />
   );

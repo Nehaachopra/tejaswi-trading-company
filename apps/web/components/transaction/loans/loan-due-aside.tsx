@@ -23,7 +23,8 @@ export function useLoanDueAside(kind: "loanGiven" | "loanTaken", on: boolean) {
       <span className={cn("flex shrink-0 flex-col items-end gap-0.5 text-right", picked && "justify-between self-stretch")}>
         <span className="tabular text-sm font-semibold">{rupees(left)}</span>
         <span className="text-xs opacity-70">
-          {theirs.length > 1 ? tpick("loansDue", { count: theirs.length }) : tpick("loanDue")}
+          {/* just "due", as a customer's (never how many loans) */}
+          {tpick("due")}
         </span>
       </span>
     );

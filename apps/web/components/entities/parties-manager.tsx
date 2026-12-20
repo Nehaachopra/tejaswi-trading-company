@@ -112,10 +112,10 @@ export function PartiesManager() {
   // a landlord being edited, in its own popup
   const [landlordOpen, setLandlordOpen] = useState<string | null>(null);
   // a party tapped: its form (a customer's, supplier's, employee's or agent's is the edit popup; a landlord's its own)
-  const edit = (p: { id: string; types: PartyRole[]; borrower: boolean }) =>
+  const edit = (p: { id: string; types: PartyRole[]; borrower: boolean; inCreditors: boolean }) =>
     p.types.includes("landlord")
       ? setLandlordOpen(p.id)
-      : setOpen({ id: p.id, type: kindOf(p.types), kind: editKindOf(p.types, p.borrower) });
+      : setOpen({ id: p.id, type: kindOf(p.types, p.inCreditors), kind: editKindOf(p.types, p.borrower) });
   const popupKind = open?.kind ?? null;
 
   // a bank account, or a bank or NBFC we have a loan from, to open in its group's popup

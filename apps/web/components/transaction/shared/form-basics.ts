@@ -68,7 +68,6 @@ export const money = "tabular font-heading font-bold leading-tight";
 export const isParty = (l: Pickable) =>
   l.masterKey === "debtors" ||
   l.masterKey === "creditors" ||
-  l.masterKey === "debtorCreditors" ||
   l.masterKey === "parties";
 
 // a day as the moment it's saved at: now for today, noon (India) for any other day

@@ -273,6 +273,7 @@ export function FromPicker() {
   return (
     <>
       <LedgerSearch
+        scrollChips
         purpose="receipt"
         receiptKind={kind}
         value={from}
@@ -295,10 +296,12 @@ export function FromPicker() {
         placeholder={fromParty ? tc("hints.from") : tpf("searchLedger")}
       />
 
-      {/* what's picked, changed right here: a party's details, or the name of a ledger of our own (in a popup) */}
+      {/* what's picked, changed in a popup card: a party's details, or the name of a ledger of our own */}
       {editingFrom && from?.kind === "ledger" && from.ledger.party && (
         <PartyEditor
           rows
+          popup
+          stepped
           ledger={from.ledger}
           setLedger={(ledger) => setFrom({ kind: "ledger", ledger })}
           close={() => setEditingFrom(false)}
@@ -342,6 +345,7 @@ export function BuyerPicker() {
   return (
     <div className="flex flex-col gap-2.5">
       <LedgerSearch
+        scrollChips
         purpose="receipt"
         receiptKind="customer"
         value={buyer}

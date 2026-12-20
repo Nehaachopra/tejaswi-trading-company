@@ -328,7 +328,7 @@ export default class OtherEditService {
 
       // taken away: its ledger effect (on its own day), what it settled, the loans it made that nothing else names, and
       // its row; then written again by the form's own save, a fixed side as only its ledger
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, t.id));
       const kept = [sides.debit, sides.credit].filter((s) => s.locked && s.madeDue).map((s) => s.madeDue!.id);
       const dropped = madeBefore.filter((d) => !kept.includes(d.id)).map((d) => d.id);
@@ -346,6 +346,8 @@ export default class OtherEditService {
         // (a bad debt made in Others has its own row too)
         { id: t.id, plain, journal: !!loaded.row, asSaved: { debit: sides.debit.inactive, credit: sides.credit.inactive } },
       );
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // a fixed side's loan or due, kept in place (what came back on it stays with it): its amount as now, and a
       // journal's loan its terms as the form has them

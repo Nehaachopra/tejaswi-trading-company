@@ -51,7 +51,8 @@ export function placesLine<S extends string>(
 ): SummaryItem<S> {
   const used = places.filter((p) => p.amount > 0);
   return {
-    key: "payment",
+    // (its own key: the stage's amount line beside it is "payment")
+    key: "source",
     step,
     heading,
     value: used.length === 0 ? null : used.map((p) => ({ name: p.id === "cash" ? cashLabel : `${p.name} ${p.sub ?? ""}`.trim(), amount: rupees(p.amount) })),

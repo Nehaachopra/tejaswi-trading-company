@@ -128,6 +128,10 @@ export const paymentModeEnum = pgEnum("payment_mode", ["cash", "upi", "net_banki
 
 export const ledgerTransactionTypeEnum = pgEnum("ledger_transaction_type", ["debit", "credit"]);
 
+// why an entry is there besides the transaction's own posting: a correction an edit made (only what changed), or one
+// moved to a new day by an edit that changed the date
+export const ledgerEditNoteEnum = pgEnum("ledger_edit_note", ["edited", "date_changed"]);
+
 export const gstReturnTypeEnum = pgEnum("gst_return_type", ["gstr1", "gstr3b"]);
 
 export const salaryKindEnum = pgEnum("salary_kind", ["salary", "advance"]);

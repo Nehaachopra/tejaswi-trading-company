@@ -21,9 +21,11 @@ import {
   emptyDraft as emptyParty,
 } from "../../account/party/party-fields";
 import { ACCOUNT_RE, AccountField, emptyLender } from "../loans/lender-fields";
-import { LoanTerms } from "../loans/loan-terms";
+import { emptyLoan, LoanTerms } from "../loans/loan-terms";
+import { PickMenu } from "../../stock/pick-menu";
 import { fieldRow } from "../shared/form-basics";
 import { BalanceMovedAlert } from "../shared/balance-moved";
+import { LoanDueMovedAlert } from "./loan-due-moved";
 import { OldLoanTerms } from "../loans/old-loan-form";
 import {
   EntryNote,
@@ -110,7 +112,15 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
     balanceMoved,
     checkAmount,
     from,
+    loanDueMoved,
+    loanDueBefore,
+    loanEdit,
+    loanMove,
+    askingOnTop,
   } = useReceiptEntry();
+  // the person lending to us, as a picked ledger names them
+  const fromName = from?.kind === "ledger" ? titleCase((from.ledger.party?.name ?? from.ledger.name).toLowerCase()) : "";
+  const lenderCity = from?.kind === "ledger" && from.ledger.party?.city ? titleCase(from.ledger.party.city.toLowerCase()) : "";
   const ts = useTranslations("transactions.sale");
   const title = ownTitle ?? tr("title");
 
@@ -172,7 +182,30 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
           onCheck={checkAmount}
         />
       )}
+      {/* Save refused: what we owe the person on their loans grew meanwhile. Total loan due as shown and as now, then
+          back to Amount to check it */}
+      {loanDueMoved && <LoanDueMovedAlert moved={loanDueMoved} name={fromName} onCheck={checkAmount} />}
       {sameName.dialog}
+      {/* a person already lending to us: whether this loan comes on top, asked before going on */}
+      <ConfirmDialog
+        open={askingOnTop !== null}
+        tone="plain"
+        title={t("onTopAsk.title")}
+        // their full name, their town (when saved), what we owe them, and this loan
+        body={t(lenderCity ? "onTopAsk.body" : "onTopAsk.bodyNoCity", {
+          name: fromName,
+          city: lenderCity,
+          due: rupees(loanDueBefore),
+          // (an edit raising the loan: only what more comes in now)
+          amount: rupees(loanEdit ? loanMove : total),
+        })}
+        sideBySide
+        confirmLabel={t("onTopAsk.yes")}
+        cancelLabel={t("onTopAsk.no")}
+        busy={false}
+        onConfirm={() => askingOnTop?.(true)}
+        onCancel={() => askingOnTop?.(false)}
+      />
       {/* an advance in the amount: asked before going on */}
       <ConfirmDialog
         open={askingAdvance !== null}
@@ -189,14 +222,13 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
         key={current}
         id={current}
         name={stepName(current)}
-        // a bank's or NBFC's loan terms: Loan type is the card's first heading, its own name kept for screen readers
-        hideName={current === "terms" && bankLoan !== null && !addingOldLoan}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={changeOf(current)}
         // Details: the day and Save sit in the foot, with no line above them
         noLine={current === "details"}
-        // a customer's: the Source heading, level with the Amount's, once there's something to receive
-        sideName={current === "amount" && kind === "customer" && value > 0 ? ts("steps.source") : null}
+        // a customer's and a loan received's: the Source heading, level with the Amount's, once there's something to
+        // receive
+        sideName={current === "amount" && (kind === "customer" || kind === "loanTaken") && value > 0 ? ts("steps.source") : null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // the last card saves; Received for moves on by itself when a chip is picked, and an old loan being added has
         // its own Add instead
@@ -238,7 +270,7 @@ function CardBody({ step }: { step: Step }) {
       return kind === "customer" ? (
         <CustomerWithSource />
       ) : kind === "loanTaken" ? (
-        <LoanTakenAmount />
+        <LoanTakenWithSource />
       ) : kind === "loanReturned" ? (
         <LoanReturnedAmount />
       ) : kind === "interestReceived" ? (
@@ -264,6 +296,20 @@ function CustomerWithSource() {
     <PaymentWithSource
       idPrefix="receipt"
       payment={<CustomerAmount />}
+      source={value > 0 ? <SourceStage /> : null}
+      sourceName={ts("steps.source")}
+    />
+  );
+}
+
+// a loan received's Amount, as a customer's: its rows, with Source beside them while there's something to receive
+function LoanTakenWithSource() {
+  const { value } = useReceiptEntry();
+  const ts = useTranslations("transactions.sale");
+  return (
+    <PaymentWithSource
+      idPrefix="loan-taken"
+      payment={<LoanTakenAmount />}
       source={value > 0 ? <SourceStage /> : null}
       sourceName={ts("steps.source")}
     />
@@ -362,45 +408,57 @@ function TermsCard() {
     setEmiCount,
     bankLender,
     setBankLender,
+    accountTaken,
   } = useReceiptEntry();
+  const to = useTranslations("transactions.other.loan");
   // an old loan being added: its amount, date and terms
   if (loanOf && addingOldLoan) return <OldLoanTerms loan={oldLoan} tried={tried} />;
   const dueBad = dueOn !== "" && dueOn < day;
   const noEmi = tried && !(Number(bankLender.emi) > 0);
   const noCount = tried && !(Number(emiCount) > 0);
-  // a heading inside the card, as the card's own
-  const heading = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
+  // another loan type: its terms start again (interest, how often, due date, EMI and how many)
+  const pickLoanType = (r: "interest" | "emi" | null) => {
+    if (!r || r === repayment) return;
+    setRepayment(r);
+    setTerms(emptyLoan());
+    setDueOn("");
+    setBankLender((d) => ({ ...d, emi: "" }));
+    setEmiCount("");
+  };
   return (
     <>
-      {/* a bank's or NBFC's loan: its account number there first (as Others' loan terms ask it), then how it's paid
-          back, under its Loan type heading */}
+      {/* a bank's or NBFC's loan: its account number there and how it's paid back (Loan type, a dropdown) on one line,
+          then its terms under them (the card's own Loan terms heading on top) */}
       {bankLoan && (
         <>
           <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+            {/* (one of the lender's open loans has it: red at once, the reason under it) */}
             <AccountField
               value={bankLender.account}
               onChange={(account) => setBankLender((d) => ({ ...d, account }))}
-              invalid={tried && !ACCOUNT_RE.test(bankLender.account)}
+              invalid={(tried && !ACCOUNT_RE.test(bankLender.account)) || accountTaken}
+              error={accountTaken ? to("accountTaken") : null}
             />
+            <div className={fieldRow}>
+              <span>
+                {t("loanType")}
+                <RequiredMark />
+              </span>
+              {/* nothing picked for the user: the terms come once one is selected */}
+              <span className="flex min-w-0 flex-col gap-1">
+                <PickMenu
+                  label={t("loanType")}
+                  current={repayment ? t(`repayments.${repayment}`) : t("selectLoanType")}
+                  options={(["interest", "emi"] as const).map((r) => ({ id: r, name: t(`repayments.${r}`) }))}
+                  picked={repayment}
+                  onPick={pickLoanType}
+                  invalid={tried && repayment === null}
+                  matchWidth
+                />
+                {tried && repayment === null && <FieldMessage className="mt-0">{t("pickLoanType")}</FieldMessage>}
+              </span>
+            </div>
           </div>
-          <h3 className={heading}>{t("loanType")}</h3>
-          <div role="radiogroup" aria-label={t("loanType")} className="flex flex-wrap gap-2">
-            {(["interest", "emi"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="radio"
-                aria-checked={repayment === r}
-                onClick={() => setRepayment(r)}
-                className={chip(repayment === r)}
-              >
-                {t(`repayments.${r}`)}
-              </button>
-            ))}
-          </div>
-          {/* nothing picked for the user: the terms come once the loan type is tapped */}
-          {tried && repayment === null && <FieldMessage className="mt-0">{t("pickLoanType")}</FieldMessage>}
-          {repayment !== null && <h3 className={heading}>{t("loanTermsHeading")}</h3>}
         </>
       )}
 

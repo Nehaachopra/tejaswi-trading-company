@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, CircleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, CircleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -101,6 +101,8 @@ type Row = {
   opens: boolean;
   transactionId?: string;
   contras?: Line["contras"];
+  // an edit's narration: "Being sale edited", "Being date changed in sale edit"
+  note?: string | null;
 };
 
 // the day of the month and the month an entry falls in, in India
@@ -129,7 +131,7 @@ function byMonth<T extends { at: Date | null }>(rows: T[]) {
 // Balance c/d); on phones a line per entry with its Debit or Credit amount in its own column. Long particulars
 // end in "…" with the full text on hover. Filters (a search over number and remarks, an amount range, a
 // custom date range) show only the matching entries, each side with the total of what's shown instead of b/f and
-// c/d. Tapping an entry opens its transaction in History
+// c/d. The arrow beside an entry's number opens its transaction in History
 export function LedgerStatement({
   ledgerId,
   name,
@@ -141,7 +143,7 @@ export function LedgerStatement({
 }: {
   // under the name (a bank account's number and type)
   details?: React.ReactNode;
-  // the month and search set by the page's list bar (a party's page): then the header holds only the ledger's name
+  // the month and search set by the page's list bar (a party's page): then the header holds only the ledger's name and today's balance
   filter?: { month: string | null; search: string };
   ledgerId: string;
   name: string;
@@ -182,8 +184,19 @@ export function LedgerStatement({
     });
   const what = (l: Line) =>
     `${tt(l.type as Parameters<typeof tt>[0])}${l.isReversal ? ` (${t("reversal")})` : ""}`;
-  // tapping an entry opens its transaction in History
-  // (while it opens, every entry waits and the tapped one shows the spinner in place of its day)
+  // an edit's correction, or an entry an edit moved to a new day: its narration, the transaction's kind in it
+  // (a correction made on a later day names that day: when the money really moved)
+  const noteOf = (l: Line) => {
+    if (l.editNote === null) return null;
+    const kind = tt(l.type as Parameters<typeof tt>[0]).toLowerCase();
+    if (l.editNote === "date_changed") return t("narration.dateChanged", { kind });
+    const later = l.recordedOn !== indiaDay(l.dateTime);
+    return later
+      ? t("narration.editedOn", { kind, day: format.dateTime(new Date(`${l.recordedOn}T12:00:00+05:30`), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) })
+      : t("narration.edited", { kind });
+  };
+  // an entry's arrow opens its transaction in History
+  // (while it opens, every arrow waits and the tapped one spins)
   const router = useNavigate();
   const [opening, setOpening] = useState<string | null>(null);
   const open = (transactionId: string) => {
@@ -191,6 +204,25 @@ export function LedgerStatement({
     router.push(`/history/${transactionId}`);
   };
   const busy = (id: string | null | undefined) => router.navigating && id != null && opening === id;
+  // an entry's number with a small arrow beside it, the only way to its transaction in History (the row itself isn't
+  // tapped); while it opens, the arrow spins
+  const numberWithOpen = (number: string, transactionId: string | undefined, className: string) => (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className={cn("tabular min-w-0 truncate", className)}>{number}</span>
+      {transactionId && (
+        <button
+          type="button"
+          onClick={() => open(transactionId)}
+          disabled={router.navigating}
+          aria-label={t("openEntry", { number })}
+          title={t("openEntry", { number })}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-control text-chestnut/70 hover:bg-chestnut/10 hover:text-chestnut disabled:opacity-60"
+        >
+          {busy(transactionId) ? <Spinner className="size-3.5" /> : <ArrowRight className="size-3.5" aria-hidden />}
+        </button>
+      )}
+    </span>
+  );
 
   // every entry as a row; an opening balance reads as Balance b/f
   const rows = (read.statement?.lines ?? []).map((l) => {
@@ -205,6 +237,7 @@ export function LedgerStatement({
       opens: !opening,
       transactionId: l.transactionId,
       contras: l.contras,
+      note: noteOf(l),
     };
   });
 
@@ -286,11 +319,13 @@ export function LedgerStatement({
     ));
 
   // what an entry says: its number on top, then the other side of it; or b/f and c/d in italics
-  const particulars = (r: Pick<Row, "what" | "number" | "opens" | "contras">) =>
+  const particulars = (r: Pick<Row, "what" | "number" | "opens" | "contras" | "note" | "transactionId">) =>
     r.opens ? (
       <span className="flex min-w-0 flex-col gap-0.5" title={`${r.what} · ${r.number}`}>
-        <span className="tabular truncate text-xs font-medium text-chestnut/70">{r.number}</span>
+        {numberWithOpen(r.number ?? "", r.transactionId, "text-xs font-medium text-chestnut/70")}
         {contraLines(r.contras)}
+        {/* an edit's narration, under the other side */}
+        {r.note && <span className="text-xs italic text-chestnut/70">({r.note})</span>}
       </span>
     ) : (
       <span className="truncate pr-0.5 text-sm italic text-chestnut/70" title={r.what}>
@@ -328,14 +363,13 @@ export function LedgerStatement({
             >
               {t("titleOf", { name: titleCase(name) })}
             </h2>
-            {!filter && (
-              <SignedAmount
-                balance={balance.today}
-                head={head}
-                badge
-                className="shrink-0 font-heading text-base font-bold md:px-3 md:py-1 md:text-xl"
-              />
-            )}
+            {/* today's balance: beside the name, or (a party's page, its filters above) at the row's right end */}
+            <SignedAmount
+              balance={balance.today}
+              head={head}
+              badge
+              className={cn("shrink-0 font-heading text-base font-bold md:px-3 md:py-1 md:text-xl", filter && "ml-auto")}
+            />
             {menu && <div className="ml-auto shrink-0 md:ml-0">{menu}</div>}
           </div>
           {details}
@@ -447,35 +481,28 @@ export function LedgerStatement({
                   <ol className="divide-y divide-chestnut/10">
                     {run.rows.map((item) => (
                       <li key={item.key}>
-                        <button
-                          type="button"
-                          onClick={item.opens ? () => open(item.transactionId) : undefined}
-                          disabled={router.navigating}
+                        <div
                           className={cn(
                             phoneCols,
                             "w-full items-end py-2.5 text-left",
-                            !item.opens && "cursor-default",
                             item.side === "debit" && debitShade,
                           )}
                         >
                           <span className="tabular self-start text-center font-heading text-lg font-bold">
-                            {busy(item.transactionId) ? <Spinner className="mx-auto" /> : indiaParts(item.at).day}
+                            {indiaParts(item.at).day}
                           </span>
                           {/* its number, then the other side of it; the amount on the last line, under Debit or Credit. A debit
                               entry is shaded. It starts level with the day, even when the amount column runs longer */}
                           <span className="flex min-w-0 flex-col gap-0.5 self-start">
-                            <span
-                              className={cn(
-                                "tabular min-w-0 truncate",
-                                item.opens
-                                  ? "text-xs font-medium text-chestnut/70"
-                                  : "pr-0.5 text-sm italic text-chestnut/70",
-                              )}
-                              title={item.what}
-                            >
-                              {item.number ?? item.what}
-                            </span>
+                            {item.opens && item.number ? (
+                              numberWithOpen(item.number, item.transactionId, "text-xs font-medium text-chestnut/70")
+                            ) : (
+                              <span className="tabular min-w-0 truncate pr-0.5 text-sm italic text-chestnut/70" title={item.what}>
+                                {item.number ?? item.what}
+                              </span>
+                            )}
                             {item.contras?.length ? contraLines(item.contras, true) : null}
+                            {item.note && <span className="text-xs italic text-chestnut/70">({item.note})</span>}
                           </span>
                           {/* the amount; with more than one account on the other side, each one's part first (level with
                               its name, under a gap as tall as the number), then the amount under a line */}
@@ -507,7 +534,7 @@ export function LedgerStatement({
                               {figure(item.amount)}
                             </span>
                           )}
-                        </button>
+                        </div>
                       </li>
                     ))}
                   </ol>
@@ -579,20 +606,16 @@ export function LedgerStatement({
                         {run.rows.map((r) => (
                           <li key={r.key}>
                             {/* the balance carried down stands out: a tint, in bold */}
-                            <button
-                              type="button"
-                              onClick={r.opens && r.transactionId ? () => open(r.transactionId!) : undefined}
-                              disabled={router.navigating}
+                            <div
                               className={cn(
                                 sideCols,
                                 "w-full py-2.5 text-left",
-                                r.opens ? "hover:bg-chestnut/5" : "cursor-default",
                                 r.key === "cd" &&
                                   "bg-chestnut/10 font-semibold [&_*]:not-italic [&_*]:text-chestnut",
                               )}
                             >
                               <span className="tabular self-start text-center font-heading text-base font-bold">
-                                {busy(r.transactionId) ? <Spinner className="mx-auto" /> : r.at ? indiaParts(r.at).day : ""}
+                                {r.at ? indiaParts(r.at).day : ""}
                               </span>
                               {particulars(r)}
                               {/* the amount sits level with the last account, set apart from their amounts by a line */}
@@ -606,7 +629,7 @@ export function LedgerStatement({
                               >
                                 {rupees(r.amount)}
                               </span>
-                            </button>
+                            </div>
                           </li>
                         ))}
                       </ol>

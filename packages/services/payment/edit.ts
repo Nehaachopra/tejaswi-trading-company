@@ -211,7 +211,7 @@ export default class PaymentEditService {
       const cashId = await this.accounts.ledgerId(tx, "cash");
 
       // taken away: its ledger effect (on its own day), what it settled, its bank rows and its row
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, t.id));
       await tx.delete(transactionBankDetailsTable).where(eq(transactionBankDetailsTable.transactionId, t.id));
       await tx.delete(paymentsTable).where(eq(paymentsTable.id, p.id));
@@ -219,6 +219,8 @@ export default class PaymentEditService {
       // written again by the payment form's own save, under its own number
       // (a loan given: its own due is written again in place, so what came back on it, and interest named on it, stay)
       await this.payments.saveIn(tx, payment, actor, { id: t.id, assignedId: t.assignedId, loanDueId: given?.due.id ?? null });
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // the edit log: what changed, from what to what
       const [now] = await tx.select().from(paymentsTable).where(eq(paymentsTable.transactionId, t.id));

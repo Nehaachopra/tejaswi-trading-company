@@ -57,10 +57,10 @@ const LENDER_TYPES = ["bank", "nbfc", "individual"] as const;
 type LenderType = (typeof LENDER_TYPES)[number];
 
 // which entity a ledger belongs to, by the sub-group it sits in (none: one of our own heads; a landlord's is never listed)
-const entityOf = (l: { masterKey: string | null; referenceId: string | null }): Entity | "landlord" | null =>
+const entityOf = (l: { masterKey: string | null; referenceId: string | null; bankLender: boolean }): Entity | "landlord" | null =>
   l.referenceId === null
     ? null
-    : l.masterKey === "lenders"
+    : l.bankLender
       ? "lender"
       : l.masterKey === "rentPayable"
         ? "landlord"
@@ -390,10 +390,10 @@ export function JournalLedgerSearch({
   // a picked one's changes as typed before, for Edit again (none: its saved details)
   const editedOf = <T,>() => (entityEdit ? (entityEdit.draft as T) : undefined);
   // a picked lender's Bank or NBFC
-  const lenderTypeOf = (l: { masterKey: string | null; referenceId: string | null }) =>
+  const lenderTypeOf = (l: { masterKey: string | null; referenceId: string | null; bankLender: boolean }) =>
     entityOf(l) === "lender" ? lenders?.find((x) => x.id === l.referenceId)?.type : undefined;
   // a bank's or NBFC's ledger: its lender (name and branch apart)
-  const lenderOfLedger = (l: { masterKey: string | null; referenceId: string | null }) =>
+  const lenderOfLedger = (l: { masterKey: string | null; referenceId: string | null; bankLender: boolean }) =>
     entityOf(l) === "lender" ? lenders?.find((x) => x.id === l.referenceId) : undefined;
   // a picked one's changes from its popup: kept in the form, the popup closed. An edited entry asks first (its old name
   // and new); Go back keeps the popup open
@@ -542,8 +542,10 @@ export function JournalLedgerSearch({
                   phone={l.party.phone}
                   city={l.party.city}
                   labels={l.transporter ? [t("entities.transporter")] : undefined}
+                  // chips scrolling beside the name, what's due or in advance on the name's line
+                  scrollChips
+                  aside={<PartyOwesAside ledger={l} />}
                 />
-                <PartyOwesAside ledger={l} />
               </button>
             ) : (
               <button key={l.id} type="button" onClick={() => onPick(l.id)} className={PICK_ROW}>
@@ -684,7 +686,7 @@ export function JournalLedgerSearch({
           onEdit={editNew}
           onChange={change}
         >
-          <NameAndType name={made.name} type={made.head ? [th(made.head)] : []} tag={t("newTag")} />
+          <NameAndType name={made.name} type={made.head ? [th(made.head)] : []} tag={t("newTag")} scrollChips />
         </PickedCard>
       )}
 
@@ -704,10 +706,12 @@ export function JournalLedgerSearch({
               types={[]}
               labels={[individual ? tl("lenders.individual") : borrower ? t("entities.borrower") : t(`entities.${madeEntity.entity}`)]}
               tag={t("newTag")}
+              scrollChips
             />
           ) : (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <NameAndType
+                scrollChips
                 name={madeEntity.name}
                 type={[
                   madeEntity.input.kind === "lender"
@@ -741,12 +745,6 @@ export function JournalLedgerSearch({
             }
             // (an edit: the ledger stays as saved, so no Change; Edit still renames it)
             onChange={saved ? undefined : change}
-            // a party, as a payment's Paid to shows them: what's due or in advance on the right
-            aside={
-              entityOf(picked) === "party" ? (
-                <PartyOwesAside ledger={picked} picked />
-              ) : undefined
-            }
           >
             {/* its details changed here and not saved yet: a party as it now reads, "edited" under it; a lender its
                 new name and branch */}
@@ -757,10 +755,12 @@ export function JournalLedgerSearch({
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
                 edited={faceOf(entityEdit)}
+                aside={entityOf(picked) === "party" ? <PartyOwesAside ledger={picked} picked /> : undefined}
               />
             ) : entityEdit ? (
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <NameAndType
+                  scrollChips
                   name={entityEdit.name}
                   type={[...(lenderTypeOf(picked) ? [tl(`lenders.${lenderTypeOf(picked)!}`)] : []), th(picked.head)]}
                 />
@@ -778,9 +778,27 @@ export function JournalLedgerSearch({
                 name={rename[side] ? sentenceCase(rename[side]!) : nameOf(picked)}
                 master={th(picked.head)}
                 kind={picked.transporter ? t("entities.transporter") : undefined}
+                // a party, as a payment's Paid to shows them: what's due or in advance, on its name's line
+                aside={entityOf(picked) === "party" ? <PartyOwesAside ledger={picked} picked /> : undefined}
               />
             )}
           </PickedCard>
+          {/* Edit on a bank or NBFC: its details right under it, as a receipt's loan has them (changes kept with the
+              entry) */}
+          {entityForm?.entity === "lender" && entityForm.id !== "new" && entityForm.id !== "pending" && (
+            <LenderDetailForm
+              inline
+              same={sameInPopup}
+              lenderId={entityForm.id}
+              pending={editedOf<LenderDraft>()}
+              onClose={() => setEntityForm(null)}
+              onSaved={() => {
+                setEntityForm(null);
+                void entitySaved();
+              }}
+              onEditDraft={edited}
+            />
+          )}
           {/* Edit on a ledger the admin named: its name in a popup, as + New ledger has it */}
           {editingName && (
             <RenameLedgerPopup
@@ -888,28 +906,18 @@ export function JournalLedgerSearch({
           onUse={(ledgerId) => void refreshLedgers().then(() => pickLedger(ledgerId))}
         />
       )}
-      {/* a bank or NBFC: its own form, as a popup too (a new one made with the entry) */}
-      {entityForm?.entity === "lender" && (
+      {/* a new bank or NBFC (or the one added, opened again): its own form, as a popup, made with the entry */}
+      {entityForm?.entity === "lender" && (entityForm.id === "new" || entityForm.id === "pending") && (
         <LenderDetailForm
           same={sameInPopup}
           type={lenderType === "bank" || lenderType === "nbfc" ? lenderType : undefined}
-          lenderId={
-            entityForm.id === "new" || entityForm.id === "pending" ? undefined : entityForm.id
-          }
-          pending={
-            entityForm.id === "pending"
-              ? pendingOf<LenderDraft>("lender")
-              : entityForm.id === "new"
-                ? undefined
-                : editedOf<LenderDraft>()
-          }
+          pending={entityForm.id === "pending" ? pendingOf<LenderDraft>("lender") : undefined}
           onClose={() => setEntityForm(null)}
           onSaved={() => {
             setEntityForm(null);
             void entitySaved();
           }}
           onDraft={madeIt}
-          onEditDraft={edited}
         />
       )}
     </div>
@@ -926,8 +934,11 @@ function PickedAccount({
   edited,
   kind,
   newTag,
+  aside,
 }: {
-  ledger: { masterKey: string | null; referenceId: string | null };
+  // a party's due or advance, on its name's line
+  aside?: React.ReactNode;
+  ledger: { masterKey: string | null; referenceId: string | null; bankLender: boolean };
   // a plain ledger the entry being edited made: "New" in a chip after its Type
   newTag?: string;
   // the chip's word in place of its types (a transporter)
@@ -961,6 +972,8 @@ function PickedAccount({
         phone={f.phone}
         city={f.city}
         labels={kind ? [kind] : undefined}
+        scrollChips
+        aside={aside}
       />
     );
     // a line under it
@@ -978,14 +991,17 @@ function PickedAccount({
   if (lender)
     return (
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2">
-          <span className="min-w-0 truncate font-heading text-base font-bold">{lender.name}</span>
+        {/* its name, its chips beside it (scrolling sideways when too many) */}
+        <span className="flex min-w-0 items-center gap-2">
+        <span className="max-w-[60%] shrink-0 truncate font-heading text-base font-bold">{lender.name}</span>
+        <span className="flex min-w-0 touch-pan-x items-center gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1">
           <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
             {tl(`lenders.${lender.type}`)}
           </span>
           <span className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
             {master}
           </span>
+        </span>
         </span>
         {lender.branch && (
           <span className="flex items-center gap-1 text-xs">
@@ -1000,11 +1016,11 @@ function PickedAccount({
   if (extra)
     return (
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <NameAndType name={name} type={master} tag={newTag} />
+        <NameAndType name={name} type={master} tag={newTag} scrollChips />
         {extra}
       </span>
     );
-  return <NameAndType name={name} type={master} tag={newTag} />;
+  return <NameAndType name={name} type={master} tag={newTag} scrollChips />;
 }
 
 // a party's face: names, phone and town

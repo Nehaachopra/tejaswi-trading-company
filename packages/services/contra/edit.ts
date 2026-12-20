@@ -132,9 +132,11 @@ export default class ContraEditService {
       const oldLedgers = await ledgersOf();
 
       // taken away: its ledger effect (on its own day) and its row; then written again by the form's own save
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(contrasTable).where(eq(contrasTable.id, c.id));
       await this.contras.saveIn(tx, kind, save, actor, { id: t.id });
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // money already spent can't be taken back: cash and every account it moved (before or now) still hold at least
       // nothing today

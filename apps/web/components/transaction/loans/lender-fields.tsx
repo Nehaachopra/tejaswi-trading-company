@@ -234,11 +234,13 @@ export function BranchSearchList({
   // picked: its name in a box, its × going back to the search
   if (value.trim() !== "")
     return <PickedBox value={value} clearLabel={t("clearBranch")} onClear={() => onChange("")} />;
+  // searched and nothing found: the box in red, said under it as an error
+  const none = search.length >= 2 && options.length === 0 && !found.fetching;
 
   return (
     <div className="flex flex-col gap-2">
       {/* the search, its mic beside */}
-      <label className={cn(PICK_SEARCH, fieldClass(invalid))}>
+      <label className={cn(PICK_SEARCH, fieldClass(invalid || none))}>
         <Search className="size-4 shrink-0" aria-hidden />
         <input
           type="search"
@@ -246,7 +248,7 @@ export function BranchSearchList({
           maxLength={60}
           aria-label={t("searchBranch")}
           placeholder={t("searchBranch")}
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid || none || undefined}
           onChange={(e) => setTyped(e.target.value)}
           className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-chestnut/60"
         />
@@ -266,12 +268,13 @@ export function BranchSearchList({
               {o.town && <span className="shrink-0 text-sm opacity-80">{o.town}</span>}
             </button>
           ))}
-        {(search.length < 2 || (options.length === 0 && !found.fetching)) && (
-          // (too little typed yet: a hint, mustard after a bulb, as every hint is; none found: a plain line)
+        {/* (too little typed yet: a hint, mustard after a bulb, as every hint is; none found: an error) */}
+        {search.length < 2 && (
           <p className="px-1 py-2 text-sm">
-            {search.length >= 2 ? t("noBranch") : <Hint>{t("typeBranch")}</Hint>}
+            <Hint>{t("typeBranch")}</Hint>
           </p>
         )}
+        {none && <FieldMessage className="mt-0 px-1">{t("noBranch")}</FieldMessage>}
       </div>
     </div>
   );
@@ -495,10 +498,13 @@ export function AccountField({
   value,
   onChange,
   invalid,
+  error = null,
 }: {
   value: string;
   onChange: (account: string) => void;
   invalid: boolean;
+  // why it's red, under the box (one of the lender's loans has it)
+  error?: string | null;
 }) {
   const t = useTranslations("transactions.lender");
   return (
@@ -515,6 +521,7 @@ export function AccountField({
         aria-invalid={invalid || undefined}
         className={cn(input(invalid), "tabular uppercase")}
       />
+      {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
     </label>
   );
 }

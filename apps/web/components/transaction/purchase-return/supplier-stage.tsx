@@ -19,6 +19,9 @@ export function SupplierStage() {
       {editingSupplier && (
         <PartyEditor
           rows
+          // in a popup card, personal details then the address
+          popup
+          stepped
           ledger={supplierLedger}
           setLedger={setSupplierLedger}
           close={() => setEditingSupplier(false)}

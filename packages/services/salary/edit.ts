@@ -218,7 +218,7 @@ export default class SalaryEditService {
         throw new TRPCError({ code: "BAD_REQUEST", message: "The amount and where it was paid from stay as saved." });
 
       // taken away: its ledger effect (on its own day), the advance it set off and its bank rows
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(salaryAdvanceDeductionsTable).where(eq(salaryAdvanceDeductionsTable.paymentSalaryId, s.id));
       await tx.delete(transactionBankDetailsTable).where(eq(transactionBankDetailsTable.transactionId, t.id));
 
@@ -243,6 +243,8 @@ export default class SalaryEditService {
           ...parts.map((p) => ({ ledgerId: p.ledgerId, side: "credit" as const, amount: p.paise / 100 })),
         ],
       });
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
       await tx.update(transactionsTable).set({ dateTime: input.dateTime, amount: fromPaise(amountPaise), remarks: input.remarks }).where(eq(transactionsTable.id, t.id));
       await tx
         .update(salariesTable)

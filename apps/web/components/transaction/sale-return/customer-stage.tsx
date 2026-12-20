@@ -31,6 +31,9 @@ function SaleCustomer() {
       {editingCustomer && (
         <PartyEditor
           rows
+          // in a popup card, personal details then the address
+          popup
+          stepped
           ledger={ledger}
           setLedger={setCustomerLedger}
           close={() => setEditingCustomer(false)}
@@ -80,6 +83,8 @@ function PickCustomer() {
               ledger: picked,
               setLedger: (ledger) => setPickedChoice({ kind: "ledger", ledger }),
               close: () => setEditingCustomer(false),
+              // in a popup card, personal details then the address
+              popup: true,
             }
           : null
       }

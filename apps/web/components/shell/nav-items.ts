@@ -111,7 +111,7 @@ export const NAV_ITEMS: NavItem[] = [
       {
         href: "/account/asset",
         label: "asset",
-        also: ["/account/bank", "/account/debtor", "/account/debtor-creditor", "/account/parties"],
+        also: ["/account/bank", "/account/debtor", "/account/parties"],
       },
       { href: "/account/liability", label: "liability", also: ["/account/creditor"] },
       { href: "/account/income", label: "income" },

@@ -8,10 +8,12 @@ import { dayInWords } from "~/components/ui/date-input";
 import { bankNameIn } from "~/lib/bank-names";
 
 import { type QrItem } from "../shared/qr-spot";
+import { type NewUpi } from "../shared/new-upi-rows";
 import { type GridPlace } from "../shared/split-grid";
 import { rupees, titleCase } from "~/lib/format";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import { usePickableLedgers } from "~/providers/accounts";
+import { useOpenLoansOf } from "~/providers/dues";
 import { useLoansGiven, useReceipt } from "~/providers/receipt";
 import { type ReceiptForEdit } from "~/providers/receipt-edit";
 import {
@@ -49,6 +51,7 @@ import { usePhoneMatches } from "../pickers/party-finder";
 import { refOkFor } from "../shared/bank-mode";
 import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-moved";
 import { earliestDay } from "../shared/form-basics";
+import { type HeldPartyEdit } from "../../account/party/party-sheet";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
 import {
@@ -66,10 +69,26 @@ import {
 
 let morePartKeys = 0;
 
+// a loan received's lender's details changed in an edit, kept till its Save: a person's (name and phone as saved), or a
+// bank's or NBFC's (its name as saved)
+export type HeldLenderEdits = {
+  partyEdit: HeldPartyEdit["input"] | null;
+  lenderEdit: { id: string; name: string; branch: string; pan: string } | null;
+  // a loan received's new amount: only the difference, into cash and the banks or paid back out of them
+  moved: {
+    total: number;
+    back: boolean;
+    cashAmount: number;
+    bankParts: { bankDetailsId: string; amount: number; mode: BankMode; referenceNumber: string | null }[];
+    lenderUpiId: string | null;
+  } | null;
+};
+
 // a saved receipt being edited (from History): the receipt as saved, and its own save over it
 export type ReceiptEdit = {
   saved: ReceiptForEdit;
-  save: (input: Parameters<ReturnType<typeof useReceipt>["saveReceipt"]>[0]) => Promise<unknown>;
+  // (`held`: a loan received's lender's details changed in the edit, saved with it)
+  save: (input: Parameters<ReturnType<typeof useReceipt>["saveReceipt"]>[0], held: HeldLenderEdits) => Promise<unknown>;
   saving: boolean;
   done: boolean;
 };
@@ -98,18 +117,21 @@ function seedOf(e: ReceiptEdit | undefined) {
       ? Math.round((s.amount + s.tdsAmount) * 100) / 100
       : s.amount;
   const lt = s.loanTerms;
+  // (a loan received: the money already in stays as saved, the Source table holds only what moves now)
+  const moneyStays = s.receivedFor === "loanTaken";
   return {
     into,
-    gridTexts: {
+    gridTexts: moneyStays ? {} : {
       // (all cash: its one card holds all of it)
       ...(into === "both" ? { cash: String(s.cashAmount) } : into === "cash" ? { cash: String(s.amount) } : {}),
       ...Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, String(b.amount)])),
     } as Record<string, string>,
-    gridModes: Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, b.mode])) as Record<string, BankMode | null>,
-    refs: Object.fromEntries(
+    gridModes: (moneyStays ? {} : Object.fromEntries(s.banks.map((b) => [b.bankDetailsId, b.mode]))) as Record<string, BankMode | null>,
+    refs: (moneyStays ? {} : Object.fromEntries(
       s.banks.filter((b) => b.mode && b.referenceNumber).map((b) => [b.bankDetailsId, { mode: b.mode!, text: b.referenceNumber! }]),
-    ) as Record<string, { mode: BankMode; text: string }>,
-    amount: String(typed),
+    )) as Record<string, { mode: BankMode; text: string }>,
+    // (a loan received's Want to receive: never filled in, always typed; anyone else's stays as saved)
+    amount: s.receivedFor === "loanTaken" ? "" : String(typed),
     from: s.from ? ({ kind: "ledger", ledger: s.from } as LedgerChoice) : null,
     buyer: s.buyer ? ({ kind: "ledger", ledger: s.buyer } as LedgerChoice) : null,
     lender: (s.receivedFor === "loanTaken" ? (s.lender ? s.lender.lender.type : "individual") : null) as Lender | null,
@@ -129,6 +151,21 @@ function seedOf(e: ReceiptEdit | undefined) {
     tdsRate: s.tdsRate !== null ? String(s.tdsRate) : "",
     day: indiaDay(s.dateTime),
   };
+}
+
+// a loan received refused because what we owe the person on their loans grew meanwhile: the server's message starts
+// with this, then the loan due now. Null for any other failure
+const LOAN_DUE_CHANGED = "LOAN_DUE_CHANGED:";
+function loanDueNowOf(err: unknown): number | null {
+  const message = (err as { message?: string }).message ?? "";
+  return message.startsWith(LOAN_DUE_CHANGED) ? Number(message.slice(LOAN_DUE_CHANGED.length)) : null;
+}
+
+// an edit's loan received below what's been repaid on it (repaid meanwhile, elsewhere): the server says how much
+const BELOW_REPAID = "BELOW_REPAID:";
+function repaidNowOf(err: unknown): number | null {
+  const message = (err as { message?: string }).message ?? "";
+  return message.startsWith(BELOW_REPAID) ? Number(message.slice(BELOW_REPAID.length)) : null;
 }
 
 // everything the receipt form holds and works out: what's typed, what the server says, and the moves between cards.
@@ -153,6 +190,7 @@ export function useReceiptEntryState({
   const tpf = useTranslations("transactions.payment.form");
   const tc = useTranslations("transactions.chat");
   const tl = useTranslations("transactions.loan");
+  const tol = useTranslations("transactions.other.loan");
   const locale = useLocale();
   const nameOf = useLedgerName();
   const sameName = useSameNameConfirm();
@@ -279,6 +317,9 @@ export function useReceiptEntryState({
   // Save refused because the customer's balance changed meanwhile (another sale or receipt of theirs saved first): it
   // before and now (₹, owed +, advance −), told in an alert before going back to Amount
   const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
+  // Save refused because what we owe the person on their loans grew meanwhile (another loan of theirs saved first): it
+  // before and now, told in an alert before going back to Amount
+  const [loanDueMoved, setLoanDueMoved] = useState<{ was: number; now: number } | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
   // the red marks clear once anything on the amount card changes; they come back only on the next tap
@@ -287,6 +328,9 @@ export function useReceiptEntryState({
   useOnChange(() => setMoreParts([]), [into]);
   // the picked party, lender or ledger being changed right here
   const [editingFrom, setEditingFrom] = useState(false);
+  // an edit: a loan received's lender's details changed here, kept till Save (a person's, or a bank's or NBFC's)
+  const [partyEdit, setPartyEdit] = useState<HeldPartyEdit | null>(null);
+  const [lenderEdit, setLenderEdit] = useState<HeldLenderEdits["lenderEdit"]>(null);
   const fromLedgerId = from?.kind === "ledger" ? from.ledger.id : null;
   useEffect(() => setEditingFrom(false), [kind, fromLedgerId, loan?.id]);
   // a scrap sale: Scrap sale picked as the ledger; another ledger asks for no buyer
@@ -342,6 +386,33 @@ export function useReceiptEntryState({
     kind === "loanTaken" && (lender === "bank" || lender === "nbfc") ? lender : null;
   // a bank's or NBFC's loan paid back in EMIs
   const emiLoan = bankLoan !== null && repayment === "emi";
+  // a loan received from a person picked: what we still owe them on their open loans before this one (a new person, a
+  // bank's or NBFC's: nothing). Asked about at Next on the Amount, and checked again by the server on Save
+  const lenderPartyId = kind === "loanTaken" && !bankLoan && from?.kind === "ledger" ? from.ledger.referenceId : null;
+  const { loans: personLoans, refresh: refreshPersonLoans } = useOpenLoansOf(
+    { kind: "loanTaken", partyId: null },
+    lenderPartyId !== null,
+  );
+  const loanDueBefore = lenderPartyId
+    ? Math.round(
+        (personLoans ?? [])
+          .filter((d) => d.partyId === lenderPartyId && d.transactionId !== ed?.transactionId)
+          .reduce((sum, d) => sum + d.left, 0) * 100,
+      ) / 100
+    : 0;
+  // a picked bank's or NBFC's open loans: the new loan's account number can't be one of theirs (an edit: its own loan
+  // left out). The save checks every loan it ever had
+  const pickedLenderId = bankLoan ? (bankLender.picked?.id ?? null) : null;
+  const { loans: lenderLoans } = useOpenLoansOf({ kind: "loanTaken", partyId: null }, pickedLenderId !== null);
+  const accountTaken =
+    pickedLenderId !== null &&
+    bankLender.account.trim() !== "" &&
+    (lenderLoans ?? []).some(
+      (l) =>
+        l.lenderId === pickedLenderId &&
+        l.transactionId !== ed?.transactionId &&
+        (l.loanAccountNumber ?? "").toUpperCase() === bankLender.account.trim().toUpperCase(),
+    );
   const phoneMatches = usePhoneMatches(newParty.phone, "customer");
   // a new party's phone someone already has (one phone, one party): they're used instead, or the phone is changed
   const matched = from?.kind === "party" && phoneMatches.length > 0 ? phoneMatches[0]! : null;
@@ -354,14 +425,30 @@ export function useReceiptEntryState({
     (kind === "interestReceived" && loan !== null && !loan.lenderId);
   const tdsValue = Number(tdsRate) || 0;
   const tdsBad = tdsCan && tdsOnIt && !(tdsValue > 0 && tdsValue < 100);
-  // a customer's Amount stage is laid out as a sale's Payment: Payment's rows, and a Source table beside them
-  const sourceMode = kind === "customer";
+  // a customer's and a loan received's Amount stage is laid out as a sale's Payment: Payment's rows, and a Source table
+  // beside them
+  const sourceMode = kind === "customer" || kind === "loanTaken";
+  // the amount and where it came in can change: a new receipt's, and an edited loan received's (any other edit keeps
+  // them as saved)
+  const amountOpen = !editing || kind === "loanTaken";
+  // an edited loan received: what's been repaid on it already, which its amount can't go below
+  const loanRepaid = editing && kind === "loanTaken" ? (ed?.loanRepaid ?? 0) : 0;
+  // and what's still to be paid on it today (part of what we owe them now)
+  const loanLeft = editing && kind === "loanTaken" ? (ed?.loanLeft ?? 0) : 0;
   const tdsTaken = tdsCan && tdsOnIt && !tdsBad;
   // what comes into cash or the bank. A customer's amount and interest received are before TDS: To receive is what's
   // left once the TDS they deducted comes off it. Anyone else's typed figure is what came in
   const receiveTyped = kind === "customer" || kind === "interestReceived";
   const value =
     receiveTyped && tdsTaken ? Math.round(typed * (1 - tdsValue / 100) * 100) / 100 : typed;
+  // an edited loan received: what came in originally stays where it went; only the difference moves now, more coming in
+  // (To receive) or paid back to them (To pay), placed in the Source table. None: no Source table
+  const loanEdit = editing && kind === "loanTaken";
+  const loanSaved = loanEdit ? (ed?.amount ?? 0) : 0;
+  const loanMove = loanEdit && value > 0 ? Math.round((value - loanSaved) * 100) / 100 : 0;
+  const payingBack = loanMove < 0;
+  // what the Source table places: a new receipt's whole amount, an edited loan's difference
+  const sourceAmount = loanEdit ? Math.abs(loanMove) : value;
   // the TDS, as the server works it out from what came in
   const tdsAmount = tdsTaken ? tdsOn(value, tdsValue) : 0;
   useOnChange(() => {
@@ -565,8 +652,10 @@ export function useReceiptEntryState({
     buyer?.kind === "ledger" ||
     (buyer?.kind === "party" && !buyerMatched && partyOk(buyerDraft, true));
   // by UPI into an account with no UPI ID: its UPI ID is a must (typed on its card, for the QR)
+  // (the Source table's: its popup already checked it, staff refused there and the admin's UPI ID optional)
   const upisOk =
     into === "cash" ||
+    sourceMode ||
     [
       { id: bankId, mode: bankMode },
       ...moreParts.map((m) => ({ id: m.bankId, mode: m.mode })),
@@ -578,9 +667,10 @@ export function useReceiptEntryState({
   const [gridTexts, setGridTexts] = useState<Record<string, string>>(seed?.gridTexts ?? {});
   const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>(seed?.gridModes ?? {});
   // (an edit that came in all cash: its cash card alone, locked as the others are)
-  // (a customer's, new: cash and every account, its Source table picks among them whatever it came into)
+  // (a customer's or a loan received's, a bank's or NBFC's too: cash and every account, its Source table picks among
+  // them whatever it came into, or a lowered loan is paid back from)
   const gridIds =
-    sourceMode && !editing
+    sourceMode && amountOpen
       ? ["cash", ...(banks ?? []).map((b) => b.id)]
       : editing && into === "cash"
       ? ["cash"]
@@ -591,7 +681,14 @@ export function useReceiptEntryState({
       id,
       name: id === "cash" ? tc("cash") : b ? bankNameIn(b.bankName, locale) : "",
       sub: id === "cash" ? null : `••${b?.last4 ?? ""}`,
-      held: id === "cash" ? cashHeld : bankHeld(id),
+      // (paid back, from any cash or bank account: what it really holds now, this receipt's money in it)
+      held: payingBack
+        ? id === "cash"
+          ? (sourcesNow?.cash ?? null)
+          : (sourcesNow?.banks.find((x) => x.id === id)?.available ?? null)
+        : id === "cash"
+          ? cashHeld
+          : bankHeld(id),
       text: gridTexts[id] ?? "",
       amount: Number(gridTexts[id]) || 0,
       mode: id === "cash" ? null : (gridModes[id] ?? null),
@@ -610,17 +707,26 @@ export function useReceiptEntryState({
   // a customer's Source table: what it came into says which it is, all cash, all bank or both (nothing placed yet:
   // cash, until the table says otherwise)
   useEffect(() => {
-    if (!sourceMode || editing || value <= 0) return;
+    if (!sourceMode || !amountOpen || sourceAmount <= 0) return;
     const cashIn = gridPlaces.find((p) => p.id === "cash")?.amount ?? 0;
     const bankIn = Math.round((gridTotal - cashIn) * 100) / 100;
     const settled = bankIn > 0 ? (cashIn > 0 ? "both" : "bank") : "cash";
     if (into !== settled) setInto(settled);
-  }, [sourceMode, editing, value, gridPlaces, gridTotal, into]);
+  }, [sourceMode, amountOpen, sourceAmount, gridPlaces, gridTotal, into]);
   // and it's done once the whole amount is placed and every account taking some says how it came in
   const sourceOk =
     !sourceMode ||
-    editing ||
-    (gridTotal === value && gridAccs.every((p) => p.mode !== null));
+    !amountOpen ||
+    (gridTotal === sourceAmount && gridAccs.every((p) => p.mode !== null));
+  // paid back by UPI (an edited loan lowered): the lender's UPI ID, saved on them, or else added in the + Source popup
+  // as a loan received adds one of ours (UPI app, then the ID; optional), kept on them with the edit. Their QR then
+  const savedLenderUpi =
+    (payingBack && from?.kind === "ledger" ? (from.ledger.party?.upiIds ?? []) : [])
+      .map((u) => u.toLowerCase())
+      .find((u) => upiFormatOk(u)) ?? null;
+  const [lenderNewUpi, setLenderNewUpi] = useState<NewUpi>({ upiId: "", app: null });
+  useOnChange(() => setLenderNewUpi({ upiId: "", app: null }), [payingBack]);
+  const lenderUpiShown = savedLenderUpi ?? (lenderNewUpi.upiId.trim() ? lenderNewUpi.upiId.trim().toLowerCase() : null);
   function setGridText(id: string, text: string) {
     setGridTexts((all) => ({ ...all, [id]: text }));
   }
@@ -666,12 +772,15 @@ export function useReceiptEntryState({
     // an old loan being added: its amount, date and terms; a loan taken: its terms
     terms: oldLoanOn
       ? oldLoan.termsDone
-      : bankLoan !== null && (repayment === null || !ACCOUNT_RE.test(bankLender.account))
+      : bankLoan !== null && (repayment === null || !ACCOUNT_RE.test(bankLender.account) || accountTaken)
         ? false
         : emiLoan
         ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
         : !Object.values(loanProblems(terms)).some(Boolean) && !(dueOn !== "" && dueOn < day),
-    amount: value > 0 && !loanOver && !tdsBad && intoDone && gridOk && sourceOk && refAccounts.every(refOk),
+    // (an edited loan received: its money as saved, so only the difference's places count)
+    amount: loanEdit
+      ? value > 0 && value >= loanRepaid && sourceOk
+      : value > 0 && value >= loanRepaid && !loanOver && !tdsBad && intoDone && gridOk && sourceOk && refAccounts.every(refOk),
     into: intoDone && gridOk && sourceOk,
     details: day !== "",
   };
@@ -729,9 +838,13 @@ export function useReceiptEntryState({
           : t(`steps.${s}`);
   // what a card still needs once Next or Save was tapped; the amount card names only what's missing
   const missingOf = (s: Step) =>
-    s === "amount" && sourceMode && value > 0 && !tdsBad && gridTotal < value
-      ? t("missing.left", { amount: rupees(Math.round((value - gridTotal) * 100) / 100) })
-      : s === "amount" && sourceMode && value > 0 && !tdsBad && !sourceOk
+    s === "amount" && value > 0 && value < loanRepaid
+      ? t("missing.belowRepaid", { amount: rupees(loanRepaid) })
+      : s === "terms" && accountTaken
+      ? tol("accountTaken")
+      : s === "amount" && sourceMode && sourceAmount > 0 && !tdsBad && gridTotal < sourceAmount
+      ? t("missing.left", { amount: rupees(Math.round((sourceAmount - gridTotal) * 100) / 100) })
+      : s === "amount" && sourceMode && sourceAmount > 0 && !tdsBad && !sourceOk
         ? t("missing.sourceHow")
         : s === "amount"
       ? t(
@@ -879,7 +992,7 @@ export function useReceiptEntryState({
 
   // leaving with something entered asks first (not after a save, which goes on to the receipt's page)
   // (an edit: once anything differs from how it opened)
-  const editKey = JSON.stringify([day, gridModes, refs, cashRef, remarks, terms, dueOn, emiCount, bankLender.account, bankLender.emi]);
+  const editKey = JSON.stringify([day, gridModes, gridTexts, amount, refs, cashRef, remarks, terms, dueOn, emiCount, repayment, bankLender.account, bankLender.emi, partyEdit, lenderEdit]);
   const openedKey = useRef(editKey);
   const { dialog: leaveDialog } = useLeaveGuard(
     !saved && (editing ? editKey !== openedKey.current : value > 0 || kind !== null || remarks !== ""),
@@ -916,6 +1029,22 @@ export function useReceiptEntryState({
     );
   }
 
+  // a person already lending to us: asked once at Next whether this loan comes on top of what we owe them ("We already
+  // owe them ₹X on loans"); asked again if that figure changes (never in an edit: answered when it was made)
+  const [onTopOk, setOnTopOk] = useState<number | null>(null);
+  const [askingOnTop, setAskingOnTop] = useState<((go: boolean) => void) | null>(null);
+  function confirmOnTop() {
+    // (an edit: only when it raises the loan, more coming in now)
+    if ((editing && !(loanEdit && loanMove > 0)) || loanDueBefore <= 0 || onTopOk === loanDueBefore) return Promise.resolve(true);
+    return new Promise<boolean>((answer) =>
+      setAskingOnTop(() => (go: boolean) => {
+        setAskingOnTop(null);
+        if (go) setOnTopOk(loanDueBefore);
+        answer(go);
+      }),
+    );
+  }
+
   // Next: on to the card after this one, once it's filled in; otherwise what's missing shows in red, at its first field
   async function next() {
     // Cash + Bank whose cards add up to the amount but all of it on one side (every rupee into the banks, or all in
@@ -941,6 +1070,8 @@ export function useReceiptEntryState({
     }
     // the amount leaves an advance: they say it's one before going on
     if (current === "amount" && !(await confirmAdvance())) return;
+    // a loan on top of one the person already gave us: they say so before going on
+    if (current === "amount" && !(await confirmOnTop())) return;
     show(steps[index + 1]!);
   }
   // once Cash + Bank has become cash or the bank alone, the Next that did it carries on
@@ -1011,6 +1142,8 @@ export function useReceiptEntryState({
     }
     // an advance not yet said to be one (the amount changed after Next): asked here too
     if (!(await confirmAdvance())) return;
+    // (and a loan on top of one the person already gave us, if not answered yet)
+    if (!(await confirmOnTop())) return;
     // saving from the first tap until the saved receipt opens (the checks, the save, then the page)
     setSaving(true);
     // a new party with the same name in the same town: asked first
@@ -1037,6 +1170,9 @@ export function useReceiptEntryState({
         // a customer's balance as shown (the admin's: staff see none), checked by the server against what it is now
         customerBalanceSeen:
           kind === "customer" && from?.kind === "ledger" && from.ledger.balance ? balanceSeen(from.ledger.balance) : null,
+        // a person's loan: what we owed them on their loans as shown, checked by the server against what it is now
+        // (an edit: only when it raises the loan; their loans besides this one)
+        loanDueSeen: lenderPartyId !== null && (!editing || (loanEdit && loanMove > 0)) ? loanDueBefore : null,
         dueId: loanOf ? loan!.id : null,
         newLedger: viaLedger && from?.kind === "new" ? { name: from.name } : null,
         // (a new individual lender: as the party popup made it)
@@ -1094,8 +1230,47 @@ export function useReceiptEntryState({
         newBuyer: scrap && buyer?.kind === "party" ? partyInput(buyerNow) : null,
         remarks,
       };
+      // an edited loan received: the receipt goes with its amount as saved (the server keeps its cash and bank lines as
+      // they stand), and the difference on its own
+      if (loanEdit && ed) {
+        Object.assign(input, {
+          amount: ed.amount,
+          settledIn: "cash",
+          cashAmount: null,
+          bankDetailsId: null,
+          bankMode: null,
+          referenceNumber: null,
+          cashReferenceNumber: ed.cashReferenceNumber,
+          moreBankParts: [],
+          // (only a UPI ID typed in the Source table's popup, for the difference)
+          bankUpiIds: gridAccs.flatMap((p) => {
+            const acc = banks?.find((b) => b.id === p.id);
+            const u = (ourUpis[p.id] ?? "").trim();
+            return !payingBack && acc && p.mode === "upi" && acc.upiIds.length === 0 && u !== "" && ourUpiProblem(acc.id) === null
+              ? [{ bankDetailsId: acc.id, upiId: u, provider: ourUpiApps[acc.id]! }]
+              : [];
+          }),
+        });
+      }
+      // what moves now: each place's part of the difference, how and its reference
+      const moved: HeldLenderEdits["moved"] =
+        loanEdit && loanMove !== 0
+          ? {
+              total: value,
+              back: payingBack,
+              cashAmount: gridPlaces.find((p) => p.id === "cash")?.amount ?? 0,
+              bankParts: gridAccs.map((p) => ({
+                bankDetailsId: p.id,
+                amount: p.amount,
+                mode: p.mode!,
+                referenceNumber: refs[p.id]?.mode === p.mode ? refs[p.id]!.text || null : null,
+              })),
+              lenderUpiId:
+                payingBack && !savedLenderUpi && lenderUpiShown && gridAccs.some((p) => p.mode === "upi") ? lenderUpiShown : null,
+            }
+          : null;
       // an edit: saved over the receipt, then on to Edit successful (or back to its page, nothing changed)
-      if (edit) return void (await edit.save(input));
+      if (edit) return void (await edit.save(input, { partyEdit: partyEdit?.input ?? null, lenderEdit, moved }));
       const r = await saveReceipt(input);
       // on to the receipt's own page (the save put it in hand); replace, so going back doesn't land on the filled form
       router.replace(`/transaction/receipt/${r.transactionId}`);
@@ -1103,6 +1278,16 @@ export function useReceiptEntryState({
       setSaving(false);
       // the customer's balance changed meanwhile: the new one taken (an edit's shown without this receipt, so the
       // picked ledger holds it with this receipt's effect back in), and told
+      // what we owe the person on their loans grew meanwhile: read again, and told (Yes on the next Next is asked again)
+      const dueNow = loanDueNowOf(err);
+      if (dueNow !== null) {
+        setLoanDueMoved({ was: loanDueBefore, now: dueNow });
+        refreshPersonLoans();
+        return;
+      }
+      // below what's repaid on the loan: said as the Amount stage says it
+      const repaidNow = repaidNowOf(err);
+      if (repaidNow !== null) return setSaveError(t("missing.belowRepaid", { amount: rupees(repaidNow) }));
       const now = balanceNowOf(err);
       if (now !== null && fromPicked?.kind === "ledger" && from?.kind === "ledger") {
         setBalanceMoved({ was: from.ledger.balance ? balanceSeen(from.ledger.balance) : 0, now });
@@ -1130,17 +1315,39 @@ export function useReceiptEntryState({
   // the alert's one answer: back to Amount, to check it with the new balance
   function checkAmount() {
     setBalanceMoved(null);
+    setLoanDueMoved(null);
     show("amount");
   }
 
   return {
     balanceMoved,
+    loanDueMoved,
+    loanDueBefore,
+    askingOnTop,
+    amountOpen,
+    loanEdit,
+    loanSaved,
+    loanMove,
+    payingBack,
+    lenderName: fromName,
+    savedLenderUpi,
+    lenderNewUpi,
+    setLenderNewUpi,
+    lenderUpiShown,
+    sourceAmount,
+    loanRepaid,
+    loanLeft,
+    partyEdit,
+    setPartyEdit,
+    lenderEdit,
+    setLenderEdit,
     checkAmount,
     editing,
     dayMin,
     dayMax,
     usesGrid,
     sourceMode,
+    accountTaken,
     gridPlaces,
     setGridText,
     setGridMode,

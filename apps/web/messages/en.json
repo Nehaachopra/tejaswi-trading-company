@@ -769,6 +769,12 @@
       "dr": "Dr",
       "cr": "Cr",
       "reversal": "reversed",
+      "openEntry": "Open {number} in History",
+      "narration": {
+        "edited": "Being {kind} edited",
+        "editedOn": "Being {kind} edited on {day}",
+        "dateChanged": "Being date changed in {kind} edit"
+      },
       "comingSoon": "Opening a transaction is coming soon, with History.",
       "titleOf": "{name} account",
       "postDated": "{amount} post-dated",
@@ -961,11 +967,10 @@
         "creditors": "Suppliers",
         "employees": "Employees",
         "parties": "Others",
-        "lenders": "Bank loans",
+        "lenders": "Lenders",
         "rentPayable": "Rent payable",
         "gstPayable": "GST payable",
         "gstInput": "GST",
-        "personalLenders": "Lenders",
         "agents": "Agents"
       },
       "ledgers": "{count, plural, =0 {No accounts yet} one {# account} other {# accounts}}",
@@ -1510,6 +1515,7 @@
           "amountEmpty": "Please enter the amount.",
           "into": "Please select where it came into.",
           "amountDetails": "Please fill in the highlighted fields.",
+          "belowRepaid": "{amount} is repaid on this loan already. Please enter {amount} or more.",
           "left": "{amount} is still to be received. Please place the whole amount.",
           "sourceHow": "Please select how each account received it.",
           "buyer": "Please select who bought the scrap."
@@ -1569,8 +1575,24 @@
         "toReceiveBreakup": "To receive breakup",
         "capitalNow": "Capital",
         "oldCapital": "Old capital",
+        "totalLoanDue": "Total loan due",
+        "originallyReceived": "Originally received amount",
+        "lenderUpi": "Lender UPI ID",
+        "onTopAsk": {
+          "title": "Loan already due",
+          "body": "We already owe {name} from {city}, loan worth {due}. Do you want to take {amount} worth of loan on top of it?",
+          "bodyNoCity": "We already owe {name}, loan worth {due}. Do you want to take {amount} worth of loan on top of it?",
+          "yes": "Yes",
+          "no": "No"
+        },
+        "loanDueMoved": {
+          "title": "Loan due changed",
+          "ask": "{name}'s loan due changed just now. Please check the amount again.",
+          "check": "Check amount"
+        },
         "loanType": "Loan type",
         "pickLoanType": "Please select the loan type.",
+        "selectLoanType": "Select the loan type",
         "loanTermsHeading": "Loan terms",
         "repayments": {
           "interest": "Interest and repayments",
@@ -2036,6 +2058,7 @@
         "refCash": "Reference number",
         "refCashHint": "Bill or voucher no.",
         "editUpi": "Edit",
+        "addPayeeUpi": "Add UPI ID",
         "qrCode": "QR code",
         "saveUpi": "Save",
         "leftDue": "Due left",
@@ -4066,6 +4089,7 @@
     "timeline": {
       "sold": "Sold",
       "purchased": "Purchased",
+      "received": "Received",
       "returned": "Returned",
       "returnCancelled": "Return cancelled",
       "transactionId": "Transaction ID",

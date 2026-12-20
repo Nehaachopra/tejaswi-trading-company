@@ -463,7 +463,7 @@ export default class SaleEditService {
       }
 
       // the ledgers again: the old effect reversed (on its own day), the new one posted on the sale's day
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       const raw: { ledgerId: string; paise: number }[] = [];
       // the money already in stays where it went
       for (const m of money) raw.push(m);
@@ -484,6 +484,8 @@ export default class SaleEditService {
       // (a bill made ₹0, all of it free and nothing paid: no lines to post)
       const posting = netLines(raw);
       if (posting.length > 0) await this.engine.post(tx, { transactionId: t.id, dateTime: input.dateTime, lines: posting });
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // the stock moves by what changed in each godown: more leaves (from what an open order holds back first), less
       // comes back free

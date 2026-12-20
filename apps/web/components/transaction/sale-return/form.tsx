@@ -211,7 +211,7 @@ function ReturnEntryView() {
               value: index >= steps.indexOf("payment") ? rupees(payBack) : null,
             },
             ...(payBack > 0
-              ? [{ ...placesLine<ReturnStep>("payment", ts("steps.source"), places, tc("cash")), key: "source" }]
+              ? [placesLine<ReturnStep>("payment", ts("steps.source"), places, tc("cash"))]
               : []),
           ]
         : [

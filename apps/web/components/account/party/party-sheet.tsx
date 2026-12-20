@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -17,6 +18,7 @@ import {
   draftFrom,
   draftInput,
   draftOk,
+  draftProblems,
   emptyDraft,
   PartyFields,
   tdsOver,
@@ -62,8 +64,14 @@ export function PartyEdit({
   held = null,
   onHold,
   fixedPersonal = false,
+  noShipping = false,
+  stepped = false,
 }: {
+  // in two parts (an individual lender's popup): personal details with Next, then the address with Save
+  stepped?: boolean;
   partyId: string;
+  // a billing address only, no "Ship to a different address" (an individual lender)
+  noShipping?: boolean;
   // the name and phone only shown, not changed (an arrival on a purchase order: the order's supplier)
   fixedPersonal?: boolean;
   onSaved: (party: PartyModel) => void;
@@ -88,12 +96,28 @@ export function PartyEdit({
   const [draft, setDraft] = useState<PartyDraft | null>(null);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // in two parts: which one is showing
+  const [part, setPart] = useState<"personal" | "addresses">("personal");
+  const td = useTranslations("dues.oldDuePopup");
 
   // starts from the saved details once, so a live refresh doesn't overwrite what's being typed
   useEffect(() => {
     if (read.party && !draft) setDraft(held ?? draftFrom(read.party));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it first loads
   }, [read.party]);
+
+  // Next on the personal part: once it's right (and the same name in the same town answered), on to the address
+  async function next() {
+    if (!draft) return;
+    const p = draftProblems(draft).party;
+    if (p.phone || p.name || p.shortName || p.email) return setTried(true);
+    const sure = await sameName.confirm(draft, partyId);
+    if (!sure) return;
+    setDraft(sure);
+    setTried(false);
+    setError(null);
+    setPart("addresses");
+  }
 
   async function save() {
     if (!draft) return;
@@ -127,9 +151,10 @@ export function PartyEdit({
       </p>
     );
   }
-  return (
-    <div className="flex flex-col gap-4">
+  // the fields: all at once, or (in two parts) the part showing
+  const fieldsOf = (only?: "personal" | "addresses") => (
       <PartyFields
+        part={only}
         asksTypes={asksTypes}
         draft={draft}
         onAddressesOpen={() => setTried(false)}
@@ -146,7 +171,50 @@ export function PartyEdit({
         photo={photo}
         fixedName={fixedPersonal}
         fixedPhone={fixedPersonal}
+        noShipping={noShipping}
       />
+  );
+  // in two parts: Back over the address, the part's fields, then Next (personal) or Save (address) on the right with
+  // what's wrong under it
+  if (stepped) {
+    const personal = part === "personal";
+    return (
+      <div className="flex flex-col gap-4">
+        {!personal && (
+          <button
+            type="button"
+            onClick={() => {
+              setTried(false);
+              setPart("personal");
+            }}
+            className="flex min-h-12 w-full items-center gap-1.5 border-b border-chestnut/15 text-left text-sm font-semibold"
+          >
+            <ChevronLeft className="size-5 shrink-0" aria-hidden />
+            {td("back")}
+          </button>
+        )}
+        {fieldsOf(part)}
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            data-recheck
+            onClick={() => void (personal ? next() : save())}
+            disabled={update.isPending}
+            aria-busy={update.isPending}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory disabled:opacity-60 sm:w-auto"
+          >
+            {update.isPending && <Spinner className="size-4" />} {personal ? td("next") : t("saveDetails")}
+          </button>
+        </div>
+        {tried && (personal || !draftOk(draft)) && <FieldMessage className="mt-0 justify-end text-right">{t("errors.fill")}</FieldMessage>}
+        {error && <FieldMessage className="mt-0 justify-end text-right">{error}</FieldMessage>}
+        {sameName.dialog}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {fieldsOf()}
       {tried && !draftOk(draft) && <FieldMessage className="mt-0">{t("errors.fill")}</FieldMessage>}
       {error && <FieldMessage className="mt-0">{error}</FieldMessage>}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -236,11 +304,7 @@ export function PartySheet({
             ...emptyDraft(),
             types:
               startTypes ??
-              (type === "customer_supplier"
-                ? ["customer", "supplier"]
-                : type === "none"
-                  ? []
-                  : [type]),
+              (type === "none" ? [] : [type]),
           },
     );
     setTried(false);
@@ -264,7 +328,7 @@ export function PartySheet({
         : await create.mutateAsync(details);
       toast.success(t(editing ? "toast.saved" : "toast.added", { name: partyLabel(saved) }));
       refreshAccounts();
-      onSaved?.({ id: saved.id, type: kindOf(saved.types) });
+      onSaved?.({ id: saved.id, type: kindOf(saved.types, saved.inCreditors) });
       onClose();
     } catch (err) {
       setError(t(`errors.${errorKey(err)}`));

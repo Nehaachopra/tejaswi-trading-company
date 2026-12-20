@@ -19,7 +19,7 @@ import { RemarksRow } from "../shared/remarks-row";
 // its mic beside it; side by side on a wider screen); each bank account's UTR or cheque number is asked in its own card
 // on the Amount card. The day and Save follow, last
 export function DetailsCard() {
-  const { into, cashRef, setCashRef, remarks, setRemarks } = useReceiptEntry();
+  const { into, cashRef, setCashRef, remarks, setRemarks, bankLoan } = useReceiptEntry();
   const tp = useTranslations("transactions.payment.form");
   // a reference: capitals, digits, / and - only
   const asRef = (v: string) =>
@@ -29,6 +29,8 @@ export function DetailsCard() {
       .slice(0, REFERENCE_MAX);
   return (
     <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+      {/* a bank's or NBFC's loan: the day first, then the cash reference (when cash is used) and Remarks */}
+      {bankLoan && <DayRow />}
       {/* the cash part: any bill or voucher number */}
       {(into === "cash" || into === "both") && (
         <label className={fieldRow}>
@@ -51,49 +53,45 @@ export function DetailsCard() {
   );
 }
 
+// the day, on the app's calendar
+function DayRow() {
+  const { tc, day, setDay, dayMin, dayMax, tried } = useReceiptEntry();
+  return (
+    <label className={fieldRow}>
+      <span>
+        {tc("q.date")}
+        <RequiredMark />
+      </span>
+      <DateInput
+        calendar
+        calendarBeside
+        value={day}
+        min={dayMin}
+        max={dayMax}
+        // a day typed outside what the picker offers is left as it was
+        onChange={(d) => setDay(d !== "" && (d > dayMax || d < dayMin) ? day : d)}
+        calendarLabel={tc("q.date")}
+        aria-invalid={(tried && day === "") || undefined}
+        className={input(day === "")}
+      />
+    </label>
+  );
+}
+
 // the day, then Save with the total on it, and why a save failed
 export function SaveBlock() {
-  const {
-    t,
-    tc,
-    tr,
-    day,
-    setDay,
-    dayMin,
-    dayMax,
-    editing,
-    tried,
-    total,
-    saving,
-    creating,
-    save,
-    saveError,
-  } = useReceiptEntry();
+  const { t, tr, editing, total, saving, creating, save, saveError, bankLoan } = useReceiptEntry();
   const te = useTranslations("history.receipt.edit");
   const busy = saving || creating;
   return (
     <>
-      {/* the day, a row as the boxes above (half the width on a wider screen), on the app's calendar */}
-      <div className="mb-3 grid gap-x-6 sm:grid-cols-2">
-        <label className={fieldRow}>
-          <span>
-            {tc("q.date")}
-            <RequiredMark />
-          </span>
-          <DateInput
-            calendar
-            calendarBeside
-            value={day}
-            min={dayMin}
-            max={dayMax}
-            // a day typed outside what the picker offers is left as it was
-            onChange={(d) => setDay(d !== "" && (d > dayMax || d < dayMin) ? day : d)}
-            calendarLabel={tc("q.date")}
-            aria-invalid={(tried && day === "") || undefined}
-            className={input(day === "")}
-          />
-        </label>
-      </div>
+      {/* the day, a row as the boxes above (half the width on a wider screen); a bank's or NBFC's loan has it above,
+          beside Remarks */}
+      {!bankLoan && (
+        <div className="mb-3 grid gap-x-6 sm:grid-cols-2">
+          <DayRow />
+        </div>
+      )}
       <button
         type="button"
         data-recheck

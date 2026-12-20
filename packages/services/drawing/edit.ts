@@ -132,10 +132,12 @@ export default class DrawingEditService {
       // taken away: goods back into their godowns, its ledger effect (on its own day) and its rows; then written again
       // by the form's own save
       if (parts.length > 0) await this.stock.apply(tx, parts.map((p) => ({ productId: p.productId, godownId: p.godownId, delta: p.quantity })));
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(drawingProductsTable).where(eq(drawingProductsTable.drawingId, d.id));
       await tx.delete(drawingsTable).where(eq(drawingsTable.id, d.id));
       await this.drawings.saveIn(tx, drawing, actor, { id: t.id });
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // money already spent can't be taken back: cash and every bank account it moved (before or now) still hold at
       // least nothing today

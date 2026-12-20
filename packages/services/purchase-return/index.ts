@@ -653,7 +653,7 @@ export default class PurchaseReturnService {
         .select({ amount: ledgerEntriesTable.amount, side: ledgerEntriesTable.transactionType })
         .from(ledgerEntriesTable)
         .innerJoin(ledgersTable, eq(ledgersTable.id, ledgerEntriesTable.ledgerId))
-        .where(and(eq(ledgerEntriesTable.transactionId, t.id), eq(ledgerEntriesTable.isReversal, false), eq(ledgersTable.referenceTable, "parties")))
+        .where(and(eq(ledgerEntriesTable.transactionId, t.id), eq(ledgersTable.referenceTable, "parties")))
     ).reduce((a, e) => a + (e.side === "debit" ? 1 : -1) * toPaise(e.amount), 0);
     const refunded = total - supplierNet;
     const onAccount = total - refunded;

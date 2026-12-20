@@ -29,13 +29,10 @@ const MASTER_PAGE: Record<string, string | undefined> = {
   bank: "/account/bank",
   debtors: "/account/debtor",
   creditors: "/account/creditor",
-  debtorCreditors: "/account/debtor-creditor",
   parties: "/account/parties",
-  // bank loans, the rent owed to each landlord, and employees: their ledgers listed on one page (they are added and
-  // changed in Entities)
+  // everyone we took a loan from (banks, NBFCs and people), the rent owed to each landlord, brokers we pay and
+  // employees: their ledgers listed on one page (they are added and changed in Entities)
   lenders: "/account/group/lenders",
-  // people who lend to us, and brokers we pay
-  personalLenders: "/account/group/personalLenders",
   agents: "/account/group/agents",
   rentPayable: "/account/group/rentPayable",
   employees: "/account/group/employees",

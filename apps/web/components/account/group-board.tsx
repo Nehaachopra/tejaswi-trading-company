@@ -23,11 +23,11 @@ import { CityPie } from "./party/city-pie";
 import { PartyAccountTile } from "./party/party-account-tile";
 import { SignedAmount } from "./signed-amount";
 
-type Group = "lenders" | "personalLenders" | "agents" | "rentPayable" | "employees" | "gstPayable" | "gstInput";
+type Group = "lenders" | "agents" | "rentPayable" | "employees" | "gstPayable" | "gstInput";
 
-// the groups whose ledgers have no town (banks and NBFCs, the built-in GST ledgers): their insights are the balance
-// at each month end instead of a pie by town, and they have no Place filter
-const NO_TOWN: Group[] = ["lenders", "gstPayable", "gstInput"];
+// the groups whose ledgers have no town (the built-in GST ledgers): their insights are the balance at each month end
+// instead of a pie by town, and they have no Place filter. (Lenders: people have towns, banks and NBFCs none)
+const NO_TOWN: Group[] = ["gstPayable", "gstInput"];
 
 // /account/group/[master], admin only, laid out as Creditors': the head on an ivory card (the group's name, then its
 // balance by town, or at each month end from 1 April when it has no towns); the list bar: how many and their balance

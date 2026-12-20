@@ -45,18 +45,25 @@ export function NewUpiRows({
   value,
   onChange,
   taken,
+  idLabel,
+  noApp = false,
 }: {
   value: NewUpi;
   onChange: (next: NewUpi) => void;
   // another account's ID: refused in the card
   taken: (upiId: string) => boolean;
+  // whose ID it is (none: ours; a lender paid back: theirs)
+  idLabel?: string;
+  // someone else's (a lender paid back): the ID alone, no app asked
+  noApp?: boolean;
 }) {
   const t = useTranslations("transactions.receipt.form");
   const tb = useTranslations("accounts.bank.form");
   const tp = useTranslations("products.items");
   const ts = useTranslations("transactions.sale");
   const [open, setOpen] = useState(false);
-  const added = value.app !== null && value.upiId.trim() !== "";
+  const tpf = useTranslations("transactions.payment.form");
+  const added = (noApp || value.app !== null) && value.upiId.trim() !== "";
 
   return (
     <>
@@ -64,19 +71,21 @@ export function NewUpiRows({
         <>
           {/* added: the app and its ID, each with the New pill (made with the transaction) and × beside it, reopening
               the card to change them */}
+          {!noApp && (
+            <div className={oneLineRow}>
+              <span>
+                {t("upiApp")}
+                <NewTag show />
+              </span>
+              <span className="flex min-h-12 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
+                {tb(`providers.${value.app!}`)}
+                <ClearButton surface="ivory" label={t("editUpi")} onClear={() => setOpen(true)} />
+              </span>
+            </div>
+          )}
           <div className={oneLineRow}>
             <span>
-              {t("upiApp")}
-              <NewTag show />
-            </span>
-            <span className="flex min-h-12 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
-              {tb(`providers.${value.app!}`)}
-              <ClearButton surface="ivory" label={t("editUpi")} onClear={() => setOpen(true)} />
-            </span>
-          </div>
-          <div className={oneLineRow}>
-            <span>
-              {t("ourUpi")}
+              {idLabel ?? t("ourUpi")}
               <NewTag show />
             </span>
             <span className="flex min-h-12 min-w-0 items-center justify-end gap-1 pl-3.5 text-base font-semibold">
@@ -88,14 +97,14 @@ export function NewUpiRows({
       ) : (
         // nothing yet: UPI app, with the button that opens the card beside it
         <div className={pickRow}>
-          <span>{t("upiApp")}</span>
+          <span>{noApp ? idLabel : t("upiApp")}</span>
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-haspopup="dialog"
             className={cn(ADD_ON_IVORY, "justify-self-end")}
           >
-            <Plus className="size-4" aria-hidden /> {t("addUpi")}
+            <Plus className="size-4" aria-hidden /> {noApp ? tpf("addPayeeUpi") : t("addUpi")}
           </button>
         </div>
       )}
@@ -103,7 +112,7 @@ export function NewUpiRows({
       <Sheet
         popup
         open={open}
-        title={t("addUpiTitle")}
+        title={noApp ? tpf("addPayeeUpi") : t("addUpiTitle")}
         closeLabel={tp("close")}
         onClose={() => setOpen(false)}
         // one added: a bin beside the ✕, taking the app and ID off (back to + UPI app and ID)
@@ -122,7 +131,12 @@ export function NewUpiRows({
               >
                 <Trash2 className="size-5" aria-hidden />
               </button>
-              <button type="button" onClick={() => setOpen(false)} aria-label={tp("close")} className={`${ICON_BUTTON} p-2`}>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={tp("close")}
+                className={`${ICON_BUTTON} p-2`}
+              >
                 <X className="size-5" aria-hidden />
               </button>
             </>
@@ -134,6 +148,8 @@ export function NewUpiRows({
           <NewUpiForm
             initial={value}
             taken={taken}
+            idLabel={idLabel}
+            noApp={noApp}
             onAdd={(next) => {
               onChange(next);
               setOpen(false);
@@ -146,15 +162,32 @@ export function NewUpiRows({
 }
 
 // the card: the app first; once picked, the ID. Another app clears the ID typed. Mistakes show once Add is tapped
-function NewUpiForm({ initial, taken, onAdd }: { initial: NewUpi; taken: (upiId: string) => boolean; onAdd: (next: NewUpi) => void }) {
+function NewUpiForm({
+  initial,
+  taken,
+  idLabel,
+  noApp = false,
+  onAdd,
+}: {
+  initial: NewUpi;
+  taken: (upiId: string) => boolean;
+  idLabel?: string;
+  noApp?: boolean;
+  onAdd: (next: NewUpi) => void;
+}) {
   const t = useTranslations("transactions.receipt.form");
   const tb = useTranslations("accounts.bank.form");
   const tp = useTranslations("products.items");
   const [upi, setUpi] = useState<NewUpi>(initial);
   const [tried, setTried] = useState(false);
-  const problem = newUpiProblem(upi, taken);
-  const appBad = tried && upi.app === null;
-  const bad = tried && upi.app !== null && problem !== null;
+  // (no app asked: one from a UPI app's handle is enough)
+  const problem = noApp
+    ? ((["empty", "bad", "handle", "taken"] as const).find(
+        (p) => p === newUpiProblem({ ...upi, app: appOfUpi(upi.upiId.trim()) }, taken),
+      ) ?? null)
+    : newUpiProblem(upi, taken);
+  const appBad = !noApp && tried && upi.app === null;
+  const bad = tried && (noApp || upi.app !== null) && problem !== null;
 
   function add(e: React.FormEvent) {
     e.preventDefault();
@@ -169,29 +202,31 @@ function NewUpiForm({ initial, taken, onAdd }: { initial: NewUpi; taken: (upiId:
     <form onSubmit={add} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 [&_input]:text-right">
         {/* the app it's in: name left, the apps in an accordion right */}
-        <div className={pickRow}>
-          <span>
-            {t("upiApp")}
-            <RequiredMark />
-          </span>
-          <PlacePicker
-            quiet
-            bare
-            alignEnd
-            label={t("upiApp")}
-            places={APPS.map((a) => ({ id: a, name: tb(`providers.${a}`), disabled: false }))}
-            value={upi.app}
-            // another app: the ID typed for the last one starts again
-            onPick={(a) => setUpi((u) => (u.app === a ? u : { app: a, upiId: "" }))}
-            invalid={appBad}
-          />
-          {appBad && <FieldMessage className="mt-0">{tb("upiPickApp")}</FieldMessage>}
-        </div>
+        {!noApp && (
+          <div className={pickRow}>
+            <span>
+              {t("upiApp")}
+              <RequiredMark />
+            </span>
+            <PlacePicker
+              quiet
+              bare
+              alignEnd
+              label={t("upiApp")}
+              places={APPS.map((a) => ({ id: a, name: tb(`providers.${a}`), disabled: false }))}
+              value={upi.app}
+              // another app: the ID typed for the last one starts again
+              onPick={(a) => setUpi((u) => (u.app === a ? u : { app: a, upiId: "" }))}
+              invalid={appBad}
+            />
+            {appBad && <FieldMessage className="mt-0">{tb("upiPickApp")}</FieldMessage>}
+          </div>
+        )}
         {/* once the app is picked: the ID, lowercase, letters, digits and . @ _ - only */}
-        {upi.app && (
+        {(noApp || upi.app) && (
           <label className={fieldRow}>
             <span>
-              {t("ourUpi")}
+              {idLabel ?? t("ourUpi")}
               <RequiredMark />
             </span>
             <input

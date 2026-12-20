@@ -383,7 +383,7 @@ export default class PurchaseEditService {
       }
 
       // the ledgers again: the old effect reversed (on its own day), the new one posted on the purchase's day
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       const raw: { ledgerId: string; paise: number }[] = [...money];
       const newMoney = moneyLedgers.reduce((a, m) => a + -m.paise, 0);
       for (const m of moneyLedgers) raw.push({ ledgerId: m.ledgerId, paise: -m.paise });
@@ -397,6 +397,8 @@ export default class PurchaseEditService {
       // (a bill made ₹0, all of it free and nothing paid: no lines to post)
       const posting = netLines(raw);
       if (posting.length > 0) await this.engine.post(tx, { transactionId: t.id, dateTime: input.dateTime, lines: posting });
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // each pack still in stock costs what it would have, had the bill been right from the start (packs sold since take
       // their part of the correction with them); a cost history row only when it changed

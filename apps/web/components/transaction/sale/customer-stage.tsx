@@ -46,6 +46,7 @@ export function CustomerStage() {
   return (
     <PartySearchView
       search={{
+        scrollChips: true,
         purpose: "receipt",
         receiptKind: "customer",
         // anyone we deal with, not only customers (suppliers, Others, agents, employees); their type stays as it is
@@ -74,6 +75,8 @@ export function CustomerStage() {
               hold: { kept: customerEdit, keep: setCustomerEdit },
               // a dispatch on an order: the order's customer, their name and phone not changed here
               fixedPersonal: !!order?.customer.partyId,
+              // Edit details: in a popup card
+              popup: true,
             }
           : null
       }
@@ -177,6 +180,7 @@ function CashBuyer({ onChange }: { onChange?: () => void }) {
           types={["customer"]}
           phone={buyerPhone || null}
           city={billing?.city || null}
+          scrollChips
         />
       </PickedCard>
     );

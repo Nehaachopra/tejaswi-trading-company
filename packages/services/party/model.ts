@@ -18,16 +18,17 @@ export const pickedRoleModel = z.enum(["customer", "supplier", "employee", "lend
 const ROLE_ORDER: PartyRoleModel[] = ["customer", "supplier", "employee", "landlord", "lender", "agent"];
 export const rolesOf = (types: readonly string[]): PartyRoleModel[] => ROLE_ORDER.filter((r) => types.includes(r));
 
-// the sub-group a party's one ledger sits under, by its types: customer and supplier → Customers & suppliers, customer
-// → Customers, supplier → Suppliers, else employee → Employees, landlord → Rent payable, lender → Lenders, agent →
-// Agents, none → Others
-export function masterOfRoles(types: readonly PartyRoleModel[]) {
-  if (types.includes("customer") && types.includes("supplier")) return "debtorCreditors" as const;
+// the sub-group a party's one ledger sits under, by its types: customer and supplier → where it already is, Debtors or
+// Creditors (whichever came first: a customer who later sells to us stays a debtor, a supplier who later buys from us a
+// creditor; made with both at once: Debtors), customer → Debtors, supplier → Creditors, else employee → Employees,
+// landlord → Rent payable, lender → Lenders, agent → Agents, none → Others
+export function masterOfRoles(types: readonly PartyRoleModel[], now: string | null = null) {
+  if (types.includes("customer") && types.includes("supplier")) return now === "creditors" ? ("creditors" as const) : ("debtors" as const);
   if (types.includes("customer")) return "debtors" as const;
   if (types.includes("supplier")) return "creditors" as const;
   if (types.includes("employee")) return "employees" as const;
   if (types.includes("landlord")) return "rentPayable" as const;
-  if (types.includes("lender")) return "personalLenders" as const;
+  if (types.includes("lender")) return "lenders" as const;
   if (types.includes("agent")) return "agents" as const;
   return "parties" as const;
 }
@@ -239,7 +240,7 @@ export type PartyIdInputModel = z.infer<typeof partyIdInputModel>;
 // ledger sits in (the Accounts pages); active only unless asked, and a search over name and phone
 export const listPartiesInputModel = z.object({
   type: z.enum(["customer", "supplier", "employee", "landlord", "lender", "agent", "none"]).optional(),
-  master: z.enum(["debtors", "creditors", "debtorCreditors", "parties"]).optional(),
+  master: z.enum(["debtors", "creditors", "parties"]).optional(),
   includeInactive: z.boolean().default(false),
   search: z.string().trim().max(150).default(""),
 });
@@ -337,6 +338,8 @@ export const partySummaryModel = z.object({
   isActive: z.boolean(),
   // we have given it a loan (open or settled): it shows under Borrowers
   borrower: z.boolean(),
+  // its ledger sits in Creditors (a customer and supplier is in Debtors or Creditors, whichever it was first)
+  inCreditors: z.boolean(),
   balance: ledgerBalanceModel,
 });
 

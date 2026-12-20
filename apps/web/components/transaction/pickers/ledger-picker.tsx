@@ -297,7 +297,10 @@ export function LedgerSearch({
   locked = false,
   asideOf,
   oneColumn = false,
+  scrollChips = false,
 }: {
+  // the chips beside the name, scrolling when too many, and what's due on that line (receipt, sale, purchase and their edits)
+  scrollChips?: boolean;
   // the matches in one column, even on a wide screen (a narrow popup: the Dues page's + Old due)
   oneColumn?: boolean;
   // what's picked stays: no Change (a sale order's customer on its dispatch)
@@ -343,6 +346,13 @@ export function LedgerSearch({
       : purpose === "payment" && paymentKind === "supplier"
         ? "credit"
         : null;
+  // what's due or advanced on what's picked (a party): on the card's right, or with scrolling chips on the name's line
+  const pickedAside =
+    value?.kind === "ledger" && value.ledger.party && asideOf ? (
+      asideOf(value.ledger, true)
+    ) : value?.kind === "ledger" && value.ledger.party && owedBy ? (
+      <PartyOwes ledger={value.ledger} owedBy={owedBy} picked />
+    ) : undefined;
   const found = usePickableLedgers(
     { purpose, receiptKind, paymentKind, payee, search: asked },
     listing,
@@ -353,7 +363,7 @@ export function LedgerSearch({
   const shown = (found.ledgers ?? []).filter(
     (l) =>
       (paymentKind !== "taxPaid" || !l.balance || l.balance.today.amount > 0) &&
-      (receiptKind !== "loanTaken" || l.masterKey !== "lenders"),
+      (receiptKind !== "loanTaken" || !l.bankLender),
   );
 
   const pick = (choice: LedgerChoice) => {
@@ -373,8 +383,14 @@ export function LedgerSearch({
     >
       {l.party ? (
         <>
-          <PartyPick ledger={l} party={l.party} />
-          {asideOf ? asideOf(l, false) : owedBy && <PartyOwes ledger={l} owedBy={owedBy} />}
+          {/* scrolling chips: what's due or in advance on the name's line; else on the row's right */}
+          <PartyPick
+            ledger={l}
+            party={l.party}
+            scrollChips={scrollChips}
+            aside={scrollChips ? (asideOf ? asideOf(l, false) : owedBy && <PartyOwes ledger={l} owedBy={owedBy} />) : undefined}
+          />
+          {!scrollChips && (asideOf ? asideOf(l, false) : owedBy && <PartyOwes ledger={l} owedBy={owedBy} />)}
         </>
       ) : (
         <>
@@ -414,13 +430,8 @@ export function LedgerSearch({
       {!listing && value !== null && value.kind !== "party" && (
         <PickedCard
           oneLine={value.kind === "ledger" && !value.ledger.party}
-          aside={
-            value.kind === "ledger" && value.ledger.party && asideOf ? (
-              asideOf(value.ledger, true)
-            ) : value.kind === "ledger" && value.ledger.party && owedBy ? (
-              <PartyOwes ledger={value.ledger} owedBy={owedBy} picked />
-            ) : undefined
-          }
+          // (scrolling chips: on the name's line instead)
+          aside={scrollChips ? undefined : pickedAside}
           // (a new one: its popup again, the name in the box)
           onEdit={value.kind === "new" ? () => setAdding(value.name) : onEdit}
           onChange={
@@ -433,10 +444,15 @@ export function LedgerSearch({
           }
         >
           {value.kind === "ledger" && value.ledger.party ? (
-            <PartyPick ledger={value.ledger} party={value.ledger.party} />
+            <PartyPick
+              ledger={value.ledger}
+              party={value.ledger.party}
+              scrollChips={scrollChips}
+              aside={scrollChips ? pickedAside : undefined}
+            />
           ) : value.kind === "new" ? (
             // a new one, as Others shows its new ledger: the name, "New" in the chip beside it
-            <NameAndType name={value.name} type={to("newTag")} />
+            <NameAndType name={value.name} type={to("newTag")} scrollChips={scrollChips} />
           ) : (
             <span className="min-w-0 flex-1 truncate font-semibold">{nameOf(value.ledger)}</span>
           )}
@@ -496,7 +512,7 @@ export function LedgerSearch({
             {/* someone or something new, the dropdown's last row, always in view as it scrolls */}
             {(canAdd || besideNew) && (
               <div className={PICK_NEW}>
-                {addParty && (
+                {canAdd && addParty && (
                   <button
                     type="button"
                     onClick={() => pick({ kind: "party" })}
@@ -506,7 +522,7 @@ export function LedgerSearch({
                   </button>
                 )}
                 {/* + New ledger: Others' New ledger popup, its name box starting with what was searched */}
-                {!addParty && (
+                {canAdd && !addParty && (
                   <button
                     type="button"
                     onClick={() => setAdding(search.trim())}

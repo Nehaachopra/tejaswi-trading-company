@@ -20,7 +20,7 @@ export function usePartyDues(input: In["party"]) {
 // the open loans of a kind (taken or given)
 export function useOpenLoansOf(input: In["openLoans"], enabled: boolean) {
   const q = trpc.transactions.due.openLoans.useQuery(input, { enabled });
-  return { loans: q.data, loading: q.isPending, loadFailed: q.isError };
+  return { loans: q.data, loading: q.isPending, loadFailed: q.isError, refresh: () => void q.refetch() };
 }
 
 // an old due or loan (from before the website) added: balances are read again, and the dues are waited for

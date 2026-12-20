@@ -93,8 +93,8 @@ const addressValues = (partyId: string, a: PartyAddressInputModel) => ({
   isActive: true,
 });
 
-// customers, suppliers and parties who are both: each has one ledger (Debtors, Creditors or Debtor-creditors by
-// its type, set by its sales and purchases; Parties until the first), opened with its opening balance in the same save. A GSTIN belongs to one party only; a party is
+// customers, suppliers and parties who are both: each has one ledger (Debtors or Creditors by its type, one who is both
+// staying where it was first, set by its sales and purchases; Parties until the first), opened with its opening balance in the same save. A GSTIN belongs to one party only; a party is
 // made inactive only at a zero balance with no pending orders
 // an employee or an agent can't be saved without an address
 function assertAddressFor(types: readonly PartyRoleModel[], addresses: readonly unknown[]) {
@@ -178,7 +178,7 @@ export default class PartyService {
   // the parties with their ledgers and balances
   private async summaries(where: SQL | undefined) {
     const rows = await db
-      .select({ party: partiesTable, ledgerId: ledgersTable.id })
+      .select({ party: partiesTable, ledgerId: ledgersTable.id, masterId: ledgersTable.ledgerMasterId })
       .from(partiesTable)
       .innerJoin(ledgersTable, and(eq(ledgersTable.referenceTable, REFERENCE), eq(ledgersTable.referenceId, partiesTable.id)))
       .where(where)
@@ -201,8 +201,9 @@ export default class PartyService {
             .where(and(inArray(duesTable.partyId, ids), eq(duesTable.kind, "loan_given"))),
     ]);
     const borrowers = new Set(loans.map((l) => l.partyId));
+    const creditorsId = (await this.accounts.master(db as unknown as Tx, "creditors")).id;
     const defaultOf = new Map(defaults.map((d) => [d.partyId, d]));
-    return rows.map(({ party: p, ledgerId }) => ({
+    return rows.map(({ party: p, ledgerId, masterId }) => ({
       row: p,
       summary: {
         id: p.id,
@@ -215,6 +216,7 @@ export default class PartyService {
         gstin: defaultOf.get(p.id)?.gstin ?? null,
         isActive: p.isActive,
         borrower: borrowers.has(p.id),
+        inCreditors: masterId === creditorsId,
         balance: balances.get(ledgerId)!,
       } satisfies PartySummaryModel,
     }));
@@ -446,16 +448,22 @@ export default class PartyService {
     };
   }
 
-  // the ledger's sub-group and head for a party's types (Others with none)
-  private async placeFor(tx: Tx, types: PartyRoleModel[]) {
-    const master = await this.accounts.master(tx, masterOfRoles(types));
+  // the ledger's sub-group and head for a party's types (Others with none); a customer and supplier stays in Debtors or
+  // Creditors, wherever its ledger already is (`ledgerId`: none, a new party)
+  private async placeFor(tx: Tx, types: PartyRoleModel[], ledgerId: string | null = null) {
+    let now: string | null = null;
+    if (ledgerId) {
+      const [l] = await tx.select({ masterId: ledgersTable.ledgerMasterId }).from(ledgersTable).where(eq(ledgersTable.id, ledgerId));
+      if (l && l.masterId === (await this.accounts.master(tx, "creditors")).id) now = "creditors";
+    }
+    const master = await this.accounts.master(tx, masterOfRoles(types, now));
     return { ledgerMasterId: master.id, ledgerGroupId: master.ledgerGroupId };
   }
 
   // a party's types changed: its ledger moves to the matching sub-group, every entry kept
   async placeLedgerIn(tx: Tx, partyId: string, types: PartyRoleModel[]) {
     const ledger = await this.accounts.ledgerOf(tx, REFERENCE, partyId);
-    await tx.update(ledgersTable).set(await this.placeFor(tx, types)).where(eq(ledgersTable.id, ledger.id));
+    await tx.update(ledgersTable).set(await this.placeFor(tx, types, ledger.id)).where(eq(ledgersTable.id, ledger.id));
   }
 
   // an employee's pay, kept with the employee type: saved (or changed) when the party is an employee; with the type
@@ -600,7 +608,7 @@ export default class PartyService {
 
     // its ledger's name follows, and its place follows the types
     const ledger = await this.accounts.ledgerOf(tx, REFERENCE, id);
-    await tx.update(ledgersTable).set({ name: ledgerNameOf(details), ...(await this.placeFor(tx, types)) }).where(eq(ledgersTable.id, ledger.id));
+    await tx.update(ledgersTable).set({ name: ledgerNameOf(details), ...(await this.placeFor(tx, types, ledger.id)) }).where(eq(ledgersTable.id, ledger.id));
     await this.savePaidBefore(tx, id, parsed.paidBefore);
     await this.saveUpiIds(tx, id, parsed.upiIds);
     await this.saveEmployment(tx, id, types, parsed.employment, actor);

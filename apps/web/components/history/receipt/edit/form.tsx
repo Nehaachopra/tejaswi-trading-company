@@ -61,10 +61,12 @@ function EditEntry({ saved, onDiscard }: { saved: ReceiptForEdit; onDiscard: () 
       saved,
       saving: saving || router.navigating,
       done,
-      save: async (receipt) => {
+      save: async (receipt, held) => {
         // nothing changed: back to its page, nothing saved
-        if (receiptUnchanged(saved, receipt)) return router.replace(`/history/${saved.transactionId}`);
-        await saveEdit({ transactionId: saved.transactionId, receipt });
+        // (a loan received's lender's details changed here, or its amount, count as a change)
+        const heldNone = held.partyEdit === null && held.lenderEdit === null && held.moved === null;
+        if (heldNone && receiptUnchanged(saved, receipt)) return router.replace(`/history/${saved.transactionId}`);
+        await saveEdit({ transactionId: saved.transactionId, receipt, ...held });
         router.replace(`/history/${saved.transactionId}/edit/done`);
       },
     },

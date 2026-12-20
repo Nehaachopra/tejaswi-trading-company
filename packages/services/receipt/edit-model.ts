@@ -1,18 +1,40 @@
 import { z } from "zod";
 
-import { pickedLedgerModel, receiptKindModel } from "../accounts/model";
+import { amountModel, pickedLedgerModel, receiptKindModel } from "../accounts/model";
 import { dueModel } from "../due/model";
-import { lenderModel } from "../lender/model";
-import { bankModeModel } from "../payment/model";
+import { lenderModel, updateLenderInputModel } from "../lender/model";
+import { appOfUpi } from "../bank/upi-handles";
+import { partyUpiIdModel, updatePartyInputModel } from "../party/model";
+import { bankModeModel, moreBankPartModel } from "../payment/model";
 import { createReceiptInputModel } from "./model";
 
 const idModel = z.string().uuid();
 
 // a receipt edited (the admin's): the receipt form's own save, over the saved receipt. What it was received for, who it
-// came from, the amount, where it came in and the TDS stay as saved
+// came from and the TDS stay as saved; the amount and where it came in too, except a loan received's
+// a loan received's lender's details changed in the edit, saved with it: a person's (their name and phone stay), or a
+// bank's or NBFC's (its name stays)
 export const editReceiptInputModel = z.object({
   transactionId: idModel,
   receipt: createReceiptInputModel,
+  partyEdit: updatePartyInputModel.nullable().default(null),
+  lenderEdit: updateLenderInputModel.omit({ openingBalance: true }).nullable().default(null),
+  // a loan received's new amount: the money already in stays where it came in (the receipt is sent as saved), and only
+  // the difference moves now, into cash and the banks (more received) or out of them (paid back)
+  moved: z
+    .object({
+      total: amountModel,
+      back: z.boolean(),
+      cashAmount: z.number().min(0),
+      bankParts: z.array(moreBankPartModel).max(5).default([]),
+      // paid back by UPI to a lender (a person) with no UPI ID saved: the one typed for it, kept on them for next time
+      lenderUpiId: partyUpiIdModel
+        .refine((u) => appOfUpi(u) !== null, "That isn't a UPI handle (the part after @).")
+        .nullable()
+        .default(null),
+    })
+    .nullable()
+    .default(null),
 });
 
 export type EditReceiptInputModel = z.infer<typeof editReceiptInputModel>;
@@ -57,6 +79,9 @@ export const receiptForEditModel = z.object({
   // it was before this receipt
   fromEffect: z.number(),
   // the days it can be moved to: its own month, never after today
+  // a loan received: what's been repaid on it already (its amount can't go below it), and what's left of it today
+  loanRepaid: z.number().nullable(),
+  loanLeft: z.number().nullable(),
   dayMin: z.string(),
   dayMax: z.string(),
   editBlockedBy: z.enum(["cancelled", "gstFiled"]).nullable(),

@@ -16,17 +16,14 @@ export const GROUPS: Record<GroupType, string> = {
 
 export const MASTERS = {
   debtors: { group: "asset", name: "Debtors" },
-  // parties who are both customer and supplier: one net ledger each
-  debtorCreditors: { group: "asset", name: "Debtor-creditors" },
   bank: { group: "asset", name: "Bank" },
   creditors: { group: "liability", name: "Creditors" },
   employees: { group: "liability", name: "Employees" },
-  // banks and NBFCs we took term loans from, one ledger each
-  lenders: { group: "liability", name: "Bank loans" },
+  // everyone we took a loan from, one ledger each: banks and NBFCs (each in the lenders table) and people (a party
+  // whose only role is lender; one who buys or sells from us stays in Debtors or Creditors)
+  lenders: { group: "liability", name: "Lenders" },
   // landlords, one ledger each: the rent owed to them
   rentPayable: { group: "liability", name: "Rent payable" },
-  // people who lend to us (not banks or NBFCs, which are Bank loans), one ledger each
-  personalLenders: { group: "liability", name: "Lenders" },
   // brokers we pay brokerage, one ledger each
   agents: { group: "liability", name: "Agents" },
   // parties with no sale or purchase yet (added from a receipt or in Entities); their first sale or purchase moves

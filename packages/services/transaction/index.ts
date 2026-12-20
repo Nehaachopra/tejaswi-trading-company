@@ -5,7 +5,7 @@ import { openingBalanceRow } from "../accounts/opening";
 
 import LedgerEngine from "../accounts/engine";
 import type { ActorModel, PostingLine } from "../accounts/model";
-import { fromPaise } from "../accounts/money";
+import { fromPaise, toPaise } from "../accounts/money";
 import { LEDGERS } from "../accounts/structure";
 import { queueCancelled } from "../document/queue";
 import { itemNamesIn } from "../product/item-names";
@@ -147,19 +147,19 @@ export default class TransactionService {
     // reverse-charge GST it booked (rent from a landlord with no GSTIN) that's since been paid: taking it back would
     // leave more paid than owed, so the Tax paid payment is cancelled first
     if (t.type === "payment") {
+      // (what it booked to each: its net credit there, an edit's corrections counted in)
       const owed = await q
-        .select({ booked: ledgerEntriesTable.amount, left: ledgersTable.balance, side: ledgersTable.balanceType })
+        .select({ ledgerId: ledgersTable.id, amount: ledgerEntriesTable.amount, entrySide: ledgerEntriesTable.transactionType, left: ledgersTable.balance, side: ledgersTable.balanceType })
         .from(ledgerEntriesTable)
         .innerJoin(ledgersTable, eq(ledgersTable.id, ledgerEntriesTable.ledgerId))
-        .where(
-          and(
-            eq(ledgerEntriesTable.transactionId, t.id),
-            eq(ledgerEntriesTable.transactionType, "credit"),
-            eq(ledgerEntriesTable.isReversal, false),
-            inArray(ledgersTable.name, RCM_PAYABLES),
-          ),
-        );
-      if (owed.some((o) => Number(o.booked) > (o.side === "credit" ? Number(o.left) : 0))) return "rcmPaid";
+        .where(and(eq(ledgerEntriesTable.transactionId, t.id), inArray(ledgersTable.name, RCM_PAYABLES)));
+      const booked = new Map<string, { paise: number; left: number }>();
+      for (const o of owed) {
+        const b = booked.get(o.ledgerId) ?? { paise: 0, left: o.side === "credit" ? toPaise(Number(o.left)) : 0 };
+        b.paise += (o.entrySide === "credit" ? 1 : -1) * toPaise(Number(o.amount));
+        booked.set(o.ledgerId, b);
+      }
+      if ([...booked.values()].some((b) => b.paise > b.left)) return "rcmPaid";
     }
     // a sale the customer has since paid towards (a receipt settled its due): that receipt is cancelled first. What a
     // cash sale settled itself doesn't count
@@ -908,6 +908,7 @@ export default class TransactionService {
         side: e.transactionType,
         amount: Number(e.amount),
         isReversal: e.isReversal,
+        editNote: e.editNote,
         dateTime: e.dateTime,
       })),
       cancelBlockedBy: await this.cancelBlockedBy(db, t),

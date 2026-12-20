@@ -180,7 +180,6 @@ const dayText = (day: string) =>
 const isParty = (l: Pickable) =>
   l.masterKey === "debtors" ||
   l.masterKey === "creditors" ||
-  l.masterKey === "debtorCreditors" ||
   l.masterKey === "parties";
 
 // /transaction/receipt and /transaction/payment as a chat: Tejaswi asks one thing at a time, the answers stack up on

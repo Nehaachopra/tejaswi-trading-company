@@ -41,6 +41,7 @@ function WalkIn() {
           types={["customer"]}
           phone={buyer.phone || null}
           city={billing?.city || null}
+          scrollChips
         />
       </PickedCard>
       {editing && (

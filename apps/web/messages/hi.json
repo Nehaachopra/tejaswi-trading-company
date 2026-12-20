@@ -769,6 +769,12 @@
       "dr": "Dr",
       "cr": "Cr",
       "reversal": "रद्द",
+      "openEntry": "{number} इतिहास में खोलें",
+      "narration": {
+        "edited": "{kind} संपादन के कारण",
+        "editedOn": "{day} को {kind} संपादित किया गया",
+        "dateChanged": "{kind} संपादन में तारीख बदलने के कारण"
+      },
       "comingSoon": "लेन-देन खोलना जल्द आ रहा है, हिस्ट्री के साथ।",
       "titleOf": "{name} खाता",
       "postDated": "{amount} आगे की तारीख का",
@@ -961,11 +967,10 @@
         "creditors": "सप्लायर",
         "employees": "कर्मचारी",
         "parties": "अन्य",
-        "lenders": "बैंक ऋण",
+        "lenders": "उधारदाता",
         "rentPayable": "देय किराया",
         "gstPayable": "GST देय",
         "gstInput": "GST",
-        "personalLenders": "उधारदाता",
         "agents": "एजेंट"
       },
       "ledgers": "{count, plural, =0 {अभी कोई खाता नहीं} one {# खाता} other {# खाते}}",
@@ -1510,6 +1515,7 @@
           "amountEmpty": "कृपया राशि दर्ज करें।",
           "into": "कृपया चुनें कि कहाँ जमा हुई।",
           "amountDetails": "कृपया लाल रंग में दिखाया गया भरें।",
+          "belowRepaid": "इस ऋण पर {amount} पहले ही चुकाया जा चुका है। कृपया {amount} या उससे अधिक दर्ज करें।",
           "left": "{amount} लेना बाकी है।",
           "sourceHow": "कृपया हर खाते में कैसे आई चुनें।",
           "buyer": "कृपया स्क्रैप किसने खरीदा, चुनें।"
@@ -1569,8 +1575,24 @@
         "toReceiveBreakup": "मिलने वाली राशि का ब्योरा",
         "capitalNow": "पूँजी",
         "oldCapital": "पुरानी पूँजी",
+        "totalLoanDue": "कुल ऋण बकाया",
+        "originallyReceived": "मूल रूप से प्राप्त राशि",
+        "lenderUpi": "ऋणदाता की UPI ID",
+        "onTopAsk": {
+          "title": "ऋण पहले से बकाया",
+          "body": "हम पर {city} के {name} का {due} का ऋण पहले से बकाया है। क्या आप उसके ऊपर {amount} का ऋण लेना चाहते हैं?",
+          "bodyNoCity": "हम पर {name} का {due} का ऋण पहले से बकाया है। क्या आप उसके ऊपर {amount} का ऋण लेना चाहते हैं?",
+          "yes": "हाँ",
+          "no": "नहीं"
+        },
+        "loanDueMoved": {
+          "title": "ऋण बकाया बदल गया",
+          "ask": "{name} का ऋण बकाया अभी बदल गया है। कृपया राशि फिर से जाँचें।",
+          "check": "राशि जाँचें"
+        },
         "loanType": "ऋण का प्रकार",
         "pickLoanType": "कृपया लोन का प्रकार चुनें।",
+        "selectLoanType": "ऋण का प्रकार चुनें",
         "loanTermsHeading": "ऋण की शर्तें",
         "repayments": {
           "interest": "ब्याज और भुगतान",
@@ -2036,6 +2058,7 @@
         "refCash": "संदर्भ संख्या",
         "refCashHint": "बिल या वाउचर नंबर",
         "editUpi": "बदलें",
+        "addPayeeUpi": "UPI ID जोड़ें",
         "qrCode": "QR कोड",
         "saveUpi": "सेव करें",
         "leftDue": "बाकी बकाया",
@@ -4066,6 +4089,7 @@
     "timeline": {
       "sold": "बेचा",
       "purchased": "खरीदा",
+      "received": "प्राप्त हुआ",
       "returned": "वापस आया",
       "returnCancelled": "वापसी रद्द",
       "transactionId": "लेन-देन आईडी",

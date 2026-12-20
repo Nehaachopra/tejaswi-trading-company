@@ -18,6 +18,8 @@ export type GridPlace = {
   name: string;
   sub: string | null;
   held: number | null;
+  // paid out: a cap of its own besides what it holds (an edited loan received paid back: what came in there)
+  limit?: number | null;
   text: string;
   amount: number;
   mode: BankMode | null;

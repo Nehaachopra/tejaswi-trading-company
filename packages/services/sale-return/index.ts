@@ -773,7 +773,7 @@ export default class SaleReturnService {
             .select({ amount: ledgerEntriesTable.amount, side: ledgerEntriesTable.transactionType })
             .from(ledgerEntriesTable)
             .innerJoin(ledgersTable, eq(ledgersTable.id, ledgerEntriesTable.ledgerId))
-            .where(and(eq(ledgerEntriesTable.transactionId, t.id), eq(ledgerEntriesTable.isReversal, false), eq(ledgersTable.referenceTable, "parties")))
+            .where(and(eq(ledgerEntriesTable.transactionId, t.id), eq(ledgersTable.referenceTable, "parties")))
         ).reduce((a, e) => a + (e.side === "credit" ? 1 : -1) * toPaise(e.amount), 0);
     // a walk-in's is paid back past what the new sale took; a customer's is what came off their account again (the
     // rest is on it, less what the new sale took from it)

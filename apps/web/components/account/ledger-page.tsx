@@ -8,9 +8,10 @@ import { useState } from "react";
 import { PageHead } from "~/components/ui/page-head";
 import { HEAD_TAG, MAIN_ON_IVORY, PAGE } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
-import { useLedger } from "~/providers/accounts";
+import { useLedger, useParty } from "~/providers/accounts";
 
 import { useLedgerName } from "./ledger-name";
+import { PARTY_GROUPS, PartyHeadDetails, PartyTypeChips } from "./party/party-head-details";
 import { usualSide } from "./balance";
 import { BalanceTrend } from "./balance-trend";
 import { DeleteLedger } from "./delete-ledger";
@@ -18,7 +19,7 @@ import { LedgerEditPopup } from "./ledger-edit-popup";
 import { LedgerSection } from "./ledger-section";
 
 // the groups whose ledgers open this page and whose person, bank or NBFC is edited in Entities
-const EDITED_IN_ENTITIES = ["employees", "agents", "rentPayable", "personalLenders", "lenders"];
+const EDITED_IN_ENTITIES = ["employees", "agents", "rentPayable", "lenders"];
 
 // /account/ledgers/[id], admin only, as a party's page: the head (name, month-end balance line, Edit details and
 // Delete), then the list bar (Transactions, Month, search) and its ledger
@@ -30,6 +31,9 @@ export function LedgerPage({ ledgerId }: { ledgerId: string }) {
   const th = useTranslations("accounts.party.ledgerHead");
   // the edit popup of a ledger the admin added
   const [editing, setEditing] = useState(false);
+  // a party's ledger: the party, for its details in the head
+  const partyId = ledger?.referenceId && ledger.masterKey && PARTY_GROUPS.includes(ledger.masterKey) ? ledger.referenceId : null;
+  const { party } = useParty(partyId ?? "", partyId !== null);
 
   return (
     <main className={`${PAGE} pb-16`}>
@@ -56,7 +60,14 @@ export function LedgerPage({ ledgerId }: { ledgerId: string }) {
               details and Delete */}
           <PageHead
             name={nameOf(ledger)}
-            tags={!ledger.isActive && <span className={HEAD_TAG}>{tp("inactive")}</span>}
+            tags={
+              <>
+                {party && <PartyTypeChips types={party.types} />}
+                {!ledger.isActive && <span className={HEAD_TAG}>{tp("inactive")}</span>}
+              </>
+            }
+            // a party's: its details under the name, as a picked customer shows them in a sale
+            details={party ? <PartyHeadDetails party={party} /> : undefined}
             insights={<BalanceTrend ledgerId={ledger.id} usual={usualSide(ledger.head)} />}
             actions={
               <>

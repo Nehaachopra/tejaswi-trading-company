@@ -6,8 +6,9 @@ export const scopeOf = (key: readonly unknown[] | undefined) =>
 
 // a change that moves stock (an order holds or frees it, a sale or purchase takes or adds it) also refreshes the
 // products and stock, so an open order or sale shows what's free now; a sale or purchase may also dispatch or receive
-// an order (and complete it), so it refreshes the orders too
-const alsoRefresh: Record<string, string[]> = { orders: ["inventory"], transactions: ["inventory", "orders"] };
+// an order (and complete it), so it refreshes the orders too; and every transaction (an edit too) posts to ledgers, so
+// it refreshes the accounts: balances and ledger pages
+const alsoRefresh: Record<string, string[]> = { orders: ["inventory"], transactions: ["inventory", "orders", "accounts"] };
 
 // signing in and out changes nothing on screen
 const QUIET = new Set(["auth", "health"]);

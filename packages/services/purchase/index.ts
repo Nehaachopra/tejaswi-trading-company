@@ -475,7 +475,7 @@ export default class PurchaseService {
     const cgst = intra ? Math.floor(gstAll / 2) : 0;
     // the charges' GST is the purchase's GST less the items'
     const chargeGst = gstAll - lines.reduce((a, l) => a + toPaise(l.gst), 0);
-    const paidNow = await this.paidWith(t.id, p.partyId);
+    const paidNow = await this.paidWith(t.id, p.partyId, toPaise(Number(t.amount)));
     return {
       transactionId: t.id,
       assignedId: t.assignedId,
@@ -512,22 +512,22 @@ export default class PurchaseService {
     };
   }
 
-  // what was paid with the purchase itself: the supplier's debit in it (what left cash and the banks for them)
-  private async paidWith(transactionId: string, partyId: string | null) {
+  // what was paid with the purchase itself (what left cash and the banks for the supplier): the supplier is credited
+  // the bill's total and debited what was paid, so it's their net in it (an edit's corrections counted in) plus the total
+  private async paidWith(transactionId: string, partyId: string | null, totalPaise: number) {
     if (!partyId) return 0;
     const rows = await db
-      .select({ amount: ledgerEntriesTable.amount })
+      .select({ amount: ledgerEntriesTable.amount, side: ledgerEntriesTable.transactionType })
       .from(ledgerEntriesTable)
       .innerJoin(ledgersTable, eq(ledgersTable.id, ledgerEntriesTable.ledgerId))
       .where(
         and(
           eq(ledgerEntriesTable.transactionId, transactionId),
-          eq(ledgerEntriesTable.transactionType, "debit"),
-          eq(ledgerEntriesTable.isReversal, false),
           eq(ledgersTable.referenceTable, "parties"),
           eq(ledgersTable.referenceId, partyId),
         ),
       );
-    return rows.reduce((a, r) => a + toPaise(Number(r.amount)), 0) / 100;
+    const net = rows.reduce((a, r) => a + (r.side === "debit" ? 1 : -1) * toPaise(Number(r.amount)), 0);
+    return Math.max(0, net + totalPaise) / 100;
   }
 }

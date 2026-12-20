@@ -3,7 +3,7 @@
 import { pgTable, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { money, timestamps } from "../../utils/common/column-type";
-import { ledgerTransactionTypeEnum } from "../../utils/common/enum";
+import { ledgerEditNoteEnum, ledgerTransactionTypeEnum } from "../../utils/common/enum";
 
 import { ledgersTable } from "./ledger";
 import { transactionsTable } from "../transaction/transaction";
@@ -43,6 +43,11 @@ export const ledgerEntriesTable = pgTable(
 
     // undoes an earlier entry of the same transaction, on a cancel or an edit
     isReversal: boolean("is_reversal").default(false).notNull(),
+
+    // an edit's mark (null: the transaction's own posting, or a cancel's reversal): "edited", the correction it made,
+    // only what changed; "date_changed", an entry it moved to the transaction's new day. The statement's narration
+    // reads it ("Being sale edited", "Being date changed in sale edit")
+    editNote: ledgerEditNoteEnum("edit_note"),
 
     // no running balance is stored: entries can be pre- or post-dated, so a statement adds
     // the balance up in (date_time, created_at) order when it is read

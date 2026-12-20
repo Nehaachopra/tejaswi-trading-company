@@ -19,7 +19,7 @@ import { CityPie } from "./city-pie";
 import { PartyAccountTile } from "./party-account-tile";
 import { PARTY_KINDS, partyLabel, type PartyType } from "./party-kinds";
 
-// /account/debtor, /account/creditor, /account/debtor-creditor and /account/parties, admin only: the ledgers of one kind
+// /account/debtor, /account/creditor and /account/parties, admin only: the ledgers of one kind
 // of party. The head (as Asset's): the group's name and its balance by town; the list bar: how many and their balance
 // together, then Show inactive, a balance range, the place and a search over short name, name and phone; then a card
 // per party (short name, phone and city on the left, its balance signed by its head on the right)

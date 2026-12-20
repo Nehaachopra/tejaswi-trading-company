@@ -16,7 +16,7 @@ import type { HistoryTransaction } from "~/providers/history";
 import { BlockedButton } from "../../history/blocked-button";
 import { CancelledNote } from "../../history/cancelled-note";
 import { EditedNote } from "../../history/edited-note";
-import { EditLog } from "../../history/edit-log";
+import { EditLog, VoucherHistory } from "../../history/edit-log";
 import { Breakup, type BreakupRow, DocHead, LAST_COL, Remarks } from "./document-parts";
 import {
   usePaymentShareKey,
@@ -587,6 +587,8 @@ export function ReceiptVoucher({
           {h &&
             history.isAdmin &&
             !cancelled &&
+            // (a receipt: only one from a customer or a loan received can be edited)
+            (isPayment || r.kind === "customer" || r.kind === "loanTaken") &&
             (record?.cancelBlockedBy === "gstFiled" ||
             (isPayment && record?.cancelBlockedBy === "rcmPaid") ? (
               <BlockedButton
@@ -861,7 +863,8 @@ export function ReceiptVoucher({
       </article>
 
       {/* and its edits */}
-      {record && <EditLog edits={record.edits} detailed flow={flow} />}
+      {/* a receipt: its History as a sale's (Edited rows, then Received); a payment its edits */}
+      {record && (flow === "receipt" ? <VoucherHistory record={record} /> : <EditLog edits={record.edits} detailed flow={flow} />)}
     </main>
   );
 }

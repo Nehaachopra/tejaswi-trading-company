@@ -421,11 +421,15 @@ export default class PaymentService {
       .groupBy(paymentsTable.paidToLedgerId)
       .orderBy(sql`min(${transactionsTable.dateTime})`);
     const moved = await tx
-      .select({ ledgerId: ledgerEntriesTable.ledgerId, amount: sql<string>`sum(${ledgerEntriesTable.amount})` })
+      // (each payment's net credit to a ledger: an edit's correction entries counted in)
+      .select({
+        ledgerId: ledgerEntriesTable.ledgerId,
+        amount: sql<string>`sum(case when ${ledgerEntriesTable.transactionType} = 'credit' then ${ledgerEntriesTable.amount} else -${ledgerEntriesTable.amount} end)`,
+      })
       .from(ledgerEntriesTable)
       .innerJoin(paymentsTable, eq(paymentsTable.transactionId, ledgerEntriesTable.transactionId))
       .innerJoin(transactionsTable, eq(transactionsTable.id, ledgerEntriesTable.transactionId))
-      .where(and(eq(paymentsTable.paidToLedgerId, payableId), eq(ledgerEntriesTable.transactionType, "credit"), eq(ledgerEntriesTable.isReversal, false), eq(transactionsTable.status, "active")))
+      .where(and(eq(paymentsTable.paidToLedgerId, payableId), eq(transactionsTable.status, "active")))
       .groupBy(ledgerEntriesTable.ledgerId);
     const out = new Map(moved.map((m) => [m.ledgerId, toPaise(Number(m.amount))]));
     return booked.map((b) => ({ ledgerId: b.ledgerId, left: toPaise(Number(b.amount)) - (out.get(b.ledgerId) ?? 0) })).filter((b) => b.left > 0);

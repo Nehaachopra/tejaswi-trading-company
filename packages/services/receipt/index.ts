@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, db, eq, inArray, sql } from "@repo/database";
+import { and, asc, db, eq, inArray, ne, sql } from "@repo/database";
 import { bankDetailsTable, dueSettlementsTable, duesTable, ledgerEntriesTable, ledgersTable, partiesTable, partyAddressesTable, receiptsTable, transactionBankDetailsTable, transactionsTable } from "@repo/database/schema";
 
 import AccountsService from "../accounts";
@@ -18,6 +18,10 @@ import type { Tx } from "../stock/engine";
 import { type CreateReceiptInputModel, createReceiptInputModel, gstOutOf, NEW_LEDGER_FOR, SCRAP_GST, RECEIPT_TDS_RATE, RECEIVED_FOR_DB, type ReceiptIdInputModel, type ReceiptModel, type SavedReceiptModel, tdsOn } from "./model";
 
 // the kind back from how the database keeps it
+// a loan received refused because what we owe that person on their loans grew meanwhile: the message starts with this,
+// then the loan due now
+const LOAN_DUE_CHANGED = "LOAN_DUE_CHANGED:";
+
 const KIND_OF = Object.fromEntries(Object.entries(RECEIVED_FOR_DB).map(([k, v]) => [v, k])) as Record<string, ReceiptKind>;
 const MODE_OF = Object.fromEntries(Object.entries(BANK_MODE_DB).map(([k, v]) => [v, k])) as Record<string, BankMode>;
 const SETTLED_OF = Object.fromEntries(Object.entries(SETTLED_IN_DB).map(([k, v]) => [v, k])) as Record<string, SettledInModel>;
@@ -46,11 +50,36 @@ export default class ReceiptService {
 
   // the save itself, inside a transaction: a new receipt, or (`over`) an edit written again under the receipt's own id
   // and number (`loanDueId`: the loan received's due it made, written again in place so what's been repaid on it stays)
-  async saveIn(tx: Tx, input: CreateReceiptInputModel, actor: ActorModel, over: { id: string; assignedId: string; loanDueId?: string | null } | null) {
+  // (`over.money`: an edited loan received's cash and bank lines as they stand, the difference in them; its places on
+  // the form aren't posted or written again, and `over.settledIn` keeps how it was saved)
+  async saveIn(
+    tx: Tx,
+    input: CreateReceiptInputModel,
+    actor: ActorModel,
+    over: { id: string; assignedId: string; loanDueId?: string | null; money?: PostingLine[]; settledIn?: (typeof SETTLED_IN_DB)[keyof typeof SETTLED_IN_DB] } | null,
+  ) {
     // who it came from: an existing ledger, a new party (a customer in Debtors when it's paying us; anyone else in
     // Parties until their first sale or purchase), or a new ledger made now where its kind puts it
     // a loan given back or its interest: the loan we gave, which says who it comes from
     const loan = input.dueId ? await this.dues.loanIn(tx, input.dueId, "loanGiven") : null;
+    // a bank's or NBFC's loan: never an account number one of its other loans that still stands has (an edit: its own
+    // loan left out)
+    if (input.lender?.lenderId && input.lender.loanAccountNumber) {
+      const [used] = await tx
+        .select({ id: duesTable.id })
+        .from(duesTable)
+        .innerJoin(transactionsTable, eq(transactionsTable.id, duesTable.transactionId))
+        .where(
+          and(
+            eq(duesTable.lenderId, input.lender.lenderId),
+            eq(transactionsTable.status, "active"),
+            over ? ne(duesTable.transactionId, over.id) : undefined,
+            sql`upper(${duesTable.loanAccountNumber}) = ${input.lender.loanAccountNumber.toUpperCase()}`,
+          ),
+        )
+        .limit(1);
+      if (used) throw new TRPCError({ code: "BAD_REQUEST", message: "This lender already has a loan with that account number." });
+    }
     const lent = input.lender ? await this.dues.lenderIn(tx, input.lender) : null;
     const fromId =
       lent?.ledgerId ??
@@ -66,6 +95,14 @@ export default class ReceiptService {
     // this one (a due is never settled twice); whether its change matters is checked once the TDS is known, below
     const locked = input.receivedFor === "customer" && input.receivedFromLedgerId ? await lockAccount(tx, fromId, null) : null;
     const { ledger: from, party } = await counterLedger(tx, this.accounts, fromId);
+    // a loan received from a person already lending to us: their account locked so another loan of theirs waits for this
+    // one; what we owe them on their loans grown since the screen showed it, refused with what it is now, to be checked
+    if (input.receivedFor === "loanTaken" && !input.lender && party && input.loanDueSeen !== null) {
+      await lockAccount(tx, fromId, null);
+      // (an edit: their loans besides this one)
+      const now = await this.dues.loanTakenLeftIn(tx, party.id, over?.loanDueId ?? null);
+      if (toPaise(now) > toPaise(input.loanDueSeen)) throw new TRPCError({ code: "CONFLICT", message: `${LOAN_DUE_CHANGED}${now}` });
+    }
     // and it must be a ledger of that kind: a loan for a loan, income for income
     if (!fitsReceiptKind(input.receivedFor, await this.accounts.placeIn(tx, from.id))) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "That ledger doesn't fit what the money was received for." });
@@ -73,7 +110,6 @@ export default class ReceiptService {
     // where it came into: cash and the first account (whichever are used), and any more accounts, each with its part
     const into = await moneyPartsIn(tx, this.accounts, input);
 
-    // a bank or NBFC pays a loan into a bank account, never in cash
     // TDS only when a party deducted it: a customer paying us, or a borrower paying interest
     if (input.tdsRate !== null && (!party || (input.receivedFor !== "customer" && input.receivedFor !== "interestReceived"))) throw new TRPCError({ code: "BAD_REQUEST", message: "TDS applies to parties only." });
     // the rate is the law's, never typed: 0.1% a buyer takes under 194Q, 10% a borrower takes on interest under 194A
@@ -106,9 +142,12 @@ export default class ReceiptService {
     // what it posts: cash or bank (and TDS) up, the source down by both (Interest received up, for interest)
     const fromLedger = Math.round((input.amount + tds) * 100) / 100;
     const lines: PostingLine[] = [];
-    if (into.cashLedger && into.cashPart > 0) lines.push({ ledgerId: into.cashLedger, side: "debit", amount: into.cashPart / 100 });
-    if (into.bankLedger && into.bankPart > 0) lines.push({ ledgerId: into.bankLedger, side: "debit", amount: into.bankPart / 100 });
-    for (const b of into.more) lines.push({ ledgerId: b.ledger, side: "debit", amount: b.part / 100 });
+    if (over?.money) lines.push(...over.money);
+    else {
+      if (into.cashLedger && into.cashPart > 0) lines.push({ ledgerId: into.cashLedger, side: "debit", amount: into.cashPart / 100 });
+      if (into.bankLedger && into.bankPart > 0) lines.push({ ledgerId: into.bankLedger, side: "debit", amount: into.bankPart / 100 });
+      for (const b of into.more) lines.push({ ledgerId: b.ledger, side: "debit", amount: b.part / 100 });
+    }
     if (tds > 0) lines.push({ ledgerId: await this.accounts.ledgerId(tx, "tdsReceivable"), side: "debit", amount: tds });
     if (gst) {
       // a scrap sale: Scrap sale up by the price before GST, the GST owed up by the rest
@@ -168,7 +207,7 @@ export default class ReceiptService {
       partyGstinSnapshot: address?.gstin?.slice(0, 15) ?? null,
       receivedFor: RECEIVED_FOR_DB[input.receivedFor],
       interestOnDueId: input.receivedFor === "interestReceived" ? loan!.due.id : null,
-      settledIn: SETTLED_IN_DB[input.settledIn],
+      settledIn: over?.settledIn ?? SETTLED_IN_DB[input.settledIn],
       referenceNumber: input.settledIn === "bank" ? null : input.cashReferenceNumber,
       amount: fromPaise(Math.round(input.amount * 100)),
       tdsApplicable: tds > 0,
@@ -185,7 +224,8 @@ export default class ReceiptService {
     // the bank's part: each account, how much came in, how and its reference, and the account as it is now; each row
     // a millisecond apart, so they read back in the order saved (the first account, then the others)
     const savedAt = Date.now();
-    if (bank && input.bankDetailsId) {
+    // (an edited loan received's rows stay as they are: only the difference moves them)
+    if (bank && input.bankDetailsId && !over?.money) {
       await tx.insert(transactionBankDetailsTable).values({
         createdAt: new Date(savedAt),
         transactionId: t.id,
@@ -198,7 +238,7 @@ export default class ReceiptService {
         bankIfscSnapshot: bank.ifsc?.slice(0, 11) ?? null,
       });
     }
-    for (const [i, part] of input.moreBankParts.entries()) {
+    for (const [i, part] of over?.money ? [] : input.moreBankParts.entries()) {
       const acc = moreBanks.find((m) => m.id === part.bankDetailsId);
       if (!acc) throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the bank account." });
       await tx.insert(transactionBankDetailsTable).values({

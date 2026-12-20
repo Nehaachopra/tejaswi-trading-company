@@ -39,6 +39,7 @@ export function CustomerStage() {
         cashNew
           ? null
           : {
+              scrollChips: true,
               purpose: "payment",
               receiptKind: null,
               paymentKind: "supplier",
@@ -68,6 +69,8 @@ export function CustomerStage() {
               close: () => setEditingSupplier(false),
               // an arrival on an order: the order's supplier, their name and phone not changed here
               fixedPersonal: orderLocked,
+              // Edit details: in a popup card
+              popup: true,
             }
           : null
       }

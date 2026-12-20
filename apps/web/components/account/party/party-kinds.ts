@@ -5,28 +5,29 @@ import type { Head } from "../balance";
 // a party as lists, pages and ledgers name it: its short name, or (without one) its full name
 export const partyLabel = (p: { shortName: string | null; name: string }) => p.shortName ?? titleCase(p.name.toLowerCase());
 
-export type PartyType = "customer" | "supplier" | "customer_supplier" | "none";
+export type PartyType = "customer" | "supplier" | "none";
 
 // what a party is to us (several at once)
 export type PartyRole = "customer" | "supplier" | "employee" | "landlord" | "lender" | "agent";
 
-// the Accounts list a party's ledger is in, by its types: customer and supplier, customer, supplier, or the rest (whose
-// ledger page is under Others)
-export const kindOf = (types: readonly PartyRole[]): PartyType =>
+// the Accounts list a party's ledger is in, by its types: customer, supplier, or the rest (whose ledger page is under
+// Others); a customer and supplier where its ledger is, Debtors or Creditors (whichever it was first)
+export const kindOf = (types: readonly PartyRole[], inCreditors = false): PartyType =>
   types.includes("customer") && types.includes("supplier")
-    ? "customer_supplier"
+    ? inCreditors
+      ? "supplier"
+      : "customer"
     : types.includes("customer")
       ? "customer"
       : types.includes("supplier")
         ? "supplier"
         : "none";
 
-// the four party lists: which type each holds, where it lives, the head its ledgers sit under, and its
+// the three party lists: which type each holds, where it lives, the head its ledgers sit under, and its
 // sub-group's key (as /account and the sidebar know it)
 export const PARTY_KINDS = {
   customer: { path: "/account/debtor", head: "asset", master: "debtors" },
   supplier: { path: "/account/creditor", head: "liability", master: "creditors" },
-  customer_supplier: { path: "/account/debtor-creditor", head: "asset", master: "debtorCreditors" },
   // parties with no sale or purchase yet
   none: { path: "/account/parties", head: "asset", master: "parties" },
 } as const satisfies Record<PartyType, { path: string; head: Head; master: string }>;

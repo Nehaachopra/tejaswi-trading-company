@@ -29,7 +29,7 @@ export const withGst = (rate: number, gst: number) =>
   Math.round(rate * (1 + gst / 100) * 100 + 1e-6) / 100;
 
 // label left; on the right the old struck off and the new beside it (on a phone the old above the new)
-function Line({ row, className = "" }: { row: ChangeRow; className?: string }) {
+export function ChangeLine({ row, className = "" }: { row: ChangeRow; className?: string }) {
   const { old, now }: { old?: ReactNode; now: ReactNode } = row;
   return (
     <div className={`flex items-baseline justify-between gap-3 ${className}`}>
@@ -57,12 +57,12 @@ export function ChangeList({ items, others }: { items: ItemChanges[]; others: Ch
             {p.name}
           </p>
           {p.rows.map((r) => (
-            <Line key={r.key} row={r} />
+            <ChangeLine key={r.key} row={r} />
           ))}
         </div>
       ))}
       {others.map((r) => (
-        <Line key={r.key} row={r} className="py-2" />
+        <ChangeLine key={r.key} row={r} className="py-2" />
       ))}
     </dl>
   );

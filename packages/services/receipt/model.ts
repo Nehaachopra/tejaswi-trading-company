@@ -68,6 +68,10 @@ export const createReceiptInputModel = z
     // a customer's: their balance as the screen showed it (₹, owed +, advance −); changed meanwhile so that they now owe
     // less than this settles, the save is refused with the balance now (null: staff, who see no balance, or no customer)
     customerBalanceSeen: z.number().nullable().default(null),
+    // a loan received from a person: what we owed them on their open loans as the screen showed it (₹); more by now
+    // (another loan of theirs saved meanwhile), the save is refused with what it is now (null: a bank's or NBFC's loan,
+    // a new person, or an edit)
+    loanDueSeen: z.number().nonnegative().nullable().default(null),
     dueId: idModel.nullable().default(null),
     newLedger: z.object({ name: ledgerNameModel }).nullable().default(null),
     // someone not in the app yet (an old customer paying, someone lending or repaying), made as a party in the same

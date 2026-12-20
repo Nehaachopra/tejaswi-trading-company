@@ -15,8 +15,27 @@ export const withCode = (phone: string) => `+91 ${phone}`;
 
 // a party ledger as a pick shows it, to tell people apart: short name (or full name) with its type beside it, the
 // full name under it, then phone and town (never its balance)
-export function PartyPick({ party }: { ledger: Pickable; party: NonNullable<Pickable["party"]> }) {
-  return <PartyFace name={party.name} shortName={party.shortName} types={party.types} phone={party.phone} city={party.city} />;
+export function PartyPick({
+  party,
+  scrollChips,
+  aside,
+}: {
+  ledger: Pickable;
+  party: NonNullable<Pickable["party"]>;
+  scrollChips?: boolean;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <PartyFace
+      name={party.name}
+      shortName={party.shortName}
+      types={party.types}
+      phone={party.phone}
+      city={party.city}
+      scrollChips={scrollChips}
+      aside={aside}
+    />
+  );
 }
 
 // a party as a pick shows it, from its details alone (someone new, typed on the form, shows the same)
@@ -29,7 +48,13 @@ export function PartyFace({
   labels,
   head,
   tag,
+  scrollChips = false,
+  aside,
 }: {
+  // the chips beside the name, scrolling sideways when too many (receipt, Others, sale, purchase)
+  scrollChips?: boolean;
+  // with scrolling chips: what's due (or in advance) at the end of the name's line
+  aside?: React.ReactNode;
   // a chip set apart after its Type: "New" on one just added (Others)
   tag?: string;
   // a chip after the rest: the Type its ledger sits under (Others' picked account: Liability, Asset…)
@@ -47,10 +72,31 @@ export function PartyFace({
     ...(labels ?? (types.length ? types : ["none"]).map((r) => tt(r as "none"))),
     ...(head ? [head] : []),
   ];
+  // its chips: its types (or labels), the head, then "New" set apart
+  const chipRow = (
+    <>
+      {chips.map((c) => (
+        <span key={c} className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
+          {c}
+        </span>
+      ))}
+      {tag && <span className="ml-2 shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{tag}</span>}
+    </>
+  );
+  const label = partyLabel({ shortName: shortName || null, name });
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {/* the short name with its chips beside it (too many to fit: they scroll sideways, as a product card's pack
+          sizes) and what's due on the right; then the full name, phone and town */}
+      {scrollChips ? (
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="max-w-[60%] shrink-0 truncate font-heading text-base font-bold">{label}</span>
+          <span className="flex min-w-0 touch-pan-x items-center gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1">{chipRow}</span>
+          {aside}
+        </span>
+      ) : (
       <span className="flex items-center gap-2">
-        <span className="min-w-0 truncate font-heading text-base font-bold">{partyLabel({ shortName: shortName || null, name })}</span>
+        <span className="min-w-0 truncate font-heading text-base font-bold">{label}</span>
         {chips.map((c) => (
           <span key={c} className="shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">
             {c}
@@ -59,6 +105,7 @@ export function PartyFace({
         {/* (something just added: "New" after its Type, set apart) */}
         {tag && <span className="ml-2 shrink-0 rounded-control border border-current/40 px-1.5 py-0.5 text-xs">{tag}</span>}
       </span>
+      )}
       {shortName && <span className="truncate text-sm">{titleCase(name)}</span>}
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         {phone && (

@@ -1,5 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
+import { Sheet } from "~/components/ui/sheet";
+
 import { type HeldPartyEdit, PartyEdit } from "../../account/party/party-sheet";
 import { type Pickable } from "../pickers/ledger-picker";
 
@@ -13,7 +17,16 @@ export function PartyEditor({
   rows = false,
   hold = null,
   fixedPersonal = false,
+  noShipping = false,
+  popup = false,
+  stepped = false,
 }: {
+  // in two parts: personal details with Next, then the address with Save (an individual lender)
+  stepped?: boolean;
+  // in a popup card over the form (sale, purchase, receipt), not under what's picked
+  popup?: boolean;
+  // a billing address only, no "Ship to a different address" (an individual lender)
+  noShipping?: boolean;
   // the name and phone only shown (an arrival on a purchase order: the order's supplier)
   fixedPersonal?: boolean;
   // the changes kept by the form and saved only with it (a sale's customer), not at once
@@ -25,7 +38,8 @@ export function PartyEditor({
   // label left, box or dropdown right, as a payment's new supplier
   rows?: boolean;
 }) {
-  return (
+  const t = useTranslations("accounts.party.form");
+  const form = (
     <PartyEdit
       partyId={ledger.referenceId!}
       asksTypes={asksTypes}
@@ -33,6 +47,8 @@ export function PartyEditor({
       // as rows (a transaction's stage): laid out as its new party is
       newPartyLook={rows}
       fixedPersonal={fixedPersonal}
+      noShipping={noShipping}
+      stepped={stepped}
       onCancel={close}
       held={hold?.kept?.draft ?? null}
       onHold={
@@ -67,5 +83,12 @@ export function PartyEditor({
         });
       }}
     />
+  );
+  return popup ? (
+    <Sheet popup open title={t("editTitle")} closeLabel={t("close")} onClose={close}>
+      <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">{form}</div>
+    </Sheet>
+  ) : (
+    form
   );
 }

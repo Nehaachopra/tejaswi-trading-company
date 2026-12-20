@@ -215,7 +215,7 @@ export function useOtherEntryState({ onDiscard, edit, start }: { onDiscard: () =
   // a side is done with a ledger picked, or a new one with its head and a name no ledger has
   const newDone = (made: NewLedger | null) => !!made?.head && made.name.trim() !== "" && !nameTaken(made.name);
   // a lender's ledger: the lender it is (its loans are on it)
-  const lenderOf = (l: typeof debit) => (l && l.masterKey === "lenders" && l.referenceId ? l.referenceId : null);
+  const lenderOf = (l: typeof debit) => (l && l.bankLender && l.referenceId ? l.referenceId : null);
   // (an old due's or bad debt's kept side is only its ledger: no loan asked)
   const debitLender = plainDebit ? null : lenderOf(debit);
   const creditLender = plainCredit ? null : lenderOf(credit);

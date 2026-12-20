@@ -10,6 +10,7 @@ import { rupees } from "~/lib/format";
 import { parseAmount } from "~/lib/price";
 import { useLeaveGuard } from "~/lib/use-leave-guard";
 import type { SaleForEdit, useSaleEditSources } from "~/providers/sale-edit";
+import { useMoneyHeld } from "~/providers/saved";
 
 import { indiaDay } from "../../account/balance";
 import {
@@ -241,13 +242,15 @@ export function useSaleEditState({
   const [gridTexts, setGridTexts] = useState<Record<string, string>>({});
   const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>({});
   const [refs, setRefs] = useState<Record<string, { mode: BankMode; text: string }>>({});
+  // paid back to a walk-in: what cash and each account hold (its Balance in the + Source popup, and the cap)
+  const { money } = useMoneyHeld({ enabled: refunding });
   const gridPlaces: GridPlace[] = ["cash", ...banks.map((b) => b.id)].map((id) => {
     const b = banks.find((x) => x.id === id);
     return {
       id,
       name: id === "cash" ? tc("cash") : b ? bankNameIn(b.bankName, locale) : "",
       sub: id === "cash" ? null : `••${b?.last4 ?? ""}`,
-      held: null,
+      held: !refunding ? null : id === "cash" ? (money?.cash ?? null) : (money?.banks.find((x) => x.id === id)?.available ?? null),
       text: gridTexts[id] ?? "",
       amount: Number(gridTexts[id]) || 0,
       mode: id === "cash" ? null : (gridModes[id] ?? null),

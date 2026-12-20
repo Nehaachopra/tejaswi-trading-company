@@ -7,6 +7,7 @@ import {
   ledgersTable,
   lendersTable,
   partiesTable,
+  partyUpiIdsTable,
   receiptsTable,
   transactionBankDetailsTable,
   transactionEditLogsTable,
@@ -16,12 +17,16 @@ import {
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
 import type { ActorModel, ReceiptKind } from "../accounts/model";
-import { toPaise } from "../accounts/money";
+import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
+import LenderService from "../lender";
 import PartyService from "../party";
 import { BANK_MODE_DB, type BankMode } from "../payment/model";
 import type { Tx } from "../stock/engine";
 import TransactionService from "../transaction";
+import { addNewBankUpiIds } from "../bank/add-new-upi";
+import { moveBankLines } from "../transaction/bank-lines";
+import { settleLedger } from "../transaction/settle";
 import ReceiptService from ".";
 import { type EditReceiptInputModel, editReceiptInputModel, type ReceiptForEditModel } from "./edit-model";
 import { RECEIVED_FOR_DB, type ReceiptIdInputModel } from "./model";
@@ -46,6 +51,7 @@ export default class ReceiptEditService {
     private readonly dues = new DueService(accounts, transactions, parties),
     private readonly receipts = new ReceiptService(accounts, transactions, parties),
     private readonly engine = new LedgerEngine(),
+    private readonly lenders = new LenderService(accounts),
   ) {}
 
   // the receipt's transaction, row and bank parts; locked inside a save
@@ -182,6 +188,8 @@ export default class ReceiptEditService {
         cashReferenceNumber: r.referenceNumber,
         remarks: t.remarks,
         fromEffect: (net.get(r.receivedFromLedgerId) ?? 0) / 100,
+        loanRepaid: taken ? taken.repaid / 100 : null,
+        loanLeft: taken ? (toPaise(r.amount) - taken.repaid) / 100 : null,
         dayMin: `${month}-01`,
         dayMax: last < today ? last : today,
         editBlockedBy: await this.blockedBy(tx, t, r),
@@ -207,6 +215,26 @@ export default class ReceiptEditService {
       // what it was, for the edit log
       const oldNet = await this.netOf(tx, t.id);
       const taken = kind === "loanTaken" ? await this.loanTaken(tx, t.id) : null;
+
+      // a loan received's lender's details, changed in the edit: saved with it
+      if (input.partyEdit) {
+        const [ledger] = await tx.select({ referenceTable: ledgersTable.referenceTable, referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, r.receivedFromLedgerId));
+        if (kind !== "loanTaken" || taken?.due.lenderId || ledger?.referenceTable !== "parties" || ledger.referenceId !== input.partyEdit.id)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this lender's." });
+        // (their name and phone stay as saved)
+        const [party] = await tx.select({ name: partiesTable.name, phone: partiesTable.phone }).from(partiesTable).where(eq(partiesTable.id, input.partyEdit.id));
+        if ((party?.name ?? "") !== input.partyEdit.details.name || (party?.phone ?? "") !== (input.partyEdit.details.phone ?? ""))
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Their name and phone stay as saved." });
+        await this.parties.updateIn(tx, input.partyEdit, actor);
+      }
+      if (input.lenderEdit) {
+        if (kind !== "loanTaken" || taken?.due.lenderId !== input.lenderEdit.id)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this lender's." });
+        const [lender] = await tx.select({ name: lendersTable.name }).from(lendersTable).where(eq(lendersTable.id, input.lenderEdit.id));
+        // (its name stays as saved)
+        if (lender?.name !== input.lenderEdit.name) throw new TRPCError({ code: "BAD_REQUEST", message: "The lender's name stays as saved." });
+        await this.lenders.updateIn(tx, input.lenderEdit);
+      }
       const before = {
         date: indiaDay(t.dateTime),
         from: r.receivedFromLedgerId,
@@ -220,16 +248,72 @@ export default class ReceiptEditService {
       };
       const cashId = await this.accounts.ledgerId(tx, "cash");
 
-      // taken away: its ledger effect (on its own day), what it settled, its bank rows and its row
-      await this.engine.reverse(tx, { transactionId: t.id, dateTime: t.dateTime });
+      // a loan received's new amount: the money already in stays where it is (as its ledger has it now, any earlier
+      // edit's moves in it), and only the difference moves now, into or out of any cash or bank account
+      let money: { ledgerId: string; side: "debit" | "credit"; amount: number }[] | undefined;
+      let total = toPaise(before.total);
+      if (input.moved) {
+        if (kind !== "loanTaken" || !taken) throw new TRPCError({ code: "BAD_REQUEST", message: "The amount stays as saved." });
+        const m = input.moved;
+        const diff = toPaise(m.total) - total;
+        const moving = toPaise(m.cashAmount) + m.bankParts.reduce((a, b) => a + toPaise(b.amount), 0);
+        if (toPaise(m.total) < taken.repaid) throw new TRPCError({ code: "BAD_REQUEST", message: `BELOW_REPAID:${taken.repaid / 100}` });
+        if (diff === 0 || moving !== Math.abs(diff) || m.back !== diff < 0)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Cash and bank must add up to the difference." });
+        total = toPaise(m.total);
+      }
+      if (kind === "loanTaken") {
+        // cash and each bank account as this receipt has moved them, then the difference
+        const bankMaster = (await this.accounts.master(tx, "bank")).id;
+        const ids = [...oldNet.keys()];
+        const bankLedgers = new Set(
+          ids.length === 0
+            ? []
+            : (await tx.select({ id: ledgersTable.id }).from(ledgersTable).where(and(inArray(ledgersTable.id, ids), eq(ledgersTable.ledgerMasterId, bankMaster)))).map((l) => l.id),
+        );
+        const nets = new Map([...oldNet].filter(([id]) => id === cashId || bankLedgers.has(id)));
+        if (input.moved) {
+          const sign = input.moved.back ? -1 : 1;
+          const add = (id: string, paise: number) => nets.set(id, (nets.get(id) ?? 0) + sign * paise);
+          if (input.moved.cashAmount > 0) add(cashId, toPaise(input.moved.cashAmount));
+          for (const b of input.moved.bankParts) add(await settleLedger(tx, this.accounts, "bank", b.bankDetailsId), toPaise(b.amount));
+        }
+        money = [...nets].flatMap(([ledgerId, paise]) =>
+          paise === 0 ? [] : [{ ledgerId, side: paise > 0 ? ("debit" as const) : ("credit" as const), amount: Math.abs(paise) / 100 }],
+        );
+      }
+
+      // taken away: its ledger effect (on its own day), what it settled, its bank rows (a loan received's stay, only
+      // the difference moving them) and its row
+      const mark = await this.engine.startEdit(tx, { transactionId: t.id, dateTime: t.dateTime });
       await tx.delete(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, t.id));
-      await tx.delete(transactionBankDetailsTable).where(eq(transactionBankDetailsTable.transactionId, t.id));
+      if (kind !== "loanTaken") await tx.delete(transactionBankDetailsTable).where(eq(transactionBankDetailsTable.transactionId, t.id));
       await tx.delete(receiptsTable).where(eq(receiptsTable.id, r.id));
 
       // written again by the receipt form's own save, under its own number
       // (a loan received: its own due is written again in place, so what's been repaid on it, and interest named on it,
-      // stay)
-      await this.receipts.saveIn(tx, receipt, actor, { id: t.id, assignedId: t.assignedId, loanDueId: taken?.due.id ?? null });
+      // stay; its amount the new one, its cash and bank lines as worked out above, and how it was settled kept)
+      await this.receipts.saveIn(
+        tx,
+        kind === "loanTaken"
+          ? { ...receipt, amount: total / 100, settledIn: "cash", cashAmount: null, bankDetailsId: null, bankMode: null, referenceNumber: null, moreBankParts: [], bankUpiIds: [] }
+          : receipt,
+        actor,
+        { id: t.id, assignedId: t.assignedId, loanDueId: taken?.due.id ?? null, ...(money ? { money, settledIn: r.settledIn } : {}) },
+      );
+      // the bank rows: each account's part of the difference added (or taken off)
+      if (input.moved) {
+        await moveBankLines(tx, t.id, input.moved.bankParts, input.moved.back);
+        await addNewBankUpiIds(tx, receipt.bankUpiIds);
+        // the lender's UPI ID typed to pay them back: kept on them (a person's; a bank or NBFC keeps none)
+        if (input.moved.back && input.moved.lenderUpiId) {
+          const [ledger] = await tx.select({ referenceTable: ledgersTable.referenceTable, referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, r.receivedFromLedgerId));
+          if (ledger?.referenceTable === "parties" && ledger.referenceId)
+            await tx.insert(partyUpiIdsTable).values({ partyId: ledger.referenceId, upiId: input.moved.lenderUpiId }).onConflictDoNothing();
+        }
+      }
+      // the undo and what was posted again: one correction entry, only what changed (a new day: the entries move)
+      await this.engine.finishEdit(tx, mark);
 
       // the edit log: what changed, from what to what
       const [now] = await tx.select().from(receiptsTable).where(eq(receiptsTable.transactionId, t.id));
@@ -251,14 +335,17 @@ export default class ReceiptEditService {
         loan: kind === "loanTaken" ? await this.termsOf(tx, t.id) : null,
       };
       // who it came from, the money and the TDS stay as saved: the same amount into the same places (only how it came
-      // in and the references change). A wrong amount is cancelled and entered again
+      // in and the references change). A wrong amount is cancelled and entered again. A loan received's amount and where
+      // it came in can change, but never below what's been repaid on it
       if (after.from !== before.from) throw new TRPCError({ code: "BAD_REQUEST", message: "Who it came from stays as saved." });
       const placesKey = (x: typeof before) =>
         x.receivedIn
           .map((b) => `${b.bankDetailsId}:${toPaise(b.amount)}`)
           .sort()
           .join();
-      if (toPaise(after.total) !== toPaise(before.total) || placesKey(after) !== placesKey(before))
+      // (a loan received's moves only through `moved`: the receipt itself comes as saved)
+      // (a loan received's money moves only through `moved`: the receipt itself comes as saved)
+      if (toPaise(receipt.amount) !== toPaise(before.total) || (kind !== "loanTaken" && placesKey(after) !== placesKey(before)))
         throw new TRPCError({ code: "BAD_REQUEST", message: "The amount and where it came in stay as saved." });
       if (toPaise(after.tds) !== toPaise(before.tds))
         throw new TRPCError({ code: "BAD_REQUEST", message: "The TDS on this receipt stays as saved. Cancel it and enter it again." });
@@ -266,6 +353,7 @@ export default class ReceiptEditService {
       const cashIn = (net: Map<string, number>) => (net.get(cashId) ?? 0) / 100;
       const changes = [
         { field: "date", old: before.date, new: after.date },
+        { field: "total", old: before.total, new: after.total },
         { field: "receivedFrom", old: before.receivedFrom, new: after.receivedFrom },
         { field: "receivedIn", old: { cash: cashIn(oldNet), banks: before.receivedIn }, new: { cash: cashIn(newNet), banks: after.receivedIn } },
         { field: "cashReference", old: before.cashReference, new: after.cashReference },

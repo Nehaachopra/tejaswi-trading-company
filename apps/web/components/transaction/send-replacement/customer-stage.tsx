@@ -16,7 +16,7 @@ export function CustomerStage() {
       <PickedCard onEdit={() => setEditingCustomer((on) => !on)}>
         <PartyPick ledger={customerLedger} party={customerLedger.party} />
       </PickedCard>
-      {editingCustomer && <PartyEditor rows ledger={customerLedger} setLedger={setCustomerLedger} close={() => setEditingCustomer(false)} />}
+      {editingCustomer && <PartyEditor rows popup stepped ledger={customerLedger} setLedger={setCustomerLedger} close={() => setEditingCustomer(false)} />}
     </div>
   );
 }

@@ -170,6 +170,17 @@ export default class AccountsService {
         const ledgerGroupId = groupId.get(m.group)!;
         if (!haveMaster.has(`${ledgerGroupId}|${m.name}`)) await tx.insert(ledgerMastersTable).values({ name: m.name, ledgerGroupId });
       }
+      // banks and NBFCs had a Bank loans group of their own: their ledgers (entries kept) move into Lenders, and it goes
+      const liability = groupId.get("liability")!;
+      const oldLoanMasters = masters.filter((m) => m.ledgerGroupId === liability && m.name === "Bank loans").map((m) => m.id);
+      if (oldLoanMasters.length > 0) {
+        const [lenders] = await tx
+          .select({ id: ledgerMastersTable.id })
+          .from(ledgerMastersTable)
+          .where(and(eq(ledgerMastersTable.ledgerGroupId, liability), eq(ledgerMastersTable.name, MASTERS.lenders.name)));
+        await tx.update(ledgersTable).set({ ledgerMasterId: lenders!.id }).where(inArray(ledgersTable.ledgerMasterId, oldLoanMasters));
+        await tx.delete(ledgerMastersTable).where(inArray(ledgerMastersTable.id, oldLoanMasters));
+      }
 
       // the fixed ledgers; one that has moved to another head (Sale return to Expense, Purchase return to Income)
       // is moved there with its entries, not created twice
@@ -449,7 +460,15 @@ export default class AccountsService {
       : [];
     const contrasOf = (e: typeof ledgerEntriesTable.$inferSelect) =>
       others
-        .filter((o) => o.entry.transactionId === e.transactionId && o.entry.isReversal === e.isReversal && o.entry.transactionType !== e.transactionType)
+        // (only its own entry's: the lines saved with it, never another posting of the same transaction, such as an
+        // edit's correction)
+        .filter(
+          (o) =>
+            o.entry.transactionId === e.transactionId &&
+            o.entry.createdAt.getTime() === e.createdAt.getTime() &&
+            o.entry.isReversal === e.isReversal &&
+            o.entry.transactionType !== e.transactionType,
+        )
         .map((o) => ({ key: o.referenceId === null && !o.masterId ? (LEDGER_KEY.get(`${o.head}|${o.name}`) ?? null) : null, name: o.name, partyName: o.partyName, amount: Number(o.entry.amount) }))
         .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 
@@ -468,6 +487,8 @@ export default class AccountsService {
         side: e.transactionType,
         amount: Number(e.amount),
         isReversal: e.isReversal,
+        editNote: e.editNote,
+        recordedOn: indiaDay(e.createdAt),
         contras: contrasOf(e),
         balance: asBalance(running),
       };
@@ -520,6 +541,7 @@ export default class AccountsService {
       key: l.referenceId === null && !masterName ? (LEDGER_KEY.get(`${head}|${l.name}`) ?? null) : null,
       custom: l.referenceId === null && !masterName && !LEDGER_KEY.has(`${head}|${l.name}`),
       referenceId: l.referenceId,
+      bankLender: l.referenceTable === "lenders",
       isActive: l.isActive,
       tdsType: tdsTypeOf(l.referenceId === null && !masterName ? (LEDGER_KEY.get(`${head}|${l.name}`) ?? null) : null),
       balance: balances.get(l.id)!,
@@ -561,7 +583,7 @@ export default class AccountsService {
       ...l,
       party: parties.get(l.id) ?? null,
       transporter: l.referenceId !== null && isTransporter.has(l.referenceId),
-      owedDues: l.referenceId !== null && l.masterKey !== "lenders" ? (owedBy.get(l.referenceId) ?? []) : [],
+      owedDues: l.referenceId !== null && !l.bankLender ? (owedBy.get(l.referenceId) ?? []) : [],
     }));
   }
 
@@ -864,7 +886,7 @@ export default class AccountsService {
       case "loanTaken":
       case "loanReturned":
       case "interestReceived":
-        return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees");
+        return inMaster("debtors", "creditors", "parties", "lenders", "agents", "employees");
       case "capital":
         return and(own, eq(ledgersTable.name, LEDGERS.capital.name));
       // (never Trading, which goods drawn post to on their own screen, nor Interest received, a receipt kind of its own)
@@ -884,7 +906,7 @@ export default class AccountsService {
       case "loanRepaid":
       case "interestPaid":
       case "loanGiven":
-        return inMaster("debtors", "creditors", "debtorCreditors", "parties", "personalLenders", "agents", "employees");
+        return inMaster("debtors", "creditors", "parties", "lenders", "agents", "employees");
       case "taxPaid":
         return and(
           isNull(ledgersTable.ledgerMasterId),
@@ -904,7 +926,7 @@ export default class AccountsService {
   // where a ledger sits (its head, sub-group and built-in key), read inside a save
   async placeIn(tx: Tx, ledgerId: string) {
     const [row] = await tx
-      .select({ name: ledgersTable.name, head: ledgerGroupsTable.type, masterName: ledgerMastersTable.name, referenceId: ledgersTable.referenceId })
+      .select({ name: ledgersTable.name, head: ledgerGroupsTable.type, masterName: ledgerMastersTable.name, referenceId: ledgersTable.referenceId, referenceTable: ledgersTable.referenceTable })
       .from(ledgersTable)
       .innerJoin(ledgerGroupsTable, eq(ledgerGroupsTable.id, ledgersTable.ledgerGroupId))
       .leftJoin(ledgerMastersTable, eq(ledgerMastersTable.id, ledgersTable.ledgerMasterId))
@@ -916,6 +938,7 @@ export default class AccountsService {
       masterKey: row.masterName ? (MASTER_KEY.get(`${row.head}|${row.masterName}`) ?? null) : null,
       key,
       referenceId: row.referenceId,
+      bankLender: row.referenceTable === "lenders",
       tdsType: tdsTypeOf(key),
     };
   }
