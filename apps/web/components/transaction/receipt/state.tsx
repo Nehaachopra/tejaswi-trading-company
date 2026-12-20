@@ -339,6 +339,8 @@ export function useReceiptEntryState({
     (kind === "interestReceived" && loan !== null && !loan.lenderId);
   const tdsValue = Number(tdsRate) || 0;
   const tdsBad = tdsCan && tdsOnIt && !(tdsValue > 0 && tdsValue < 100);
+  // a customer's Amount stage is laid out as a sale's Payment: Payment's rows, and a Source table beside them
+  const sourceMode = kind === "customer";
   const tdsTaken = tdsCan && tdsOnIt && !tdsBad;
   // what comes into cash or the bank. A customer's amount and interest received are before TDS: To receive is what's
   // left once the TDS they deducted comes off it. Anyone else's typed figure is what came in
@@ -487,10 +489,10 @@ export function useReceiptEntryState({
   // payment's, offering cash and every bank account (a bank's loan: the accounts only; with no account: cash). What's
   // typed in them says which it is: all cash, all bank, or both, settled on Next
   useEffect(() => {
-    if (into !== null || value <= 0) return;
+    if (sourceMode || into !== null || value <= 0) return;
     const timer = setTimeout(() => setInto(canBank ? "both" : "cash"), 400);
     return () => clearTimeout(timer);
-  }, [into, value, canBank]);
+  }, [sourceMode, into, value, canBank]);
   // the first account changed: what came after it starts again (how it came in, its amount, the other cards)
   const accountSeen = useRef(bankId);
   useEffect(() => {
@@ -548,8 +550,11 @@ export function useReceiptEntryState({
   const [gridTexts, setGridTexts] = useState<Record<string, string>>(seed?.gridTexts ?? {});
   const [gridModes, setGridModes] = useState<Record<string, BankMode | null>>(seed?.gridModes ?? {});
   // (an edit that came in all cash: its cash card alone, locked as the others are)
+  // (a customer's, new: cash and every account, its Source table picks among them whatever it came into)
   const gridIds =
-    editing && into === "cash"
+    sourceMode && !editing
+      ? ["cash", ...(banks ?? []).map((b) => b.id)]
+      : editing && into === "cash"
       ? ["cash"]
       : [...(into === "both" ? ["cash"] : []), ...(banks ?? []).map((b) => b.id)];
   const gridPlaces: GridPlace[] = gridIds.map((id) => {
@@ -574,6 +579,20 @@ export function useReceiptEntryState({
       gridAccs.length > 0 &&
       gridAccs.every((p) => p.mode !== null) &&
       (into !== "both" || (gridPlaces[0]?.amount ?? 0) > 0));
+  // a customer's Source table: what it came into says which it is, all cash, all bank or both (nothing placed yet:
+  // cash, until the table says otherwise)
+  useEffect(() => {
+    if (!sourceMode || editing || value <= 0) return;
+    const cashIn = gridPlaces.find((p) => p.id === "cash")?.amount ?? 0;
+    const bankIn = Math.round((gridTotal - cashIn) * 100) / 100;
+    const settled = bankIn > 0 ? (cashIn > 0 ? "both" : "bank") : "cash";
+    if (into !== settled) setInto(settled);
+  }, [sourceMode, editing, value, gridPlaces, gridTotal, into]);
+  // and it's done once the whole amount is placed and every account taking some says how it came in
+  const sourceOk =
+    !sourceMode ||
+    editing ||
+    (gridTotal === value && gridAccs.every((p) => p.mode !== null));
   function setGridText(id: string, text: string) {
     setGridTexts((all) => ({ ...all, [id]: text }));
   }
@@ -624,8 +643,8 @@ export function useReceiptEntryState({
         : emiLoan
         ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
         : !Object.values(loanProblems(terms)).some(Boolean) && !(dueOn !== "" && dueOn < day),
-    amount: value > 0 && !loanOver && !tdsBad && intoDone && gridOk && refAccounts.every(refOk),
-    into: intoDone && gridOk,
+    amount: value > 0 && !loanOver && !tdsBad && intoDone && gridOk && sourceOk && refAccounts.every(refOk),
+    into: intoDone && gridOk && sourceOk,
     details: day !== "",
   };
   // the cards that apply now; one shows at a time, and Next moves on once it's filled in
@@ -682,7 +701,11 @@ export function useReceiptEntryState({
           : t(`steps.${s}`);
   // what a card still needs once Next or Save was tapped; the amount card names only what's missing
   const missingOf = (s: Step) =>
-    s === "amount"
+    s === "amount" && sourceMode && value > 0 && !tdsBad && gridTotal < value
+      ? t("missing.left", { amount: rupees(Math.round((value - gridTotal) * 100) / 100) })
+      : s === "amount" && sourceMode && value > 0 && !tdsBad && !sourceOk
+        ? t("missing.sourceHow")
+        : s === "amount"
       ? t(
           value === 0
             ? "missing.amountEmpty"
@@ -1060,6 +1083,7 @@ export function useReceiptEntryState({
     dayMin,
     dayMax,
     usesGrid,
+    sourceMode,
     gridPlaces,
     setGridText,
     setGridMode,

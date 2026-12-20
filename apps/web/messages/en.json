@@ -1507,6 +1507,8 @@
           "amountEmpty": "Please enter the amount.",
           "into": "Please select where it came into.",
           "amountDetails": "Please fill in the highlighted fields.",
+          "left": "{amount} is still to be received. Please place the whole amount.",
+          "sourceHow": "Please select how each account received it.",
           "buyer": "Please select who bought the scrap."
         },
         "tdsDeducted": "They deducted TDS",

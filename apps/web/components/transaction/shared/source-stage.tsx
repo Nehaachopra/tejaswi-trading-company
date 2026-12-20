@@ -52,6 +52,8 @@ export type SourcesApi = {
   // popup, its QR made from it, added to the account with the transaction (`taken`: another account has it; `payee`:
   // the account's holder, for the QR). Not given, or staff: noUpi's words alone
   newUpi?: { can: boolean; taken: (accountId: string, upiId: string) => boolean; payee: (accountId: string) => string };
+  // only read (an edited receipt: where it came in stays as saved): no pen, no + Source, a row opens nothing
+  locked?: boolean;
   put: (id: string, part: { amount: number; mode: BankMode | null; ref: string; newUpi?: { upiId: string; provider: UpiApp } | null }) => void;
   clear: (id: string) => void;
 };
@@ -86,7 +88,7 @@ function SourcesTable({ api, treasury }: { api: SourcesApi; treasury: boolean })
 
   const rows = places.filter((p) => p.amount > 0);
   const left = Math.max(0, Math.round((api.amount - api.placed) * 100) / 100);
-  const canAdd = left > 0 && rows.length < places.length;
+  const canAdd = !api.locked && left > 0 && rows.length < places.length;
   const qr = qrItems.find((q) => q.key === qrFor) ?? null;
 
   return (
@@ -106,10 +108,11 @@ function SourcesTable({ api, treasury }: { api: SourcesApi; treasury: boolean })
               <button
                 type="button"
                 onClick={() => setEditing({ id: p.id })}
+                disabled={api.locked}
                 aria-label={`${t("change")}: ${p.name} ${p.sub ?? ""} ${rupees(p.amount)}`}
                 aria-haspopup="dialog"
                 aria-invalid={bad || undefined}
-                className={cn("col-span-2 grid min-h-12 grid-cols-subgrid items-center rounded-control text-left transition-colors hover:bg-chestnut/[0.06]", bad && "text-danger")}
+                className={cn("col-span-2 grid min-h-12 grid-cols-subgrid items-center rounded-control text-left transition-colors", !api.locked && "hover:bg-chestnut/[0.06]", bad && "text-danger")}
               >
                 <span className="min-w-0">
                   <span className="block break-words font-semibold">{p.name}</span>
@@ -122,9 +125,9 @@ function SourcesTable({ api, treasury }: { api: SourcesApi; treasury: boolean })
                 </span>
                 <span className="tabular whitespace-nowrap pr-1 text-right font-heading text-lg font-bold">{rupees(p.amount)}</span>
               </button>
-              <button type="button" onClick={() => setEditing({ id: p.id })} aria-label={`${t("change")}: ${p.name}`} title={t("change")} aria-haspopup="dialog" className={`${ICON_BUTTON} size-10`}>
+              {api.locked ? <span /> : <button type="button" onClick={() => setEditing({ id: p.id })} aria-label={`${t("change")}: ${p.name}`} title={t("change")} aria-haspopup="dialog" className={`${ICON_BUTTON} size-10`}>
                 <Pencil className="size-4" aria-hidden />
-              </button>
+              </button>}
               {qrItems.some((q) => q.key === p.id) && (
                 <button type="button" onClick={() => setQrFor(p.id)} aria-label={`${tp("qrCode")}: ${p.name}`} aria-haspopup="dialog" title={tp("qrCode")} className={`${ICON_BUTTON} size-10`}>
                   <QrCode className="size-4" aria-hidden />

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { FieldMessage } from "~/components/ui/field-message";
 import { IndianRupee } from "lucide-react";
 import { useState } from "react";
@@ -34,6 +36,8 @@ import {
 import { AmountCard } from "./amount-card";
 import { CapitalAmount } from "./capital-amount";
 import { CustomerAmount } from "./customer-amount";
+import { SourceStage } from "./source-stage";
+import { PaymentWithSource } from "../shared/payment-with-source";
 import { InterestReceivedAmount } from "./interest-amount";
 import { LoanReturnedAmount } from "./loan-returned-amount";
 import { LoanTakenAmount } from "./loan-taken-amount";
@@ -82,6 +86,7 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
     kind,
     tried,
     total,
+    value,
     complete,
     steps,
     current,
@@ -101,6 +106,7 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
     bankLoan,
     addingOldLoan,
   } = useReceiptEntry();
+  const ts = useTranslations("transactions.sale");
   const title = ownTitle ?? tr("title");
 
   // the bank accounts and balances first, so where it came into shows what each holds from the start
@@ -173,6 +179,8 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
         hideName={current === "terms" && bankLoan !== null && !addingOldLoan}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={changeOf(current)}
+        // a customer's: the Source heading, level with the Amount's, once there's something to receive
+        sideName={current === "amount" && kind === "customer" && value > 0 ? ts("steps.source") : null}
         missing={tried && !complete[current] ? missingOf(current) : null}
         // the last card saves; Received for moves on by itself when a chip is picked, and an old loan being added has
         // its own Add instead
@@ -212,7 +220,7 @@ function CardBody({ step }: { step: Step }) {
       // (a loan repaid to us, interest received: as their payments; capital: as a loan received, Capital for Loan due;
       // other income: Amount and To receive, a scrap sale's GST in its breakup)
       return kind === "customer" ? (
-        <CustomerAmount />
+        <CustomerWithSource />
       ) : kind === "loanTaken" ? (
         <LoanTakenAmount />
       ) : kind === "loanReturned" ? (
@@ -230,6 +238,20 @@ function CardBody({ step }: { step: Step }) {
     case "details":
       return <DetailsCard />;
   }
+}
+
+// a customer's Amount, as a sale's Payment: its rows, with Source beside them while there's something to receive
+function CustomerWithSource() {
+  const { value } = useReceiptEntry();
+  const ts = useTranslations("transactions.sale");
+  return (
+    <PaymentWithSource
+      idPrefix="receipt"
+      payment={<CustomerAmount />}
+      source={value > 0 ? <SourceStage /> : null}
+      sourceName={ts("steps.source")}
+    />
+  );
 }
 
 // what it was received for; a change asks who it came from (and what follows) again
