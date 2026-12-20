@@ -14,6 +14,7 @@ import { toast } from "~/components/ui/toast";
 import { titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useParty, usePartyActions } from "~/providers/accounts";
+import { type Pickable } from "../pickers/ledger-picker";
 import { useSettings } from "~/providers/settings";
 
 import {
@@ -89,7 +90,8 @@ export function PartyDetailForm({
   onDraft?: (made: PendingEntity) => void;
   // (an edit of the entry: false when the change isn't wanted, the popup staying open)
   onEditDraft?: (edited: PendingEdit) => boolean | Promise<boolean>;
-  onUse: (ledgerId: string) => void;
+  // (`ledger`: the party found, as a search lists it, for a form that shows it picked at once)
+  onUse: (ledgerId: string, ledger: Pickable) => void;
 }) {
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
@@ -148,7 +150,8 @@ function PartyDetailBody({
   onDraft?: (made: PendingEntity) => void;
   // (an edit of the entry: false when the change isn't wanted, the popup staying open)
   onEditDraft?: (edited: PendingEdit) => boolean | Promise<boolean>;
-  onUse: (ledgerId: string) => void;
+  // (`ledger`: the party found, as a search lists it, for a form that shows it picked at once)
+  onUse: (ledgerId: string, ledger: Pickable) => void;
 }) {
   const t = useTranslations("accounts.party.form");
   const tp = useTranslations("transactions.other.partyForm");
@@ -275,7 +278,7 @@ function PartyDetailBody({
           everyMatch: true,
           onUse: (ledger) => {
             if (same?.ledger(ledger.id)) return refuse("name");
-            onUse(ledger.id);
+            onUse(ledger.id, ledger);
             onClose();
           },
         });
@@ -386,7 +389,7 @@ function PartyDetailBody({
                           ledger={matched}
                           onUse={() => {
                             if (same?.ledger(matched.id)) return refuse("phone");
-                            onUse(matched.id);
+                            onUse(matched.id, matched);
                             onClose();
                           }}
                           onChangePhone={() => setDraft((d) => ({ ...d, phone: "" }))}

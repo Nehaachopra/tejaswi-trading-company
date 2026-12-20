@@ -3,7 +3,7 @@ import { z } from "zod";
 import { amountModel, ledgerNameModel, ledgerSummaryModel, LOAN_RECEIPT_KINDS, PARTY_RECEIPT_KINDS, type ReceiptKind, receiptKindModel } from "../accounts/model";
 import { lenderLoanInputModel, loanTermsInputModel } from "../due/model";
 import { newBankUpiIdsModel } from "../bank/new-upi";
-import { createPartyInputModel } from "../party/model";
+import { createPartyInputModel, createPayeeInputModel } from "../party/model";
 import { BANK_MODE_REFERENCE, bankModeModel, moreBankPartModel, settledInModel } from "../payment/model";
 import { remarksModel } from "../transaction/model";
 
@@ -65,11 +65,15 @@ export const createReceiptInputModel = z
     dateTime: z.coerce.date(),
     receivedFor: receiptKindModel,
     receivedFromLedgerId: idModel.nullable().default(null),
+    // a customer's: their balance as the screen showed it (₹, owed +, advance −); changed meanwhile so that they now owe
+    // less than this settles, the save is refused with the balance now (null: staff, who see no balance, or no customer)
+    customerBalanceSeen: z.number().nullable().default(null),
     dueId: idModel.nullable().default(null),
     newLedger: z.object({ name: ledgerNameModel }).nullable().default(null),
     // someone not in the app yet (an old customer paying, someone lending or repaying), made as a party in the same
     // save with the type picked for them. Every loan received also gives its terms
-    newParty: createPartyInputModel.nullable().default(null),
+    // (a new individual lender, from Others' party popup, may come without a phone; anyone else needs one: see create)
+    newParty: createPayeeInputModel.nullable().default(null),
     loan: receiptLoanTermsModel.nullable().default(null),
     // a loan from a bank or NBFC comes from a lender, never a party
     lender: lenderLoanInputModel.nullable().default(null),

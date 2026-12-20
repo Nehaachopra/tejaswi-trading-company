@@ -38,13 +38,16 @@ import {
   emptyLender,
   lenderInput,
   type LenderDraft,
-  lenderOk,
+  ACCOUNT_RE,
+  lenderChosen,
 } from "../loans/lender-fields";
+import { type PendingEntity } from "../other/pending-entity";
 import { emptyLoan, type LoanDraft, loanInput, loanProblems } from "../loans/loan-terms";
 import { useOldLoan } from "../loans/old-loan-form";
 import { type LedgerChoice, type ReceiptKind } from "../pickers/ledger-picker";
 import { usePhoneMatches } from "../pickers/party-finder";
 import { refOkFor } from "../shared/bank-mode";
+import { asBalanceParts, balanceNowOf, balanceSeen } from "../shared/balance-moved";
 import { earliestDay } from "../shared/form-basics";
 import { moveCard, useCardHistory } from "../shared/card-steps";
 import { type SummaryItem } from "../shared/entry-frame";
@@ -200,12 +203,21 @@ export function useReceiptEntryState({
       },
     };
   })(fromPicked);
+  // the party picked, as one key that holds through Change (which empties the pick for a moment) and through the same
+  // one's details being edited: it moves only when another party is picked
+  const partyKey = fromPicked?.kind === "ledger" ? fromPicked.ledger.id : (fromPicked?.kind ?? null);
+  const [partyNow, setPartyNow] = useState(partyKey);
+  if (partyKey !== null && partyKey !== partyNow) setPartyNow(partyKey);
   // a scrap sale: the party who bought it, picked under Scrap sale, or a new one's details
   const [buyer, setBuyer] = useState<LedgerChoice>(seed?.buyer ?? null);
   const [buyerDraft, setBuyerDraft] = useState<PartyDraft>(() => emptyParty());
   const [newParty, setNewParty] = useState<PartyDraft>(() => emptyParty());
   const [lender, setLender] = useState<Lender | null>(seed?.lender ?? null);
   const [bankLender, setBankLender] = useState<LenderDraft>(() => seed?.bankLender ?? emptyLender());
+  // a loan received: a new bank or NBFC, or a new individual (a party), added in Others' own popup; kept as typed (Edit
+  // opens the popup again with it) and made only when the receipt is saved
+  const [pendingLender, setPendingLender] = useState<PendingEntity | null>(null);
+  const [pendingParty, setPendingParty] = useState<PendingEntity | null>(null);
   const [loan, setLoan] = useState<Loan | null>(ed?.loan ?? null);
   const [terms, setTerms] = useState<LoanDraft>(() => seed?.terms ?? emptyLoan());
   const [dueOn, setDueOn] = useState(seed?.dueOn ?? "");
@@ -264,6 +276,9 @@ export function useReceiptEntryState({
     ed?.receivedFor === "interestReceived" && seed ? seed.amount : null,
   );
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Save refused because the customer's balance changed meanwhile (another sale or receipt of theirs saved first): it
+  // before and now (₹, owed +, advance −), told in an alert before going back to Amount
+  const [balanceMoved, setBalanceMoved] = useState<{ was: number; now: number } | null>(null);
   // Next or Save was tapped with something missing: what's missing shows in red
   const [tried, setTried] = useState(false);
   // the red marks clear once anything on the amount card changes; they come back only on the next tap
@@ -352,7 +367,7 @@ export function useReceiptEntryState({
   useOnChange(() => {
     setTdsOnIt(false);
     setTdsRate(kind ? (TDS_RATE[kind] ?? "") : "");
-  }, [kind, fromPicked, loan?.id]);
+  }, [kind, partyNow, loan?.id]);
   // what it settles: what came in and the TDS taken from it
   const total = Math.round((value + tdsAmount) * 100) / 100;
   // a scrap sale's GST, taken out of what came in at the law's rate (the split into CGST + SGST or IGST is the server's,
@@ -404,6 +419,15 @@ export function useReceiptEntryState({
     setAmount(String(unpaid));
     autoFilled.current = true;
   }, [unpaidOf, unpaid]);
+  // another party picked (not the same one picked again): the Amount stage starts again, empty. Clearing the amount
+  // clears where it came into (see amountSeen below); the references typed go with it
+  useOnChange(() => {
+    autoFilled.current = false;
+    setAmount("");
+    setRefs({});
+    setRefLeft([]);
+    setCashRef("");
+  }, [partyNow]);
   // what's typed or spoken replaces a figure that was filled in
   const typeAmount = (raw: string) => {
     autoFilled.current = false;
@@ -530,8 +554,12 @@ export function useReceiptEntryState({
     : kind === "loanTaken" && lender === null
       ? false
       : bankLoan
-        ? lenderOk(bankLender)
-        : from !== null && (from.kind !== "party" || (!matched && partyOk(newParty, true)));
+        ? // (the loan's account number is asked on Loan terms)
+          lenderChosen(bankLender)
+        : kind === "loanTaken" && from?.kind === "party"
+          ? // (a new individual: added in the party popup)
+            pendingParty !== null
+          : from !== null && (from.kind !== "party" || (!matched && partyOk(newParty, true)));
   // a scrap sale's buyer, on its own card: a customer found, or a new one filled in
   const buyerDone =
     buyer?.kind === "ledger" ||
@@ -638,7 +666,7 @@ export function useReceiptEntryState({
     // an old loan being added: its amount, date and terms; a loan taken: its terms
     terms: oldLoanOn
       ? oldLoan.termsDone
-      : bankLoan !== null && repayment === null
+      : bankLoan !== null && (repayment === null || !ACCOUNT_RE.test(bankLender.account))
         ? false
         : emiLoan
         ? Number(bankLender.emi) > 0 && Number(emiCount) > 0
@@ -717,7 +745,8 @@ export function useReceiptEntryState({
 
   // someone new being filled in: Change, beside the card's name, goes back to searching
   const changeOf = (s: Step) =>
-    s === "from" && from?.kind === "party"
+    // (a new individual lender, added in its popup: Change is on its card)
+    s === "from" && from?.kind === "party" && kind !== "loanTaken"
       ? () => setFrom(null)
       : s === "buyer" && buyer?.kind === "party"
         ? () => setBuyer(null)
@@ -739,7 +768,9 @@ export function useReceiptEntryState({
         : from?.kind === "new"
           ? from.name
           : from?.kind === "party"
-            ? titleCase(newParty.name) || tc("newParty")
+            ? kind === "loanTaken"
+              ? pendingParty && titleCase(pendingParty.name)
+              : titleCase(newParty.name) || tc("newParty")
             : null;
   const accountName = (id: string | null) => {
     const b = banks?.find((x) => x.id === id);
@@ -985,7 +1016,7 @@ export function useReceiptEntryState({
     // a new party with the same name in the same town: asked first
     // (a phone or short name added there goes into the save and the form; Use them picks the saved one instead)
     const partyNow =
-      !loanOf && !bankLoan && fromPicked?.kind === "party"
+      !loanOf && !bankLoan && kind !== "loanTaken" && fromPicked?.kind === "party"
         ? await sameName.confirm(newParty, null, { onUse: (ledger) => setFrom({ kind: "ledger", ledger }) })
         : newParty;
     if (!partyNow) return setSaving(false);
@@ -1003,9 +1034,18 @@ export function useReceiptEntryState({
         dateTime: momentOf(day),
         receivedFor: kind!,
         receivedFromLedgerId: viaLedger && from?.kind === "ledger" ? from.ledger.id : null,
+        // a customer's balance as shown (the admin's: staff see none), checked by the server against what it is now
+        customerBalanceSeen:
+          kind === "customer" && from?.kind === "ledger" && from.ledger.balance ? balanceSeen(from.ledger.balance) : null,
         dueId: loanOf ? loan!.id : null,
         newLedger: viaLedger && from?.kind === "new" ? { name: from.name } : null,
-        newParty: viaLedger && from?.kind === "party" ? partyInput(partyNow) : null,
+        // (a new individual lender: as the party popup made it)
+        newParty:
+          viaLedger && from?.kind === "party"
+            ? kind === "loanTaken" && pendingParty?.input.kind === "party"
+              ? pendingParty.input.party
+              : partyInput(partyNow)
+            : null,
         loan:
           kind === "loanTaken"
             ? emiLoan
@@ -1061,6 +1101,15 @@ export function useReceiptEntryState({
       router.replace(`/transaction/receipt/${r.transactionId}`);
     } catch (err) {
       setSaving(false);
+      // the customer's balance changed meanwhile: the new one taken (an edit's shown without this receipt, so the
+      // picked ledger holds it with this receipt's effect back in), and told
+      const now = balanceNowOf(err);
+      if (now !== null && fromPicked?.kind === "ledger" && from?.kind === "ledger") {
+        setBalanceMoved({ was: from.ledger.balance ? balanceSeen(from.ledger.balance) : 0, now });
+        const held = ed?.from && fromPicked.ledger.id === ed.from.id ? Math.round((now + ed.fromEffect) * 100) / 100 : now;
+        setFrom({ kind: "ledger", ledger: { ...fromPicked.ledger, balance: asBalanceParts(held) } });
+        return;
+      }
       const code = (err as { data?: { code?: string } })?.data?.code;
       if (code === "CONFLICT" && (err as { message?: string }).message?.startsWith("Phone"))
         return setSaveError(tc("saveErrors.phone"));
@@ -1078,7 +1127,15 @@ export function useReceiptEntryState({
     }
   }
 
+  // the alert's one answer: back to Amount, to check it with the new balance
+  function checkAmount() {
+    setBalanceMoved(null);
+    show("amount");
+  }
+
   return {
+    balanceMoved,
+    checkAmount,
     editing,
     dayMin,
     dayMax,
@@ -1127,6 +1184,10 @@ export function useReceiptEntryState({
     setLender,
     bankLender,
     setBankLender,
+    pendingLender,
+    setPendingLender,
+    pendingParty,
+    setPendingParty,
     loan,
     setLoan,
     terms,

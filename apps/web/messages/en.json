@@ -1463,6 +1463,9 @@
       "loanTerms": "Loan terms",
       "success": {
         "customerReceived": "Customer: {name} received",
+        "customer": "Customer",
+        "received": "Received",
+        "viewBalance": "View {name}'s balance",
         "title": "Received successfully",
         "number": "Transaction ID",
         "voucher": "Voucher",

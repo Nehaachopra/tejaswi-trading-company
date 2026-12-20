@@ -1463,6 +1463,9 @@
       "loanTerms": "ऋण की शर्तें",
       "success": {
         "customerReceived": "ग्राहक: {name} से प्राप्त",
+        "customer": "ग्राहक",
+        "received": "प्राप्त",
+        "viewBalance": "{name} का बैलेंस देखें",
         "title": "सफलतापूर्वक प्राप्त हुआ",
         "number": "लेनदेन ID",
         "voucher": "वाउचर",

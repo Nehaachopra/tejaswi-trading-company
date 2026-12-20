@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Coin } from "~/components/ui/icons/coin";
 
 import { Godown } from "~/components/ui/icons/godown";
 import { TreasuryDoor } from "~/components/ui/icons/treasury-door";
@@ -115,10 +116,10 @@ export function PackBar({
   );
   if (!door) return bar;
   // the door, as tall as the bar, level with it under the labels
-  const Icon = door === "treasury" ? TreasuryDoor : Godown;
+  const Icon = door === "treasury" ? Coin : Godown;
   return (
     <div className={cn("flex min-w-0 items-end gap-3", className)}>
-      <Icon label={t(door)} className="size-8 shrink-0 text-chestnut" />
+      <Icon label={t(door)} className="size-7 shrink-0 text-chestnut" />
       {bar}
     </div>
   );

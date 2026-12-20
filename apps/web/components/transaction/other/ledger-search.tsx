@@ -1011,7 +1011,7 @@ function PickedAccount({
 type Face = { name: string; shortName: string | null; phone: string | null; city: string | null };
 
 // a picked party's changes, as its card shows them: from its popup's form as typed
-function faceOf(e: Pick<PendingEdit, "draft">): Face {
+export function faceOf(e: Pick<PendingEdit, "draft">): Face {
   const d = e.draft as {
     name: string;
     shortName: string;

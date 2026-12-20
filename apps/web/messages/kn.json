@@ -1463,6 +1463,9 @@
       "loanTerms": "ಸಾಲದ ಷರತ್ತುಗಳು",
       "success": {
         "customerReceived": "ಗ್ರಾಹಕ: {name} ಇಂದ ಸ್ವೀಕೃತ",
+        "customer": "ಗ್ರಾಹಕ",
+        "received": "ಸ್ವೀಕೃತ",
+        "viewBalance": "{name} ಅವರ ಬಾಕಿ ನೋಡಿ",
         "title": "ಯಶಸ್ವಿಯಾಗಿ ಪಡೆಯಲಾಗಿದೆ",
         "number": "ವ್ಯವಹಾರ ID",
         "voucher": "ವೋಚರ್",

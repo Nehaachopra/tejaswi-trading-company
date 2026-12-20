@@ -13,6 +13,7 @@ import { rupees } from "~/lib/format";
 import { SCRAP_GST } from "@repo/trpc/client";
 import { cn } from "~/lib/utils";
 
+import {PaymentStage as SharedStage} from "../shared/payment-stage";
 import { type AmountRow, PlainRows } from "../shared/amount-table";
 import { DueFlow, FoldGroup } from "../shared/fold-group";
 import { ReceivedInto } from "./received-into";
@@ -117,6 +118,8 @@ export function AmountCard() {
   const filledBox = "bg-chestnut text-ivory caret-ivory shadow-none";
 
   return (
+    <>
+    {/* old */}
     <div className="flex flex-col gap-4">
       {/* wider screens, two rows: on top the supporting details (left); under them the breakup (left) level with what
           it goes towards (right) */}
@@ -246,6 +249,8 @@ export function AmountCard() {
       {/* where it came into: a card for each place (its QR and reference), the card's full width */}
       <ReceivedInto />
     </div>
+    </>
+    
   );
 }
 
@@ -302,12 +307,12 @@ function useAmountRows(): AmountRow[] {
       ? (() => {
           const dueLeft = Math.max(0, Math.round((owes - total) * 100) / 100);
           const advanceLeft = Math.round((heldAdvance + advance) * 100) / 100;
-          const onAdvance = dueLeft === 0 && advanceLeft > 0;
+          const onAdvance = owes === 0 && heldAdvance > 0;
           return [
             {
               key: "left",
               label: onAdvance ? t("advanceLeft") : t("dueLeft"),
-              amount: onAdvance ? advanceLeft : dueLeft,
+              amount: onAdvance ? heldAdvance : owes,
               tone: "total" as const,
             },
           ];

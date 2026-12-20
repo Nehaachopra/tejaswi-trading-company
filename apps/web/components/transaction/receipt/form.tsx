@@ -12,7 +12,7 @@ import { NumberInput } from "~/components/ui/number-input";
 import { MicButton } from "~/components/ui/mic-button";
 import { RequiredMark } from "~/components/ui/required-mark";
 import { wordsToNumber } from "~/lib/number-words";
-import { rupees } from "~/lib/format";
+import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { ReceiptProvider } from "~/providers/receipt";
 
@@ -20,9 +20,10 @@ import {
   draftUntouched as untouched,
   emptyDraft as emptyParty,
 } from "../../account/party/party-fields";
-import { emptyLender } from "../loans/lender-fields";
+import { ACCOUNT_RE, AccountField, emptyLender } from "../loans/lender-fields";
 import { LoanTerms } from "../loans/loan-terms";
 import { fieldRow } from "../shared/form-basics";
+import { BalanceMovedAlert } from "../shared/balance-moved";
 import { OldLoanTerms } from "../loans/old-loan-form";
 import {
   EntryNote,
@@ -43,7 +44,8 @@ import { LoanReturnedAmount } from "./loan-returned-amount";
 import { LoanTakenAmount } from "./loan-taken-amount";
 import { OtherIncomeAmount } from "./other-income-amount";
 import { DetailsCard, SaveBlock } from "./details-card";
-import { BuyerPicker, FromPicker, LoanCards, LoanTakenFrom } from "./received-from";
+import { BuyerPicker, FromPicker, LoanCards } from "./received-from";
+import { LoanTakenFrom } from "./loan-lender";
 import { chip, input, KINDS, type Step } from "./shared";
 import { ReceiptEntryProvider, useReceiptEntry, useReceiptEntryState } from "./state";
 
@@ -105,6 +107,9 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
     askingAdvance,
     bankLoan,
     addingOldLoan,
+    balanceMoved,
+    checkAmount,
+    from,
   } = useReceiptEntry();
   const ts = useTranslations("transactions.sale");
   const title = ownTitle ?? tr("title");
@@ -158,6 +163,15 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
       }
     >
       {leaveDialog}
+      {/* Save refused: the customer's balance changed meanwhile. Their old due and advance as shown and as now, then
+          back to Amount to check it */}
+      {balanceMoved && (
+        <BalanceMovedAlert
+          moved={balanceMoved}
+          name={from?.kind === "ledger" ? titleCase((from.ledger.party?.name ?? from.ledger.name).toLowerCase()) : ""}
+          onCheck={checkAmount}
+        />
+      )}
       {sameName.dialog}
       {/* an advance in the amount: asked before going on */}
       <ConfirmDialog
@@ -179,6 +193,8 @@ export function ReceiptEntryView({ title: ownTitle }: { title?: string }) {
         hideName={current === "terms" && bankLoan !== null && !addingOldLoan}
         onBack={index > 0 ? () => show(steps[index - 1]!) : null}
         onChange={changeOf(current)}
+        // Details: the day and Save sit in the foot, with no line above them
+        noLine={current === "details"}
         // a customer's: the Source heading, level with the Amount's, once there's something to receive
         sideName={current === "amount" && kind === "customer" && value > 0 ? ts("steps.source") : null}
         missing={tried && !complete[current] ? missingOf(current) : null}
@@ -267,6 +283,9 @@ function KindChips() {
     setNewParty,
     setLender,
     setBankLender,
+    pendingParty,
+    setPendingLender,
+    setPendingParty,
     setLoan,
     setLoanSearch,
     setAddingOldLoan,
@@ -292,7 +311,7 @@ function KindChips() {
             // except a new party, new ledger or old loan left empty, which goes back to the search (an old loan's
             // form only lives while its card is open, so it's empty by now)
             if (k === kind) {
-              if (from?.kind === "party" && untouched(newParty)) setFrom(null);
+              if (from?.kind === "party" && untouched(newParty) && !pendingParty) setFrom(null);
               if (from?.kind === "new" && from.name.trim() === "") setFrom(null);
               setAddingOldLoan(false);
               return show(k === "capital" ? "amount" : "from");
@@ -302,6 +321,8 @@ function KindChips() {
             setNewParty(emptyParty());
             setLender(null);
             setBankLender(emptyLender());
+            setPendingLender(null);
+            setPendingParty(null);
             setLoan(null);
             setLoanSearch("");
             setAddingOldLoan(false);
@@ -351,9 +372,17 @@ function TermsCard() {
   const heading = "text-xs font-semibold uppercase tracking-[0.08em] opacity-60";
   return (
     <>
-      {/* a bank's or NBFC's loan: how it's paid back, under its Loan type heading */}
+      {/* a bank's or NBFC's loan: its account number there first (as Others' loan terms ask it), then how it's paid
+          back, under its Loan type heading */}
       {bankLoan && (
         <>
+          <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+            <AccountField
+              value={bankLender.account}
+              onChange={(account) => setBankLender((d) => ({ ...d, account }))}
+              invalid={tried && !ACCOUNT_RE.test(bankLender.account)}
+            />
+          </div>
           <h3 className={heading}>{t("loanType")}</h3>
           <div role="radiogroup" aria-label={t("loanType")} className="flex flex-wrap gap-2">
             {(["interest", "emi"] as const).map((r) => (

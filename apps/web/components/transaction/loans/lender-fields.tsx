@@ -29,7 +29,7 @@ const NAME_MAX = 150;
 const BRANCH_MAX = 100;
 const ACCOUNT_MAX = 30;
 const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
-const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
+export const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
 
 // a bank or NBFC's loan as typed: the lender, one picked or a new one, and the loan's account there
 export type LenderDraft = {
@@ -491,7 +491,7 @@ export function LenderEdit({
 }
 
 // the loan's account number there: capitals, digits, / and - only
-function AccountField({
+export function AccountField({
   value,
   onChange,
   invalid,

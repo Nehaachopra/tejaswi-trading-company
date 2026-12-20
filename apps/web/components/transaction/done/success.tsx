@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, FileText, Plus } from "lucide-react";
+import { BookOpen, CircleAlert, CircleCheck, FileText, Plus } from "lucide-react";
 import Link from "~/components/ui/app-link";
 import { useTranslations } from "next-intl";
 
@@ -222,6 +222,10 @@ export function ReceiptSuccess({
         : null,
     };
   };
+  // a customer's receipt: who paid, by full name
+  const customerName = fromCustomer
+    ? titleCase((fromCustomer.party?.name ?? fromCustomer.receivedFromName).toLowerCase())
+    : null;
   // a loan received, or a loan repaid to us: its amount, as a loan repaid's row
   const loanTaken = flow === "receipt" && receiptGet.saved?.receivedFor === "loanTaken" ? receiptGet.saved : null;
   const loanBack = flow === "receipt" && receiptGet.saved?.receivedFor === "loanReturned" ? receiptGet.saved : null;
@@ -239,13 +243,7 @@ export function ReceiptSuccess({
           paid,
           paid.paidFor === "supplier",
         )
-      : fromCustomer
-        ? handedOf(
-            base("customerReceived", { name: titleCase((fromCustomer.party?.name ?? fromCustomer.receivedFromName).toLowerCase()) }),
-            fromCustomer,
-            true,
-          )
-        : loanTaken
+      : loanTaken
           ? handedOf(base("loanTaken"), loanTaken, false)
           : loanBack
             ? handedOf(base("loanReturned"), loanBack, false)
@@ -395,6 +393,22 @@ export function ReceiptSuccess({
             </div>
           )}
 
+          {/* a customer's receipt: two rows, Customer and Received (a way to their balance sits beside New transaction) */}
+          {fromCustomer && customerName && (
+            <>
+              <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
+                <p className="flex items-baseline justify-between gap-4 border-b border-chestnut/15 py-3">
+                  <span className="shrink-0 text-sm font-semibold">{base("customer")}</span>
+                  <span className="min-w-0 break-words text-right font-semibold">{customerName}</span>
+                </p>
+                <p className="flex items-baseline justify-between gap-4 py-3">
+                  <span className="text-sm font-semibold">{base("received")}</span>
+                  <span className="font-heading text-xl font-bold">{rupees(fromCustomer.amount)}</span>
+                </p>
+              </div>
+            </>
+          )}
+
           {/* a deposit, withdrawal or transfer: where it moved and the amount */}
           {moved?.label && (
             <div className="tabular flex w-full max-w-lg flex-col rounded-control border border-chestnut/25 px-4 text-left">
@@ -503,13 +517,23 @@ export function ReceiptSuccess({
             </div>
           )}
 
-          {/* on to the next one */}
-          <Link
-            href={NEW_TRANSACTION_HREF}
-            className="flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90"
-          >
-            <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
-          </Link>
+          {/* a customer's: their ledger's balance, then on to the next one; side by side on a wider screen, stacked on a phone */}
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            {fromCustomer && customerName && (
+              <Link
+                href={`/account/ledgers/${fromCustomer.receivedFromLedgerId}`}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control border border-chestnut/50 px-4 text-sm font-semibold sm:w-auto"
+              >
+                <BookOpen className="size-4" aria-hidden /> {base("viewBalance", { name: customerName })}
+              </Link>
+            )}
+            <Link
+              href={NEW_TRANSACTION_HREF}
+              className="flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory transition-colors hover:bg-chestnut/90"
+            >
+              <Plus className="size-5" strokeWidth={2.5} aria-hidden /> {t("newTransaction")}
+            </Link>
+          </div>
         </section>
       )}
     </main>

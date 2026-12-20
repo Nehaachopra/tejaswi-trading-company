@@ -5,6 +5,7 @@ import { bankDetailsTable, dueSettlementsTable, duesTable, ledgerEntriesTable, l
 import AccountsService from "../accounts";
 import LedgerEngine from "../accounts/engine";
 import { type ActorModel, fitsReceiptKind, type LedgerSummaryModel, type PostingLine, type ReceiptKind } from "../accounts/model";
+import { BALANCE_CHANGED, lockAccount } from "../accounts/lock";
 import { fromPaise, toPaise } from "../accounts/money";
 import DueService from "../due";
 import PartyService from "../party";
@@ -58,8 +59,12 @@ export default class ReceiptService {
       // capital: the one Capital ledger
       (input.receivedFor === "capital" ? await this.accounts.ledgerId(tx, "capital") : null) ??
       (input.newParty
-        ? (await this.parties.createIn(tx, input.newParty, input.receivedFor === "customer" ? "customer" : input.receivedFor === "loanTaken" ? "lender" : null)).ledgerId
+        ? // (an individual lending to us: the phone is optional, as Others' party popup asks it)
+          (await this.parties.createIn(tx, input.newParty, input.receivedFor === "customer" ? "customer" : input.receivedFor === "loanTaken" ? "lender" : null, input.receivedFor === "loanTaken")).ledgerId
         : await this.accounts.createLedgerIn(tx, { ...NEW_LEDGER_FOR[input.receivedFor]!, name: input.newLedger!.name }));
+    // a customer paying: their account locked before anything reads it, so another sale or receipt of theirs waits for
+    // this one (a due is never settled twice); whether its change matters is checked once the TDS is known, below
+    const locked = input.receivedFor === "customer" && input.receivedFromLedgerId ? await lockAccount(tx, fromId, null) : null;
     const { ledger: from, party } = await counterLedger(tx, this.accounts, fromId);
     // and it must be a ledger of that kind: a loan for a loan, income for income
     if (!fitsReceiptKind(input.receivedFor, await this.accounts.placeIn(tx, from.id))) {
@@ -74,6 +79,13 @@ export default class ReceiptService {
     // the rate is the law's, never typed: 0.1% a buyer takes under 194Q, 10% a borrower takes on interest under 194A
     const tdsRate = input.tdsRate !== null ? RECEIPT_TDS_RATE[input.receivedFor]! : null;
     const tds = tdsRate !== null ? tdsOn(input.amount, tdsRate) : 0;
+    // their balance changed since the screen showed it, and what they owe now is less than this settles (part of it
+    // would become an advance no one saw): refused with the balance now, to be checked. Any other change goes through
+    if (locked && input.customerBalanceSeen !== null) {
+      const now = (locked.balanceType === "debit" ? 1 : -1) * toPaise(Number(locked.balance));
+      if (now !== toPaise(input.customerBalanceSeen) && Math.max(0, now) < toPaise(input.amount + tds))
+        throw new TRPCError({ code: "CONFLICT", message: `${BALANCE_CHANGED}${now / 100}` });
+    }
 
     // a scrap sale: the party who bought it (its default address goes on the invoice), and the GST taken out of what
     // was received at its fixed rate, CGST + SGST within our state or IGST outside it. Its month locks once

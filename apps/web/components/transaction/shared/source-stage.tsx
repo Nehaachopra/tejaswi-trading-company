@@ -322,6 +322,13 @@ function SourcePopup({
                 onChange={(v) => {
                   setCapped(null);
                   setText(v);
+                  // back to no amount: Received by (or Paid by) and everything under it starts again
+                  if (!(Number(v) > 0)) {
+                    setMode(null);
+                    setRef("");
+                    setRefLeft(false);
+                    setUpi({ upiId: "", app: null });
+                  }
                 }}
                 onCapped={setCapped}
                 decimals={2}
@@ -342,7 +349,8 @@ function SourcePopup({
               </FieldMessage>
             )}
           </label>
-          {isBank && (
+          {/* Received by (or Paid by): only once an amount is typed */}
+          {isBank && amount > 0 && (
             <div className={pickRow}>
               <ModeRows
                 alignEnd
