@@ -979,6 +979,7 @@ export function PartyFields({
   asksPhone = true,
   oneAddress = false,
   noShipping = false,
+  billingOnly = false,
   addressTitle,
   asksGstin = true,
   rows = false,
@@ -1033,6 +1034,8 @@ export function PartyFields({
   oneAddress?: boolean;
   // a billing address only: no "Ship to a different address", headed Billing address (an old due's debtor or creditor)
   noShipping?: boolean;
+  // only the billing (first) address shown, any other saved one kept as it is, not shown (a loan's person, edited)
+  billingOnly?: boolean;
   // the one address's heading in place of Billing (and shipping) address (an employee's: Address)
   addressTitle?: string;
   // no GSTIN box on the addresses (an employee's); one already saved stays as it is
@@ -1413,7 +1416,7 @@ export function PartyFields({
             {/* as a sale's cash buyer: one address for billing and shipping (with its GSTIN); "Ship to a different address"
               adds a second, where it ships, which can be removed and can't be the same place again */}
             <div className="flex flex-col gap-6">
-              {draft.addresses.map((a, i) => (
+              {(billingOnly ? draft.addresses.slice(0, 1) : draft.addresses).map((a, i) => (
                 <div key={a.key} className="flex flex-col gap-3">
                   <div className="flex min-h-9 items-center justify-between gap-3">
                     <h3 className={SECTION_TITLE}>

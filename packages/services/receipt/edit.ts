@@ -138,12 +138,12 @@ export default class ReceiptEditService {
       // who it came from: a loan given back or its interest names the loan (as it was before this receipt); a bank's or
       // NBFC's loan its lender; the others the ledger, as the picker shows it (capital: none, it has one ledger)
       const loanKind = kind === "loanReturned" || kind === "interestReceived";
-      const [settled] = kind === "loanReturned" ? await tx.select({ dueId: dueSettlementsTable.dueId }).from(dueSettlementsTable).where(eq(dueSettlementsTable.transactionId, t.id)) : [];
-      const loanId = kind === "interestReceived" ? r.interestOnDueId : (settled?.dueId ?? null);
+      // (a loan repaid names its borrower, as a ledger; interest received its loan)
+      const loanId = kind === "interestReceived" ? r.interestOnDueId : null;
       const loan = loanKind && loanId ? await this.dues.loanWithout(tx, loanId, t.id) : null;
       const taken = kind === "loanTaken" ? await this.loanTaken(tx, t.id) : null;
       const [lenderRow] = taken?.due.lenderId ? await tx.select().from(lendersTable).where(eq(lendersTable.id, taken.due.lenderId)) : [];
-      const from = loanKind || lenderRow || kind === "capital" ? null : await this.accounts.pickedById(r.receivedFromLedgerId);
+      const from = kind === "interestReceived" || lenderRow || kind === "capital" ? null : await this.accounts.pickedById(r.receivedFromLedgerId);
 
       // the bank parts as saved, with what each took in (from the ledger: older receipts kept the part on the row)
       const bankLedgers = banks.length
@@ -219,18 +219,27 @@ export default class ReceiptEditService {
       if (receipt.receivedFor !== kind) throw new TRPCError({ code: "BAD_REQUEST", message: "What it was received for stays as saved." });
       if (indiaMonth(receipt.dateTime) !== indiaMonth(t.dateTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "The date stays in the receipt's own month." });
       // who it came from stays (only their details change): no one new, and the same ledger
-      if (receipt.newParty || receipt.newLedger || receipt.newBuyer || receipt.lender?.newLender)
+      if (receipt.newParty || receipt.newLedger || receipt.newBuyer || receipt.lender?.newLender || receipt.oldLoan)
         throw new TRPCError({ code: "BAD_REQUEST", message: "Who it came from stays as saved." });
+
+      // a loan repaid: the same borrower
+      if (kind === "loanReturned") {
+        const [was] = await tx.select({ referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, r.receivedFromLedgerId));
+        if (receipt.borrowerId !== was?.referenceId) throw new TRPCError({ code: "BAD_REQUEST", message: "Who it came from stays as saved." });
+      }
+      // (a person's details changed here come with the edit, as partyEdit, under its own checks)
+      if (receipt.partyEdit) throw new TRPCError({ code: "BAD_REQUEST", message: "Their details come with the edit." });
 
       // what it was, for the edit log
       const oldNet = await this.netOf(tx, t.id);
       const taken = kind === "loanTaken" ? await this.loanTaken(tx, t.id) : null;
 
-      // a loan received's lender's details, changed in the edit: saved with it
+      // a loan received's lender's details, or a loan repaid's borrower's, changed in the edit: saved with it
       if (input.partyEdit) {
         const [ledger] = await tx.select({ referenceTable: ledgersTable.referenceTable, referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, r.receivedFromLedgerId));
-        if (kind !== "loanTaken" || taken?.due.lenderId || ledger?.referenceTable !== "parties" || ledger.referenceId !== input.partyEdit.id)
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this lender's." });
+        const personLoan = (kind === "loanTaken" && !taken?.due.lenderId) || kind === "loanReturned";
+        if (!personLoan || ledger?.referenceTable !== "parties" || ledger.referenceId !== input.partyEdit.id)
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this person's." });
         // (their name and phone stay as saved)
         const [party] = await tx.select({ name: partiesTable.name, phone: partiesTable.phone }).from(partiesTable).where(eq(partiesTable.id, input.partyEdit.id));
         if ((party?.name ?? "") !== input.partyEdit.details.name || (party?.phone ?? "") !== (input.partyEdit.details.phone ?? ""))

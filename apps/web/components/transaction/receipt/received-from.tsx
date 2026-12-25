@@ -17,6 +17,7 @@ import {
   PICK_TWO_COLUMNS,
 } from "~/components/ui/page-styles";
 import { Spinner } from "~/components/ui/icons/spinner";
+import { Sheet } from "~/components/ui/sheet";
 import { rupees, titleCase } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
@@ -66,7 +67,11 @@ export function LoanCards() {
     editing,
     tried,
     setTried,
+    partyEdit,
+    setPartyEdit,
+    setTermsEdits,
   } = useReceiptEntry();
+  const tpf = useTranslations("accounts.party.form");
   // the picked loan's terms being changed right here, from now on (the admin only)
   const tl = useTranslations("transactions.loan");
   const [editingTerms, setEditingTerms] = useState(false);
@@ -76,6 +81,8 @@ export function LoanCards() {
       <OldLoanWho
         loan={oldLoan}
         tried={tried}
+        // the picked person's details changed with Edit: kept, saved only with the receipt
+        hold={{ kept: partyEdit, keep: setPartyEdit }}
         newPartyDetails={(draft, setDraft, match, pickMatch) => (
           <NewPartyDetails draft={draft} setDraft={setDraft} match={match} pickMatch={pickMatch} />
         )}
@@ -134,14 +141,23 @@ export function LoanCards() {
         </PickedCard>
         {/* its terms, changed right here: the loan as saved comes back and stays picked */}
         {editingTerms && (
-          <LoanTermsEdit
-            loan={loan}
-            onCancel={() => setEditingTerms(false)}
-            onSaved={(saved) => {
-              setEditingTerms(false);
-              setLoan(saved);
-            }}
-          />
+          // in a popup card over the form, as Edit details
+          <Sheet popup open title={tl("editTerms")} closeLabel={tpf("close")} onClose={() => setEditingTerms(false)}>
+            <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+              <LoanTermsEdit
+                loan={loan}
+                // laid out as a loan received's Loan terms stage
+                stageLook
+                onCancel={() => setEditingTerms(false)}
+                // the new terms kept, saved only with the receipt
+                onHold={(held) => {
+                  setEditingTerms(false);
+                  setTermsEdits((d) => ({ ...d, [loan.id]: held }));
+                }}
+                onSaved={() => setEditingTerms(false)}
+              />
+            </div>
+          </Sheet>
         )}
         {/* who it's with, changed right here: a lender's details, or a party's */}
         {editingFrom &&
@@ -155,17 +171,32 @@ export function LoanCards() {
               }}
             />
           ) : (
-            <PartyEdit
-              asksTypes={false}
-              rows
-              newPartyLook
-              partyId={loan.partyId}
-              onCancel={() => setEditingFrom(false)}
-              onSaved={(saved) => {
-                setEditingFrom(false);
-                setLoan({ ...loan, partyName: saved.name });
-              }}
-            />
+            // a person's: as a loan received's lender, in a popup card, personal details with Next then the
+            // address with Save, a billing address only; the changes kept till the receipt's Save (an edit, from
+            // History, only shows their name and phone)
+            <Sheet popup open title={tpf("editTitle")} closeLabel={tpf("close")} onClose={() => setEditingFrom(false)}>
+              <div className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5">
+                <PartyEdit
+                  asksTypes={false}
+                  rows
+                  newPartyLook
+                  stepped
+                  noShipping
+                  fixedPersonal={editing}
+                  partyId={loan.partyId}
+                  onCancel={() => setEditingFrom(false)}
+                  held={partyEdit?.input.id === loan.partyId ? partyEdit.draft : null}
+                  onHold={(kept) => {
+                    setEditingFrom(false);
+                    setPartyEdit(kept);
+                  }}
+                  onSaved={(saved) => {
+                    setEditingFrom(false);
+                    setLoan({ ...loan, partyName: saved.name });
+                  }}
+                />
+              </div>
+            </Sheet>
           ))}
         {loanOver && (
           <FieldMessage className="mt-1">
@@ -374,7 +405,7 @@ export function BuyerPicker() {
 
 // someone new: their details, phone first. A phone someone already has shows them instead: use them, or change the
 // phone
-function NewPartyDetails({
+export function NewPartyDetails({
   draft,
   setDraft,
   match,

@@ -44,7 +44,7 @@ export function PartySearchView({
   search?: Omit<Search, "addParty"> | null;
   // the picked one's details, changed right here
   // (`hold`: its changes kept by the form, saved only with it)
-  editor?: { open: boolean; ledger: Ledger; setLedger: (l: Ledger) => void; close: () => void; hold?: ComponentProps<typeof PartyEditor>["hold"]; fixedPersonal?: boolean; popup?: boolean } | null;
+  editor?: { open: boolean; ledger: Ledger; setLedger: (l: Ledger) => void; close: () => void; hold?: ComponentProps<typeof PartyEditor>["hold"]; fixedPersonal?: boolean; popup?: boolean; noShipping?: boolean } | null;
   // the picked one has no address: what to say
   noAddress?: string | null;
   // someone new: "New party" with Change above their details (back to the search)
@@ -104,7 +104,7 @@ export function PartySearchView({
       {search && <LedgerSearch {...(search as Search)} addParty />}
 
       {/* the picked one's details, changed right here */}
-      {editor?.open && <PartyEditor rows ledger={editor.ledger} setLedger={editor.setLedger} close={editor.close} hold={editor.hold} fixedPersonal={editor.fixedPersonal} popup={editor.popup} stepped={editor.popup} />}
+      {editor?.open && <PartyEditor rows ledger={editor.ledger} setLedger={editor.setLedger} close={editor.close} hold={editor.hold} fixedPersonal={editor.fixedPersonal} popup={editor.popup} stepped={editor.popup} noShipping={editor.noShipping} />}
       {/* one with no address */}
       {noAddress && !editor?.open && (
         <FieldMessage tone="warning" className="mt-0">

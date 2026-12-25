@@ -1601,6 +1601,10 @@
         "emiAmount": "EMI amount",
         "emiCount": "Number of EMIs",
         "clearDueOn": "No due date",
+        "loansTable": {
+          "interest": "Interest / year",
+          "amount": "Amount"
+        },
         "repaid": "Repaid"
       }
     },
@@ -1799,6 +1803,7 @@
       "oldLoanLender": "Please select who gave the loan.",
       "oldLoanFill": "Please fill in the highlighted fields.",
       "oldLoanCancel": "Cancel",
+      "loanAmount": "Loan amount",
       "oldLoanAdd": "Add loan",
       "oldLoan": "Old loan",
       "oldLoanOutstanding": "Amount outstanding",

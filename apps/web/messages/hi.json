@@ -1601,6 +1601,10 @@
         "emiAmount": "EMI राशि",
         "emiCount": "EMI की संख्या",
         "clearDueOn": "कोई तारीख़ नहीं",
+        "loansTable": {
+          "interest": "ब्याज / वर्ष",
+          "amount": "राशि"
+        },
         "repaid": "चुकाया"
       }
     },
@@ -1799,6 +1803,7 @@
       "oldLoanLender": "कृपया चुनें कि ऋण किसने दिया।",
       "oldLoanFill": "कृपया हाइलाइट किए गए फ़ील्ड भरें।",
       "oldLoanCancel": "रद्द करें",
+      "loanAmount": "ऋण राशि",
       "oldLoanAdd": "ऋण जोड़ें",
       "oldLoan": "पुराना ऋण",
       "oldLoanOutstanding": "बकाया राशि",

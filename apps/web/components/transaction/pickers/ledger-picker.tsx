@@ -298,7 +298,10 @@ export function LedgerSearch({
   asideOf,
   oneColumn = false,
   scrollChips = false,
+  only,
 }: {
+  // only the matches this keeps (a loan repaid: the people with open loans we gave)
+  only?: (ledger: Pickable) => boolean;
   // the chips beside the name, scrolling when too many, and what's due on that line (receipt, sale, purchase and their edits)
   scrollChips?: boolean;
   // the matches in one column, even on a wide screen (a narrow popup: the Dues page's + Old due)
@@ -363,7 +366,8 @@ export function LedgerSearch({
   const shown = (found.ledgers ?? []).filter(
     (l) =>
       (paymentKind !== "taxPaid" || !l.balance || l.balance.today.amount > 0) &&
-      (receiptKind !== "loanTaken" || !l.bankLender),
+      (receiptKind !== "loanTaken" || !l.bankLender) &&
+      (!only || only(l)),
   );
 
   const pick = (choice: LedgerChoice) => {

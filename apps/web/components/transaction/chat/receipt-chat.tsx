@@ -689,6 +689,8 @@ function MoneyChat({
           lender: bankLoan ? lenderInput(bankLender, bankLoan) : null,
           receivedFor: kind as ReceiptKind,
           receivedFromLedgerId: ledgerId,
+          // a loan repaid names the borrower (their loans settled oldest first), never the loan
+          ...(kind === "loanReturned" ? { dueId: null, borrowerId: loan?.partyId ?? null } : {}),
         });
         afterReceipt(r);
         router.replace(`/transaction/receipt/${r.transactionId}`);

@@ -31,6 +31,9 @@ const SETTLED_OF = Object.fromEntries(Object.entries(SETTLED_IN_DB).map(([k, v])
 // received plus the TDS, and the TDS goes to TDS. A loan given back brings the loan picked down; its
 // interest is a receipt of its own, to Interest received. A loan taken becomes a due. A new ledger it names is made in
 // the same save
+// a moment's day in India
+const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+
 export default class ReceiptService {
   constructor(
     private readonly accounts = new AccountsService(),
@@ -61,7 +64,55 @@ export default class ReceiptService {
     // who it came from: an existing ledger, a new party (a customer in Debtors when it's paying us; anyone else in
     // Parties until their first sale or purchase), or a new ledger made now where its kind puts it
     // a loan given back or its interest: the loan we gave, which says who it comes from
-    const loan = input.dueId ? await this.dues.loanIn(tx, input.dueId, "loanGiven") : null;
+    // (one from before the app: added first, in this same save, to the person picked or someone new made now)
+    const addedOld = input.oldLoan
+      ? await this.dues.addOldIn(
+          tx,
+          {
+            kind: "loanGiven",
+            partyLedgerId: input.oldLoan.partyLedgerId,
+            newParty: input.oldLoan.newParty,
+            lender: null,
+            amount: input.oldLoan.amount,
+            dated: input.oldLoan.dated,
+            dueOn: input.oldLoan.dueOn,
+            interestRate: input.oldLoan.interestRate,
+            frequency: input.oldLoan.frequency,
+            emiCount: null,
+            lenderType: null,
+            remarks: null,
+          },
+          actor,
+        )
+      : null;
+    // interest received: the loan it's on (picked, or the old one just added), never given after this day
+    const loan = input.receivedFor === "interestReceived" ? await this.dues.loanIn(tx, input.dueId ?? addedOld!, "loanGiven") : null;
+    if (loan && dayOf(loan.due.dated) > dayOf(input.dateTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "That loan was given after this day." });
+    // a loan repaid: the borrower (picked, or the old loan's person), a party; their loans are settled oldest first, below
+    const borrowerLedgerId =
+      input.receivedFor !== "loanReturned"
+        ? null
+        : input.borrowerId
+          ? (await this.accounts.ledgerOf(tx, "parties", input.borrowerId)).id
+          : (await this.dues.loanIn(tx, addedOld!, "loanGiven")).ledgerId;
+    const [borrower] = borrowerLedgerId
+      ? await tx.select({ referenceTable: ledgersTable.referenceTable, referenceId: ledgersTable.referenceId }).from(ledgersTable).where(eq(ledgersTable.id, borrowerLedgerId))
+      : [];
+    if (borrowerLedgerId && borrower?.referenceTable !== "parties") throw new TRPCError({ code: "BAD_REQUEST", message: "Pick the borrower." });
+    // who the loan is with: interest's loan's person, or the borrower
+    const loanPartyId = loan ? loan.due.partyId : (borrower?.referenceId ?? null);
+    // loans' terms changed with Edit loan terms in the form: rewritten now, with the receipt (interest's own loan, or
+    // any of the borrower's)
+    for (const lt of input.loanTerms) {
+      const { due } = await this.dues.loanIn(tx, lt.dueId, "loanGiven");
+      if (loan ? due.id !== loan.due.id : due.partyId !== loanPartyId) throw new TRPCError({ code: "BAD_REQUEST", message: "Those terms aren't for this loan." });
+      await this.dues.retermIn(tx, lt.dueId, { interestRate: lt.interestRate, frequency: lt.frequency, dueOn: lt.dueOn, loanAccountNumber: null, emiAmount: null, emiCount: null });
+    }
+    // the loan's person's details changed with Edit details in the form: saved now, before who it came from is read
+    if (input.partyEdit) {
+      if (loanPartyId === null || loanPartyId !== input.partyEdit.id) throw new TRPCError({ code: "BAD_REQUEST", message: "Those details aren't this person's." });
+      await this.parties.updateIn(tx, input.partyEdit, actor);
+    }
     // a bank's or NBFC's loan: never an account number one of its other loans that still stands has (an edit: its own
     // loan left out)
     if (input.lender?.lenderId && input.lender.loanAccountNumber) {
@@ -84,6 +135,7 @@ export default class ReceiptService {
     const fromId =
       lent?.ledgerId ??
       loan?.ledgerId ??
+      borrowerLedgerId ??
       input.receivedFromLedgerId ??
       // capital: the one Capital ledger
       (input.receivedFor === "capital" ? await this.accounts.ledgerId(tx, "capital") : null) ??
@@ -260,7 +312,19 @@ export default class ReceiptService {
     // what it does to the dues: a customer's settled oldest first (with the TDS), the loan given back brought down, a
     // loan taken made a due with its terms
     if (input.receivedFor === "customer" && party) await this.dues.settleOldestIn(tx, { kind: "debtor", partyId: party.id, transactionId: t.id, amount: fromLedger });
-    if (input.receivedFor === "loanReturned") await this.dues.settleLoanIn(tx, loan!.due, t.id, input.amount);
+    // a loan repaid: the borrower's open loans settled oldest first, each in full before the next (only those given by
+    // this day), never more than they owe on them in all
+    if (input.receivedFor === "loanReturned") {
+      let rest = toPaise(input.amount);
+      for (const due of await this.dues.givenOfIn(tx, loanPartyId!)) {
+        if (rest === 0) break;
+        if (dayOf(due.dated) > dayOf(input.dateTime)) continue;
+        const part = Math.min(rest, toPaise(due.left));
+        await this.dues.settleLoanIn(tx, due, t.id, part / 100);
+        rest -= part;
+      }
+      if (rest > 0) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That's more than they owe on their loans." });
+    }
     if (input.loan) {
       if (!party && !lent) throw new TRPCError({ code: "BAD_REQUEST", message: "A loan comes from a party." });
       // a person lending to us is a lender (their ledger moves to Lenders unless they're a customer or supplier)

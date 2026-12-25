@@ -3,7 +3,7 @@ import { z } from "zod";
 import { amountModel, ledgerNameModel, ledgerSummaryModel, LOAN_RECEIPT_KINDS, PARTY_RECEIPT_KINDS, type ReceiptKind, receiptKindModel } from "../accounts/model";
 import { lenderLoanInputModel, loanTermsInputModel } from "../due/model";
 import { newBankUpiIdsModel } from "../bank/new-upi";
-import { createPartyInputModel, createPayeeInputModel } from "../party/model";
+import { createPartyInputModel, createPayeeInputModel, updatePartyInputModel } from "../party/model";
 import { BANK_MODE_REFERENCE, bankModeModel, moreBankPartModel, settledInModel } from "../payment/model";
 import { remarksModel } from "../transaction/model";
 
@@ -73,6 +73,32 @@ export const createReceiptInputModel = z
     // a new person, or an edit)
     loanDueSeen: z.number().nonnegative().nullable().default(null),
     dueId: idModel.nullable().default(null),
+    // a loan repaid: the borrower (a party), whose open loans it settles oldest first (none when an old loan added with
+    // it names them)
+    borrowerId: idModel.nullable().default(null),
+    // a loan given back (or its interest) on a loan we gave from before the app: added with the receipt, in the same
+    // save, to the person picked (or someone new, made then), with its amount, the day it was given and its terms
+    oldLoan: z
+      .object({
+        partyLedgerId: idModel.nullable().default(null),
+        newParty: createPartyInputModel.nullable().default(null),
+        amount: amountModel,
+        dated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        ...loanTermsInputModel.omit({ lenderType: true }).shape,
+      })
+      .refine((o) => (o.partyLedgerId === null) !== (o.newParty === null), { message: "Pick who it was given to, or add them.", path: ["partyLedgerId"] })
+      .refine((o) => o.newParty === null || o.newParty.addresses.length > 0, { message: "A new party needs an address.", path: ["newParty"] })
+      .refine((o) => o.dueOn === null || o.dueOn >= o.dated, { message: "It can't be due before it was given.", path: ["dueOn"] })
+      .nullable()
+      .default(null),
+    // the loan's person's details changed in the form (Edit details): saved with the receipt
+    partyEdit: updatePartyInputModel.nullable().default(null),
+    // loans' terms changed in the form (Edit loan terms), from now on, each naming its loan: saved with the receipt
+    // (interest received: the picked loan's; a loan repaid: any of the borrower's)
+    loanTerms: z
+      .array(loanTermsInputModel.omit({ lenderType: true }).extend({ dueId: idModel }))
+      .max(50)
+      .default([]),
     newLedger: z.object({ name: ledgerNameModel }).nullable().default(null),
     // someone not in the app yet (an old customer paying, someone lending or repaying), made as a party in the same
     // save with the type picked for them. Every loan received also gives its terms
@@ -117,7 +143,16 @@ export const createReceiptInputModel = z
     message: "Pick who it came from, or add a new one.",
     path: ["receivedFromLedgerId"],
   })
-  .refine((r) => (r.dueId !== null) === LOAN_RECEIPT_KINDS.includes(r.receivedFor), { message: "Pick the loan.", path: ["dueId"] })
+  // interest received names its loan (or adds an old one); a loan repaid names the borrower, and is settled on their
+  // loans oldest first, never on one picked
+  .refine((r) => (r.dueId !== null || r.oldLoan !== null) === (r.receivedFor === "interestReceived"), { message: "Pick the loan.", path: ["dueId"] })
+  .refine((r) => (r.borrowerId !== null || r.oldLoan !== null) === (r.receivedFor === "loanReturned"), { message: "Pick the borrower.", path: ["borrowerId"] })
+  .refine((r) => r.borrowerId === null || r.oldLoan === null, { message: "Pick the borrower, or add their old loan.", path: ["borrowerId"] })
+  .refine((r) => r.oldLoan === null || LOAN_RECEIPT_KINDS.includes(r.receivedFor), { message: "Only a loan given is added here.", path: ["oldLoan"] })
+  .refine((r) => r.dueId === null || r.oldLoan === null, { message: "Pick the loan, or add it.", path: ["dueId"] })
+  // new terms only for a loan given (an old one's are typed with it)
+  .refine((r) => r.loanTerms.length === 0 || LOAN_RECEIPT_KINDS.includes(r.receivedFor), { message: "Only a loan given has terms here.", path: ["loanTerms"] })
+  .refine((r) => r.partyEdit === null || LOAN_RECEIPT_KINDS.includes(r.receivedFor), { message: "Only a loan's person is edited here.", path: ["partyEdit"] })
   .refine((r) => r.newParty === null || r.newParty.addresses.length > 0, {
     message: "A new party needs an address.",
     path: ["newParty"],

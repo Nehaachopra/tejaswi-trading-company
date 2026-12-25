@@ -2,7 +2,7 @@
 
 import { IndianRupee } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { MicButton } from "~/components/ui/mic-button";
 import { wordsToNumber } from "~/lib/number-words";
@@ -122,6 +122,20 @@ export function useOldLoan(given: boolean, plain: "debtor" | "creditor" | null =
     setFailed(null);
   };
 
+  // a loan we gave, as a receipt sends it to be added in its own save: who (picked, or someone new), how much, when,
+  // and its terms (null until both parts are done)
+  const receiptInput = () =>
+    given && whoDone && termsDone
+      ? {
+          partyLedgerId: who?.kind === "ledger" ? who.ledger.id : null,
+          newParty: who?.kind === "party" ? partyInput(newParty) : null,
+          amount: value,
+          dated,
+          dueOn: dueOn || null,
+          ...loanInput(terms),
+        }
+      : null;
+
   // adds it: the new loan's id, or null when it couldn't be added (the reason shows on Loan terms)
   const save = async (): Promise<string | null> => {
     setFailed(null);
@@ -187,6 +201,7 @@ export function useOldLoan(given: boolean, plain: "debtor" | "creditor" | null =
     reset,
     resetBelow,
     save,
+    receiptInput,
   };
 }
 export type OldLoan = ReturnType<typeof useOldLoan>;
@@ -201,7 +216,10 @@ export function OldLoanWho({
   markTried,
   oneColumn = false,
   keepUntilSaved = false,
+  hold = null,
 }: {
+  // a loan we gave: the picked person's details changed with Edit kept by the form and saved only with it (a receipt)
+  hold?: ComponentProps<typeof PartyEditor>["hold"];
   // the party search's matches in one column (the Dues page's popup)
   oneColumn?: boolean;
   // nothing new is added on its own (the Dues page's popup): a new individual or bank/NBFC lender has no Save of its
@@ -348,12 +366,30 @@ export function OldLoanWho({
             value: who,
             onChange: (c) => {
               setWho(c);
+              setEditingWho(false);
               if (c?.kind === "party") setNewParty(emptyParty());
             },
             canAdd: true,
             oneColumn,
             placeholder: t("hints.from"),
+            // a loan we gave: Edit on the one picked, as a loan received's lender
+            onEdit: given && who?.kind === "ledger" && who.ledger.party ? () => setEditingWho(true) : undefined,
           }}
+          // their details in the popup card, as a loan received's lender's: personal details with Next, then the
+          // billing address only with Save
+          editor={
+            given && who?.kind === "ledger" && who.ledger.party
+              ? {
+                  open: editingWho,
+                  ledger: who.ledger,
+                  setLedger: (ledger) => setWho({ kind: "ledger", ledger }),
+                  close: () => setEditingWho(false),
+                  popup: true,
+                  noShipping: true,
+                  hold,
+                }
+              : null
+          }
           newPartyCard={who?.kind === "party"}
           form={
             who?.kind === "party" &&
@@ -429,7 +465,7 @@ function TermsParts({ loan, tried, oneColumn }: { loan: OldLoan; tried: boolean;
       <div className={cn("grid items-start gap-x-6 gap-y-3", twoUp)}>
         <label className={fieldRow}>
           <span>
-            {t("q.amount")}
+            {t("loanAmount")}
             <RequiredMark />
           </span>
           {withMic(
@@ -466,95 +502,100 @@ function TermsParts({ loan, tried, oneColumn }: { loan: OldLoan; tried: boolean;
         </label>
       </div>
 
-      {/* a bank's or NBFC's: how it's paid back, under its Loan type heading, then the Loan terms heading */}
-      {bank && (
+      {/* the rest (loan type, terms, due date) once the day it was given or taken is picked */}
+      {dated !== "" && (
         <>
-          <h3 className={HEADING}>{tr("loanType")}</h3>
-          <div role="radiogroup" aria-label={tr("loanType")} className="flex flex-wrap gap-2">
-            {(["interest", "emi"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="radio"
-                aria-checked={repayment === r}
-                onClick={() => setRepayment(r)}
-                className={chip(repayment === r)}
-              >
-                {tr(`repayments.${r}`)}
-              </button>
-            ))}
-          </div>
-          {tried && repayment === null && <FieldMessage className="mt-0">{tr("pickLoanType")}</FieldMessage>}
-          {repayment !== null && <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>}
-        </>
-      )}
-
-      {/* a bank's or NBFC's: its terms only once the loan type is picked */}
-      {bank && repayment === null ? null : bank && repayment === "emi" ? (
-        // EMIs: the EMI and how many
-        <div className={cn("grid items-start gap-x-6 gap-y-3", twoUp)}>
-          <label className={fieldRow}>
-            <span>
-              {tr("emiAmount")}
-              <RequiredMark />
-            </span>
-            {withMic(
-              <>
-                {rupee}
-                <NumberInput
-                  value={bankLender.emi}
-                  onChange={(emi) => setBankLender((d) => ({ ...d, emi }))}
-                  decimals={2}
-                  maxDigits={13}
-                  placeholder="0"
-                  aria-invalid={noEmi || undefined}
-                  className={cn(input(noEmi), "tabular pl-9 text-right")}
-                />
-              </>,
-              (n) => setBankLender((d) => ({ ...d, emi: String(n) })),
-            )}
-          </label>
-          <label className={fieldRow}>
-            <span>
-              {tr("emiCount")}
-              <RequiredMark />
-            </span>
-            {withMic(
-              <NumberInput
-                value={emiCount}
-                onChange={setEmiCount}
-                maxDigits={3}
-                max={600}
-                placeholder="0"
-                aria-invalid={noCount || undefined}
-                className={cn(input(noCount), "tabular text-right")}
-              />,
-              (n) => Number.isInteger(n) && n <= 600 && setEmiCount(String(n)),
-            )}
-          </label>
-        </div>
-      ) : (
-        <>
-          {!plain && (
-            <LoanTerms oneToRow={oneColumn} draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+          {/* a bank's or NBFC's: how it's paid back, under its Loan type heading, then the Loan terms heading */}
+          {bank && (
+            <>
+              <h3 className={HEADING}>{tr("loanType")}</h3>
+              <div role="radiogroup" aria-label={tr("loanType")} className="flex flex-wrap gap-2">
+                {(["interest", "emi"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    role="radio"
+                    aria-checked={repayment === r}
+                    onClick={() => setRepayment(r)}
+                    className={chip(repayment === r)}
+                  >
+                    {tr(`repayments.${r}`)}
+                  </button>
+                ))}
+              </div>
+              {tried && repayment === null && <FieldMessage className="mt-0">{tr("pickLoanType")}</FieldMessage>}
+              {repayment !== null && <h3 className={HEADING}>{tr("loanTermsHeading")}</h3>}
+            </>
           )}
-          {/* Due back by on the left, the day on the app's calendar on the right (its × takes it off) */}
-          <div className={cn("grid gap-x-6", twoUp)}>
-            <label className={fieldRow}>
-              <span>{t("q.dueOn")}</span>
-              <DateInput
-                value={dueOn}
-                min={dated}
-                onChange={setDueOn}
-                calendar
-                calendarBeside
-                clearLabel={tr("clearDueOn")}
-                calendarLabel={t("q.dueOn")}
-                aria-invalid={dueBad || undefined}
-                className={input(dueBad)}
-              />
-            </label>
-          </div>
+
+          {/* a bank's or NBFC's: its terms only once the loan type is picked */}
+          {bank && repayment === null ? null : bank && repayment === "emi" ? (
+            // EMIs: the EMI and how many
+            <div className={cn("grid items-start gap-x-6 gap-y-3", twoUp)}>
+              <label className={fieldRow}>
+                <span>
+                  {tr("emiAmount")}
+                  <RequiredMark />
+                </span>
+                {withMic(
+                  <>
+                    {rupee}
+                    <NumberInput
+                      value={bankLender.emi}
+                      onChange={(emi) => setBankLender((d) => ({ ...d, emi }))}
+                      decimals={2}
+                      maxDigits={13}
+                      placeholder="0"
+                      aria-invalid={noEmi || undefined}
+                      className={cn(input(noEmi), "tabular pl-9 text-right")}
+                    />
+                  </>,
+                  (n) => setBankLender((d) => ({ ...d, emi: String(n) })),
+                )}
+              </label>
+              <label className={fieldRow}>
+                <span>
+                  {tr("emiCount")}
+                  <RequiredMark />
+                </span>
+                {withMic(
+                  <NumberInput
+                    value={emiCount}
+                    onChange={setEmiCount}
+                    maxDigits={3}
+                    max={600}
+                    placeholder="0"
+                    aria-invalid={noCount || undefined}
+                    className={cn(input(noCount), "tabular text-right")}
+                  />,
+                  (n) => Number.isInteger(n) && n <= 600 && setEmiCount(String(n)),
+                )}
+              </label>
+            </div>
+          ) : (
+            <>
+              {!plain && (
+                <LoanTerms oneToRow={oneColumn} draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+              )}
+              {/* Due back by on the left, the day on the app's calendar on the right (its × takes it off) */}
+              <div className={cn("grid gap-x-6", twoUp)}>
+                <label className={fieldRow}>
+                  <span>{t("q.dueOn")}</span>
+                  <DateInput
+                    value={dueOn}
+                    min={dated}
+                    onChange={setDueOn}
+                    calendar
+                    calendarBeside
+                    clearLabel={tr("clearDueOn")}
+                    calendarLabel={t("q.dueOn")}
+                    aria-invalid={dueBad || undefined}
+                    className={input(dueBad)}
+                  />
+                </label>
+              </div>
+            </>
+          )}
         </>
       )}
       {failed && <FieldMessage className="mt-0">{failed}</FieldMessage>}

@@ -45,6 +45,7 @@ import {
 } from "../loans/lender-fields";
 import { type PendingEntity } from "../other/pending-entity";
 import { emptyLoan, type LoanDraft, loanInput, loanProblems } from "../loans/loan-terms";
+import { type HeldLoanTerms } from "../loans/loan-terms-edit";
 import { useOldLoan } from "../loans/old-loan-form";
 import { type LedgerChoice, type ReceiptKind } from "../pickers/ledger-picker";
 import { usePhoneMatches } from "../pickers/party-finder";
@@ -261,7 +262,8 @@ export function useReceiptEntryState({
   // opens the popup again with it) and made only when the receipt is saved
   const [pendingLender, setPendingLender] = useState<PendingEntity | null>(null);
   const [pendingParty, setPendingParty] = useState<PendingEntity | null>(null);
-  const [loan, setLoan] = useState<Loan | null>(ed?.loan ?? null);
+  // the open loan picked from the list (see `loan` below: an old one being added instead, and the changes held)
+  const [pickedLoan, setLoan] = useState<Loan | null>(ed?.loan ?? null);
   const [terms, setTerms] = useState<LoanDraft>(() => seed?.terms ?? emptyLoan());
   const [dueOn, setDueOn] = useState(seed?.dueOn ?? "");
   // a bank's or NBFC's loan: paid back with interest and repayments, or a number of EMIs (its EMI amount kept with the
@@ -337,7 +339,14 @@ export function useReceiptEntryState({
   const [partyEdit, setPartyEdit] = useState<HeldPartyEdit | null>(null);
   const [lenderEdit, setLenderEdit] = useState<HeldLenderEdits["lenderEdit"]>(null);
   const fromLedgerId = from?.kind === "ledger" ? from.ledger.id : null;
-  useEffect(() => setEditingFrom(false), [kind, fromLedgerId, loan?.id]);
+  useEffect(() => setEditingFrom(false), [kind, fromLedgerId, pickedLoan?.id]);
+  // loans' new terms (Edit loan terms), by loan, kept till Save (interest received: the picked loan's; a loan repaid:
+  // any of the borrower's)
+  const [termsEdits, setTermsEdits] = useState<Record<string, HeldLoanTerms>>({});
+  // a loan repaid: the borrower, picked as who it came from (a party), whose open loans it settles oldest first; an
+  // edit keeps its borrower
+  const borrowerId =
+    kind === "loanReturned" && fromPicked?.kind === "ledger" ? (fromPicked.ledger.referenceId ?? null) : null;
   // a scrap sale: Scrap sale picked as the ledger; another ledger asks for no buyer
   const scrap = from?.kind === "ledger" && from.ledger.key === "scrapSale";
   // the buyer starts again for another ledger or another kind; Change on the ledger and Scrap sale picked again keeps
@@ -360,9 +369,8 @@ export function useReceiptEntryState({
   const buyerMatched =
     buyer?.kind === "party" && buyerPhoneMatches.length > 0 ? buyerPhoneMatches[0]! : null;
   const [loanSearch, setLoanSearch] = useState("");
-  // an old loan given being added in the card, and the one just added, picked once the list has it
+  // an old loan given being added in the card (made only with the receipt)
   const [addingOldLoan, setAddingOldLoan] = useState(false);
-  const [addedLoanId, setAddedLoanId] = useState<string | null>(null);
 
   // what's typed, worked out (a customer's: Receive, before any TDS they deducted; see `value` below)
   const typed = Number(amount) || 0;
@@ -375,17 +383,87 @@ export function useReceiptEntryState({
       ? allBanks.reduce((sum, b) => sum + (b.available ?? 0), 0)
       : null;
   const loanOf = kind !== null && LOAN_KINDS.includes(kind);
-  // an old loan we gave, being added: who on Received from, the rest on Loan terms, whose Next adds it
+  // an old loan we gave, being added: who on Received from, the rest on Loan terms; made only with the receipt
   const oldLoan = useOldLoan(true);
   const oldLoanOn = loanOf && addingOldLoan;
+  // another loan, another person or an old loan started or left: the details and terms held for the one before go
+  // (an edit keeps its loan, so what it holds stays)
+  const oldWhoId = oldLoan.who?.kind === "ledger" ? oldLoan.who.ledger.id : null;
+  useOnChange(() => {
+    if (editing) return;
+    setPartyEdit(null);
+    setTermsEdits({});
+  }, [kind, pickedLoan?.id, borrowerId, addingOldLoan, oldWhoId]);
+  // the loan as the rest of the form reads it: an old one being added, as typed (once who and its terms are done), or
+  // the one picked; with its new terms and the person's new name, held till Save
+  const oldWho = oldLoan.who;
+  const oldLoanDraft: Loan | null =
+    oldLoanOn && oldLoan.whoDone && oldLoan.termsDone
+      ? {
+          id: "old",
+          kind: "loanGiven",
+          partyId: oldWho?.kind === "ledger" ? (oldWho.ledger.referenceId ?? "") : "",
+          partyName: oldWho?.kind === "ledger" ? (oldWho.ledger.party?.name ?? oldWho.ledger.name) : oldLoan.newParty.name,
+          partyPhone: oldWho?.kind === "ledger" ? (oldWho.ledger.party?.phone ?? null) : oldLoan.newParty.phone || null,
+          lenderId: null,
+          branch: null,
+          loanAccountNumber: null,
+          emiAmount: null,
+          emiCount: null,
+          transactionId: "",
+          assignedId: "",
+          dated: new Date(`${oldLoan.dated}T00:00:00+05:30`).toISOString(),
+          old: true,
+          amount: oldLoan.value,
+          left: oldLoan.value,
+          dueOn: oldLoan.dueOn || null,
+          overdue: false,
+          lenderType: null,
+          interestRate: Number(oldLoan.terms.rate),
+          frequency: oldLoan.terms.frequency,
+        }
+      : null;
   const fromParty = kind !== null && PARTY_KINDS.includes(kind);
   const { loans, loansLoading, loansFailed, retryLoans } = useLoansGiven(loanOf);
-  useEffect(() => {
-    const added = loans?.find((l) => l.id === addedLoanId);
-    if (!added) return;
-    setLoan(added);
-    setAddedLoanId(null);
-  }, [loans, addedLoanId]);
+  // a loan's new terms and its person's new name, held till Save, as the form shows it
+  const withHeld = (l: Loan): Loan => ({
+    ...l,
+    ...(termsEdits[l.id] ?? {}),
+    ...(partyEdit && partyEdit.input.id === l.partyId ? { partyName: partyEdit.draft.name } : {}),
+  });
+  // a loan repaid: the borrower's open loans, oldest first (an edit: as they stood before this receipt), with an old
+  // one being added among them by its day; the borrower an old loan names (someone already saved) or the one picked
+  const repaid = kind === "loanReturned";
+  const repaidPartyId = repaid
+    ? oldLoanOn
+      ? oldWho?.kind === "ledger"
+        ? (oldWho.ledger.referenceId ?? null)
+        : null
+      : borrowerId
+    : null;
+  const { loans: editLoans } = useOpenLoansOf(
+    { kind: "loanGiven", partyId: repaidPartyId, besides: ed?.transactionId ?? null },
+    editing && repaid && repaidPartyId !== null,
+  );
+  const borrowerLoans: Loan[] = repaid
+    ? [
+        ...((editing ? editLoans : loans) ?? [])
+          .filter((l) => repaidPartyId !== null && l.partyId === repaidPartyId)
+          .map(withHeld),
+        ...(oldLoanDraft ? [oldLoanDraft] : []),
+      ].sort((a, b) => new Date(a.dated).getTime() - new Date(b.dated).getTime())
+    : [];
+  const borrowerDue = Math.round(borrowerLoans.reduce((sum, l) => sum + l.left, 0) * 100) / 100;
+  // the loan as the rest of the form reads it. Interest received: the one picked (or an old one being added, as
+  // typed, once who and its terms are done). A loan repaid: the borrower as one loan, all they owe on their loans as
+  // what's left (an old one being added counts once it's typed)
+  const loan: Loan | null = repaid
+    ? borrowerLoans.length > 0 && (!oldLoanOn || oldLoanDraft !== null)
+      ? { ...borrowerLoans[0]!, id: `borrower-${repaidPartyId ?? "new"}`, amount: borrowerDue, left: borrowerDue }
+      : null
+    : oldLoanOn
+      ? oldLoanDraft
+      : pickedLoan && withHeld(pickedLoan);
   // a loan we took from a bank or NBFC: the lender's details instead of a party's, and only into a bank account
   const bankLoan: BankLender | null =
     kind === "loanTaken" && (lender === "bank" || lender === "nbfc") ? lender : null;
@@ -432,7 +510,7 @@ export function useReceiptEntryState({
   const tdsBad = tdsCan && tdsOnIt && !(tdsValue > 0 && tdsValue < 100);
   // a customer's and a loan received's Amount stage is laid out as a sale's Payment: Payment's rows, and a Source table
   // beside them
-  const sourceMode = kind === "customer" || kind === "loanTaken";
+  const sourceMode = kind === "customer" || kind === "loanTaken" || kind === "loanReturned";
   // the amount and where it came in can change: a new receipt's, and an edited loan received's (any other edit keeps
   // them as saved)
   const amountOpen = !editing || kind === "loanTaken";
@@ -1065,14 +1143,7 @@ export function useReceiptEntryState({
       }
     }
     if (!complete[current]) return guide();
-    // an old loan's terms: Next adds it, picks it once the list has it, and goes on to the amount
-    if (current === "terms" && oldLoanOn) {
-      const id = await oldLoan.save();
-      if (!id) return;
-      setAddedLoanId(id);
-      setAddingOldLoan(false);
-      return show("amount");
-    }
+    // (an old loan's terms: Next goes on to the amount; the loan is made only with the receipt)
     // the amount leaves an advance: they say it's one before going on
     if (current === "amount" && !(await confirmAdvance())) return;
     // a loan on top of one the person already gave us: they say so before going on
@@ -1178,7 +1249,14 @@ export function useReceiptEntryState({
         // a person's loan: what we owed them on their loans as shown, checked by the server against what it is now
         // (an edit: only when it raises the loan; their loans besides this one)
         loanDueSeen: lenderPartyId !== null && (!editing || (loanEdit && loanMove > 0)) ? loanDueBefore : null,
-        dueId: loanOf ? loan!.id : null,
+        // (an old loan: added in the same save)
+        // (interest received: its loan; a loan repaid: the borrower, settled oldest first on the server)
+        dueId: kind === "interestReceived" && !oldLoanOn ? pickedLoan!.id : null,
+        borrowerId: repaid && !oldLoanOn ? borrowerId : null,
+        oldLoan: loanOf && oldLoanOn ? oldLoan.receiptInput() : null,
+        // the loan's person's details and loans' new terms, changed in the form (an edit sends the details apart)
+        partyEdit: loanOf && !editing && partyEdit ? partyEdit.input : null,
+        loanTerms: loanOf ? Object.entries(termsEdits).map(([dueId, held]) => ({ dueId, ...held })) : [],
         newLedger: viaLedger && from?.kind === "new" ? { name: from.name } : null,
         // (a new individual lender: as the party popup made it)
         newParty:
@@ -1344,6 +1422,11 @@ export function useReceiptEntryState({
     loanLeft,
     partyEdit,
     setPartyEdit,
+    termsEdits,
+    setTermsEdits,
+    borrowerId,
+    borrowerLoans,
+    borrowerDue,
     lenderEdit,
     setLenderEdit,
     checkAmount,
@@ -1471,7 +1554,6 @@ export function useReceiptEntryState({
     addingOldLoan,
     oldLoan,
     setAddingOldLoan,
-    setAddedLoanId,
     // worked out
     value,
     // a customer's Receive as typed (before TDS)

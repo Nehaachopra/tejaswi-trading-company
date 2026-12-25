@@ -1,14 +1,15 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import type { RouterOutputs } from "@repo/trpc/client";
 import { fieldClass } from "~/components/ui/card-form";
-import { DateInput } from "~/components/ui/date-input";
+import { DateInput, dayInWords } from "~/components/ui/date-input";
 import { FieldMessage } from "~/components/ui/field-message";
 import { NumberInput } from "~/components/ui/number-input";
 import { RequiredMark } from "~/components/ui/required-mark";
+import { rupees } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { useUpdateLoanTerms } from "~/providers/dues";
 
@@ -16,6 +17,9 @@ import { fieldRow } from "../shared/form-basics";
 import { type LoanDraft, loanProblems, LoanTerms } from "./loan-terms";
 
 type Loan = RouterOutputs["transactions"]["due"]["openLoans"][number];
+
+// a person's loan's new terms, kept by a form till its own save
+export type HeldLoanTerms = { interestRate: number; frequency: NonNullable<Loan["frequency"]>; dueOn: string | null };
 
 const ACCOUNT_RE = /^[A-Z0-9/-]+$/;
 const input = (bad: boolean) =>
@@ -32,8 +36,15 @@ export function LoanTermsEdit({
   loan,
   onSaved,
   onCancel,
+  stageLook = false,
+  onHold,
 }: {
   loan: Loan;
+  // the new terms kept by the form and saved only with it (a receipt), not saved here
+  onHold?: (terms: HeldLoanTerms) => void;
+  // a person's loan in a popup card, its fields as a loan received's Loan terms stage, each label and box on a row of
+  // its own: Due back by with the app's calendar beside it, its × taking it off (receipt's Loan repaid)
+  stageLook?: boolean;
   onSaved: (loan: Loan) => void;
   onCancel: () => void;
 }) {
@@ -41,6 +52,8 @@ export function LoanTermsEdit({
   const tl = useTranslations("transactions.loan");
   const tn = useTranslations("transactions.lender");
   const tf = useTranslations("accounts.party.form");
+  const tr = useTranslations("transactions.receipt.form");
+  const locale = useLocale();
   const { save, saving, refresh } = useUpdateLoanTerms();
   const lender = loan.lenderId !== null;
 
@@ -65,6 +78,8 @@ export function LoanTermsEdit({
     setTried(true);
     setFailed(false);
     if (!ok || saving) return;
+    // kept by the form: saved with it
+    if (onHold) return onHold({ interestRate: Number(terms.rate), frequency: terms.frequency!, dueOn: dueOn || null });
     try {
       const saved = await save({
         dueId: loan.id,
@@ -83,10 +98,50 @@ export function LoanTermsEdit({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* the rate, how often it's paid beside it */}
-      <LoanTerms draft={terms} onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))} tried={tried} />
+      {/* (in its popup card) how much was given and when, shown only: they belong to the entry that made the loan */}
+      {stageLook && (
+        <div className="grid gap-y-3">
+          <div className={fieldRow}>
+            <span>{t("loanAmount")}</span>
+            <span className="tabular min-h-11 content-center text-base font-medium">{rupees(loan.amount)}</span>
+          </div>
+          <div className={fieldRow}>
+            <span>{t("oldLoanGiven")}</span>
+            <span className="min-h-11 content-center text-base font-medium">{dayInWords(taken, locale)}</span>
+          </div>
+        </div>
+      )}
 
-      {/* when it's due back; a lender's loan: its account number, the EMI under it */}
+      {/* the rate, how often it's paid beside it */}
+      <LoanTerms
+        draft={terms}
+        onChange={(patch) => setTerms((d) => ({ ...d, ...patch }))}
+        tried={tried}
+        // (in its popup card: each label and box on a row of its own)
+        oneToRow={stageLook}
+      />
+
+      {/* a person's loan, as loan received's stage: Due back by on its own row, the app's calendar beside it */}
+      {stageLook && !lender ? (
+        <div className="grid">
+          <label className={fieldRow}>
+            <span>{t("q.dueOn")}</span>
+            <DateInput
+              value={dueOn}
+              min={taken}
+              onChange={setDueOn}
+              calendar
+              calendarBeside
+              // (optional: its × takes it off)
+              clearLabel={tr("clearDueOn")}
+              calendarLabel={t("q.dueOn")}
+              aria-invalid={dueBad || undefined}
+              className={input(dueBad)}
+            />
+          </label>
+        </div>
+      ) : (
+      /* when it's due back; a lender's loan: its account number, the EMI under it */
       <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 sm:*:col-start-1">
         <label className={fieldRow}>
           <span>{t(lender ? "oldLoanLastEmi" : "q.dueOn")}</span>
@@ -130,22 +185,29 @@ export function LoanTermsEdit({
           </>
         )}
       </div>
+      )}
 
       {failed && <FieldMessage className="mt-0">{tl("termsFailed")}</FieldMessage>}
+      {/* (in its popup card: no Cancel, the popup's × closes it; Save across the whole width) */}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
-        >
-          {t("oldLoanCancel")}
-        </button>
+        {!stageLook && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-11 w-full rounded-control border border-chestnut/50 px-5 text-sm font-semibold hover:border-chestnut sm:w-auto"
+          >
+            {t("oldLoanCancel")}
+          </button>
+        )}
         <button
           type="button"
           data-recheck
           onClick={() => void submit()}
           aria-busy={saving}
-          className="min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory sm:w-auto"
+          className={cn(
+            "min-h-11 w-full rounded-control bg-chestnut px-5 text-sm font-semibold text-ivory",
+            !stageLook && "sm:w-auto",
+          )}
         >
           {tf("saveDetails")}
         </button>

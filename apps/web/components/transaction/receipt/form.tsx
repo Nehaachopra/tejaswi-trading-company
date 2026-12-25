@@ -46,6 +46,7 @@ import { LoanReturnedAmount } from "./loan-returned-amount";
 import { LoanTakenAmount } from "./loan-taken-amount";
 import { OtherIncomeAmount } from "./other-income-amount";
 import { DetailsCard, SaveBlock } from "./details-card";
+import { BorrowerCards } from "./loan-borrower";
 import { BuyerPicker, FromPicker, LoanCards } from "./received-from";
 import { LoanTakenFrom } from "./loan-lender";
 import { chip, input, KINDS, type Step } from "./shared";
@@ -254,7 +255,16 @@ function CardBody({ step }: { step: Step }) {
       return <KindChips />;
     // who it came from: the open loan, a lender, or a party or ledger found (or added)
     case "from":
-      return loanOf ? <LoanCards /> : kind === "loanTaken" ? <LoanTakenFrom /> : <FromPicker />;
+      // (a loan repaid: the borrower, settled oldest first; interest received: its loan)
+      return kind === "loanReturned" ? (
+        <BorrowerCards />
+      ) : loanOf ? (
+        <LoanCards />
+      ) : kind === "loanTaken" ? (
+        <LoanTakenFrom />
+      ) : (
+        <FromPicker />
+      );
     // a scrap sale: who bought it
     case "buyer":
       return <BuyerPicker />;
@@ -272,7 +282,7 @@ function CardBody({ step }: { step: Step }) {
       ) : kind === "loanTaken" ? (
         <LoanTakenWithSource />
       ) : kind === "loanReturned" ? (
-        <LoanReturnedAmount />
+        <LoanReturnedWithSource />
       ) : kind === "interestReceived" ? (
         <InterestReceivedAmount />
       ) : kind === "capital" ? (
@@ -310,6 +320,20 @@ function LoanTakenWithSource() {
     <PaymentWithSource
       idPrefix="loan-taken"
       payment={<LoanTakenAmount />}
+      source={value > 0 ? <SourceStage /> : null}
+      sourceName={ts("steps.source")}
+    />
+  );
+}
+
+// a loan repaid's Amount, as a loan received's: its rows, with Source beside them while there's something to receive
+function LoanReturnedWithSource() {
+  const { value } = useReceiptEntry();
+  const ts = useTranslations("transactions.sale");
+  return (
+    <PaymentWithSource
+      idPrefix="loan-returned"
+      payment={<LoanReturnedAmount />}
       source={value > 0 ? <SourceStage /> : null}
       sourceName={ts("steps.source")}
     />

@@ -302,6 +302,12 @@ export default class DueService {
     return { due, ledgerId: (await this.accounts.ledgerOf(tx, due.lenderId ? "lenders" : "parties", due.partyId)).id };
   }
 
+  // inside a save: a borrower's open loans we gave, oldest first, locked so another repayment of theirs waits for this
+  // one (a loan repaid settles them in this order)
+  async givenOfIn(tx: Tx, partyId: string) {
+    return this.open(tx, and(eq(duesTable.kind, DUE_KIND_DB.loanGiven), eq(duesTable.partyId, partyId)), true);
+  }
+
   // inside a save: a loan settled by this much, never more than is left of it
   async settleLoanIn(tx: Tx, due: DueModel, transactionId: string, amount: number) {
     if (toPaise(amount) > toPaise(due.left)) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "That's more than is left on the loan." });

@@ -1601,6 +1601,10 @@
         "emiAmount": "EMI ಮೊತ್ತ",
         "emiCount": "EMI ಗಳ ಸಂಖ್ಯೆ",
         "clearDueOn": "ದಿನಾಂಕ ಬೇಡ",
+        "loansTable": {
+          "interest": "ಬಡ್ಡಿ / ವರ್ಷ",
+          "amount": "ಮೊತ್ತ"
+        },
         "repaid": "ಮರುಪಾವತಿಸಿದ್ದು"
       }
     },
@@ -1799,6 +1803,7 @@
       "oldLoanLender": "ದಯವಿಟ್ಟು ಸಾಲ ಯಾರು ನೀಡಿದರು ಎಂದು ಆಯ್ಕೆಮಾಡಿ.",
       "oldLoanFill": "ದಯವಿಟ್ಟು ಹೈಲೈಟ್ ಮಾಡಿದ ಕ್ಷೇತ್ರಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ.",
       "oldLoanCancel": "ರದ್ದುಮಾಡಿ",
+      "loanAmount": "ಸಾಲದ ಮೊತ್ತ",
       "oldLoanAdd": "ಸಾಲ ಸೇರಿಸಿ",
       "oldLoan": "ಹಳೆಯ ಸಾಲ",
       "oldLoanOutstanding": "ಬಾಕಿ ಮೊತ್ತ",

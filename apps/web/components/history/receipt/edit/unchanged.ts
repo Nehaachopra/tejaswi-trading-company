@@ -59,6 +59,8 @@ export function receiptUnchanged(saved: ReceiptForEdit, r: ReceiptIn) {
     text(r.cashReferenceNumber) === text(saved.cashReferenceNumber) &&
     sameLoan &&
     sameLender &&
+    // (a loan given's new terms, held in the form, are a change)
+    (r.loanTerms ?? []).length === 0 &&
     text(r.remarks) === text(saved.remarks)
   );
 }

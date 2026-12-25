@@ -70,7 +70,7 @@ export function PartyEdit({
   // in two parts (an individual lender's popup): personal details with Next, then the address with Save
   stepped?: boolean;
   partyId: string;
-  // a billing address only, no "Ship to a different address" (an individual lender)
+  // a billing address only, no "Ship to a different address", none other shown (a loan's person)
   noShipping?: boolean;
   // the name and phone only shown, not changed (an arrival on a purchase order: the order's supplier)
   fixedPersonal?: boolean;
@@ -172,6 +172,8 @@ export function PartyEdit({
         fixedName={fixedPersonal}
         fixedPhone={fixedPersonal}
         noShipping={noShipping}
+        // (a loan's person: their billing address only, any other saved one left as it is)
+        billingOnly={noShipping}
       />
   );
   // in two parts: Back over the address, the part's fields, then Next (personal) or Save (address) on the right with
